@@ -37,7 +37,7 @@ object AccessibilityStatusReader {
 
 /**
  * Просьба открыть мастер включения службы (из уведомления при блокировке
- * запуска приложений). Как [com.omnix.assistant.agent.media.ymusic.YandexMusicSettingsRequest]:
+ * запуска приложений):
  * MainActivity ставит просьбу, навигация подхватывает и очищает.
  */
 object AccessibilityWizardRequest {
