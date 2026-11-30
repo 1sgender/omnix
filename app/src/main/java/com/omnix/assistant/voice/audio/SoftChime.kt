@@ -16,6 +16,13 @@ import kotlin.math.sin
 object SoftChime {
     const val SAMPLE_RATE = 22_050
 
+    /** Когда закончится звучащий сигнал (uptimeMillis): глушилка бипа Google ждёт его конца, чтобы не оборвать. */
+    @Volatile
+    var playingUntilMs: Long = 0L
+        private set
+
+    private const val CHIME_TAIL_MS = 60L
+
     /** «Слушаю»: две ноты вверх, как лёгкое прикосновение. */
     fun wake(sampleRate: Int = SAMPLE_RATE): ShortArray =
         mix(sampleRate, 0.30, Note(392.0, 0.0, 0.16), Note(523.25, 0.09, 0.20))
@@ -59,6 +66,7 @@ object SoftChime {
 
     /** Проигрывает готовый звук на канале ассистента (громкость медиа/ассистента, а не беззвучных «системных звуков»), затем освобождает плеер. */
     fun play(samples: ShortArray, sampleRate: Int = SAMPLE_RATE) {
+        playingUntilMs = android.os.SystemClock.uptimeMillis() + samples.size * 1000L / sampleRate + CHIME_TAIL_MS
         try {
             val track = AudioTrack.Builder()
                 .setAudioAttributes(
