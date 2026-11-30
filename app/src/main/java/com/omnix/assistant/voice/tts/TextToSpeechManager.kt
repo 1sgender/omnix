@@ -80,6 +80,13 @@ class TextToSpeechManager @Inject constructor(
      */
     private val activeUtterances = java.util.concurrent.atomic.AtomicInteger(0)
 
+    /** Предложение, которое звучит сейчас (субтитры голосового режима); null — тишина. */
+    private val _spokenSentence = MutableStateFlow<String?>(null)
+    val spokenSentence: StateFlow<String?> = _spokenSentence.asStateFlow()
+
+    /** Текст каждой фразы системного голоса: по позиции из onRangeStart находим предложение. */
+    private val utteranceTexts = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     private val disposed = java.util.concurrent.atomic.AtomicBoolean(false)
 
     // CR-13/CR-24: именованный SupervisorJob + CoroutineExceptionHandler,
@@ -196,10 +203,18 @@ class TextToSpeechManager @Inject constructor(
             setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
                     _ttsState.value = TtsState.Speaking
+                    utteranceId?.let { id -> utteranceTexts[id]?.let { _spokenSentence.value = SpokenSentence.at(it, 0) } }
                     Log.d(TAG, "TTS started: $utteranceId")
                 }
 
+                override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                    val text = utteranceId?.let { utteranceTexts[it] } ?: return
+                    val sentence = SpokenSentence.at(text, start)
+                    if (sentence != _spokenSentence.value) _spokenSentence.value = sentence
+                }
+
                 override fun onDone(utteranceId: String?) {
+                    utteranceId?.let { utteranceTexts.remove(it) }
                     _ttsState.value = TtsState.Done
                     onUtteranceFinished()
                     Log.d(TAG, "TTS done: $utteranceId")
@@ -207,6 +222,7 @@ class TextToSpeechManager @Inject constructor(
 
                 @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) {
+                    utteranceId?.let { utteranceTexts.remove(it) }
                     _ttsState.value = TtsState.Error
                     onUtteranceFinished()
                     Log.e(TAG, "TTS error: $utteranceId")
@@ -306,6 +322,10 @@ class TextToSpeechManager @Inject constructor(
                     _ttsState.value = TtsState.Speaking
                 }
 
+                override fun onSentence(text: String) {
+                    _spokenSentence.value = text
+                }
+
                 override fun onFinished(completed: Boolean) {
                     if (offlineActive.decrementAndGet() <= 0) {
                         offlineActive.set(0)
@@ -373,6 +393,7 @@ class TextToSpeechManager @Inject constructor(
         // приглушается на время речи, а не играет поверх перевода/ответа.
         acquireFocusIfNeeded()
         val utteranceId = "${UTTERANCE_ID_PREFIX}${++utteranceCounter}"
+        utteranceTexts[utteranceId] = text
         val params = stream?.let { Bundle().apply { putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, it) } }
         val result = engine.speak(text, queueMode, params, utteranceId)
         if (result == TextToSpeech.ERROR) {
@@ -435,6 +456,7 @@ class TextToSpeechManager @Inject constructor(
     private fun onUtteranceFinished() {
         if (activeUtterances.decrementAndGet() <= 0) {
             activeUtterances.set(0)
+            _spokenSentence.value = null
             releaseFocusIfIdle()
         }
     }
@@ -461,6 +483,7 @@ class TextToSpeechManager @Inject constructor(
                 // стоявшие в очереди (QUEUE_ADD) не принесут callback, поэтому
                 // счётчик активных фраз сбрасываем принудительно.
                 activeUtterances.set(0)
+                _spokenSentence.value = null
                 releaseFocusIfIdle()
                 if (_isInitialized.value) {
                     _ttsState.value = TtsState.Ready

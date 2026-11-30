@@ -60,6 +60,9 @@ class SpeechRecognizerManager @Inject constructor(
     private val hints: AsrHintsProvider
 ) : RecognitionListener {
 
+    /** Бип распознавателя Google в начале и конце прослушивания глушится (просьба владельца 2026-11-30). */
+    private val beepMuter = RecognizerBeepMuter(context)
+
     companion object {
         private const val TAG = "SpeechRecognizerManager"
 
@@ -225,6 +228,7 @@ class SpeechRecognizerManager @Inject constructor(
 
             isListening = true
             try {
+                beepMuter.mute()
                 rec.startListening(intent)
                 Log.d(TAG, "startListening session=$session continuous=$continuous lang=$languageTag")
             } catch (t: Throwable) {
@@ -307,6 +311,7 @@ class SpeechRecognizerManager @Inject constructor(
             restartJob = null
             cancelCurrentRecognitionLocked()
         }
+        beepMuter.unmute()
     }
 
     /** Уничтожение менеджера: закрывает recognizer, отменяет scope. Идемпотентно. */
@@ -366,6 +371,7 @@ class SpeechRecognizerManager @Inject constructor(
         val session = generation.get()
         if (!isCurrentSession(session)) return
         _speechState.value = SpeechRecognitionEvent.ReadyForSpeech
+        beepMuter.unmuteAfter(RecognizerBeepMuter.AFTER_EVENT_MS)
     }
 
     override fun onBeginningOfSpeech() { /* no-op; guarded via onReady */ }
@@ -380,7 +386,10 @@ class SpeechRecognizerManager @Inject constructor(
 
     override fun onBufferReceived(buffer: ByteArray?) {}
 
-    override fun onEndOfSpeech() { /* решения принимаем в onResults / onError */ }
+    // Решения принимаем в onResults / onError; здесь только глушим бип конца прослушивания.
+    override fun onEndOfSpeech() {
+        if (isCurrentSession(generation.get())) beepMuter.mute()
+    }
 
     override fun onError(error: Int) {
         val session = generation.get()
@@ -389,6 +398,7 @@ class SpeechRecognizerManager @Inject constructor(
             return
         }
         Log.w(TAG, "Speech recognition error code: $error")
+        beepMuter.unmuteAfter(RecognizerBeepMuter.AFTER_EVENT_MS)
 
         // Нет интернета, а на телефоне есть своя модель языка — слушаем ею (офлайн).
         if (isNetworkError(error)) {
@@ -425,6 +435,7 @@ class SpeechRecognizerManager @Inject constructor(
             Log.d(TAG, "onResults discarded (stale session=$session current=${generation.get()})")
             return
         }
+        beepMuter.unmuteAfter(RecognizerBeepMuter.AFTER_EVENT_MS)
 
         isListening = false
         _audioLevel.value = 0f

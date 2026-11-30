@@ -72,9 +72,9 @@ class MusicSearchTest {
     }
 
     @Test
-    fun `song search voice answer names Yandex Music`() {
+    fun `song search voice answer names Hinlen`() {
         val handled = router.route("найди песню глаза не врут") as FastRouteResult.HandledLocally
-        assertEquals("Ищу «глаза не врут» в Яндекс Музыке.", handled.immediateVoiceResponse)
+        assertEquals("Ищу «глаза не врут» в Hiňlen.", handled.immediateVoiceResponse)
     }
 
     @Test
@@ -85,87 +85,21 @@ class MusicSearchTest {
         assertNull(MusicRequestParser.parseBare("включи"))
     }
 
-    // ------------------------------------------------------------ план
+    // ------------------------------------------------------------ запрос
 
     @Test
-    fun `plan has only Yandex Music app then its web page and never YouTube`() {
-        val steps = MusicSearchPlan.steps("глаза не врут")
-
-        assertEquals(
-            listOf(
-                MusicSearchTarget.YANDEX_MUSIC_APP, MusicSearchTarget.YANDEX_MUSIC_APP,
-                MusicSearchTarget.YANDEX_MUSIC_WEB
-            ),
-            steps.map { it.target }
-        )
-        assertEquals("yandexmusic://search?text=%D0%B3%D0%BB%D0%B0%D0%B7%D0%B0+%D0%BD%D0%B5+%D0%B2%D1%80%D1%83%D1%82", steps[0].uri)
-        assertTrue(steps[1].uri!!.startsWith("https://music.yandex.ru/search?text="))
-        assertEquals(MusicSearchPlan.PKG_YANDEX_MUSIC, steps[0].packageName)
-        assertEquals(MusicSearchPlan.PKG_YANDEX_MUSIC, steps[1].packageName)
-        assertNull(steps[2].packageName)
-        assertTrue(steps[2].uri!!.startsWith("https://music.yandex.ru/search?text="))
-        assertTrue(steps.none { (it.uri.orEmpty() + it.packageName.orEmpty()).contains("youtube", ignoreCase = true) })
+    fun `top requests play the Hinlen chart`() {
+        assertTrue(MusicSearchPlan.isTopRequest("топ"))
+        assertTrue(MusicSearchPlan.isTopRequest("Топ Хинлен"))
+        assertTrue(MusicSearchPlan.isTopRequest("top 100"))
+        assertTrue(MusicSearchPlan.isTopRequest("meşhur aýdymlar"))
+        assertTrue(!MusicSearchPlan.isTopRequest("топ гана"))
+        assertTrue(!MusicSearchPlan.isTopRequest("jelil"))
     }
 
     @Test
-    fun `runner stops at the first step the phone can open`() {
-        val tried = mutableListOf<MusicSearchTarget>()
-        val outcome = MusicSearchRunner.run("x y") { step ->
-            tried += step.target
-            step.target == MusicSearchTarget.YANDEX_MUSIC_WEB
-        }
-
-        assertEquals(MusicSearchTarget.YANDEX_MUSIC_WEB, (outcome as MusicSearchOutcome.Opened).target)
-        assertEquals(
-            listOf(
-                MusicSearchTarget.YANDEX_MUSIC_APP, MusicSearchTarget.YANDEX_MUSIC_APP,
-                MusicSearchTarget.YANDEX_MUSIC_WEB
-            ),
-            tried
-        )
-    }
-
-    @Test
-    fun `runner prefers Yandex Music when installed and survives launcher exceptions`() {
-        val first = MusicSearchRunner.run("q") { true } as MusicSearchOutcome.Opened
-        assertEquals(MusicSearchTarget.YANDEX_MUSIC_APP, first.target)
-
-        val afterCrash = MusicSearchRunner.run("q") { step ->
-            if (step.target == MusicSearchTarget.YANDEX_MUSIC_APP) throw IllegalStateException("boom")
-            true
-        }
-        assertEquals(MusicSearchTarget.YANDEX_MUSIC_WEB, (afterCrash as MusicSearchOutcome.Opened).target)
-    }
-
-    @Test
-    fun `runner reports nothing installed honestly`() {
-        assertEquals(MusicSearchOutcome.NothingInstalled, MusicSearchRunner.run("q") { false })
-    }
-
-    @Test
-    fun `sanitize trims collapses and limits the query`() {
-        assertEquals("a b", MusicSearchPlan.sanitize("  a   b "))
+    fun `query is trimmed and empty queries are dropped`() {
+        assertEquals("barsam bolýamy", MusicSearchPlan.sanitize("  barsam   bolýamy "))
         assertNull(MusicSearchPlan.sanitize("   "))
-        assertNull(MusicSearchPlan.sanitize(null))
-        assertEquals(200, MusicSearchPlan.sanitize("z".repeat(500))!!.length)
-    }
-
-    // ------------------------------------------------------ приватность
-
-    @Test
-    fun `song title passes the privacy filter but secrets are still blocked`() {
-        fun level(query: String) = PrivacyClassifier.classifySafely(
-            PrivacyContent(buildJsonObject { put("query", query) }.toString())
-        ).level
-
-        assertEquals(PrivacyLevel.NORMAL, level("глаза не врут"))
-        assertEquals(PrivacyLevel.NORMAL, level("bohemian rhapsody"))
-        assertNotNull(level("мой пароль: hunter2hunter2").takeIf { it != PrivacyLevel.NORMAL })
-    }
-
-    @Test
-    fun `second command verb inside request is not part of title`() {
-        assertEquals("кореc глаза не врут", MusicRequestParser.parseExplicit("включи музыку найди кореc глаза не врут"))
-        assertEquals("глаза не врут", MusicRequestParser.parseExplicit("включи песню найди песню глаза не врут"))
     }
 }

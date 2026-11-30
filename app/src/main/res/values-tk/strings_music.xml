@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Музыка Hiňlen: плеер внутри OMNIX -->
+    <string name="music_now_playing">«%1$s» — %2$s çalýaryn</string>
+    <string name="music_now_playing_no_artist">«%1$s» çalýaryn</string>
+    <string name="music_notif_channel">OMNIX Aýdym-saz</string>
+    <string name="music_notif_loading">Ýüklenýär…</string>
+    <string name="music_action_pause">Duruz</string>
+    <string name="music_action_play">Çal</string>
+    <string name="music_action_previous">Yzyna</string>
+    <string name="music_action_next">Indiki</string>
+    <string name="music_action_stop">Bes et</string>
+    <string name="music_not_found">Hiňlen-de «%1$s» tapylmady</string>
+    <string name="music_unavailable">Hiňlen häzir elýeterli däl, soňrak synanyşyň</string>
+
+</resources>

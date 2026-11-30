@@ -39,6 +39,9 @@ class OfflineVoice @Inject constructor(
          * отсчёта звука). Фразу нужно сказать системным голосом; [onFinished] не вызывается.
          */
         fun onUnavailable()
+
+        /** Начинает звучать это предложение (для субтитров). */
+        fun onSentence(text: String) {}
     }
 
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "omnix-offline-voice") }
@@ -194,6 +197,7 @@ class OfflineVoice @Inject constructor(
                     started = true
                     listener.onStart()
                 }
+                listener.onSentence(sentence)
                 val clean = filter?.process(samples) ?: samples
                 writeInterruptibly(audioTrack, clean, gen)
             }

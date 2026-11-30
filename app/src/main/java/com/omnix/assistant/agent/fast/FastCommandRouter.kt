@@ -584,7 +584,7 @@ class FastCommandRouter @Inject constructor() {
                 toolId = "media.play_search",
                 arguments = buildJsonObject { put("query", query) }
             ),
-            immediateVoiceResponse = "Ищу «$query» в Яндекс Музыке."
+            immediateVoiceResponse = "Ищу «$query» в Hiňlen."
         )
 
     /**

@@ -125,9 +125,12 @@ class OmnixViewModel @Inject constructor(
 
     private val voiceSignals: StateFlow<VoiceSignals> = combine(
         voiceSignalsBase,
-        successTick
-    ) { voice, _ ->
-        voice.copy(phase = successLatch.resolve(voice.phase))
+        successTick,
+        orchestrator.spokenSentence
+    ) { voice, _, sentence ->
+        val phase = successLatch.resolve(voice.phase)
+        // Во время речи — предложение, которое звучит сейчас, а не начало всего ответа.
+        voice.copy(phase = if (phase is OmnixPhase.Speaking && !sentence.isNullOrBlank()) OmnixPhase.Speaking(sentence) else phase)
     }.onEach { voice ->
         if (voice.phase is OmnixPhase.Success) scheduleSuccessExpiry() else cancelSuccessExpiry()
     }.stateIn(
