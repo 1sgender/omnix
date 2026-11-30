@@ -1,4 +1,4 @@
-package com.omnix.assistant.agent.media.ymusic
+package com.omnix.assistant.agent.media.hinlen
 
 import android.content.Context
 import android.content.Intent
@@ -9,6 +9,7 @@ import android.media.MediaMetadata
 import android.media.MediaPlayer
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
+import android.net.Uri
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -25,38 +26,44 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 
-sealed interface YmPlayResult {
-    data class Started(val track: YmTrack) : YmPlayResult
-    data class Failed(val failure: MusicFailure) : YmPlayResult
+/** Почему музыка не включилась. */
+enum class MusicFailure { NO_RESULTS, UNAVAILABLE }
+
+sealed interface HlPlayResult {
+    data class Started(val track: HlTrack) : HlPlayResult
+    data class Failed(val failure: MusicFailure) : HlPlayResult
 }
 
-data class YmPlayerState(
+data class HlPlayerState(
     val active: Boolean = false,
     val loading: Boolean = false,
     val playing: Boolean = false,
-    val track: YmTrack? = null
+    val track: HlTrack? = null
 )
 
 /**
- * Плеер внутри OMNIX: очередь из Яндекс Музыки, MediaPlayer, системная MediaSession
- * (поэтому медиа-клавиши, наушники и голосовые «пауза / дальше» доходят сюда сами)
- * и foreground-сервис с уведомлением ([YandexMusicPlaybackService]).
+ * Плеер внутри OMNIX: очередь треков Hiňlen (HLS), MediaPlayer, системная MediaSession
+ * (поэтому медиа-клавиши, наушники, экран блокировки и голосовые «пауза / дальше» доходят сюда сами)
+ * и foreground-сервис с уведомлением ([HinlenPlaybackService]).
  * Все операции выполняются на главном потоке.
  */
 @Singleton
-class YandexMusicPlayer @Inject constructor(
-    @ApplicationContext private val context: Context,
-    private val client: YandexMusicClient,
-    private val tokens: YandexMusicTokenStore
+class HinlenPlayer @Inject constructor(
+    @ApplicationContext private val context: Context
 ) {
+    init {
+        // Яндекс Музыка убрана (решение владельца 2026-11-30): прежний токен с телефона удаляем.
+        runCatching { context.deleteSharedPreferences(LEGACY_YANDEX_TOKEN_FILE) }
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
-    private val _state = MutableStateFlow(YmPlayerState())
-    val state: StateFlow<YmPlayerState> = _state.asStateFlow()
+    private val _state = MutableStateFlow(HlPlayerState())
+    val state: StateFlow<HlPlayerState> = _state.asStateFlow()
     val isActive: Boolean get() = _state.value.active
 
-    private var queue: List<YmTrack> = emptyList()
+    private var queue: List<HlTrack> = emptyList()
     private var index = 0
     private var mp: MediaPlayer? = null
     private var session: MediaSession? = null
@@ -66,11 +73,11 @@ class YandexMusicPlayer @Inject constructor(
 
     val sessionToken: MediaSession.Token? get() = session?.sessionToken
 
-    suspend fun play(tracks: List<YmTrack>): YmPlayResult = withContext(Dispatchers.Main.immediate) {
+    suspend fun play(tracks: List<HlTrack>): HlPlayResult = withContext(Dispatchers.Main.immediate) {
         queue = tracks
         index = 0
         ensureSession().isActive = true
-        _state.value = YmPlayerState(active = true, loading = true, track = tracks.firstOrNull())
+        _state.value = HlPlayerState(active = true, loading = true, track = tracks.firstOrNull())
         startService()
         startAt(0)
     }
@@ -91,7 +98,7 @@ class YandexMusicPlayer @Inject constructor(
     suspend fun togglePlayPause(): Boolean =
         if (_state.value.playing) pause() else resume()
 
-    suspend fun next(): YmPlayResult? = withContext(Dispatchers.Main.immediate) {
+    suspend fun next(): HlPlayResult? = withContext(Dispatchers.Main.immediate) {
         if (!isActive) return@withContext null
         if (index + 1 >= queue.size) {
             stop()
@@ -100,7 +107,7 @@ class YandexMusicPlayer @Inject constructor(
         startAt(index + 1)
     }
 
-    suspend fun previous(): YmPlayResult? = withContext(Dispatchers.Main.immediate) {
+    suspend fun previous(): HlPlayResult? = withContext(Dispatchers.Main.immediate) {
         if (!isActive) return@withContext null
         startAt(if (index > 0) index - 1 else 0)
     }
@@ -112,44 +119,35 @@ class YandexMusicPlayer @Inject constructor(
         session?.run { isActive = false; release() }
         session = null
         queue = emptyList()
-        _state.value = YmPlayerState()
+        _state.value = HlPlayerState()
     }
 
     // ------------------------------------------------------------------ внутреннее
 
-    /** Пробует трек [from], затем следующие: ссылка может не отдаться (регион, право, шифрование). */
-    private suspend fun startAt(from: Int): YmPlayResult {
-        val token = tokens.token()
-        if (token == null) {
-            stop()
-            return YmPlayResult.Failed(MusicFailure.UNAUTHORIZED)
-        }
+    /** Пробует трек [from], затем следующие: поток может не отдаться (сеть, удалённый трек). */
+    private suspend fun startAt(from: Int): HlPlayResult {
         val myGeneration = ++generation
-        var lastFailure = MusicFailure.UNAVAILABLE
+        val lastFailure = MusicFailure.UNAVAILABLE
         var i = from
         var attempts = 0
         while (i < queue.size && attempts < MAX_ATTEMPTS) {
             val track = queue[i]
             index = i
             _state.value = _state.value.copy(active = true, loading = true, track = track)
-            when (val stream = client.resolve(track.id, token)) {
-                is YmResult.Ok -> {
-                    if (myGeneration != generation) return YmPlayResult.Failed(MusicFailure.UNAVAILABLE)
-                    if (prepareAndStart(stream.value.url)) {
-                        publishMetadata(track)
-                        publish(playing = true, loading = false)
-                        return YmPlayResult.Started(track)
-                    }
+            val url = HinlenProtocol.streamUrl(track.path)
+            if (url != null) {
+                if (myGeneration != generation) return HlPlayResult.Failed(MusicFailure.UNAVAILABLE)
+                if (prepareAndStart(url)) {
+                    publishMetadata(track)
+                    publish(playing = true, loading = false)
+                    return HlPlayResult.Started(track)
                 }
-                YmResult.Unauthorized -> { stop(); return YmPlayResult.Failed(MusicFailure.UNAUTHORIZED) }
-                YmResult.NoResults -> lastFailure = MusicFailure.NO_RESULTS
-                YmResult.Unavailable -> lastFailure = MusicFailure.UNAVAILABLE
             }
             i++
             attempts++
         }
         if (myGeneration == generation) stop()
-        return YmPlayResult.Failed(lastFailure)
+        return HlPlayResult.Failed(lastFailure)
     }
 
     private suspend fun prepareAndStart(url: String): Boolean {
@@ -168,7 +166,7 @@ class YandexMusicPlayer @Inject constructor(
                 player.setOnPreparedListener { if (cont.isActive) cont.resume(true) }
                 player.setOnErrorListener { _, _, _ -> if (cont.isActive) cont.resume(false); true }
                 try {
-                    player.setDataSource(url)
+                    player.setDataSource(context, Uri.parse(url), mapOf("Referer" to HinlenProtocol.REFERER))
                     player.prepareAsync()
                 } catch (_: Exception) {
                     if (cont.isActive) cont.resume(false)
@@ -198,7 +196,7 @@ class YandexMusicPlayer @Inject constructor(
 
     private fun ensureSession(): MediaSession {
         session?.let { return it }
-        return MediaSession(context, "OmnixYandexMusic").also { s ->
+        return MediaSession(context, "OmnixHinlenMusic").also { s ->
             s.setCallback(object : MediaSession.Callback() {
                 override fun onPlay() { scope.launch { resume() } }
                 override fun onPause() { scope.launch { pause() } }
@@ -210,12 +208,13 @@ class YandexMusicPlayer @Inject constructor(
         }
     }
 
-    private fun publishMetadata(track: YmTrack) {
+    private fun publishMetadata(track: HlTrack) {
         session?.setMetadata(
             MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, track.title)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, track.artistLine)
                 .apply { track.durationMs?.let { putLong(MediaMetadata.METADATA_KEY_DURATION, it) } }
+                .apply { track.coverUrl?.let { putString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, it) } }
                 .build()
         )
     }
@@ -275,7 +274,7 @@ class YandexMusicPlayer @Inject constructor(
     /** Из фона запуск foreground-сервиса может быть запрещён системой: тогда музыка играет без уведомления. */
     private fun startService() {
         try {
-            ContextCompat.startForegroundService(context, Intent(context, YandexMusicPlaybackService::class.java))
+            ContextCompat.startForegroundService(context, Intent(context, HinlenPlaybackService::class.java))
         } catch (_: IllegalStateException) {
             // нет права стартовать foreground-сервис из фона
         } catch (_: SecurityException) {
@@ -286,5 +285,6 @@ class YandexMusicPlayer @Inject constructor(
         const val MAX_ATTEMPTS = 3
         const val PREPARE_TIMEOUT_MS = 20_000L
         const val DUCK_VOLUME = 0.2f
+        const val LEGACY_YANDEX_TOKEN_FILE = "omnix_ymusic_token"
     }
 }

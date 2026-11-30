@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Музыка Hiňlen: плеер внутри OMNIX -->
+    <string name="music_now_playing">«%1$s» — %2$s ijro etilmoqda</string>
+    <string name="music_now_playing_no_artist">«%1$s» ijro etilmoqda</string>
+    <string name="music_notif_channel">OMNIX Musiqa</string>
+    <string name="music_notif_loading">Yuklanmoqda…</string>
+    <string name="music_action_pause">Pauza</string>
+    <string name="music_action_play">Ijro</string>
+    <string name="music_action_previous">Oldingi</string>
+    <string name="music_action_next">Keyingi</string>
+    <string name="music_action_stop">Toʻxtatish</string>
+    <string name="music_not_found">Hiňlen’da «%1$s» topilmadi</string>
+    <string name="music_unavailable">Hiňlen hozir mavjud emas, keyinroq urinib ko‘ring</string>
+
+</resources>

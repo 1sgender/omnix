@@ -151,13 +151,6 @@ fun MeRoute(
                         label = stringResource(R.string.omnix_a11y_title),
                         value = "",
                         destination = OmnixDestination.SettingsSection(SECTION_ACCESSIBILITY_WIZARD)
-                    ),
-                    // Музыка: токен Яндекс Музыки для плеера внутри OMNIX.
-                    MeRow(
-                        icon = OmnixHeadphonesLineIcon,
-                        label = stringResource(R.string.ymusic_settings_title),
-                        value = "",
-                        destination = OmnixDestination.SettingsSection(SECTION_YANDEX_MUSIC)
                     )
                 )
             )

@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.omnix.assistant.R
+import com.omnix.assistant.agent.media.hinlen.HlPlayerState
 import com.omnix.assistant.presentation.chat.ChatModelChip
 import com.omnix.assistant.presentation.chat.ChatModelPickerState
 import com.omnix.assistant.presentation.components.OmnixAlarmLineIcon
@@ -111,7 +112,11 @@ fun HomeScreen(
     onSystemStateAction: () -> Unit = {},
     modelPicker: ChatModelPickerState? = null,
     onOpenModelPicker: () -> Unit = {},
-    microphoneSettingsNeeded: Boolean = false
+    microphoneSettingsNeeded: Boolean = false,
+    music: HlPlayerState = HlPlayerState(),
+    onMusicToggle: () -> Unit = {},
+    onMusicNext: () -> Unit = {},
+    onMusicStop: () -> Unit = {}
 ) {
     val on = state.assistantPower == AssistantPower.ON
     // Карточки видны, пока OMNIX выключен, и уходят с первого нажатия на
@@ -183,6 +188,23 @@ fun HomeScreen(
             }
 
             Spacer(Modifier.weight(0.8f))
+
+            // Пока играет музыка Hiňlen — мини-плеер (название, пауза, дальше, стоп).
+            AnimatedVisibility(
+                visible = music.active,
+                enter = fadeIn(tween(OmnixTheme.motion.contentFadeMs)) + expandVertically(),
+                exit = fadeOut(tween(OmnixTheme.motion.contentFadeMs)) + shrinkVertically()
+            ) {
+                Column {
+                    MusicMiniPlayer(
+                        state = music,
+                        onToggle = onMusicToggle,
+                        onNext = onMusicNext,
+                        onStop = onMusicStop
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
 
             AnimatedVisibility(
                 visible = showCards,

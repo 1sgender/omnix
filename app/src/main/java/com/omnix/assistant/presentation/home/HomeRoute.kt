@@ -46,6 +46,8 @@ fun HomeRoute(
     val modelPicker = collectModelPickerState(modelViewModel)
     var modelSheetOpen by remember { mutableStateOf(false) }
     val microphonePrompted by viewModel.microphonePrompted.collectAsStateWithLifecycle()
+    val musicViewModel: MusicMiniPlayerViewModel = hiltViewModel()
+    val music by musicViewModel.state.collectAsStateWithLifecycle()
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -95,7 +97,11 @@ fun HomeRoute(
             }
         },
         onPowerErrorDismiss = viewModel::dismissPowerError,
-        onSystemStateAction = viewModel::refreshPermissions
+        onSystemStateAction = viewModel::refreshPermissions,
+        music = music,
+        onMusicToggle = musicViewModel::toggle,
+        onMusicNext = musicViewModel::next,
+        onMusicStop = musicViewModel::stop
     )
 
     if (modelSheetOpen) {

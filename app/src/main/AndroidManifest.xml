@@ -111,9 +111,6 @@
         <intent>
             <action android:name="android.intent.action.DIAL" />
         </intent>
-        <!-- «Найди песню X»: запасной вариант, если внутри OMNIX не сыграло, это
-             приложение Яндекс Музыка (media.play_search). YouTube не используется. -->
-        <package android:name="ru.yandex.music" />
     </queries>
 
     <application
@@ -143,9 +140,9 @@
         </activity>
 
         <!-- Background Voice Service for Ear Mode -->
-        <!-- Плеер Яндекс Музыки внутри OMNIX: уведомление с управлением. -->
+        <!-- Плеер Hiňlen внутри OMNIX: уведомление с управлением. -->
         <service
-            android:name=".agent.media.ymusic.YandexMusicPlaybackService"
+            android:name=".agent.media.hinlen.HinlenPlaybackService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 

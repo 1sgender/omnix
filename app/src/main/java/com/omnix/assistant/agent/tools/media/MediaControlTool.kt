@@ -11,8 +11,8 @@ import com.omnix.assistant.agent.core.CapabilityAwareTool
 import com.omnix.assistant.agent.core.ToolCategory
 import com.omnix.assistant.agent.media.MediaIntent
 import com.omnix.assistant.agent.media.MediaIntentParser
-import com.omnix.assistant.agent.media.ymusic.YandexMusicPlayer
-import com.omnix.assistant.agent.media.ymusic.YmPlayResult
+import com.omnix.assistant.agent.media.hinlen.HinlenPlayer
+import com.omnix.assistant.agent.media.hinlen.HlPlayResult
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.model.ToolRisk
 import com.omnix.assistant.agent.tools.verification.ExecutionVerification
@@ -30,13 +30,13 @@ import javax.inject.Singleton
  *    уведомлениям). Поэтому формулировки фиксируют СДЕЛАННОЕ ДЕЙСТВИЕ
  *    («команда отправлена плееру»), а не неподтверждаемый результат
  *    («поставлена на паузу») — без Fake Success;
- *  - когда играет встроенный плеер Яндекс Музыки ([YandexMusicPlayer]), команды
+ *  - когда играет встроенный плеер Hiňlen ([HinlenPlayer]), команды
  *    идут прямо в него, и результат известен точно.
  */
 @Singleton
 class MediaControlTool @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val ymusic: YandexMusicPlayer
+    private val musicPlayer: HinlenPlayer
 ) : CapabilityAwareTool {
 
     override val toolId: String = "media.control"
@@ -116,7 +116,7 @@ class MediaControlTool @Inject constructor(
             }
         }
 
-        if (ymusic.isActive) {
+        if (musicPlayer.isActive) {
             internalPlayerResult(intent)?.let { return it }
         }
 
@@ -164,16 +164,16 @@ class MediaControlTool @Inject constructor(
         val ok: Boolean
         val label: String
         when (intent) {
-            MediaIntent.PAUSE_MEDIA -> { ok = ymusic.pause(); label = "Пауза" }
-            MediaIntent.PLAY_MEDIA, MediaIntent.RESUME_MEDIA -> { ok = ymusic.resume(); label = "Продолжаю" }
+            MediaIntent.PAUSE_MEDIA -> { ok = musicPlayer.pause(); label = "Пауза" }
+            MediaIntent.PLAY_MEDIA, MediaIntent.RESUME_MEDIA -> { ok = musicPlayer.resume(); label = "Продолжаю" }
             MediaIntent.TOGGLE_PLAY_PAUSE -> {
-                val wasPlaying = ymusic.state.value.playing
-                ok = ymusic.togglePlayPause()
+                val wasPlaying = musicPlayer.state.value.playing
+                ok = musicPlayer.togglePlayPause()
                 label = if (wasPlaying) "Пауза" else "Продолжаю"
             }
-            MediaIntent.NEXT_TRACK -> return trackChange(ymusic.next())
-            MediaIntent.PREVIOUS_TRACK -> return trackChange(ymusic.previous())
-            MediaIntent.STOP_MEDIA -> { ymusic.stop(); ok = true; label = "Остановил музыку" }
+            MediaIntent.NEXT_TRACK -> return trackChange(musicPlayer.next())
+            MediaIntent.PREVIOUS_TRACK -> return trackChange(musicPlayer.previous())
+            MediaIntent.STOP_MEDIA -> { musicPlayer.stop(); ok = true; label = "Остановил музыку" }
             MediaIntent.VOLUME_UP, MediaIntent.VOLUME_DOWN -> return null
         }
         val data = buildJsonObject { put("intent", intent.name); put("target", "OMNIX_PLAYER") }
@@ -184,12 +184,12 @@ class MediaControlTool @Inject constructor(
         }
     }
 
-    private fun trackChange(result: YmPlayResult?): ToolExecutionResult = when (result) {
-        is YmPlayResult.Started -> ToolExecutionResult.success(
+    private fun trackChange(result: HlPlayResult?): ToolExecutionResult = when (result) {
+        is HlPlayResult.Started -> ToolExecutionResult.success(
             "Играю «${result.track.title}» — ${result.track.artistLine}",
             data = buildJsonObject { put("target", "OMNIX_PLAYER") }
         )
-        is YmPlayResult.Failed -> ToolExecutionResult.failure("Не получилось включить другой трек", "MEDIA_PLAYER_ERROR")
+        is HlPlayResult.Failed -> ToolExecutionResult.failure("Не получилось включить другой трек", "MEDIA_PLAYER_ERROR")
         null -> ToolExecutionResult.success("Очередь закончилась, музыка остановлена")
     }
 }
