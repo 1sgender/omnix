@@ -399,7 +399,8 @@ private fun StatusText(state: OmnixUiState) {
                 style = TextStyle(fontFamily = OmnixSans, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp),
                 color = colors.textPrimary,
                 textAlign = TextAlign.Center,
-                maxLines = 2
+                // Субтитр речи — одно предложение, ему нужно больше двух строк.
+                maxLines = if (state.phase is OmnixPhase.Speaking) 4 else 2
             )
             if (shownHint != null) {
                 Text(

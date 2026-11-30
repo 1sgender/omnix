@@ -153,6 +153,9 @@ class VoiceInteractionOrchestrator @Inject constructor(
     val currentMode: StateFlow<OrchestratorMode> = _currentMode.asStateFlow()
 
     private val _assistantState = MutableStateFlow<VoiceAssistantState>(VoiceAssistantState.Idle)
+    /** Предложение ответа, которое звучит сейчас: субтитры идут за речью, а не стоят на начале ответа. */
+    val spokenSentence: StateFlow<String?> get() = textToSpeechManager.spokenSentence
+
     val assistantState: StateFlow<VoiceAssistantState> = _assistantState.asStateFlow()
 
     private val _lastQuery = MutableStateFlow("")
