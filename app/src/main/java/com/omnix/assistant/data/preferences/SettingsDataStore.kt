@@ -91,7 +91,7 @@ class SettingsDataStore @Inject constructor(
         /** Тест движков админом: фраза sherpa-onnx (по умолчанию) или прежняя модель «Omni». */
         // v4 (2026-11-28): умолчание — две ступени (модель «Омни» + проверка GigaAM). v3 (фраза после
         // ложных срабатываний 614) намеренно не читается, чтобы все перешли на две ступени.
-        val WAKEWORD_ENGINE = stringPreferencesKey("wakeword.engine.v4")
+        val WAKEWORD_ENGINE = stringPreferencesKey("wakeword.engine.v5")
         val WAKEWORD_PHRASE = stringPreferencesKey("wakeword.phrase")
         val LOCAL_MODEL_CONSENT = stringPreferencesKey("local_model_consent")
         val LOCAL_MODEL_DOWNLOAD_ID = longPreferencesKey("local_model_download_id")
