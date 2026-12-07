@@ -29,4 +29,8 @@
     <string name="omnix_pair_trial_until">7 kunlik Pro sovgʻa — %1$s gacha</string>
     <string name="omnix_pair_chat_only_message">OMNIX quloqchinlarini ulang — ularsiz faqat chat mavjud.</string>
     <string name="omnix_pair_recovery_limit">Bugun quloqchinlar telefonlar orasida juda koʻp koʻchirildi. Ertaga urinib koʻring.</string>
+    <string name="omnix_pair_name_omnix">Quloqchinlarni OMNIX deb nomlash</string>
+    <string name="omnix_pair_name_hint">Telefonning Bluetooth roʻyxatida shunday koʻrinadi</string>
+    <string name="omnix_pair_name_done">Tayyor: quloqchinlar endi OMNIX deb ataladi</string>
+    <string name="omnix_pair_name_failed">Quloqchinlar nomini oʻzgartirib boʻlmadi</string>
 </resources>

@@ -8,6 +8,14 @@ versions or dates.
 The format is based on Keep a Changelog, but semantic-version release history
 must be added only when the repository owner creates an actual release.
 
+### Added (earbuds show up as «OMNIX» on the phone)
+
+- «Мои наушники»: у своей подключённой пары, которая в Bluetooth телефона называется по-заводскому
+  (у Q87 — «TWS»), есть кнопка «Назвать наушники OMNIX». Android один раз спрашивает разрешение
+  «OMNIX управляет этими наушниками» (Companion Device Manager), после этого телефон везде
+  показывает их как «OMNIX»: настройки Bluetooth, шторка, плееры. Имя в прошивке самих наушников
+  не меняется. Если разрешение уже есть, имя ставится само при подключении. Android 13+.
+
 ### Changed (wake word: personal model by default)
 
 - Слово вызова по умолчанию — личная модель «Омни» `omni_v0.5_owner` (движок `OWNER`): голова v0.4,
