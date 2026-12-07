@@ -8,6 +8,15 @@ versions or dates.
 The format is based on Keep a Changelog, but semantic-version release history
 must be added only when the repository owner creates an actual release.
 
+### Fixed (conversation ends right after the answer)
+
+- После ответа OMNIX сразу переставал слушать, и надо было снова говорить «Омни». Причина:
+  перед каждым включением микрофона приложение отменяло уже простаивающий распознаватель
+  Google, сервис выполнял эту отмену после нового старта и закрывал новую сессию с
+  `ERROR_CLIENT` (5); окно продолжения принимало это за конец разговора.
+- Простаивающий распознаватель больше не отменяется. В окне продолжения и при ожидании
+  «да/нет» `ERROR_CLIENT` теперь значит «слушать снова», как тишина.
+
 ### Changed (music: Hiňlen instead of Yandex Music)
 
 - Яндекс Музыка убрана полностью (решение владельца 2026-11-30): плеер, токен (прежний токен

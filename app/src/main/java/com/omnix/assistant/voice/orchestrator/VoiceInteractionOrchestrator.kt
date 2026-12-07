@@ -1021,7 +1021,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
                             }
                         } else if ((_currentMode.value == OrchestratorMode.AWAITING_CONFIRMATION ||
                                 _currentMode.value == OrchestratorMode.AWAITING_PRIVACY_CONSENT) &&
-                            FollowUpWindow.isQuietError(event.errorCode)
+                            FollowUpWindow.isRestartable(event.errorCode)
                         ) {
                             // Ждём «да/нет»: распознаватель закрылся на паузе или шуме (часто —
                             // на хвосте своего же вопроса). Без перезапуска «да» уже никто не
@@ -1032,7 +1032,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
                                 if (_currentMode.value == waitingMode) speechRecognizerManager.startListening()
                             }
                         } else if (_currentMode.value == OrchestratorMode.CONTINUOUS_CONVERSATION &&
-                            FollowUpWindow.isQuietError(event.errorCode)
+                            FollowUpWindow.isRestartable(event.errorCode)
                         ) {
                             // Окно продолжения: распознаватель Android сам закрывает сессию после
                             // нескольких секунд тишины или шума. Это не конец разговора — слушаем
