@@ -1,4 +1,5 @@
-"""Защита от выпуска плохого слова вызова: прогоняет «Омни» так же, как приложение (две ступени),
+"""Защита от выпуска плохого слова вызова: прогоняет «Омни» так же, как приложение (тем движком,
+который стоит по умолчанию: личная модель OWNER или две ступени),
 на закрытом наборе записей владельца и звуке его комнаты, и падает, если цифры хуже порогов
 в scripts/wake_gate_limits.json.
 
@@ -7,7 +8,7 @@
 
 Использование:
   python scripts/wake_gate.py --testset <папка с wav> --gigaam <папка GigaAM: model.int8.onnx, tokens.txt>
-Набор (личные записи, не в репозитории): Omni*.wav — фразы «Омни» владельца (old_*.wav — прежние),
+(--gigaam нужен только двум ступеням.) Набор (личные записи, не в репозитории): Omni*.wav — фразы «Омни» владельца (old_*.wav — прежние),
 other_*.wav — другие голоса, room_*.wav — звук комнаты без «Омни». Всё 16 кГц, моно.
 """
 import argparse
@@ -43,6 +44,12 @@ OMNI_LIKE = kotlin_const(RULE_KT, "OMNI_LIKE").replace("\\\\", "\\")
 LOOKALIKE = kotlin_const(RULE_KT, "LOOKALIKE").replace("\\\\", "\\")
 RULE = re.compile(rf"(?:^| )(?:{OMNI_LIKE}|{LOOKALIKE})(?: |$)")
 MODEL = os.path.join(ASSETS, "omni_v0.2fp.onnx")
+PHRASE_KT = os.path.join(SRC, "phrase", "WakePhrase.kt")
+OWNER_KT = os.path.join(SRC, "OwnerWakeModel.kt")
+DEFAULT_ENGINE = re.search(r"storageKey == raw \} \?: (\w+)", open(PHRASE_KT, encoding="utf-8").read()).group(1)
+OWNER_MODEL = os.path.join(ASSETS, os.path.basename(kotlin_const(OWNER_KT, "ASSET")))
+OWNER_THRESHOLD = float(kotlin_const(OWNER_KT, "THRESHOLD").rstrip("f"))
+PATIENCE = 2  # DetectionPolicy по умолчанию (SettingsDataStore: wakeword.patience_frames ?: 2)
 
 
 def load(p):
@@ -52,10 +59,10 @@ def load(p):
 
 
 class Oww:
-    def __init__(self):
+    def __init__(self, model=MODEL):
         self.mel = ort.InferenceSession(os.path.join(ASSETS, "melspectrogram.onnx"))
         self.emb = ort.InferenceSession(os.path.join(ASSETS, "embedding_model.onnx"))
-        self.clf = ort.InferenceSession(MODEL)
+        self.clf = ort.InferenceSession(model)
         self.mi, self.ei, self.ci = (s.get_inputs()[0].name for s in (self.mel, self.emb, self.clf))
 
     def scores(self, x):
@@ -74,6 +81,17 @@ def candidates(oww, x):
         if v >= STAGE1 and i - last >= 25:
             last = i
             out.append((76 + 8 * (i + 15)) * 160)
+    return out
+
+
+def owner_hits(oww, x):
+    """Кадры срабатывания личной модели: PATIENCE кадров подряд не ниже порога, 2 с паузы после."""
+    out, run, last = [], 0, -10**9
+    for i, v in enumerate(oww.scores(x)):
+        run = run + 1 if v >= OWNER_THRESHOLD else 0
+        if run >= PATIENCE and i - last >= 25:
+            out.append(i)
+            last, run = i, 0
     return out
 
 
@@ -100,13 +118,20 @@ def utterances(x):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--testset", required=True)
-    ap.add_argument("--gigaam", required=True)
+    ap.add_argument("--gigaam")
     ap.add_argument("--limits", default=os.path.join(ROOT, "scripts", "wake_gate_limits.json"))
     a = ap.parse_args()
     limits = json.load(open(a.limits, encoding="utf-8"))
-    asr = sherpa_onnx.OfflineRecognizer.from_nemo_ctc(
-        model=os.path.join(a.gigaam, "model.int8.onnx"), tokens=os.path.join(a.gigaam, "tokens.txt"), num_threads=4)
-    oww = Oww()
+    owner = DEFAULT_ENGINE == "OWNER"
+    if owner:
+        limits = limits["owner_engine"]
+    else:
+        if not a.gigaam:
+            sys.exit("две ступени: нужен --gigaam")
+        asr = sherpa_onnx.OfflineRecognizer.from_nemo_ctc(
+            model=os.path.join(a.gigaam, "model.int8.onnx"), tokens=os.path.join(a.gigaam, "tokens.txt"),
+            num_threads=4)
+    oww = Oww(OWNER_MODEL if owner else MODEL)
 
     def check(x, end):
         w = x[max(0, end - int(BEFORE * 16000)):min(len(x), end + int(AFTER * 16000))]
@@ -124,10 +149,11 @@ def main():
             for s, e in utterances(x):
                 seg = np.concatenate([pad, x[s:e], pad])
                 n += 1
-                ok += any(check(seg, end) for end in candidates(oww, seg))
+                ok += bool(owner_hits(oww, seg)) if owner else any(check(seg, end) for end in candidates(oww, seg))
         return ok, n
 
-    res = {"stage1": STAGE1, "window": [BEFORE, AFTER]}
+    res = ({"engine": "OWNER", "model": os.path.basename(OWNER_MODEL), "threshold": OWNER_THRESHOLD,
+            "patience": PATIENCE} if owner else {"engine": DEFAULT_ENGINE, "stage1": STAGE1, "window": [BEFORE, AFTER]})
     for key, pattern in (("owner", "Omni*.wav"), ("owner_old", "old_*.wav"), ("other", "other_*.wav")):
         ok, n = recall(pattern)
         res[key] = {"hit": ok, "total": n, "rate": round(ok / n, 3) if n else None}
@@ -135,7 +161,7 @@ def main():
     for p in sorted(glob.glob(os.path.join(a.testset, "room_*.wav"))):
         x = load(p)
         hours += len(x) / 16000 / 3600
-        fa += sum(check(x, end) for end in candidates(oww, x))
+        fa += len(owner_hits(oww, x)) if owner else sum(check(x, end) for end in candidates(oww, x))
     res["room"] = {"false": fa, "hours": round(hours, 3), "per_hour": round(fa / hours, 2) if hours else None}
     print(json.dumps(res, ensure_ascii=False, indent=1))
 
