@@ -123,6 +123,7 @@ fun AdminWakeSection(
         Triple(WakeEngineKind.PHRASE, WakePhrase.ALL, stringResource(R.string.omnix_admin_wake_all)),
         Triple(WakeEngineKind.PHRASE, WakePhrase.OKAY_OMNI, stringResource(R.string.omnix_admin_wake_okay_omni)),
         Triple(WakeEngineKind.PHRASE, WakePhrase.OMNI, stringResource(R.string.omnix_admin_wake_omni)),
+        Triple(WakeEngineKind.OWNER, WakePhrase.ALL, stringResource(R.string.omnix_admin_wake_owner)),
         Triple(WakeEngineKind.TWO_STAGE, WakePhrase.ALL, stringResource(R.string.omnix_admin_wake_two_stage)),
         Triple(WakeEngineKind.LEGACY_OMNI, WakePhrase.ALL, stringResource(R.string.omnix_admin_wake_legacy)),
     )
