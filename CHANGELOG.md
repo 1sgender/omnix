@@ -37,6 +37,7 @@ must be added only when the repository owner creates an actual release.
   `ERROR_CLIENT` (5); окно продолжения принимало это за конец разговора.
 - Простаивающий распознаватель больше не отменяется. В окне продолжения и при ожидании
   «да/нет» `ERROR_CLIENT` теперь значит «слушать снова», как тишина.
+
 ### Changed (wake word: personal model by default)
 
 - Слово вызова по умолчанию — личная модель «Омни» `omni_v0.5_owner` (движок `OWNER`): голова v0.4,
