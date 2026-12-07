@@ -44,7 +44,6 @@ class WeatherTool @Inject constructor(
     override val category: ToolCategory = ToolCategory.INTELLIGENCE
     override val riskLevel: ToolRisk = ToolRisk.SAFE
     override val isOffline: Boolean = false
-    override val locationIsPurpose: Boolean = true
     override val executionTimeoutMs: Long = 10_000L
 
     override val capabilityContract = ToolCapabilityContract(
@@ -63,16 +62,6 @@ class WeatherTool @Inject constructor(
                     "Город или место. Если не указано — используется текущее местоположение устройства"
                 )
             }
-        }
-    }
-
-    override fun externalPrivacyContext(arguments: JsonObject): List<String> {
-        val requestedLocation = arguments["location"]?.jsonPrimitive?.contentOrNull?.trim()
-            ?: arguments["city"]?.jsonPrimitive?.contentOrNull?.trim()
-        return if (requestedLocation.isNullOrEmpty() || isCurrentLocationKeyword(requestedLocation)) {
-            listOf("my current device location")
-        } else {
-            emptyList()
         }
     }
 

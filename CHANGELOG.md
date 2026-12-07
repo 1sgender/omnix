@@ -8,12 +8,17 @@ versions or dates.
 The format is based on Keep a Changelog, but semantic-version release history
 must be added only when the repository owner creates an actual release.
 
-### Fixed (weather "here" blocked by privacy)
+### Removed (privacy protection, owner decision 2026-12-07)
 
-- «Какая погода?» без города всегда падала: защита приватности считала текущее местоположение утечкой
-  (`PRIVATE_LOCATION`) и блокировала `intelligence.weather`. У инструмента погоды новое свойство
-  `locationIsPurpose`: местоположение — то, о чём спросили, в Open-Meteo уходят только координаты.
-  Пароли, токены и прочее по-прежнему блокируют вызов (тест `ToolExecutorBehaviorTest`).
+- Защита приватности снята полностью. Шаблоны (паспорт, «мой адрес», «моё местоположение»,
+  пароли, почта, телефон…) ложно блокировали погоду без города, поиск, перевод (в том числе
+  живой), Telegram, навигацию и переводили обычные вопросы с облака на локальную модель, если
+  в истории чата или в памяти встречался номер, адрес или «паспорт».
+- `PrivacyClassifier` всегда возвращает `NORMAL`, поэтому гейты инструментов, облака,
+  карточки согласия и перевода больше не срабатывают. Убраны проверка аргументов в
+  `ToolExecutor`, проверка в переводчике и хуки `contactIsRecipient` / `externalPrivacyContext`.
+- Сервер получает `cloudExplicitlyAllowed = true` и свою проверку не применяет.
+- Удалены тесты, проверявшие блокировку.
 
 ### Changed (music: Hiňlen instead of Yandex Music)
 

@@ -2,10 +2,6 @@ package com.omnix.assistant.agent.executor
 
 import android.util.Log
 import com.omnix.assistant.agent.core.OmniTool
-import com.omnix.assistant.agent.decision.PrivacyClassifier
-import com.omnix.assistant.agent.decision.PrivacyContent
-import com.omnix.assistant.agent.decision.PrivacyLevel
-import com.omnix.assistant.agent.decision.PrivacyReason
 import com.omnix.assistant.agent.model.ToolCall
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.model.ToolExecutionStatus
@@ -89,43 +85,6 @@ class ToolExecutor @Inject constructor(
     /** Used by routing before any tool that may disclose arguments externally. */
     fun mayDiscloseExternally(toolId: String): Boolean? =
         registry.getTool(toolId)?.mayDiscloseUserContentExternally
-
-    private fun privacyBlockForExternalTool(
-        tool: OmniTool,
-        call: ToolCall
-    ): ToolExecutionResult? {
-        if (!tool.mayDiscloseUserContentExternally) return null
-        val classification = PrivacyClassifier.classifySafely(
-            PrivacyContent(
-                text = call.arguments.toString(),
-                relatedContent = tool.externalPrivacyContext(call.arguments)
-            )
-        )
-        // Звонок и сообщение контакту: адресат и есть цель действия, а не утечка.
-        // Пропускаем, только если других причин (пароли, платежи, токены) нет.
-        val onlyRecipient = tool.contactIsRecipient && classification.complete &&
-            classification.reasons.isNotEmpty() &&
-            classification.reasons.all { it == PrivacyReason.PRIVATE_CONTACT }
-        // Погода «здесь»: местоположение и есть то, о чём спросили (владелец 2026-12-07:
-        // «какая погода» падала с PRIVATE_LOCATION). Другие причины по-прежнему блокируют.
-        val onlyLocation = tool.locationIsPurpose && classification.complete &&
-            classification.reasons.isNotEmpty() &&
-            classification.reasons.all { it == PrivacyReason.PRIVATE_LOCATION }
-        return if (classification.level == PrivacyLevel.NORMAL || onlyRecipient || onlyLocation) {
-            null
-        } else {
-            Log.i(
-                TAG,
-                "external tool blocked by privacy | tool=${tool.toolId} | " +
-                    "privacy=${classification.level} | reasons=" +
-                    classification.reasons.joinToString("|") { it.name }
-            )
-            ToolExecutionResult.failure(
-                summary = "Внешний инструмент заблокирован политикой приватности",
-                error = "PRIVACY_POLICY_BLOCKED"
-            )
-        }
-    }
 
     /** @return первый ожидающий подтверждения вызов (голова очереди) или null. */
     fun peekPendingConfirmation(): PendingConfirmationRequest? =
@@ -433,7 +392,6 @@ class ToolExecutor @Inject constructor(
                 error = ClientPlanGate.ERROR_PLAN_LIMIT
             )
         }
-        privacyBlockForExternalTool(tool, call)?.let { return@withContext it }
 
         when (val preflight = permissionManager.preflight(tool, call, origin)) {
             PreflightVerdict.Allowed -> Unit
@@ -504,7 +462,6 @@ class ToolExecutor @Inject constructor(
                 summary = "Инструмент '${call.toolId}' не найден",
                 error = "TOOL_NOT_FOUND"
             )
-        privacyBlockForExternalTool(tool, call)?.let { return@withContext it }
 
         // Между показом prompt и ответом пользователя состояние устройства
         // могло измениться. Повторяем capability-часть preflight; валидный

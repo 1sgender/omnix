@@ -312,19 +312,6 @@ class ExecutionDecisionEngineTest {
         assertEquals("Cloud AI не должен вызываться для PRIVATE", 0, cloud.calls)
     }
 
-    @Test
-    fun `automatically detected credential is never sent to cloud by default`() = runBlocking {
-        val local = FakeLocalAi(LocalAiOutcome.Uncertain)
-        val cloud = FakeCloudAi()
-        val engine = buildEngine(localAi = local, cloudAi = cloud)
-
-        val result = engine.execute(request("мой пароль от банка: 4821-secret"))
-
-        assertTrue(result is ExecutionResult.Error)
-        assertEquals(DecisionReason.CLOUD_BLOCKED_BY_PRIVACY, (result as ExecutionResult.Error).reason)
-        assertEquals(0, cloud.calls)
-    }
-
     /** Test 6: SENSITIVE — без явного разрешения нет облака, с разрешением — есть. */
     @Test
     fun `sensitive request requires explicit permission for cloud`() = runBlocking {

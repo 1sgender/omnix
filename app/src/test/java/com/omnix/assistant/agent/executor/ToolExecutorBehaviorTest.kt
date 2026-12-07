@@ -38,9 +38,6 @@ class ToolExecutorBehaviorTest {
         override val mayDiscloseUserContentExternally: Boolean = !isOffline,
         override val requiredPermissions: List<String> = emptyList(),
         riskLevelForPolicy: ToolRisk = ToolRisk.SAFE,
-        private val implicitPrivacyContext: List<String> = emptyList(),
-        override val contactIsRecipient: Boolean = false,
-        override val locationIsPurpose: Boolean = false,
         private val run: suspend () -> ToolExecutionResult
     ) : OmniTool {
         override val description = toolId
@@ -53,7 +50,6 @@ class ToolExecutorBehaviorTest {
         /** Трансформация draft в verify(): по умолчанию pass-through (как в контракте). */
         var verifyTransform: (ToolExecutionResult) -> ToolExecutionResult = { it }
 
-        override fun externalPrivacyContext(arguments: JsonObject): List<String> = implicitPrivacyContext
         override suspend fun execute(arguments: JsonObject) = run()
         override suspend fun verify(arguments: JsonObject, draft: ToolExecutionResult): ToolExecutionResult {
             verifications.incrementAndGet()
@@ -86,142 +82,6 @@ class ToolExecutorBehaviorTest {
 
         assertEquals(ToolExecutionStatus.TIMEOUT, result.status)
         assertEquals("ExecutionTimeoutException", result.error)
-    }
-
-    @Test
-    fun `background or direct external tool cannot bypass privacy classification`() = runBlocking {
-        val calls = AtomicInteger(0)
-        val external = ScriptedTool("intelligence.web_search", isOffline = false) {
-            calls.incrementAndGet()
-            ToolExecutionResult.success("must not execute")
-        }
-        val result = executor(external).execute(
-            ToolCall(
-                external.toolId,
-                buildJsonObject { put("query", "password=background-secret") }
-            )
-        )
-
-        assertEquals(ToolExecutionStatus.FAILURE, result.status)
-        assertEquals("PRIVACY_POLICY_BLOCKED", result.error)
-        assertEquals(0, calls.get())
-    }
-
-    @Test
-    fun `offline handoff and implicit device data are still externally guarded`() = runBlocking {
-        val calls = AtomicInteger(0)
-        val share = ScriptedTool(
-            toolId = "communication.share",
-            isOffline = true,
-            mayDiscloseUserContentExternally = true
-        ) {
-            calls.incrementAndGet()
-            ToolExecutionResult.success("must not execute")
-        }
-        val location = ScriptedTool(
-            toolId = "intelligence.weather",
-            isOffline = false,
-            implicitPrivacyContext = listOf("my current device location")
-        ) {
-            calls.incrementAndGet()
-            ToolExecutionResult.success("must not execute")
-        }
-        val executor = executor(share, location)
-
-        val shareResult = executor.execute(
-            ToolCall(share.toolId, buildJsonObject { put("text", "password=handoff-secret") })
-        )
-        val locationResult = executor.execute(ToolCall(location.toolId, buildJsonObject { }))
-
-        assertEquals("PRIVACY_POLICY_BLOCKED", shareResult.error)
-        assertEquals("PRIVACY_POLICY_BLOCKED", locationResult.error)
-        assertEquals(0, calls.get())
-    }
-
-    @Test
-    fun `weather here is allowed for a location-purpose tool but secrets still block`() = runBlocking {
-        val calls = AtomicInteger(0)
-        val weather = ScriptedTool(
-            toolId = "test.weather_here",
-            isOffline = false,
-            implicitPrivacyContext = listOf("my current device location"),
-            locationIsPurpose = true
-        ) {
-            calls.incrementAndGet()
-            ToolExecutionResult.success("weather")
-        }
-        val executor = executor(weather)
-
-        val allowed = executor.execute(ToolCall(weather.toolId, buildJsonObject { }))
-        val blocked = executor.execute(
-            ToolCall(weather.toolId, buildJsonObject { put("location", "password=weather-secret") })
-        )
-
-        assertEquals(
-            "allowed: status=${allowed.status} error=${allowed.error} summary=${allowed.summary}",
-            ToolExecutionStatus.SUCCESS,
-            allowed.status
-        )
-        assertEquals("blocked: status=${blocked.status}", "PRIVACY_POLICY_BLOCKED", blocked.error)
-        assertEquals("tool runs", 1, calls.get())
-    }
-
-    @Test
-    fun `call to a named contact is not blocked but secrets in a call still are`() = runBlocking {
-        val calls = AtomicInteger(0)
-        val callTool = ScriptedTool(
-            toolId = "test.recipient_handoff",
-            isOffline = true,
-            mayDiscloseUserContentExternally = true,
-            contactIsRecipient = true
-        ) {
-            calls.incrementAndGet()
-            ToolExecutionResult.success("calling")
-        }
-        val executor = executor(callTool)
-
-        val allowed = executor.execute(
-            ToolCall(callTool.toolId, buildJsonObject { put("contact", "мама") })
-        )
-        val blocked = executor.execute(
-            ToolCall(
-                callTool.toolId,
-                buildJsonObject {
-                    put("contact", "мама")
-                    put("note", "password=call-secret")
-                }
-            )
-        )
-
-        assertEquals(
-            "allowed: status=${allowed.status} error=${allowed.error} summary=${allowed.summary}",
-            ToolExecutionStatus.SUCCESS,
-            allowed.status
-        )
-        assertEquals("blocked: status=${blocked.status}", "PRIVACY_POLICY_BLOCKED", blocked.error)
-        assertEquals("tool runs", 1, calls.get())
-    }
-
-    @Test
-    fun `batch execution cannot bypass external tool privacy classification`() = runBlocking {
-        val calls = AtomicInteger(0)
-        val external = ScriptedTool("intelligence.web_search", isOffline = false) {
-            calls.incrementAndGet()
-            ToolExecutionResult.success("must not execute")
-        }
-
-        val results = executor(external).executeAll(
-            listOf(
-                ToolCall(
-                    external.toolId,
-                    buildJsonObject { put("query", "Bearer batch-sensitive-token") }
-                )
-            )
-        )
-
-        assertEquals(ToolExecutionStatus.FAILURE, results.single().status)
-        assertEquals("PRIVACY_POLICY_BLOCKED", results.single().error)
-        assertEquals(0, calls.get())
     }
 
     @Test

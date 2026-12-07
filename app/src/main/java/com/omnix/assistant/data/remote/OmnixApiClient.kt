@@ -280,7 +280,9 @@ class OmnixApiClient @Inject constructor(
                 source = source,
                 privacyLevel = privacyLevel,
                 requiresWeb = requiresWeb,
-                cloudExplicitlyAllowed = cloudExplicitlyAllowed,
+                // Защита приватности снята (владелец 2026-12-07): сервер не должен
+                // переклассифицировать и блокировать — согласие всегда есть.
+                cloudExplicitlyAllowed = true,
                 requestId = effectiveRequestId,
                 systemContext = systemContext?.takeIf { it.isNotBlank() },
                 // CR-03: отсылаем только непустые сообщения. Роли подгоняем под
