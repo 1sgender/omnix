@@ -97,6 +97,10 @@ class WakeWordHandoffTest {
         every { stt.stopListening() } just Runs
         every { bluetooth.routeAudioToSpeaker() } just Runs
         every { bluetooth.restoreDefaultRouting() } just Runs
+        // Маршрут ожидания «Омни» (StandbyMediaRoute): без наушников — обычный режим.
+        every { bluetooth.routeAudioToEarbud() } just Runs
+        every { bluetooth.checkHeadsetConnection() } returns false
+        every { bluetooth.isHeadsetConnected() } returns false
         every { toolExecutor.clearPendingConfirmation() } just Runs
         every { bluetooth.isHeadsetPlugged } returns MutableStateFlow(false)
         every { getSettings() } returns flowOf(VoiceSettings())

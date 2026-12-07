@@ -8,6 +8,16 @@ versions or dates.
 The format is based on Keep a Changelog, but semantic-version release history
 must be added only when the repository owner creates an actual release.
 
+### Fixed (video sound muffled in earbuds while OMNIX waits for «Омни»)
+
+- Пока OMNIX ждал «Омни», наушники держались в режиме гарнитуры (звонок, HFP/SCO): только в
+  нём работает микрофон наушника, но звук видео и музыки в этом режиме узкополосный и моно.
+- Теперь маршрут ожидания выбирается сам: тихо — слушает микрофон наушника, как раньше;
+  играет видео или музыка (любое приложение) — режим звонка снимается, звук в наушниках в
+  полном качестве, «Омни» слушает микрофон телефона. Переключение по событиям плеера с
+  подтверждением (2 с на включение, 3 с на выключение), чтобы короткие звуки не дёргали
+  маршрут.
+
 ### Fixed (conversation ends right after the answer)
 
 - После ответа OMNIX сразу переставал слушать, и надо было снова говорить «Омни». Причина:
