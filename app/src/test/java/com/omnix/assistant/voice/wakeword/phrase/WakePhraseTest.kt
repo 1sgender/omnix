@@ -10,9 +10,9 @@ import java.io.File
 class WakePhraseTest {
 
     @Test
-    fun `new installs listen with two stages, phrase keywords stay valid`() {
+    fun `new installs listen with the personal model, phrase keywords stay valid`() {
         val config = WakeWordConfig()
-        assertEquals(WakeEngineKind.TWO_STAGE, config.engine)
+        assertEquals(WakeEngineKind.OWNER, config.engine)
         assertEquals(WakePhrase.ALL, config.phrase)
         val labels = WakePhrase.ALL.keywords.split("/").map { it.trim().split(" ").last() }.toSet()
         assertEquals(setOf("@OKAY_OMNI", "@OMNI", "@OMNIX"), labels)
@@ -22,8 +22,8 @@ class WakePhraseTest {
     fun `stored choices survive a round trip and unknown values fall back to defaults`() {
         WakeEngineKind.entries.forEach { assertEquals(it, WakeEngineKind.fromStorageKey(it.storageKey)) }
         WakePhrase.entries.forEach { assertEquals(it, WakePhrase.fromStorageKey(it.storageKey)) }
-        assertEquals(WakeEngineKind.TWO_STAGE, WakeEngineKind.fromStorageKey(null))
-        assertEquals(WakeEngineKind.TWO_STAGE, WakeEngineKind.fromStorageKey("jarvis"))
+        assertEquals(WakeEngineKind.OWNER, WakeEngineKind.fromStorageKey(null))
+        assertEquals(WakeEngineKind.OWNER, WakeEngineKind.fromStorageKey("jarvis"))
         assertEquals(WakePhrase.ALL, WakePhrase.fromStorageKey(null))
         assertEquals(WakePhrase.ALL, WakePhrase.fromStorageKey("hey_omni"))
     }
