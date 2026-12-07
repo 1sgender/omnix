@@ -8,6 +8,17 @@ versions or dates.
 The format is based on Keep a Changelog, but semantic-version release history
 must be added only when the repository owner creates an actual release.
 
+### Added (call OMNIX with a long press on the earbud)
+
+- Долгое нажатие на наушник вызывает OMNIX без слова «Омни»: система открывает голосовую
+  команду гарнитуры (`VOICE_COMMAND`, на блокировке — `VOICE_SEARCH_HANDS_FREE`, также
+  `ASSIST`), и при выбранном OMNIX ассистент включается и сразу слушает команду. При
+  первом нажатии Android может спросить, каким приложением открывать: выбрать OMNIX → «Всегда».
+- Если в этот момент играла музыка (ожидание шло через микрофон телефона), музыка встаёт на
+  паузу, а команду OMNIX слушает микрофоном наушника: телефон может лежать в кармане.
+  После ответа музыка продолжает играть в полном качестве. То же после «Омни», услышанного
+  телефоном.
+
 ### Fixed (video sound muffled in earbuds while OMNIX waits for «Омни»)
 
 - Пока OMNIX ждал «Омни», наушники держались в режиме гарнитуры (звонок, HFP/SCO): только в

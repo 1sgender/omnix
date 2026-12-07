@@ -146,6 +146,33 @@ class WakeWordHandoffTest {
     }
 
     @Test
+    fun `долгое нажатие на наушник в STANDBY сразу слушает команду`() = runTest {
+        buildOrchestrator()
+        every { latency.nowMs() } returns 0L
+        runCurrent()
+        orchestrator.startServicePipeline()
+        runCurrent()
+
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        verify { engine.stop() }
+        verify(exactly = 1) { stt.startListening() }
+    }
+
+    @Test
+    fun `кнопка наушника при выключенном ассистенте ничего не делает`() = runTest {
+        buildOrchestrator()
+        runCurrent()
+
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+
+        verify(exactly = 0) { stt.startListening() }
+    }
+
+    @Test
     fun `дубликат детекции вне STANDBY игнорируется`() = runTest {
         buildOrchestrator()
         runCurrent()

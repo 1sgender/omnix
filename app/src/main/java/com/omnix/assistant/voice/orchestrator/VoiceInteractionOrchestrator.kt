@@ -927,7 +927,51 @@ class VoiceInteractionOrchestrator @Inject constructor(
             "wakeword '${detection.wakeWord}' score=${detection.score} " +
                 "infer=${detection.inferenceLatencyMs}ms",
         )
-        speechRecognizerManager.startListening()
+        startCommandListening()
+    }
+
+    /**
+     * Долгое нажатие на наушник (системная голосовая команда гарнитуры, см.
+     * HeadsetAssistActivity): то же, что «Омни», только без слова. Работает и когда играет
+     * музыка, а телефон в кармане и микрофон телефона «Омни» не слышит.
+     */
+    fun activateFromHeadsetButton() {
+        if (!isServiceActive) return
+        if (_currentMode.value == OrchestratorMode.STANDBY_WAKE_WORD) {
+            Log.i(TAG, "activated by headset button")
+            activateByUser()
+        } else {
+            Log.d(TAG, "headset button ignored in ${_currentMode.value}")
+        }
+    }
+
+    /** Активация без слова «Омни» (тап по ядру, кнопка наушника). */
+    private fun activateByUser() {
+        wakeLabelPending = false
+        interactionFocus.hold()
+        playWakeChime()
+        switchToSpeechRecognition()
+    }
+
+    /**
+     * Слушаем команду. Если ожидание шло в режиме «медиа» (звук в полном качестве, «Омни»
+     * слушал микрофон телефона), команду берём микрофоном наушника: музыка уже на паузе, а
+     * телефон может лежать в кармане. Распознаватель стартует, когда микрофон наушника готов.
+     */
+    private fun startCommandListening() {
+        if (!standbyMediaRoute.mediaMode || !bluetoothAudioRouter.checkHeadsetConnection()) {
+            speechRecognizerManager.startListening()
+            return
+        }
+        bluetoothAudioRouter.routeAudioToEarbud()
+        val epoch = sessionEpoch.get()
+        scope.launch {
+            val ready = bluetoothAudioRouter.awaitEarbudMic()
+            if (!ready) Log.w(TAG, "earbud mic not ready in time, listening anyway")
+            if (sessionEpoch.get() == epoch && _currentMode.value == OrchestratorMode.LISTENING_USER_QUERY) {
+                speechRecognizerManager.startListening()
+            }
+        }
     }
 
     /**
@@ -939,12 +983,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
     fun toggleListeningFromUi() {
         if (!isServiceActive) return
         when (_currentMode.value) {
-            OrchestratorMode.STANDBY_WAKE_WORD -> {
-                wakeLabelPending = false
-                interactionFocus.hold()
-                playWakeChime()
-                switchToSpeechRecognition()
-            }
+            OrchestratorMode.STANDBY_WAKE_WORD -> activateByUser()
             OrchestratorMode.LISTENING_USER_QUERY -> startStandbyMode()
             else -> Unit
         }
@@ -955,7 +994,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
         wakeDetectedAtMs = latencyMetrics.nowMs()
         _currentMode.value = OrchestratorMode.LISTENING_USER_QUERY
         _assistantState.value = VoiceAssistantState.Listening
-        speechRecognizerManager.startListening()
+        startCommandListening()
     }
 
     private fun observeSpeechRecognizer() {
