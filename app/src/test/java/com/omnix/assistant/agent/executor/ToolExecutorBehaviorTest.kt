@@ -40,6 +40,7 @@ class ToolExecutorBehaviorTest {
         riskLevelForPolicy: ToolRisk = ToolRisk.SAFE,
         private val implicitPrivacyContext: List<String> = emptyList(),
         override val contactIsRecipient: Boolean = false,
+        override val locationIsPurpose: Boolean = false,
         private val run: suspend () -> ToolExecutionResult
     ) : OmniTool {
         override val description = toolId
@@ -135,6 +136,34 @@ class ToolExecutorBehaviorTest {
         assertEquals("PRIVACY_POLICY_BLOCKED", shareResult.error)
         assertEquals("PRIVACY_POLICY_BLOCKED", locationResult.error)
         assertEquals(0, calls.get())
+    }
+
+    @Test
+    fun `weather here is allowed for a location-purpose tool but secrets still block`() = runBlocking {
+        val calls = AtomicInteger(0)
+        val weather = ScriptedTool(
+            toolId = "test.weather_here",
+            isOffline = false,
+            implicitPrivacyContext = listOf("my current device location"),
+            locationIsPurpose = true
+        ) {
+            calls.incrementAndGet()
+            ToolExecutionResult.success("weather")
+        }
+        val executor = executor(weather)
+
+        val allowed = executor.execute(ToolCall(weather.toolId, buildJsonObject { }))
+        val blocked = executor.execute(
+            ToolCall(weather.toolId, buildJsonObject { put("location", "password=weather-secret") })
+        )
+
+        assertEquals(
+            "allowed: status=${allowed.status} error=${allowed.error} summary=${allowed.summary}",
+            ToolExecutionStatus.SUCCESS,
+            allowed.status
+        )
+        assertEquals("blocked: status=${blocked.status}", "PRIVACY_POLICY_BLOCKED", blocked.error)
+        assertEquals("tool runs", 1, calls.get())
     }
 
     @Test

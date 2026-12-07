@@ -44,6 +44,7 @@ class WeatherTool @Inject constructor(
     override val category: ToolCategory = ToolCategory.INTELLIGENCE
     override val riskLevel: ToolRisk = ToolRisk.SAFE
     override val isOffline: Boolean = false
+    override val locationIsPurpose: Boolean = true
     override val executionTimeoutMs: Long = 10_000L
 
     override val capabilityContract = ToolCapabilityContract(

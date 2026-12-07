@@ -8,6 +8,13 @@ versions or dates.
 The format is based on Keep a Changelog, but semantic-version release history
 must be added only when the repository owner creates an actual release.
 
+### Fixed (weather "here" blocked by privacy)
+
+- «Какая погода?» без города всегда падала: защита приватности считала текущее местоположение утечкой
+  (`PRIVATE_LOCATION`) и блокировала `intelligence.weather`. У инструмента погоды новое свойство
+  `locationIsPurpose`: местоположение — то, о чём спросили, в Open-Meteo уходят только координаты.
+  Пароли, токены и прочее по-прежнему блокируют вызов (тест `ToolExecutorBehaviorTest`).
+
 ### Changed (music: Hiňlen instead of Yandex Music)
 
 - Яндекс Музыка убрана полностью (решение владельца 2026-11-30): плеер, токен (прежний токен

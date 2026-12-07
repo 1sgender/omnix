@@ -106,7 +106,12 @@ class ToolExecutor @Inject constructor(
         val onlyRecipient = tool.contactIsRecipient && classification.complete &&
             classification.reasons.isNotEmpty() &&
             classification.reasons.all { it == PrivacyReason.PRIVATE_CONTACT }
-        return if (classification.level == PrivacyLevel.NORMAL || onlyRecipient) {
+        // Погода «здесь»: местоположение и есть то, о чём спросили (владелец 2026-12-07:
+        // «какая погода» падала с PRIVATE_LOCATION). Другие причины по-прежнему блокируют.
+        val onlyLocation = tool.locationIsPurpose && classification.complete &&
+            classification.reasons.isNotEmpty() &&
+            classification.reasons.all { it == PrivacyReason.PRIVATE_LOCATION }
+        return if (classification.level == PrivacyLevel.NORMAL || onlyRecipient || onlyLocation) {
             null
         } else {
             Log.i(

@@ -95,6 +95,14 @@ interface OmniTool {
     val contactIsRecipient: Boolean
         get() = false
 
+    /**
+     * True when the device location is the very purpose of the tool (weather "here"): the
+     * user asked for it, and only coordinates leave the phone. The privacy gate then does not
+     * treat the current location as a leak; any other sensitive content still blocks.
+     */
+    val locationIsPurpose: Boolean
+        get() = false
+
     /** Local-only context the privacy gate must classify before executing. */
     fun externalPrivacyContext(arguments: JsonObject): List<String> = emptyList()
 
