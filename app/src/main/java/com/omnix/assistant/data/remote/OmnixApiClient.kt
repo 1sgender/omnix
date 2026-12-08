@@ -240,7 +240,9 @@ class OmnixApiClient @Inject constructor(
         privacyLevel: String,
         requiresWeb: Boolean,
         systemContext: String? = null,
-        cloudExplicitlyAllowed: Boolean = false,
+        // Защита приватности снята (2026-12-07): сервер всегда получает true, параметр оставлен
+        // для совместимости вызовов.
+        @Suppress("UnusedParameter") cloudExplicitlyAllowed: Boolean = false,
         history: List<MessageDto> = emptyList(),
         /**
          * OBSERVABILITY: сквозной request id агента (`omx_…`). Генерируется на
@@ -280,7 +282,9 @@ class OmnixApiClient @Inject constructor(
                 source = source,
                 privacyLevel = privacyLevel,
                 requiresWeb = requiresWeb,
-                cloudExplicitlyAllowed = cloudExplicitlyAllowed,
+                // Защита приватности снята (владелец 2026-12-07): сервер не должен
+                // переклассифицировать и блокировать — согласие всегда есть.
+                cloudExplicitlyAllowed = true,
                 requestId = effectiveRequestId,
                 systemContext = systemContext?.takeIf { it.isNotBlank() },
                 // CR-03: отсылаем только непустые сообщения. Роли подгоняем под
