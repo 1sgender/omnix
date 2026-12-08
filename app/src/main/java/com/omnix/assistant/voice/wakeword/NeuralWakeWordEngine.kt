@@ -329,6 +329,8 @@ class NeuralWakeWordEngine @Inject constructor(
             verifier.requestModel()
             Log.i(TAG, "two-stage wake: GigaAM not on the phone yet, listening with the phrase engine")
             stored.copy(engine = WakeEngineKind.PHRASE)
+        } else if (stored.engine == WakeEngineKind.OWNER) {
+            stored.copy(modelAssetPath = OwnerWakeModel.ASSET)
         } else {
             stored
         }
@@ -628,6 +630,7 @@ class NeuralWakeWordEngine @Inject constructor(
         val threshold = when {
             phrase -> PHRASE_THRESHOLD
             config.engine == WakeEngineKind.TWO_STAGE -> com.omnix.assistant.voice.wakeword.verify.WakeVerifier.STAGE1_THRESHOLD
+            config.engine == WakeEngineKind.OWNER -> OwnerWakeModel.THRESHOLD
             else -> config.threshold
         }
         baseThreshold = threshold
@@ -655,7 +658,7 @@ class NeuralWakeWordEngine @Inject constructor(
         detector = null
         val fresh = when (config.engine) {
             WakeEngineKind.PHRASE -> PhraseFrameDetector(context.assets, config.phrase)
-            WakeEngineKind.LEGACY_OMNI, WakeEngineKind.TWO_STAGE ->
+            WakeEngineKind.LEGACY_OMNI, WakeEngineKind.TWO_STAGE, WakeEngineKind.OWNER ->
                 OwwFrameDetector(OrtOwwSessions(context.assets, config).also { it.open() })
         }
         detector = fresh
@@ -753,7 +756,7 @@ class NeuralWakeWordEngine @Inject constructor(
         val msg = e.message ?: return null
         val paths = when (config.engine) {
             WakeEngineKind.PHRASE -> PhraseFrameDetector.ASSETS
-            WakeEngineKind.LEGACY_OMNI, WakeEngineKind.TWO_STAGE ->
+            WakeEngineKind.LEGACY_OMNI, WakeEngineKind.TWO_STAGE, WakeEngineKind.OWNER ->
                 listOf(config.modelAssetPath, config.melAssetPath, config.embeddingAssetPath)
         }
         return paths.firstOrNull { msg.contains(it) }

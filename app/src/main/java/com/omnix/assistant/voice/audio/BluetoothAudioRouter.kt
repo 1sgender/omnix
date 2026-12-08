@@ -57,6 +57,8 @@ class BluetoothAudioRouter @Inject constructor(
 ) {
     companion object {
         private const val TAG = "BluetoothAudioRouter"
+        /** Сколько дать SCO-каналу подняться после выбора наушника устройством связи. */
+        private const val SCO_SETTLE_MS = 300L
         // TYPE_BLE_HEADSET (API 31) — просто число: на Android 10–11 таких
         // устройств нет, и с ним ничего не совпадёт.
         @SuppressLint("InlinedApi")
@@ -403,6 +405,29 @@ class BluetoothAudioRouter @Inject constructor(
         } catch (e: Exception) {
             Log.w(TAG, "Failed to route to earbud: ${e.localizedMessage}")
         }
+    }
+
+    /**
+     * Ждёт после [routeAudioToEarbud], пока микрофон наушника станет устройством связи, и
+     * даёт SCO-каналу подняться. Без этого распознаватель, запущенный сразу, пишет первые
+     * доли секунды с микрофона телефона. @return false — не дождались за [timeoutMs].
+     */
+    suspend fun awaitEarbudMic(timeoutMs: Long = 1_200L): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            kotlinx.coroutines.delay(SCO_SETTLE_MS)
+            return true
+        }
+        val am = audioManager ?: return false
+        val deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs
+        while (android.os.SystemClock.elapsedRealtime() < deadline) {
+            val type = runCatching { am.communicationDevice?.type }.getOrNull()
+            if (type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || type == AudioDeviceInfo.TYPE_BLE_HEADSET) {
+                kotlinx.coroutines.delay(SCO_SETTLE_MS)
+                return true
+            }
+            kotlinx.coroutines.delay(50)
+        }
+        return false
     }
 
     /**

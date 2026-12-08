@@ -29,4 +29,8 @@
     <string name="omnix_pair_trial_until">Pro на 7 дней в подарок — до %1$s</string>
     <string name="omnix_pair_chat_only_message">Подключите наушники OMNIX — без них доступен только чат.</string>
     <string name="omnix_pair_recovery_limit">Слишком много переносов наушников между телефонами сегодня. Попробуйте завтра.</string>
+    <string name="omnix_pair_name_omnix">Назвать наушники OMNIX</string>
+    <string name="omnix_pair_name_hint">Так они будут видны в списке Bluetooth телефона</string>
+    <string name="omnix_pair_name_done">Готово: наушники называются OMNIX</string>
+    <string name="omnix_pair_name_failed">Не получилось переименовать наушники</string>
 </resources>

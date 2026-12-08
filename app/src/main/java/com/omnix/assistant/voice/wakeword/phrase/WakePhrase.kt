@@ -26,13 +26,21 @@ enum class WakeEngineKind(val storageKey: String) {
      * звуке комнаты владельца: 0 ложных в час против 557 у одной модели; ловит больше «Омни», чем
      * фраза. Пока GigaAM не скачана — слушает [PHRASE].
      */
-    TWO_STAGE("two_stage");
+    TWO_STAGE("two_stage"),
+
+    /**
+     * Личная модель (по умолчанию с 2026-12-07): «Омни», дообученная на голосе владельца
+     * (omni_v0.5_owner, [OwnerWakeModel]), одна ступень без GigaAM. Владелец 2026-12-07: «он меня
+     * вообще не слышит». Замер на компьютере: новые записи владельца 72/96 против 36/96 у двух
+     * ступеней, другой голос 16/16; ложных в звуке комнаты больше (2 за 20 мин).
+     */
+    OWNER("owner");
 
     /** Детектор — openWakeWord (модель «Омни»), а не фраза. */
     val usesOww: Boolean get() = this != PHRASE
 
     companion object {
-        fun fromStorageKey(raw: String?): WakeEngineKind = entries.firstOrNull { it.storageKey == raw } ?: TWO_STAGE
+        fun fromStorageKey(raw: String?): WakeEngineKind = entries.firstOrNull { it.storageKey == raw } ?: OWNER
     }
 }
 

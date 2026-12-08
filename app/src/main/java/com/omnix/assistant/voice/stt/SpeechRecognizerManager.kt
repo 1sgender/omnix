@@ -340,6 +340,7 @@ class SpeechRecognizerManager @Inject constructor(
      * под [startMutex].
      */
     private fun cancelCurrentRecognitionLocked() {
+        val wasListening = isListening
         serverJob?.cancel()
         serverJob = null
         isListening = false
@@ -350,6 +351,12 @@ class SpeechRecognizerManager @Inject constructor(
         currentAudioSource?.let { runCatching { it.close() } }
         currentAudioSource = null
         val rec = recognizer ?: return
+        // Распознаватель простаивает (прошлая фраза закончилась onResults/onError): отменять
+        // нечего. Сервис Google выполнял такой cancel() уже ПОСЛЕ следующего startListening
+        // и убивал новую сессию с ERROR_CLIENT (5) — окно продолжения закрывалось сразу после
+        // ответа, а после «Омни» команда терялась (logcat владельца 2026-12-07:
+        // «#cancel … User cancelled» → «Speech recognition error code: 5»).
+        if (!wasListening) return
         try {
             // stopListening может бросить если recognizer не слушает.
             runCatching { rec.stopListening() }

@@ -462,7 +462,7 @@ check "EAR-MODE: interpreter restored after phone call" \
       "interpreterActiveBeforeCall" \
       "$APP/java/com/omnix/assistant/voice/orchestrator/VoiceInteractionOrchestrator.kt"
 check "EAR-MODE: standby restores audio mode (return idle)" \
-      "bluetoothAudioRouter.restoreDefaultRouting()" \
+      "routeForStandby(standbyMediaRoute.enterStandby(mediaPlaying()))" \
       "$APP/java/com/omnix/assistant/voice/orchestrator/VoiceInteractionOrchestrator.kt"
 check "EAR-MODE: pause/sleep releases communication audio" \
       "bluetoothAudioRouter.routeAudioToSpeaker()" \
@@ -500,7 +500,7 @@ check "MEMORY: local prompt gets retrieval block (offline recall)" \
       "request.memoryContext" \
       "$APP/java/com/omnix/assistant/agent/localai/OmniLocalPromptBuilder.kt"
 check "MEMORY: memory injection pinned by tests" \
-      "private fact stored in memory blocks cloud without consent" \
+      "cloud system prompt contains retrieved memory block" \
       "$APP_TEST/java/com/omnix/assistant/memory/MemoryRetrievalInjectionTest.kt"
 check "MEMORY: three-level architecture documented" \
       "Conversation Memory" \

@@ -1,6 +1,7 @@
 package com.omnix.assistant.presentation.devices
 
 import android.content.Context
+import android.content.IntentSender
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.omnix.assistant.core.admin.AdminModelStore
@@ -8,6 +9,7 @@ import com.omnix.assistant.core.clip.ClipPairGate
 import com.omnix.assistant.core.clip.ClipPairOutcome
 import com.omnix.assistant.core.clip.ClipPairService
 import com.omnix.assistant.core.clip.ConnectedPair
+import com.omnix.assistant.core.clip.EarbudNaming
 import com.omnix.assistant.core.license.ClipPairInfo
 import com.omnix.assistant.core.license.LicenseManager
 import com.omnix.assistant.voice.audio.BluetoothAudioRouter
@@ -34,7 +36,13 @@ data class ClipPairsUiState(
     val busy: Boolean = false,
     val message: ClipPairOutcome? = null,
     /** «Pro на 7 дней — до …»: только что выданный пробный период. */
-    val trialUntil: Instant? = null
+    val trialUntil: Instant? = null,
+    /** Подключена своя пара, которая в Bluetooth телефона ещё не «OMNIX» (её адрес). */
+    val nameOffer: String? = null,
+    /** Системный диалог «OMNIX управляет этими наушниками», который надо показать. */
+    val nameConfirm: IntentSender? = null,
+    /** true — переименовали, false — не получилось, null — сообщения нет. */
+    val nameResult: Boolean? = null
 )
 
 /**
@@ -47,7 +55,8 @@ class ClipPairsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val service: ClipPairService,
     private val licenseManager: LicenseManager,
-    private val bluetoothAudioRouter: BluetoothAudioRouter
+    private val bluetoothAudioRouter: BluetoothAudioRouter,
+    private val naming: EarbudNaming
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ClipPairsUiState(isOperator = AdminModelStore.isAdmin(context)))
@@ -60,12 +69,14 @@ class ClipPairsViewModel @Inject constructor(
         viewModelScope.launch {
             licenseManager.licenseFlow.collect { info ->
                 _uiState.update { it.copy(pairs = info.clipBinding.pairs, isOperator = AdminModelStore.isAdmin(context)) }
+                refreshNameOffer()
             }
         }
         viewModelScope.launch {
             bluetoothAudioRouter.audioState.collect { state ->
                 val address = if (state is BluetoothAudioState.Connected) service.connectedAddress() else null
                 _uiState.update { it.copy(connectedAddress = address, offer = if (address == null) null else it.offer) }
+                refreshNameOffer()
                 if (address != null && address != checkedAddress) {
                     checkedAddress = address
                     checkConnected()
@@ -119,6 +130,40 @@ class ClipPairsViewModel @Inject constructor(
                 if (outcome == ClipPairOutcome.REGISTERED) _uiState.update { it.copy(operatorSerial = "") }
             }
         }
+    }
+
+    /** Своя подключённая пара ещё не «OMNIX»: если разрешение уже есть — переименовать молча. */
+    private fun refreshNameOffer() {
+        val state = _uiState.value
+        val address = state.connectedAddress?.takeIf { connected ->
+            naming.supported && state.pairs.any { ClipPairGate.normalize(it.btAddress) == connected }
+        }
+        val offer = when {
+            address == null || naming.isNamed(address) -> null
+            naming.isAuthorized(address) && naming.applyName(address) -> null
+            else -> address
+        }
+        _uiState.update { it.copy(nameOffer = offer) }
+    }
+
+    /** Кнопка «Назвать наушники OMNIX». */
+    fun nameAsOmnix() {
+        val address = _uiState.value.nameOffer ?: return
+        naming.requestAccess(address) { request ->
+            when (request) {
+                is EarbudNaming.Request.Confirm -> _uiState.update { it.copy(nameConfirm = request.sender) }
+                EarbudNaming.Request.Ready -> finishNaming(address)
+                EarbudNaming.Request.Unavailable -> _uiState.update { it.copy(nameConfirm = null, nameResult = false) }
+            }
+        }
+    }
+
+    /** Системный диалог закрыт; при согласии система сама вызовет Ready. */
+    fun onNameConfirmShown() = _uiState.update { it.copy(nameConfirm = null) }
+
+    private fun finishNaming(address: String) {
+        val ok = naming.applyName(address)
+        _uiState.update { it.copy(nameConfirm = null, nameOffer = if (ok) null else it.nameOffer, nameResult = ok) }
     }
 
     fun clearMessage() = _uiState.update { it.copy(message = null) }
