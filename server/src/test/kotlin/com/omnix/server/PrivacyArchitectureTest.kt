@@ -43,12 +43,10 @@ class PrivacyArchitectureTest {
             Files.readString(root.resolve("app/src/main/java/com/omnix/assistant/domain/usecases/SendPromptUseCase.kt"))
                 .contains("privacyLevel: PrivacyLevel = PrivacyLevel.UNKNOWN")
         )
-        val toolExecutor = Files.readString(
-            root.resolve("app/src/main/java/com/omnix/assistant/agent/executor/ToolExecutor.kt")
-        )
-        assertTrue(toolExecutor.contains("privacyBlockForExternalTool"))
-        assertTrue(toolExecutor.contains("tool.externalPrivacyContext(call.arguments)"))
-
+        // Блокировку внешних инструментов по приватности (privacyBlockForExternalTool,
+        // externalPrivacyContext) убрали решением владельца (PR #288).
+        // Остаётся структура: один вход в облако на сервере, два в приложении,
+        // и пометка инструментов, которые могут вынести текст пользователя наружу.
         for (relative in listOf(
             "app/src/main/java/com/omnix/assistant/agent/tools/accessibility/UiTypeTextTool.kt",
             "app/src/main/java/com/omnix/assistant/agent/tools/communication/CallTool.kt",
@@ -61,11 +59,6 @@ class PrivacyArchitectureTest {
             assertTrue(relative, Files.readString(root.resolve(relative))
                 .contains("mayDiscloseUserContentExternally: Boolean = true"))
         }
-        assertTrue(
-            Files.readString(root.resolve(
-                "app/src/main/java/com/omnix/assistant/agent/tools/intelligence/WeatherTool.kt"
-            )).contains("externalPrivacyContext")
-        )
     }
 
     private fun kotlinFiles(path: Path): List<Path> = Files.walk(path).use { stream ->
