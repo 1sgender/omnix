@@ -29,4 +29,8 @@
     <string name="omnix_pair_trial_until">7 gün Pro hediye — %1$s tarihine kadar</string>
     <string name="omnix_pair_chat_only_message">OMNIX kulaklığınızı bağlayın — onsuz yalnızca sohbet kullanılabilir.</string>
     <string name="omnix_pair_recovery_limit">Bugün kulaklık telefonlar arasında çok fazla taşındı. Yarın tekrar deneyin.</string>
+    <string name="omnix_pair_name_omnix">Kulaklığa OMNIX adını ver</string>
+    <string name="omnix_pair_name_hint">Telefonun Bluetooth listesinde böyle görünecek</string>
+    <string name="omnix_pair_name_done">Tamam: kulaklığın adı artık OMNIX</string>
+    <string name="omnix_pair_name_failed">Kulaklığın adı değiştirilemedi</string>
 </resources>

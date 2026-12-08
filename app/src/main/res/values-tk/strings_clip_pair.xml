@@ -29,4 +29,8 @@
     <string name="omnix_pair_trial_until">7 günlük Pro sowgat — %1$s senesine çenli</string>
     <string name="omnix_pair_chat_only_message">OMNIX gulaklyklaryny birikdiriň — olarsyz diňe çat elýeterli.</string>
     <string name="omnix_pair_recovery_limit">Bu gün gulaklyklar telefonlaryň arasynda gaty köp geçirildi. Ertir synanyşyň.</string>
+    <string name="omnix_pair_name_omnix">Gulaklyklary OMNIX diýip atlandyr</string>
+    <string name="omnix_pair_name_hint">Telefonyň Bluetooth sanawynda şeýle görner</string>
+    <string name="omnix_pair_name_done">Taýýar: gulaklyklaryň ady indi OMNIX</string>
+    <string name="omnix_pair_name_failed">Gulaklyklaryň adyny üýtgedip bolmady</string>
 </resources>

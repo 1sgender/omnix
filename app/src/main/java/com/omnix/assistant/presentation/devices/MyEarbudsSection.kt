@@ -1,5 +1,8 @@
 package com.omnix.assistant.presentation.devices
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +23,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +62,16 @@ fun MyEarbudsSection(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = OmnixTheme.colors
+    // Системный диалог «OMNIX управляет этими наушниками» (нужен, чтобы назвать их OMNIX).
+    val nameLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        viewModel.onNameConfirmShown()
+    }
+    LaunchedEffect(state.nameConfirm) {
+        state.nameConfirm?.let { sender ->
+            runCatching { nameLauncher.launch(IntentSenderRequest.Builder(sender).build()) }
+                .onFailure { viewModel.onNameConfirmShown() }
+        }
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
@@ -90,6 +104,30 @@ fun MyEarbudsSection(
                     onRelease = { viewModel.askRelease(pair) }
                 )
             }
+        }
+
+        if (state.nameOffer != null) {
+            Spacer(Modifier.height(8.dp))
+            OmnixSecondaryButton(
+                text = stringResource(R.string.omnix_pair_name_omnix),
+                onClick = viewModel::nameAsOmnix,
+                enabled = !state.busy && state.nameConfirm == null,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                text = stringResource(R.string.omnix_pair_name_hint),
+                style = TextStyle(fontFamily = OmnixSans, fontSize = 12.sp),
+                color = colors.textSecondary,
+                modifier = Modifier.padding(top = 4.dp, start = 4.dp)
+            )
+        }
+        state.nameResult?.let { ok ->
+            Text(
+                text = stringResource(if (ok) R.string.omnix_pair_name_done else R.string.omnix_pair_name_failed),
+                style = TextStyle(fontFamily = OmnixSans, fontSize = 13.sp),
+                color = colors.textSecondary,
+                modifier = Modifier.padding(top = 8.dp, start = 4.dp)
+            )
         }
 
         state.message?.let { outcome ->

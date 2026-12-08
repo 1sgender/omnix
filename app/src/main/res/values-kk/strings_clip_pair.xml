@@ -29,4 +29,8 @@
     <string name="omnix_pair_trial_until">7 күндік Pro сыйлық — %1$s дейін</string>
     <string name="omnix_pair_chat_only_message">OMNIX құлаққабын қосыңыз — оларсыз тек чат қолжетімді.</string>
     <string name="omnix_pair_recovery_limit">Бүгін құлаққап телефондар арасында тым көп ауыстырылды. Ертең қайталаңыз.</string>
+    <string name="omnix_pair_name_omnix">Құлаққапты OMNIX деп атау</string>
+    <string name="omnix_pair_name_hint">Телефонның Bluetooth тізімінде осылай көрінеді</string>
+    <string name="omnix_pair_name_done">Дайын: құлаққап енді OMNIX деп аталады</string>
+    <string name="omnix_pair_name_failed">Құлаққаптың атын өзгерту мүмкін болмады</string>
 </resources>

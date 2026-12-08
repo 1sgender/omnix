@@ -5,6 +5,7 @@ import com.omnix.assistant.core.clip.ClipPairBindResult
 import com.omnix.assistant.core.clip.ClipPairOutcome
 import com.omnix.assistant.core.clip.ClipPairService
 import com.omnix.assistant.core.clip.ConnectedPair
+import com.omnix.assistant.core.clip.EarbudNaming
 import com.omnix.assistant.core.license.ClipBindingState
 import com.omnix.assistant.core.license.ClipPairInfo
 import com.omnix.assistant.core.license.LicenseInfo
@@ -16,6 +17,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -47,7 +49,52 @@ class ClipPairsViewModelTest {
         every { isActivatedAndValid() } returns true
     }
 
-    private fun viewModel() = ClipPairsViewModel(context, service, license, router)
+    private val naming = mockk<EarbudNaming>(relaxed = true)
+
+    private fun viewModel() = ClipPairsViewModel(context, service, license, router, naming)
+
+    @Test
+    fun `own connected pair not yet named OMNIX offers the rename`() = runTest(mainDispatcher.dispatcher) {
+        every { naming.supported } returns true
+        every { naming.isNamed(any()) } returns false
+        every { naming.isAuthorized(any()) } returns false
+        every { service.connectedAddress() } returns "AA:BB:CC:DD:EE:01"
+        coEvery { service.connectedPair() } returns ConnectedPair.Own("OMX-1", null)
+        val vm = viewModel()
+        audio.value = BluetoothAudioState.Connected("TWS")
+        advanceUntilIdle()
+        assertEquals("AA:BB:CC:DD:EE:01", vm.uiState.value.nameOffer)
+
+        // Разрешение получено — имя ставится, кнопка уходит.
+        every { naming.requestAccess(any(), any()) } answers {
+            secondArg<(EarbudNaming.Request) -> Unit>().invoke(EarbudNaming.Request.Ready)
+        }
+        every { naming.applyName("AA:BB:CC:DD:EE:01") } returns true
+        vm.nameAsOmnix()
+        assertNull(vm.uiState.value.nameOffer)
+        assertEquals(true, vm.uiState.value.nameResult)
+    }
+
+    @Test
+    fun `already authorized pair is renamed silently and foreign pair is never offered`() =
+        runTest(mainDispatcher.dispatcher) {
+            every { naming.supported } returns true
+            every { naming.isNamed(any()) } returns false
+            every { naming.isAuthorized(any()) } returns true
+            every { naming.applyName(any()) } returns true
+            every { service.connectedAddress() } returns "AA:BB:CC:DD:EE:01"
+            val vm = viewModel()
+            audio.value = BluetoothAudioState.Connected("TWS")
+            advanceUntilIdle()
+            assertNull(vm.uiState.value.nameOffer)
+            verify { naming.applyName("AA:BB:CC:DD:EE:01") }
+
+            every { service.connectedAddress() } returns "AA:BB:CC:DD:EE:09"
+            audio.value = BluetoothAudioState.Connected("Other")
+            advanceUntilIdle()
+            assertNull(vm.uiState.value.nameOffer)
+            verify(exactly = 0) { naming.applyName("AA:BB:CC:DD:EE:09") }
+        }
 
     @Test
     fun `pairs come from license and connected own pair is marked`() = runTest(mainDispatcher.dispatcher) {
