@@ -114,6 +114,7 @@ class EarbudNaming @Inject constructor(@ApplicationContext private val context: 
         return code == BluetoothStatusCodes.SUCCESS
     }
 
+    @RequiresApi(Build.VERSION_CODES.S)
     private fun canConnect(): Boolean =
         context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
