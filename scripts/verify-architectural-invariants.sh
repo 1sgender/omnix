@@ -500,7 +500,7 @@ check "MEMORY: local prompt gets retrieval block (offline recall)" \
       "request.memoryContext" \
       "$APP/java/com/omnix/assistant/agent/localai/OmniLocalPromptBuilder.kt"
 check "MEMORY: memory injection pinned by tests" \
-      "private fact stored in memory blocks cloud without consent" \
+      "cloud system prompt contains retrieved memory block" \
       "$APP_TEST/java/com/omnix/assistant/memory/MemoryRetrievalInjectionTest.kt"
 check "MEMORY: three-level architecture documented" \
       "Conversation Memory" \

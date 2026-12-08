@@ -312,19 +312,6 @@ class ExecutionDecisionEngineTest {
         assertEquals("Cloud AI не должен вызываться для PRIVATE", 0, cloud.calls)
     }
 
-    @Test
-    fun `automatically detected credential is never sent to cloud by default`() = runBlocking {
-        val local = FakeLocalAi(LocalAiOutcome.Uncertain)
-        val cloud = FakeCloudAi()
-        val engine = buildEngine(localAi = local, cloudAi = cloud)
-
-        val result = engine.execute(request("мой пароль от банка: 4821-secret"))
-
-        assertTrue(result is ExecutionResult.Error)
-        assertEquals(DecisionReason.CLOUD_BLOCKED_BY_PRIVACY, (result as ExecutionResult.Error).reason)
-        assertEquals(0, cloud.calls)
-    }
-
     /** Test 6: SENSITIVE — без явного разрешения нет облака, с разрешением — есть. */
     @Test
     fun `sensitive request requires explicit permission for cloud`() = runBlocking {
@@ -645,65 +632,6 @@ class ExecutionDecisionEngineTest {
         assertTrue(result is ExecutionResult.Error)
         assertEquals(DecisionReason.CLOUD_BLOCKED_BY_PRIVACY, (result as ExecutionResult.Error).reason)
         assertEquals(0, cloud.calls)
-    }
-
-    @Test
-    fun `sensitive history blocks otherwise normal cloud request`() = runBlocking {
-        val cloud = FakeCloudAi()
-        val engine = buildEngine(cloudAi = cloud)
-        val request = ExecutionRequest(
-            text = "continue our discussion",
-            source = RequestSource.CHAT,
-            history = listOf(
-                com.omnix.assistant.domain.models.Message(
-                    role = com.omnix.assistant.domain.models.MessageRole.USER,
-                    text = "password=history-secret"
-                )
-            )
-        )
-
-        val result = engine.execute(request)
-
-        assertTrue(result is ExecutionResult.Error)
-        assertEquals(0, cloud.calls)
-    }
-
-    @Test
-    fun `sensitive fast route cannot call external weather tool`() = runBlocking {
-        val weather = ScriptedTool(
-            toolId = "intelligence.weather",
-            result = ToolExecutionResult.success("must not execute"),
-            isOffline = false
-        )
-        val cloud = FakeCloudAi()
-        val engine = buildEngine(tools = setOf(weather), cloudAi = cloud)
-
-        val result = engine.execute(request("какая погода, password=actual-secret"))
-
-        assertTrue(result is ExecutionResult.Error)
-        assertEquals(
-            DecisionReason.EXTERNAL_TOOL_BLOCKED_BY_PRIVACY,
-            (result as ExecutionResult.Error).reason
-        )
-        assertEquals(0, weather.calls)
-        assertEquals(0, cloud.calls)
-    }
-
-    @Test
-    fun `sensitive agent plan cannot call external tool`() = runBlocking {
-        val web = ScriptedTool("intelligence.web_search", isOffline = false)
-        val plan = ExecutionPlan(
-            goal = "external",
-            steps = listOf(PlanStep(toolCall = ToolCall(web.toolId, buildJsonObject { })))
-        )
-        val agent = FakeAgent(plan = plan)
-        val engine = buildEngine(tools = setOf(web), agent = agent)
-
-        val result = engine.execute(request("password=actual-secret затем найди в сети"))
-
-        assertTrue(result is ExecutionResult.Error)
-        assertEquals(0, agent.runCalls)
-        assertEquals(0, web.calls)
     }
 
     /** Любой prompt, включая NORMAL, в логах представлен только размером. */

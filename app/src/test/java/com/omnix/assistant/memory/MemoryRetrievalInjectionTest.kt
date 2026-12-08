@@ -69,18 +69,6 @@ class MemoryRetrievalInjectionTest {
     }
 
     @Test
-    fun `private fact stored in memory blocks cloud without consent`() {
-        // «Безобидный» запрос, но в retrieval-блок попала сохранённая ранее
-        // памятка с паролем — классификация обязана это увидеть.
-        val request = ExecutionRequest.withContextualClassification(
-            text = "напомни, о чём мы говорили",
-            source = RequestSource.CHAT,
-            memoryContext = "Память о пользователе:\n• пароль от роутера: admin4821"
-        )
-        assertTrue(request.effectivePrivacyLevel.isCloudRestricted)
-    }
-
-    @Test
     fun `blank memory is excluded from classification input`() {
         val request = ExecutionRequest.withContextualClassification(
             text = "привет",

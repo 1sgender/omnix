@@ -28,7 +28,10 @@ class SupplyChainConfigurationTest {
             // secrets легитимно — проверяем запрет ТОЛЬКО для PR-триггеров.
             val onBlock = Regex("(?ms)^on:.*?(?=^[A-Za-z-]+:|\\z)").find(text)?.value.orEmpty()
             val runsOnPullRequest = onBlock.contains("pull_request")
-            if (runsOnPullRequest) {
+            // wake-gate (2026-11-28): проверка «Омни» на закрытом наборе записей владельца, ссылка
+            // в секрете. PR из форков секретов не получают (pull_request, не _target), поэтому
+            // утечки через изменённый workflow нет; исключение явное и единственное.
+            if (runsOnPullRequest && workflow.fileName.toString() !in PR_WORKFLOWS_WITH_SECRETS) {
                 assertFalse("PR workflow exposes repository secrets: $workflow", text.contains("secrets."))
             }
             for (match in actionRef.findAll(text)) {
@@ -86,5 +89,9 @@ class SupplyChainConfigurationTest {
             current = current.parent ?: return@repeat
         }
         error("Repository root not found")
+    }
+
+    private companion object {
+        val PR_WORKFLOWS_WITH_SECRETS = setOf("wake-gate.yml")
     }
 }
