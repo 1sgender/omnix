@@ -1,8 +1,6 @@
 package com.omnix.assistant.agent.translator
 
 import android.util.Log
-import com.omnix.assistant.agent.decision.PrivacyClassifier
-import com.omnix.assistant.agent.decision.PrivacyContent
 import com.omnix.assistant.core.license.ClientPlanGate
 import com.omnix.assistant.core.license.ClientQuotaFeature
 import com.omnix.assistant.core.network.NetworkMonitor
@@ -61,18 +59,6 @@ class LlmTranslationProvider @Inject constructor(
         }
         pairBlocked()?.let { return@withContext TranslationResult.NetworkRequired(it) }
 
-        // C-02: перевод — отдельная точка входа в облако, минующая
-        // SendPromptUseCase (H-02: только он классифицирует чат-запросы
-        // с полным контекстом). Поэтому приватность переводимого текста
-        // проверяем здесь, на границе перевода: PRIVATE/SENSITIVE/UNKNOWN
-        // не уходят в сеть. Синхронный переводчик не умеет показывать
-        // consent-карточку — честно сообщаем пользователю о блокировке.
-        if (PrivacyClassifier.classifySafely(PrivacyContent(text)).level.isCloudRestricted) {
-            return@withContext TranslationResult.Error(
-                "Перевод заблокирован: текст содержит приватные данные"
-            )
-        }
-
         val targetName = TranslationLanguages.displayName(targetLang)
         val sourceName = if (sourceLang == "auto") "исходного языка" else TranslationLanguages.displayName(sourceLang)
 
@@ -103,12 +89,6 @@ class LlmTranslationProvider @Inject constructor(
             return@withContext TranslationResult.NetworkRequired("Нет подключения к интернету")
         }
         pairBlocked()?.let { return@withContext TranslationResult.NetworkRequired(it) }
-        // C-02: та же граница приватности, что и у целой фразы (контекст тоже уходит в облако).
-        if (PrivacyClassifier.classifySafely(PrivacyContent("$previous $fragment")).level.isCloudRestricted) {
-            return@withContext TranslationResult.Error(
-                "Перевод заблокирован: текст содержит приватные данные"
-            )
-        }
         val targetName = TranslationLanguages.displayName(targetLang)
         val sourceName = if (sourceLang == "auto") "исходного языка" else TranslationLanguages.displayName(sourceLang)
         val systemPrompt = """
