@@ -204,6 +204,32 @@
             </intent-filter>
         </receiver>
 
+        <!-- Долгое нажатие на наушник → OMNIX слушает команду (голосовая команда гарнитуры).
+             Обычные Bluetooth-наушники шлют VOICE_COMMAND, кнопка проводной гарнитуры на
+             заблокированном экране — VOICE_SEARCH_HANDS_FREE; ASSIST — выбор помощника. -->
+        <activity
+            android:name=".presentation.HeadsetAssistActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:noHistory="true"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.speech.action.VOICE_SEARCH_HANDS_FREE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <!-- Сработавшее напоминание поверх блокировки экрана. -->
         <activity
             android:name=".presentation.reminders.ReminderAlertActivity"

@@ -462,7 +462,7 @@ check "EAR-MODE: interpreter restored after phone call" \
       "interpreterActiveBeforeCall" \
       "$APP/java/com/omnix/assistant/voice/orchestrator/VoiceInteractionOrchestrator.kt"
 check "EAR-MODE: standby restores audio mode (return idle)" \
-      "bluetoothAudioRouter.restoreDefaultRouting()" \
+      "routeForStandby(standbyMediaRoute.enterStandby(mediaPlaying()))" \
       "$APP/java/com/omnix/assistant/voice/orchestrator/VoiceInteractionOrchestrator.kt"
 check "EAR-MODE: pause/sleep releases communication audio" \
       "bluetoothAudioRouter.routeAudioToSpeaker()" \

@@ -97,6 +97,10 @@ class WakeWordHandoffTest {
         every { stt.stopListening() } just Runs
         every { bluetooth.routeAudioToSpeaker() } just Runs
         every { bluetooth.restoreDefaultRouting() } just Runs
+        // Маршрут ожидания «Омни» (StandbyMediaRoute): без наушников — обычный режим.
+        every { bluetooth.routeAudioToEarbud() } just Runs
+        every { bluetooth.checkHeadsetConnection() } returns false
+        every { bluetooth.isHeadsetConnected() } returns false
         every { toolExecutor.clearPendingConfirmation() } just Runs
         every { bluetooth.isHeadsetPlugged } returns MutableStateFlow(false)
         every { getSettings() } returns flowOf(VoiceSettings())
@@ -139,6 +143,33 @@ class WakeWordHandoffTest {
         assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
         verify { engine.stop() }
         verify { stt.startListening() }
+    }
+
+    @Test
+    fun `долгое нажатие на наушник в STANDBY сразу слушает команду`() = runTest {
+        buildOrchestrator()
+        every { latency.nowMs() } returns 0L
+        runCurrent()
+        orchestrator.startServicePipeline()
+        runCurrent()
+
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        verify { engine.stop() }
+        verify(exactly = 1) { stt.startListening() }
+    }
+
+    @Test
+    fun `кнопка наушника при выключенном ассистенте ничего не делает`() = runTest {
+        buildOrchestrator()
+        runCurrent()
+
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+
+        verify(exactly = 0) { stt.startListening() }
     }
 
     @Test

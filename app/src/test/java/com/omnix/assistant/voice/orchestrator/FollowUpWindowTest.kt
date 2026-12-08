@@ -21,6 +21,17 @@ class FollowUpWindowTest {
     }
 
     @Test
+    fun `late cancel of the previous recognizer session does not end the conversation`() {
+        assertTrue(FollowUpWindow.isRestartable(SpeechRecognizer.ERROR_CLIENT))
+        assertTrue(FollowUpWindow.isRestartable(SpeechRecognizer.ERROR_SPEECH_TIMEOUT))
+        assertTrue(FollowUpWindow.isRestartable(SpeechRecognizer.ERROR_NO_MATCH))
+        assertFalse(FollowUpWindow.isRestartable(SpeechRecognizer.ERROR_NETWORK))
+        assertFalse(FollowUpWindow.isRestartable(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS))
+        // Метка «ложное срабатывание» после «Омни» ставится только по тишине, не по ERROR_CLIENT.
+        assertFalse(FollowUpWindow.isQuietError(SpeechRecognizer.ERROR_CLIENT))
+    }
+
+    @Test
     fun `questions commands and continuations are for the assistant`() {
         listOf(
             "сколько времени",
