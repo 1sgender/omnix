@@ -13,6 +13,15 @@ import android.speech.SpeechRecognizer
 object FollowUpWindow {
     fun isQuietError(errorCode: Int): Boolean =
         errorCode == SpeechRecognizer.ERROR_SPEECH_TIMEOUT || errorCode == SpeechRecognizer.ERROR_NO_MATCH
+
+    /**
+     * Когда ждём ответа (окно продолжения, «да/нет»), слушаем снова не только после тишины,
+     * но и после [SpeechRecognizer.ERROR_CLIENT]: распознаватель Google присылает его,
+     * выполнив отмену прошлой сессии уже после нового старта. Это не ошибка пользователя;
+     * раньше на ней окно закрывалось сразу после ответа (отчёт владельца 2026-12-07).
+     */
+    fun isRestartable(errorCode: Int): Boolean =
+        isQuietError(errorCode) || errorCode == SpeechRecognizer.ERROR_CLIENT
 }
 
 /**

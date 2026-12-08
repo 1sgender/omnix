@@ -92,6 +92,8 @@ class OmnixVoiceService : Service() {
         const val ACTION_STOP = "com.omnix.action.STOP_SERVICE"
         const val ACTION_PAUSE = "com.omnix.action.PAUSE_SERVICE"
         const val ACTION_RESUME = "com.omnix.action.RESUME_SERVICE"
+        /** Долгое нажатие на наушник: включить ассистента (если выключен) и сразу слушать команду. */
+        const val ACTION_ACTIVATE = "com.omnix.action.ACTIVATE"
 
         /** Служба сейчас жива (для восстановления после перезагрузки). */
         @Volatile
@@ -106,16 +108,17 @@ class OmnixVoiceService : Service() {
          * система отвергла startForegroundService — в этом случае вызывающий
          * должен уведомить пользователя, а не считать сервис поднявшимся).
          */
-        fun start(context: Context, rememberEnabled: Boolean = true): Boolean {
+        /** Вызов с кнопки наушника (HeadsetAssistActivity): то же, что «Омни». */
+        fun activate(context: Context): Boolean = start(context, rememberEnabled = true, action = ACTION_ACTIVATE)
+
+        fun start(context: Context, rememberEnabled: Boolean = true, action: String = ACTION_START): Boolean {
             if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
                 PackageManager.PERMISSION_GRANTED
             ) {
                 Log.w(TAG, "microphone foreground service start denied: permission missing")
                 return false
             }
-            val intent = Intent(context, OmnixVoiceService::class.java).apply {
-                action = ACTION_START
-            }
+            val intent = Intent(context, OmnixVoiceService::class.java).setAction(action)
             return try {
                 // startForegroundService доступен с API 26, minSdk = 29 —
                 // проверка версии избыточна (lint: ObsoleteSdkInt).
@@ -199,7 +202,7 @@ class OmnixVoiceService : Service() {
         }
 
         when (intent?.action) {
-            ACTION_START, ACTION_RESUME, null -> {
+            ACTION_START, ACTION_RESUME, ACTION_ACTIVATE, null -> {
                 // null = STICKY restart системой. Если прошлый запуск пайплайна
                 // убил процесс, повтор уронит приложение снова при каждом
                 // открытии: не повторяем, ассистент остаётся выключенным.
@@ -221,6 +224,7 @@ class OmnixVoiceService : Service() {
                 // показывает, что OMNIX не включился.
                 try {
                     orchestrator.startServicePipeline()
+                    if (intent?.action == ACTION_ACTIVATE) orchestrator.activateFromHeadsetButton()
                 } catch (failure: Exception) {
                     Log.e(TAG, "voice pipeline start failed", failure)
                     CrashCapture.recordHandled("voice pipeline start", failure)
