@@ -45,9 +45,8 @@ class AutonomousMemoryExtractor @Inject constructor() {
         // 👨‍👩‍👧 3. Семья и близкие (Мама, папа, жена, муж, дети, друзья)
         // =========================================================================
         if (lower.contains("маму зовут") || lower.contains("мою маму зовут") || lower.contains("имя мамы") || lower.contains("мама —")) {
-            val name = q.replace(Regex("(?i)^(мою маму зовут|маму зовут|имя мамы|мама —|мама:)\\s*"), "").trim()
-                .replace(Regex("[.!?,]"), "").capitalizeFirst()
-            if (name.isNotEmpty() && name.length in 2..30) {
+            val name = nameAfter(q, "маму зовут|имя мамы|мама\\s*[—:-]")
+            if (name != null) {
                 return ExtractedMemory(
                     shouldRemember = true,
                     type = "FACT",
@@ -62,9 +61,8 @@ class AutonomousMemoryExtractor @Inject constructor() {
         }
 
         if (lower.contains("папу зовут") || lower.contains("моего папу зовут") || lower.contains("имя папы") || lower.contains("отец —")) {
-            val name = q.replace(Regex("(?i)^(моего папу зовут|папу зовут|имя папы|отец —|папа:)\\s*"), "").trim()
-                .replace(Regex("[.!?,]"), "").capitalizeFirst()
-            if (name.isNotEmpty() && name.length in 2..30) {
+            val name = nameAfter(q, "папу зовут|имя папы|отец\\s*[—:-]|папа\\s*[—:-]")
+            if (name != null) {
                 return ExtractedMemory(
                     shouldRemember = true,
                     type = "FACT",
@@ -82,9 +80,8 @@ class AutonomousMemoryExtractor @Inject constructor() {
             val isWife = lower.contains("жен")
             val relation = if (isWife) "Жену" else "Мужа"
             val key = if (isWife) "family.wife" else "family.husband"
-            val name = q.replace(Regex("(?i)^(мою жену зовут|жену зовут|моего мужа зовут|мужа зовут)\\s*"), "").trim()
-                .replace(Regex("[.!?,]"), "").capitalizeFirst()
-            if (name.isNotEmpty() && name.length in 2..30) {
+            val name = nameAfter(q, "жену зовут|мужа зовут")
+            if (name != null) {
                 return ExtractedMemory(
                     shouldRemember = true,
                     type = "FACT",
@@ -101,10 +98,12 @@ class AutonomousMemoryExtractor @Inject constructor() {
         // =========================================================================
         // 👤 4. Классификация: FACT (Имя, машина, город, работа, контакты)
         // =========================================================================
-        if (lower.contains("меня зовут") || lower.contains("мое имя") || lower.contains("называй меня")) {
-            val name = q.replace(Regex("(?i)^(меня зовут|мое имя|называй меня|зови меня)\\s*"), "").trim()
-                .replace(Regex("[.!?,]"), "").capitalizeFirst()
-            if (name.isNotEmpty() && name.length in 2..30) {
+        if (lower.contains("меня зовут") || lower.contains("мое имя") || lower.contains("моё имя") ||
+            lower.contains("называй меня") || lower.contains("зови меня")
+        ) {
+            // Только само имя: «Кстати, меня зовут Аман, я из Ашхабада» → «Аман».
+            val name = nameAfter(q, "меня зовут|м[оё]е имя|называй меня|зови меня")
+            if (name != null) {
                 return ExtractedMemory(
                     shouldRemember = true,
                     type = "FACT",
@@ -118,10 +117,10 @@ class AutonomousMemoryExtractor @Inject constructor() {
             }
         }
 
-        if (lower.contains("моя машина") || lower.contains("у меня машина") || lower.contains("я вожу") || lower.contains("хочу купить") || lower.contains("купил")) {
-            val car = q.replace(Regex("(?i)^(моя машина|у меня машина|я вожу|хочу купить|купил)\\s*"), "").trim()
-                .replace(Regex("[.!?]"), "")
-            if (car.isNotEmpty()) {
+        // Голое «купил» больше не триггер: «я купил хлеб» — не факт о пользователе.
+        if (lower.contains("моя машина") || lower.contains("у меня машина") || lower.contains("я вожу") || lower.contains("хочу купить")) {
+            val car = phraseAfter(q, "моя машина|у меня машина|я вожу|хочу купить")
+            if (car != null) {
                 val key = if (lower.contains("машин") || lower.contains("bmw") || lower.contains("авто")) "user.car" else "user.wishlist"
                 return ExtractedMemory(
                     shouldRemember = true,
@@ -129,16 +128,16 @@ class AutonomousMemoryExtractor @Inject constructor() {
                     key = key,
                     value = car,
                     content = "Пользователь владеет/хочет: $car",
-                    importance = 0.85f,
+                    // Ниже порога 0.85: не подмешивается в каждый ответ, только по теме.
+                    importance = 0.6f,
                     confidence = 0.95f
                 )
             }
         }
 
         if (lower.contains("я живу в") || lower.contains("мой город") || lower.contains("переехал в")) {
-            val city = q.replace(Regex("(?i)^(я живу в|мой город|переехал в)\\s*"), "").trim()
-                .replace(Regex("[.!?]"), "").capitalizeFirst()
-            if (city.isNotEmpty()) {
+            val city = phraseAfter(q, "я живу в|мой город|переехал в")?.capitalizeFirst()
+            if (city != null) {
                 return ExtractedMemory(
                     shouldRemember = true,
                     type = "FACT",
@@ -249,6 +248,23 @@ class AutonomousMemoryExtractor @Inject constructor() {
         )
         val WORD_SEPARATORS = Regex("[\\s,.!?:;—-]+")
     }
+
+    /**
+     * Одно слово-имя сразу после триггера в любом месте фразы:
+     * «Кстати, меня зовут Аман, я из Ашхабада» → «Аман». Раньше триггер
+     * срезался только в начале, и в память уходил весь хвост фразы.
+     */
+    private fun nameAfter(text: String, prefixes: String): String? =
+        Regex("(?iu)(?:^|[^\\p{L}])(?:$prefixes)\\s*([\\p{L}-]{2,30})")
+            .find(text)?.groupValues?.get(1)?.trim('-')
+            ?.takeIf { it.length >= 2 }
+            ?.capitalizeFirst()
+
+    /** Фрагмент после триггера до первого знака препинания: «я живу в Мары, у меня…» → «Мары». */
+    private fun phraseAfter(text: String, triggers: String): String? =
+        Regex("(?iu)(?:^|[^\\p{L}])(?:$triggers)\\s*[:—-]?\\s*([^.!?,;]+)")
+            .find(text)?.groupValues?.get(1)?.trim()
+            ?.takeIf { it.isNotEmpty() }
 
     private fun String.capitalizeFirst(): String {
         return this.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
