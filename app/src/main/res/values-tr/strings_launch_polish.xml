@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launch and licence gate: expired subscription on the activation screen. -->
+<resources>
+    <string name="omnix_activation_expired_title">Aboneliğinizin süresi doldu</string>
+    <string name="omnix_activation_expired_body">Planınızı yenileyin ya da Clip kartındaki yeni kodu girin.</string>
+    <string name="omnix_activation_renew">Aboneliği yenile</string>
+</resources>

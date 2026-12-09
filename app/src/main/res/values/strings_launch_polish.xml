@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launch and licence gate: expired subscription on the activation screen. -->
+<resources>
+    <string name="omnix_activation_expired_title">Your subscription has ended</string>
+    <string name="omnix_activation_expired_body">Renew your plan or enter a new code from a Clip card.</string>
+    <string name="omnix_activation_renew">Renew subscription</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launch and licence gate: expired subscription on the activation screen. -->
+<resources>
+    <string name="omnix_activation_expired_title">Abunanyň möhleti geçdi</string>
+    <string name="omnix_activation_expired_body">Tarifi uzaldyň ýa-da Clip kartasyndaky täze kody giriziň.</string>
+    <string name="omnix_activation_renew">Abunany uzalt</string>
+</resources>

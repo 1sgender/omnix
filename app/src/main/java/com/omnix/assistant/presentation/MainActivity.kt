@@ -6,9 +6,11 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,6 +41,8 @@ import com.omnix.assistant.presentation.firstrun.FirstRunRoute
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.settings.AppearanceViewModel
+import com.omnix.assistant.presentation.settings.TariffsScreen
+import com.omnix.assistant.presentation.settings.TariffsViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -247,7 +251,36 @@ class MainActivity : ComponentActivity() {
                             OmnixLaunchScreen(status = LaunchStatus.CheckingLicence)
                         }
                         !licenseInfo.isActivated || licenseInfo.isExpired -> {
-                            ActivationScreen(onActivationSuccess = { serverCheckComplete = true })
+                            // Подписка закончилась: кроме кода с карточки — путь к
+                            // продлению. Тарифы открываются прямо здесь: навграф
+                            // за этим гейтом недоступен.
+                            var showRenewal by rememberSaveable { mutableStateOf(false) }
+                            if (licenseInfo.isExpired && showRenewal) {
+                                val tariffsViewModel: TariffsViewModel = hiltViewModel()
+                                val tariffsState by tariffsViewModel.state.collectAsState()
+                                val closeRenewal = {
+                                    showRenewal = false
+                                    // После оплаты перепроверка у сервера открывает приложение.
+                                    licenceRetry += 1
+                                }
+                                BackHandler(onBack = closeRenewal)
+                                TariffsScreen(
+                                    state = tariffsState,
+                                    onRequest = tariffsViewModel::request,
+                                    onRefresh = tariffsViewModel::refresh,
+                                    modifier = Modifier.systemBarsPadding(),
+                                    onBack = closeRenewal
+                                )
+                            } else {
+                                ActivationScreen(
+                                    onActivationSuccess = { serverCheckComplete = true },
+                                    onRenew = if (licenseInfo.isExpired) {
+                                        { showRenewal = true }
+                                    } else {
+                                        null
+                                    }
+                                )
+                            }
                         }
                         else -> {
                             // Вопрос про офлайн-режим (локальный ИИ + голос +
