@@ -23,4 +23,12 @@ class AssistantPowerTest {
         assertEquals(AssistantPower.STOPPING, resolveAssistantPower(true, AssistantPower.STOPPING))
         assertEquals(AssistantPower.OFF, resolveAssistantPower(false, AssistantPower.STOPPING))
     }
+
+    @Test
+    fun `voice page listening toggle follows the real power state`() {
+        assertEquals(true, listeningToggleOn(AssistantPower.ON))
+        assertEquals(true, listeningToggleOn(AssistantPower.STARTING))
+        assertEquals(false, listeningToggleOn(AssistantPower.OFF))
+        assertEquals(false, listeningToggleOn(AssistantPower.STOPPING))
+    }
 }

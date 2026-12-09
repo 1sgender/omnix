@@ -230,6 +230,7 @@
     <string name="omnix_voice_background">Fon rejimi</string>
     <string name="omnix_voice_background_body">Ekran oʻchiq boʻlganda OMNIX ishlashda davom etishiga ruxsat bering.</string>
     <string name="omnix_voice_background_action">Ruxsat berish</string>
+    <string name="omnix_voice_background_allowed">Ruxsat berilgan</string>
     <string name="omnix_voice_automations">Protokollar</string>
     <string name="omnix_voice_automations_empty">Hozircha protokol yoʻq. Protokolni soʻzlar bilan tasvirlang, “Yangi protokol”ni bosing yoki ayting: “Omni, quloqchinim ulanganda musiqa qoʻy.”</string>
     <string name="omnix_privacy_title">Maxfiylik</string>

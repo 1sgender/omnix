@@ -282,6 +282,7 @@
     <string name="omnix_voice_background">Работа в фоне</string>
     <string name="omnix_voice_background_body">Разрешите OMNIX работать при выключенном экране.</string>
     <string name="omnix_voice_background_action">Разрешить</string>
+    <string name="omnix_voice_background_allowed">Разрешено</string>
     <string name="omnix_voice_automations">Протоколы</string>
     <string name="omnix_voice_automations_empty">Протоколов пока нет. Опишите протокол словами, нажмите «Новый протокол» или скажите: «Омни, когда подключу наушники — включи музыку».</string>
 

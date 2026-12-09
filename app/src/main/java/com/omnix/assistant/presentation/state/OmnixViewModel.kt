@@ -436,6 +436,21 @@ class OmnixViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Выключатель «Прослушивание» на странице «Голос». Включение — тихое
+     * (только ожидание «Омни», без записи команды); выключение — как из
+     * уведомления, ассистент не поднимется сам при следующем открытии.
+     */
+    fun setAssistantEnabled(enabled: Boolean) {
+        if (powerTransition.value != null) return
+        val active = orchestrator.serviceActive.value
+        if (enabled && !active) {
+            startAssistant(listenAfterStart = false)
+        } else if (!enabled && active) {
+            stopAssistant()
+        }
+    }
+
     /** Пользователь закрыл сообщение об ошибке включения. */
     fun dismissPowerError() {
         powerError.value = null

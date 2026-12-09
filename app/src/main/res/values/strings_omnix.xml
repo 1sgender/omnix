@@ -284,6 +284,7 @@
     <string name="omnix_voice_background">Background</string>
     <string name="omnix_voice_background_body">Allow OMNIX to keep working when the screen is off.</string>
     <string name="omnix_voice_background_action">Allow</string>
+    <string name="omnix_voice_background_allowed">Allowed</string>
     <string name="omnix_voice_automations">Protocols</string>
     <string name="omnix_voice_automations_empty">No protocols yet. Describe one in words or tap “New protocol”, or say: “Omni, when my headphones connect, play music”.</string>
 

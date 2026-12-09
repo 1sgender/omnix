@@ -49,6 +49,7 @@ fun VoiceSettingsScreen(
     automationCount: Int,
     modifier: Modifier = Modifier,
     wakeWordEnabled: Boolean = true,
+    backgroundAllowed: Boolean = false,
     onBack: (() -> Unit)? = null,
     onSpeechRateChange: (Float) -> Unit = {},
     onWakeSensitivityChange: (Float) -> Unit = {},
@@ -104,7 +105,13 @@ fun VoiceSettingsScreen(
             OmnixSettingRow(
                 title = stringResource(R.string.omnix_voice_background),
                 subtitle = stringResource(R.string.omnix_voice_background_body),
-                value = stringResource(R.string.omnix_voice_background_action),
+                value = stringResource(
+                    if (backgroundAllowed) {
+                        R.string.omnix_voice_background_allowed
+                    } else {
+                        R.string.omnix_voice_background_action
+                    }
+                ),
                 inset = true,
                 chevron = true,
                 onClick = onOpenBackgroundSettings

@@ -11,9 +11,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import android.content.Intent
@@ -29,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.omnix.assistant.BuildConfig
 import com.omnix.assistant.R
+import com.omnix.assistant.core.battery.BatteryOptimizationHelper
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixTextButton
 import com.omnix.assistant.presentation.components.OmnixScreenHeader
@@ -47,6 +54,8 @@ fun SettingsSectionRoute(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     onOpenAutomations: () -> Unit = {},
+    listeningActive: Boolean = false,
+    onListeningChange: (Boolean) -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     appearanceViewModel: AppearanceViewModel = hiltViewModel()
 ) {
@@ -55,26 +64,52 @@ fun SettingsSectionRoute(
     val appearanceState by appearanceViewModel.uiState.collectAsState()
 
     when (section) {
-        SECTION_VOICE -> VoiceSettingsScreen(
-            modifier = modifier,
-            onBack = onBack,
-            speechRate = state.speechRate,
-            wakeSensitivity = state.wakeWordSensitivity,
-            wakeWordEnabled = state.wakeWordEnabled,
-            headsetOnly = state.isHeadsetOnlyMode,
-            // Listening is owned by the foreground service, not by settings
-            // state; until that is surfaced, the toggle mirrors headset mode
-            // rather than pretending to know.
-            listeningActive = true,
-            haptics = appearanceState.haptics,
-            automationCount = state.automations.size,
-            onSpeechRateChange = viewModel::onSpeechRateChanged,
-            onWakeSensitivityChange = viewModel::onWakeWordSensitivityChanged,
-            onWakeWordEnabledChange = viewModel::onWakeWordEnabledChanged,
-            onHeadsetOnlyChange = viewModel::onHeadsetOnlyModeChanged,
-            onHapticsChange = appearanceViewModel::setHaptics,
-            onOpenAutomations = onOpenAutomations
-        )
+        SECTION_VOICE -> {
+            // Исключение из оптимизации батареи перечитываем на ON_RESUME:
+            // пользователь возвращается из системного диалога.
+            var backgroundAllowed by remember {
+                mutableStateOf(BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context))
+            }
+            val lifecycleOwner = LocalLifecycleOwner.current
+            DisposableEffect(lifecycleOwner) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) {
+                        backgroundAllowed = BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context)
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
+            VoiceSettingsScreen(
+                modifier = modifier,
+                onBack = onBack,
+                speechRate = state.speechRate,
+                wakeSensitivity = state.wakeWordSensitivity,
+                wakeWordEnabled = state.wakeWordEnabled,
+                headsetOnly = state.isHeadsetOnlyMode,
+                // Прослушивание — это фактическое состояние службы (OmnixViewModel).
+                listeningActive = listeningActive,
+                backgroundAllowed = backgroundAllowed,
+                haptics = appearanceState.haptics,
+                automationCount = state.automations.size,
+                onSpeechRateChange = viewModel::onSpeechRateChanged,
+                onWakeSensitivityChange = viewModel::onWakeWordSensitivityChanged,
+                onWakeWordEnabledChange = viewModel::onWakeWordEnabledChanged,
+                onHeadsetOnlyChange = viewModel::onHeadsetOnlyModeChanged,
+                onListeningChange = onListeningChange,
+                onHapticsChange = appearanceViewModel::setHaptics,
+                // Нет исключения — системный запрос; уже есть — экран
+                // автозапуска/питания производителя (One UI усыпляет фон и так).
+                onOpenBackgroundSettings = {
+                    if (backgroundAllowed) {
+                        BatteryOptimizationHelper.openOemAutostartSettings(context)
+                    } else {
+                        BatteryOptimizationHelper.requestIgnoreBatteryOptimizations(context)
+                    }
+                },
+                onOpenAutomations = onOpenAutomations
+            )
+        }
 
         SECTION_AI -> {
             val modelState by viewModel.localModelState.collectAsState(

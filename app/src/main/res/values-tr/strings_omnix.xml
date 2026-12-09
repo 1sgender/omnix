@@ -230,6 +230,7 @@
     <string name="omnix_voice_background">Arka plan</string>
     <string name="omnix_voice_background_body">Ekran kapalıyken OMNIX’in çalışmaya devam etmesine izin verin.</string>
     <string name="omnix_voice_background_action">İzin ver</string>
+    <string name="omnix_voice_background_allowed">İzin verildi</string>
     <string name="omnix_voice_automations">Protokoller</string>
     <string name="omnix_voice_automations_empty">Henüz protokol yok. Protokolü kelimelerle anlatın, “Yeni protokol”e dokunun ya da şöyle deyin: “Omni, kulaklığım bağlanınca müzik aç.”</string>
     <string name="omnix_privacy_title">Gizlilik</string>

@@ -230,6 +230,7 @@
     <string name="omnix_voice_background">Фондық режим</string>
     <string name="omnix_voice_background_body">Экран өшірулі кезде OMNIX-тің жұмысын жалғастыруына рұқсат беріңіз.</string>
     <string name="omnix_voice_background_action">Рұқсат беру</string>
+    <string name="omnix_voice_background_allowed">Рұқсат етілген</string>
     <string name="omnix_voice_automations">Протоколдар</string>
     <string name="omnix_voice_automations_empty">Әзірге протокол жоқ. Протоколды сөзбен сипаттаңыз, «Жаңа протокол» түймесін басыңыз немесе айтыңыз: «Омни, құлаққап қосылғанда музыка қос».</string>
     <string name="omnix_privacy_title">Құпиялылық</string>

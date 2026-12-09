@@ -190,3 +190,10 @@ fun resolveAssistantPower(serviceActive: Boolean, transition: AssistantPower?): 
     serviceActive -> AssistantPower.ON
     else -> AssistantPower.OFF
 }
+
+/**
+ * Выключатель «Прослушивание» на странице «Голос»: включён, когда служба
+ * работает или уже поднимается; выключается сразу, как только пошла остановка.
+ */
+fun listeningToggleOn(power: AssistantPower): Boolean =
+    power == AssistantPower.ON || power == AssistantPower.STARTING
