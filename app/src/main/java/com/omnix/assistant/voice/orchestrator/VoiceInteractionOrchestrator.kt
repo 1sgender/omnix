@@ -1030,8 +1030,10 @@ class VoiceInteractionOrchestrator @Inject constructor(
                         }
                         if (_currentMode.value == OrchestratorMode.LISTENING_USER_QUERY ||
                             _currentMode.value == OrchestratorMode.CONTINUOUS_CONVERSATION) {
+                            // Одно «Омни» без команды — пустая строка, а не сырое «Омни»: иначе
+                            // по таймеру тишины имя ассистента уходило в ИИ как запрос.
                             val cleaned = WakeWordExtractor.extractQuery(AsrPostProcessor.process(event.partialText), wakeKeywords)
-                                ?: event.partialText
+                                .orEmpty()
                             // Человек говорит в окне продолжения — не обрываем его на середине.
                             if (_currentMode.value == OrchestratorMode.CONTINUOUS_CONVERSATION) armFollowUpWindow()
                             _assistantState.value = VoiceAssistantState.Recognizing(event.partialText)
@@ -1050,6 +1052,8 @@ class VoiceInteractionOrchestrator @Inject constructor(
                                     speechRecognizerManager.stopListening()
                                     if (bargeInPending && handleBargeInUtterance(cleaned)) {
                                         // Перебивание оказалось эхом/«стоп» — обработано.
+                                    } else if (BargeInPhrases.isCancel(cleaned)) {
+                                        handleCancel()
                                     } else if (current == OrchestratorMode.CONTINUOUS_CONVERSATION &&
                                         !isAddressedFollowUp(event.partialText, cleaned)
                                     ) {
@@ -1081,7 +1085,13 @@ class VoiceInteractionOrchestrator @Inject constructor(
                         }
                         finishBargeInCapture()
 
-                        if (text.lowercase() in listOf("стоп", "хватит", "отмена", "джарвис стоп", "выйти")) {
+                        // «Стоп.», «Омни, отмена», «stop», «bes», «iptal»… — на всех языках приложения.
+                        // Только пока слушаем команду: у переводчика свои слова выхода (речь
+                        // собеседника «wait» не должна его выключать), «да/нет» разбирает
+                        // ConfirmationIntent («стоп» там — отказ).
+                        val listeningMode = _currentMode.value == OrchestratorMode.LISTENING_USER_QUERY ||
+                            _currentMode.value == OrchestratorMode.CONTINUOUS_CONVERSATION
+                        if (listeningMode && BargeInPhrases.isCancel(text)) {
                             handleCancel()
                             return@collectLatest
                         }

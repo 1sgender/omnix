@@ -19,6 +19,7 @@ import com.omnix.assistant.voice.wakeword.WakeWordDetection
 import com.omnix.assistant.voice.wakeword.WakeWordEngine
 import com.omnix.assistant.voice.wakeword.WakeWordEngineError
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -373,6 +375,58 @@ class WakeWordHandoffTest {
         runCurrent()
 
         assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+    }
+
+    /** Ассистент включён, кнопкой наушника начат запрос: OMNIX слушает команду. */
+    private fun TestScope.startListeningForCommand() {
+        every { latency.nowMs() } returns 0L
+        every { tts.stop() } just Runs
+        runCurrent()
+        orchestrator.startServicePipeline()
+        runCurrent()
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+    }
+
+    @Test
+    fun `одно «Омни» с паузой не уходит в ИИ как запрос`() = runTest {
+        buildOrchestrator()
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.PartialResult("Омни")
+        runCurrent()
+        advanceTimeBy(3_000L)
+        runCurrent()
+
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        coVerify(exactly = 0) { sendPrompt(any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `«Стоп.» с точкой отменяет команду без запроса к ИИ`() = runTest {
+        buildOrchestrator()
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.FinalResult("Стоп.")
+        runCurrent()
+
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        coVerify(exactly = 0) { sendPrompt(any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `отмена на паузе после промежуточного текста не уходит в ИИ`() = runTest {
+        buildOrchestrator()
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.PartialResult("Омни, cancel")
+        runCurrent()
+        advanceTimeBy(3_000L)
+        runCurrent()
+
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        coVerify(exactly = 0) { sendPrompt(any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
