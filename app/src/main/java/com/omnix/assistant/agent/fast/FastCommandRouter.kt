@@ -97,6 +97,27 @@ class FastCommandRouter @Inject constructor() {
             )
         }
 
+        // 0.95 Будильник и таймер: «разбуди в 6:30», «таймер на 30 секунд».
+        //      Раньше такая фраза уходила в облако и без интернета не работала.
+        AlarmVoiceCommand.parse(q)?.let { command ->
+            val (arguments, reply) = when (command) {
+                is AlarmVoiceCommand.Command.Alarm -> buildJsonObject {
+                    put("type", "alarm")
+                    put("value", command.hour)
+                    put("minute", command.minute)
+                } to "Ставлю будильник."
+                is AlarmVoiceCommand.Command.Timer -> buildJsonObject {
+                    put("type", "timer")
+                    put("value", ((command.seconds + SECONDS_PER_MINUTE - 1) / SECONDS_PER_MINUTE).coerceAtLeast(1))
+                    put("seconds", command.seconds)
+                } to "Ставлю таймер."
+            }
+            return FastRouteResult.HandledLocally(
+                toolCall = ToolCall(toolId = AlarmVoiceCommand.TOOL_ID, arguments = arguments),
+                immediateVoiceResponse = reply
+            )
+        }
+
         // 1. Команды забывания / очистки памяти (Memory 2.0 Governance)
         if (q.startsWith("забудь") || q.startsWith("удали из памяти") || q.startsWith("сотри из памяти")) {
             val target = q.replace(Regex("^(забудь|удали из памяти|сотри из памяти)\\s*"), "")
@@ -663,6 +684,8 @@ class FastCommandRouter @Inject constructor() {
         return city
     }
 }
+
+private const val SECONDS_PER_MINUTE = 60
 
 /** Глагол-приказ в правиле автоматизации: «…включи музыку», «…поставь на паузу». */
 private val AUTOMATION_ACTION_VERB = Regex(

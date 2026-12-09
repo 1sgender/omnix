@@ -132,6 +132,21 @@ class ExecutionVerificationTest {
         assertTrue(ExecutionVerification.nextAlarmMatchesHour(triggerAt7, now.toInstant().toEpochMilli(), 7, zone))
     }
 
+    @Test
+    fun `next alarm must match requested minute when given`() {
+        val zone = ZoneId.of("Europe/Stockholm")
+        val now = ZonedDateTime.of(2026, 9, 3, 23, 30, 0, 0, zone)
+        val nowMs = now.toInstant().toEpochMilli()
+        val trigger630 = now.toLocalDate().plusDays(1).atTime(6, 30).atZone(zone).toInstant().toEpochMilli()
+        val trigger600 = now.toLocalDate().plusDays(1).atTime(6, 0).atZone(zone).toInstant().toEpochMilli()
+
+        assertTrue(ExecutionVerification.nextAlarmMatchesHour(trigger630, nowMs, 6, zone, requestedMinute = 30))
+        // Будильник на 6:00 не подтверждает просьбу «разбуди в 6:30».
+        assertFalse(ExecutionVerification.nextAlarmMatchesHour(trigger600, nowMs, 6, zone, requestedMinute = 30))
+        // Без минуты — прежнее поведение: сверяется только час.
+        assertTrue(ExecutionVerification.nextAlarmMatchesHour(trigger600, nowMs, 6, zone))
+    }
+
     // ------------------------------------------------------------ flash camera
 
     @Test
