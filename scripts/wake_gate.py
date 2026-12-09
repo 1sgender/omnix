@@ -10,6 +10,8 @@
   python scripts/wake_gate.py --testset <папка с wav> --gigaam <папка GigaAM: model.int8.onnx, tokens.txt>
 (--gigaam нужен только двум ступеням.) Набор (личные записи, не в репозитории): Omni*.wav — фразы «Омни» владельца (old_*.wav — прежние),
 other_*.wav — другие голоса, room_*.wav — звук комнаты без «Омни». Всё 16 кГц, моно.
+Файлы из "lookalike_files" в wake_gate_limits.json (Omni5.wav) — не «Омни», а похожие слова владельца
+(«помни», «он не», «а мне», «Омск», «омлет», «огни»…): в отклик они не входят, любое срабатывание на них ложное.
 """
 import argparse
 import glob
@@ -122,6 +124,7 @@ def main():
     ap.add_argument("--limits", default=os.path.join(ROOT, "scripts", "wake_gate_limits.json"))
     a = ap.parse_args()
     limits = json.load(open(a.limits, encoding="utf-8"))
+    look = set(limits.get("lookalike_files", []))
     owner = DEFAULT_ENGINE == "OWNER"
     if owner:
         limits = limits["owner_engine"]
@@ -142,9 +145,12 @@ def main():
 
     pad = np.zeros(16000, np.float32)
 
-    def recall(pattern):
+    def recall(pattern, lookalike=False):
+        """Фразы файлов pattern, на которых сработало: lookalike=False — без файлов похожих слов, True — только они."""
         n = ok = 0
         for p in sorted(glob.glob(os.path.join(a.testset, pattern))):
+            if (os.path.basename(p) in look) != lookalike:
+                continue
             x = load(p)
             for s, e in utterances(x):
                 seg = np.concatenate([pad, x[s:e], pad])
@@ -157,6 +163,8 @@ def main():
     for key, pattern in (("owner", "Omni*.wav"), ("owner_old", "old_*.wav"), ("other", "other_*.wav")):
         ok, n = recall(pattern)
         res[key] = {"hit": ok, "total": n, "rate": round(ok / n, 3) if n else None}
+    ok, n = recall("*.wav", lookalike=True)
+    res["lookalike"] = {"false": ok, "total": n, "rate": round(ok / n, 3) if n else None}
     fa = hours = 0
     for p in sorted(glob.glob(os.path.join(a.testset, "room_*.wav"))):
         x = load(p)
@@ -172,6 +180,9 @@ def main():
             fails.append(f"{key}: {r} < {limits[f'min_{key}_rate']}")
     if res["room"]["per_hour"] is not None and res["room"]["per_hour"] > limits["max_room_false_per_hour"]:
         fails.append(f"room: {res['room']['per_hour']}/ч > {limits['max_room_false_per_hour']}")
+    lr = res["lookalike"]["rate"]
+    if lr is not None and "max_lookalike_rate" in limits and lr > limits["max_lookalike_rate"]:
+        fails.append(f"lookalike: {lr} > {limits['max_lookalike_rate']}")
     if fails:
         print("::error::Слово вызова хуже порогов: " + "; ".join(fails))
         sys.exit(1)
