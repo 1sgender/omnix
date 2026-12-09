@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.omnix.assistant.R
 import com.omnix.assistant.agent.model.ToolCall
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.core.network.CloudProcessingMonitor
@@ -14,6 +15,7 @@ import com.omnix.assistant.update.OtaDownloadMonitor
 import com.omnix.assistant.update.OtaDownloadSnapshot
 import com.omnix.assistant.update.otaArcFraction
 import com.omnix.assistant.data.preferences.OmnixExperienceStore
+import com.omnix.assistant.domain.models.VoiceAssistantState
 import com.omnix.assistant.voice.orchestrator.OrchestratorMode
 import com.omnix.assistant.voice.orchestrator.VoiceInteractionOrchestrator
 import com.omnix.assistant.core.battery.BatteryOptimizationHelper
@@ -109,7 +111,14 @@ class OmnixViewModel @Inject constructor(
         orchestrator.audioLevel
     ) { assistantState, mode, toolCall, toolResult, level ->
         val online = isOnline.value
-        val phase = OmnixStateMapper.phaseOf(assistantState, mode, toolCall, online, toolResult)
+        val phase = OmnixStateMapper.phaseOf(
+            assistantState,
+            mode,
+            toolCall,
+            online,
+            toolResult,
+            knownErrors = if (assistantState is VoiceAssistantState.Error) knownVoiceErrors() else emptyMap()
+        )
         VoiceSignals(
             phase = phase,
             audioLevel = level,
@@ -323,6 +332,20 @@ class OmnixViewModel @Inject constructor(
             action = voice.action
         )
     }
+
+    /**
+     * Ошибки голосового слоя, которые он пишет готовыми строками: сверяем
+     * точный текст на текущем языке, а не ищем русские слова — иначе на
+     * туркменском, турецком, узбекском и казахском всё становилось
+     * «Не получилось», а без сети — «Нет интернета».
+     */
+    private fun knownVoiceErrors(): Map<String, SystemStateType> = mapOf(
+        // Движок «Омни» остановился: чаще всего микрофон занят другим приложением.
+        context.getString(R.string.wakeword_engine_unavailable) to SystemStateType.MICROPHONE_UNAVAILABLE,
+        context.getString(R.string.podklyuchite_naushniki_dlya_raboty) to SystemStateType.CLIP_DISCONNECTED,
+        context.getString(R.string.podklyuchite_naushniki) to SystemStateType.CLIP_DISCONNECTED,
+        context.getString(R.string.naushniki_otklyucheny_ozhidanie) to SystemStateType.CLIP_DISCONNECTED
+    )
 
     private fun lastInteractionOf(): LastInteraction? {
         val query = orchestrator.lastQuery.value

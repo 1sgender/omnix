@@ -25,13 +25,18 @@ object OmnixStateMapper {
      * @param toolResult     result of the last executed tool call, if any —
      *                       the only source of [OmnixPhase.Success] and of
      *                       post-execution [OmnixPhase.Error]
+     * @param knownErrors    exact voice-layer error messages (in the current
+     *                       language) with the state each one means; checked
+     *                       before the text heuristic, which only knows
+     *                       Russian/English words
      */
     fun phaseOf(
         assistantState: VoiceAssistantState,
         mode: OrchestratorMode,
         pendingCall: ToolCall?,
         isOnline: Boolean,
-        toolResult: ToolExecutionResult? = null
+        toolResult: ToolExecutionResult? = null,
+        knownErrors: Map<String, SystemStateType> = emptyMap()
     ): OmnixPhase {
         // Post-execution outcome. After TTS finishes speaking the result the
         // orchestrator parks in (Idle + CONTINUOUS_CONVERSATION) while the
@@ -68,7 +73,8 @@ object OmnixStateMapper {
             is VoiceAssistantState.Speaking -> OmnixPhase.Speaking(assistantState.answerText)
 
             is VoiceAssistantState.Error -> OmnixPhase.Error(
-                classifyError(assistantState, isOnline)
+                knownErrors[assistantState.userFriendlyMessage]
+                    ?: classifyError(assistantState, isOnline)
             )
         }
     }
