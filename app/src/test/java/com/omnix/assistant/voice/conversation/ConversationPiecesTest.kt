@@ -23,6 +23,15 @@ class ConversationPiecesTest {
     }
 
     @Test
+    fun `own voice float samples become clipped 16 bit pcm`() {
+        val pcm = PcmWav.fromFloat(floatArrayOf(0f, 1f, -1f, 0.5f, 2f, -3f))
+        assertArrayEquals(
+            shortArrayOf(0, Short.MAX_VALUE, (-Short.MAX_VALUE).toShort(), 16_383, Short.MAX_VALUE, (-Short.MAX_VALUE).toShort()),
+            pcm
+        )
+    }
+
+    @Test
     fun `decode skips unknown chunks before data`() {
         val plain = PcmWav.encode(shortArrayOf(5, 6, 7), 22_050)
         // fmt (12..36) + LIST-чанк + data

@@ -25,7 +25,11 @@ import java.util.UUID
  * другого. В режиме гарнитуры (SCO) звук моно и идёт в оба уха — поэтому
  * разговор слушает микрофон телефона, а не наушников.
  */
-class EarSplitPlayer(context: Context) {
+class EarSplitPlayer(
+    context: Context,
+    /** Свой голос для языков без системного голоса (туркменский). */
+    private val ownVoice: TranslatorOwnVoice
+) {
 
     private val appContext = context.applicationContext
     private val ready = CompletableDeferred<Boolean>()
@@ -46,10 +50,15 @@ class EarSplitPlayer(context: Context) {
      * нет или синтез не удался: перевод только на экране.
      */
     suspend fun speak(text: String, language: String, ear: Ear?): Boolean {
-        if (text.isBlank() || !canSpeak(language)) return false
-        val wav = synthesize(text, Locale.forLanguageTag(language)) ?: return false
-        // Битый заголовок WAV от движка синтеза — не повод ронять разговор.
-        val decoded = runCatching { PcmWav.decode(wav) }.getOrNull() ?: return false
+        if (text.isBlank()) return false
+        val decoded = when {
+            canSpeak(language) -> synthesize(text, Locale.forLanguageTag(language))
+                // Битый заголовок WAV от движка синтеза — не повод ронять разговор.
+                ?.let { wav -> runCatching { PcmWav.decode(wav) }.getOrNull() }
+            // Туркменского у системных движков нет — говорит свой голос OMNIX, если он скачан.
+            ownVoice.canSpeak(language) -> ownVoice.synthesize(text)
+            else -> null
+        } ?: return false
         val mono = PcmWav.toMono(decoded.samples, decoded.channels)
         if (mono.isEmpty()) return false
         // Отказ аудиовыхода (нет ресурсов, пустой буфер) не роняет приложение: перевод останется на экране.
@@ -71,6 +80,7 @@ class EarSplitPlayer(context: Context) {
     fun release() {
         stop()
         runCatching { tts.shutdown() }
+        ownVoice.release()
     }
 
     private suspend fun synthesize(text: String, locale: Locale): ByteArray? = withContext(Dispatchers.IO) {

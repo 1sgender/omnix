@@ -14,6 +14,7 @@ import com.omnix.assistant.agent.translator.TranslationResult
 import com.omnix.assistant.core.result.Resource
 import com.omnix.assistant.data.remote.OmnixApiClient
 import com.omnix.assistant.voice.audio.BluetoothAudioRouter
+import com.omnix.assistant.voice.offline.OfflineSpeechModelStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +75,8 @@ class ConversationInterpreter @Inject constructor(
     @ApplicationContext private val context: Context,
     private val api: OmnixApiClient,
     private val translator: LiveTranslatorEngine,
-    private val audioRouter: BluetoothAudioRouter
+    private val audioRouter: BluetoothAudioRouter,
+    private val speechModels: OfflineSpeechModelStore
 ) {
     private val _state = MutableStateFlow(
         TranslatorLanguagePrefs.load(context).let { saved ->
@@ -124,7 +126,7 @@ class ConversationInterpreter @Inject constructor(
         audioRouter.routeAudioToSpeaker()
         // Прошлый запуск мог закончиться сам (микрофон отказал) без stop().
         player?.release()
-        player = EarSplitPlayer(context)
+        player = EarSplitPlayer(context, TranslatorOwnVoice(speechModels))
         val utterances = Channel<ShortArray>(capacity = 4)
         _state.update { it.copy(running = true, problem = null, problemDetail = null) }
         captureJob = scope.launch(Dispatchers.IO) { capture(utterances) }
