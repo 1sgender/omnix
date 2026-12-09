@@ -5,9 +5,11 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Bundle
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -46,9 +48,19 @@ class EarSplitPlayer(context: Context) {
     suspend fun speak(text: String, language: String, ear: Ear?): Boolean {
         if (text.isBlank() || !canSpeak(language)) return false
         val wav = synthesize(text, Locale.forLanguageTag(language)) ?: return false
-        val decoded = PcmWav.decode(wav) ?: return false
+        // Битый заголовок WAV от движка синтеза — не повод ронять разговор.
+        val decoded = runCatching { PcmWav.decode(wav) }.getOrNull() ?: return false
         val mono = PcmWav.toMono(decoded.samples, decoded.channels)
-        play(if (ear == null) PcmWav.toBothEars(mono) else PcmWav.toSingleEar(mono, ear), decoded.sampleRate)
+        if (mono.isEmpty()) return false
+        // Отказ аудиовыхода (нет ресурсов, пустой буфер) не роняет приложение: перевод останется на экране.
+        try {
+            play(if (ear == null) PcmWav.toBothEars(mono) else PcmWav.toSingleEar(mono, ear), decoded.sampleRate)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "playback failed: ${e.javaClass.simpleName}")
+            return false
+        }
         return true
     }
 
@@ -117,8 +129,19 @@ class EarSplitPlayer(context: Context) {
         try {
             audioTrack.write(stereo, 0, stereo.size)
             audioTrack.play()
-            val durationMs = stereo.size / 2 * 1000L / sampleRate
-            delay(durationMs + TAIL_MS)
+            // Конец звучания — по позиции воспроизведения, а не по часам от play(): трек
+            // стартует с задержкой. Хвост покрывает задержку вывода Bluetooth (A2DP),
+            // иначе конец перевода снова попадает в микрофон.
+            val frames = stereo.size / 2
+            val durationMs = frames * 1000L / sampleRate
+            val deadline = SystemClock.elapsedRealtime() + durationMs + HEAD_WAIT_SLACK_MS
+            while (audioTrack.playState == AudioTrack.PLAYSTATE_PLAYING &&
+                audioTrack.playbackHeadPosition < frames &&
+                SystemClock.elapsedRealtime() < deadline
+            ) {
+                delay(HEAD_POLL_MS)
+            }
+            delay(TAIL_MS)
         } finally {
             track = null
             runCatching { audioTrack.stop() }
@@ -129,6 +152,8 @@ class EarSplitPlayer(context: Context) {
     private companion object {
         const val TAG = "EarSplitPlayer"
         const val SYNTH_TIMEOUT_MS = 15_000L
-        const val TAIL_MS = 150L
+        const val TAIL_MS = 350L
+        const val HEAD_POLL_MS = 20L
+        const val HEAD_WAIT_SLACK_MS = 1_000L
     }
 }
