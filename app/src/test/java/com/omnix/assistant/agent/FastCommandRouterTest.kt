@@ -545,6 +545,20 @@ class FastCommandRouterTest {
     }
 
     @Test
+    fun `translation to uzbek and kazakh keeps the requested language`() {
+        val expected = mapOf(
+            "переведи на узбекский спасибо" to "uz",
+            "переведи на казахский доброе утро" to "kk",
+            "переведи на английский спасибо" to "en"
+        )
+        for ((phrase, lang) in expected) {
+            val call = (router.route(phrase) as FastRouteResult.HandledLocally).toolCall!!
+            assertEquals(phrase, "intelligence.translate", call.toolId)
+            assertEquals(phrase, lang, call.arguments["target_lang"]?.jsonPrimitive?.content)
+        }
+    }
+
+    @Test
     fun `polite words are not part of the contact name`() {
         val expected = mapOf(
             "позвони маме пожалуйста" to "маме",

@@ -212,6 +212,9 @@ class FastCommandRouter @Inject constructor() {
                 q.contains("на английск") || q.contains("по-английски") || q.contains("in english") -> "en"
                 q.contains("на туркменск") || q.contains("по-туркменски") || q.contains("türkmen") -> "tk"
                 q.contains("на турецк") || q.contains("по-турецки") || q.contains("türkçe") -> "tr"
+                // Узбекский и казахский раньше молча переводились на русский.
+                q.contains("на узбекск") || q.contains("по-узбекски") || q.contains("o'zbek") -> "uz"
+                q.contains("на казахск") || q.contains("по-казахски") || q.contains("қазақ") -> "kk"
                 q.contains("на немецк") || q.contains("по-немецки") || q.contains("auf deutsch") -> "de"
                 q.contains("на китайск") || q.contains("по-китайски") -> "zh"
                 q.contains("на арабск") || q.contains("по-арабски") -> "ar"
