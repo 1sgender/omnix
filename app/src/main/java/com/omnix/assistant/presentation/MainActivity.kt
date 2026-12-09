@@ -28,7 +28,7 @@ import com.omnix.assistant.voice.offline.OfflinePack
 import com.omnix.assistant.voice.offline.OfflineSpeechModelStore
 import com.omnix.assistant.presentation.launch.LaunchStatus
 import com.omnix.assistant.presentation.launch.OmnixLaunchScreen
-import com.omnix.assistant.core.license.LicenseRefreshResult
+import com.omnix.assistant.presentation.launch.licenceGateBlocks
 import com.omnix.assistant.presentation.navigation.OmnixNavGraph
 import com.omnix.assistant.update.AppUpdatePrompt
 import com.omnix.assistant.update.OtaDownloadMonitor
@@ -199,7 +199,11 @@ class MainActivity : ComponentActivity() {
                     val licenseInfo by licenseManager.licenseFlow.collectAsState(
                         initial = licenseManager.getLicenseInfo()
                     )
-                    var serverCheckComplete by remember { mutableStateOf(false) }
+                    // Вердикт сервера живёт в процессе (LicenseManager): новый экран
+                    // (смена языка, повторное открытие при живой голосовой службе)
+                    // не ждёт сеть заново. Не rememberSaveable: после смерти
+                    // процесса проверка снова обязательна.
+                    var serverCheckComplete by remember { mutableStateOf(licenseManager.isActivatedAndValid()) }
                     // Сервер не ответил, а свежей успешной проверки на телефоне нет:
                     // показываем это прямо (повторить / ввести код), а не молча
                     // отправляем человека с действующей лицензией на активацию.
@@ -213,9 +217,8 @@ class MainActivity : ComponentActivity() {
                             // сервер; без связи LicenseManager применяет офлайн-льготу
                             // по непросроченному кэшу последней успешной проверки.
                             val result = licenseManager.refreshFromServer()
-                            serverUnreachable = result is LicenseRefreshResult.ServiceUnavailable ||
-                                result is LicenseRefreshResult.RateLimited
-                            serverCheckComplete = !serverUnreachable
+                            serverUnreachable = licenceGateBlocks(verifiedInProcess = serverCheckComplete, result = result)
+                            if (!serverUnreachable) serverCheckComplete = true
                         }
                     }
 
