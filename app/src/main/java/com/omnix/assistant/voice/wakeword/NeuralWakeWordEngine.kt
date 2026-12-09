@@ -632,7 +632,7 @@ class NeuralWakeWordEngine @Inject constructor(
         val threshold = when {
             phrase -> PHRASE_THRESHOLD
             config.engine == WakeEngineKind.TWO_STAGE -> com.omnix.assistant.voice.wakeword.verify.WakeVerifier.STAGE1_THRESHOLD
-            config.engine == WakeEngineKind.OWNER -> OwnerWakeModel.THRESHOLD
+            config.engine == WakeEngineKind.OWNER -> OwnerWakeModel.threshold(config.threshold)
             else -> config.threshold
         }
         baseThreshold = threshold
