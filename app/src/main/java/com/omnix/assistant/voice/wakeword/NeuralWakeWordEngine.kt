@@ -42,6 +42,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -239,12 +242,33 @@ class NeuralWakeWordEngine @Inject constructor(
     var lastMicReadError: Int = 0
         private set
 
+    /**
+     * Прослушивание заказано ([start] без последующего [stop]), даже если запуск сам
+     * закончился (выключен в настройках, ошибка). По нему смена настроек перезапускает цикл.
+     */
+    @Volatile
+    private var requested = false
+
+    // Выключатель «Омни» и ползунок чувствительности действуют сразу: раньше конфиг читался
+    // только на старте, и включённый обратно «Омни» молчал до перезапуска OMNIX.
+    init {
+        scope.launch {
+            settings.wakeWordConfig
+                .distinctUntilChanged()
+                .drop(1)
+                .catch { e -> Log.w(TAG, "wake config watch failed", e) }
+                .collect { restartIfRequested() }
+        }
+    }
+
     private suspend fun report(error: WakeWordEngineError) {
         lastProblem = error.toString()
         _errors.emit(error)
     }
 
+    @Synchronized
     override fun start() {
+        requested = true
         if (!running.compareAndSet(false, true)) return
         val run = generation.incrementAndGet()
         // Новый цикл ждёт, пока прошлый выйдет (он видит смену номера на
@@ -256,12 +280,26 @@ class NeuralWakeWordEngine @Inject constructor(
         }
     }
 
+    @Synchronized
     override fun stop() {
+        requested = false
+        halt()
+    }
+
+    private fun halt() {
         if (!running.compareAndSet(true, false)) return
         generation.incrementAndGet()
         worker?.cancel()
         worker = null
         policy.reset()
+    }
+
+    /** Настройки сменились: заказанное прослушивание перезапускаем с новым конфигом. */
+    @Synchronized
+    private fun restartIfRequested() {
+        if (!requested) return
+        halt()
+        start()
     }
 
     override fun isRunning(): Boolean = running.get()
