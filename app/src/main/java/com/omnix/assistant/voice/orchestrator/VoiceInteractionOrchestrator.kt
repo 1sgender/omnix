@@ -121,6 +121,8 @@ class VoiceInteractionOrchestrator @Inject constructor(
         private const val BARGE_IN_LISTEN_MS = 4_000L
         private const val MAX_FALSE_BARGE_INS = 2
         private const val CONFIRMATION_TIMEOUT_MS = 10000L
+        /** Сколько сообщение о сбое видно на экране, прежде чем ядро вернётся в покой. */
+        private const val FAILURE_SHOWN_MS = 5_000L
 
         /** Паузы перед повторным запуском движка фразы после его ошибки. */
         private val WAKE_RETRY_DELAYS_MS = longArrayOf(1_000L, 2_000L, 5_000L, 15_000L, 60_000L)
@@ -215,8 +217,9 @@ class VoiceInteractionOrchestrator @Inject constructor(
         }
     }
     private var confirmationTimeoutJob: Job? = null
+    private var failureClearJob: Job? = null
 
-    /** CR-22: актуальный job перевода в режиме LIVE_EAR_INTERPRETER. Новый перевод
+    /** CR-22:актуальный job перевода в режиме LIVE_EAR_INTERPRETER. Новый перевод
      * отменяет предыдущий — «последний побеждает». Без этого параллельные
      * переводы могут завершиться в неправильном порядке и перекрыться в TTS. */
     private var translationJob: Job? = null
@@ -1175,6 +1178,12 @@ class VoiceInteractionOrchestrator @Inject constructor(
                                     speechRecognizerManager.startListening()
                                 }
                             }
+                        } else if (_currentMode.value == OrchestratorMode.LISTENING_USER_QUERY &&
+                            FollowUpWindow.shouldAnnounce(event.errorCode)
+                        ) {
+                            // После «Омни» распознавание сломалось (нет интернета, микрофона,
+                            // модели языка) — говорим об этом, а не молча уходим в ожидание.
+                            announceFailure(event.errorMessage)
                         } else if (_currentMode.value == OrchestratorMode.LISTENING_USER_QUERY ||
                             _currentMode.value == OrchestratorMode.CONTINUOUS_CONVERSATION) {
                             if (wakeLabelPending && _currentMode.value == OrchestratorMode.LISTENING_USER_QUERY &&
@@ -1424,13 +1433,10 @@ class VoiceInteractionOrchestrator @Inject constructor(
                         }
                     }
                     is Resource.Error -> {
-                        val errorMsg = result.message ?: context.getString(R.string.oshibka_svyazi_s_ai)
-                        _lastAnswer.value = "Ошибка: $errorMsg"
-                        _currentMode.value = OrchestratorMode.STANDBY_WAKE_WORD
-                        _assistantState.value = VoiceAssistantState.Error(errorMsg)
-                        textToSpeechManager.speak("Ошибка: $errorMsg", speechRate, speechPitch)
-                        delay(2500)
-                        startStandbyMode()
+                        // Текст ошибки уже на языке приложения — без русского «Ошибка:».
+                        announceFailure(
+                            result.message.orEmpty().ifBlank { context.getString(R.string.oshibka_svyazi_s_ai) }
+                        )
                     }
                     is Resource.Loading -> {
                         _assistantState.value = VoiceAssistantState.Thinking
@@ -1513,7 +1519,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
                         // Разрешение/системный UI/неподдерживаемая возможность —
                         // это не «ошибка выполнения», а понятное объяснение.
                         result.isBlockedByAndroid -> permissionHintOr(result.summary, confirmedStartedAtMs)
-                        else -> "Не удалось выполнить: ${result.error ?: result.summary}"
+                        else -> context.getString(R.string.ne_udalos_vypolnit, result.error ?: result.summary)
                     }
                     _lastAnswer.value = voiceResponse
                     _currentMode.value = OrchestratorMode.TTS_SPEAKING
@@ -1680,12 +1686,9 @@ class VoiceInteractionOrchestrator @Inject constructor(
                             startStandbyMode()
                         }
                         is Resource.Error -> {
-                            val err = result.message ?: context.getString(R.string.oshibka_svyazi_s_ai)
-                            _lastAnswer.value = "Ошибка: $err"
-                            _assistantState.value = VoiceAssistantState.Error(err)
-                            textToSpeechManager.speak("Ошибка: $err", speechRate, speechPitch)
-                            delay(2500)
-                            startStandbyMode()
+                            announceFailure(
+                                result.message.orEmpty().ifBlank { context.getString(R.string.oshibka_svyazi_s_ai) }
+                            )
                         }
                         is Resource.Loading -> Unit
                     }
@@ -2027,6 +2030,27 @@ class VoiceInteractionOrchestrator @Inject constructor(
         cancelInFlightInteraction()
         playCancelChime()
         startStandbyMode()
+    }
+
+    /**
+     * Сбой, о котором человек должен узнать (нет интернета, микрофона, ответа ИИ): возврат
+     * в ожидание «Омни», сообщение на экране и голосом. Движок фразы гасится на время речи
+     * self-voice guard'ом и включается снова по её окончании ([resumeWakeWordAfterSpeech]).
+     */
+    private fun announceFailure(message: String) {
+        startStandbyMode()
+        if (_currentMode.value != OrchestratorMode.STANDBY_WAKE_WORD) return
+        val shown = VoiceAssistantState.Error(message)
+        _lastAnswer.value = message
+        _assistantState.value = shown
+        textToSpeechManager.speak(message, speechRate, speechPitch)
+        failureClearJob?.cancel()
+        failureClearJob = scope.launch {
+            delay(FAILURE_SHOWN_MS)
+            if (_currentMode.value == OrchestratorMode.STANDBY_WAKE_WORD && _assistantState.value == shown) {
+                _assistantState.value = VoiceAssistantState.Idle
+            }
+        }
     }
 
     /**

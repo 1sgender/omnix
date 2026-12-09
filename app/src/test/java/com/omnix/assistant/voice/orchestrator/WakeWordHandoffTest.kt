@@ -1,6 +1,7 @@
 package com.omnix.assistant.voice.orchestrator
 
 import android.content.Context
+import android.speech.SpeechRecognizer
 import com.omnix.assistant.agent.executor.ToolExecutor
 import com.omnix.assistant.agent.metrics.VoiceLatencyMetrics
 import com.omnix.assistant.agent.translator.LiveTranslatorEngine
@@ -427,6 +428,53 @@ class WakeWordHandoffTest {
 
         assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
         coVerify(exactly = 0) { sendPrompt(any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `сбой распознавания после «Омни» озвучивается, а не молча уходит в ожидание`() = runTest {
+        buildOrchestrator()
+        every { tts.speak(any(), any(), any(), any(), any()) } just Runs
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.RecognitionError("Нет интернета.", SpeechRecognizer.ERROR_NETWORK)
+        runCurrent()
+
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        assertEquals(VoiceAssistantState.Error("Нет интернета."), orchestrator.assistantState.value)
+        assertEquals("Нет интернета.", orchestrator.lastAnswer.value)
+        verify(exactly = 1) { tts.speak("Нет интернета.", any(), any(), any(), any()) }
+
+        // Сообщение не висит на экране вечно — ядро возвращается в покой.
+        advanceTimeBy(6_000L)
+        runCurrent()
+        assertEquals(VoiceAssistantState.Idle, orchestrator.assistantState.value)
+    }
+
+    @Test
+    fun `тишина после «Омни» по-прежнему без голосового сообщения`() = runTest {
+        buildOrchestrator()
+        every { tts.speak(any(), any(), any(), any(), any()) } just Runs
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.RecognitionError("", SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
+        runCurrent()
+        advanceTimeBy(500L)
+        runCurrent()
+
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        verify(exactly = 0) { tts.speak(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `ошибка ИИ звучит своим текстом без русского «Ошибка»`() = runTest {
+        buildOrchestrator()
+        coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } returns
+            Resource.Error(IllegalStateException("boom"), "Server unavailable")
+        askWeather()
+
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        assertEquals(VoiceAssistantState.Error("Server unavailable"), orchestrator.assistantState.value)
+        verify(exactly = 1) { tts.speak("Server unavailable", any(), any(), any(), any()) }
     }
 
     @Test

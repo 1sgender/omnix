@@ -22,6 +22,31 @@ object FollowUpWindow {
      */
     fun isRestartable(errorCode: Int): Boolean =
         isQuietError(errorCode) || errorCode == SpeechRecognizer.ERROR_CLIENT
+
+    /** API 31: SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED / ERROR_LANGUAGE_UNAVAILABLE (minSdk 29). */
+    private const val ERROR_LANGUAGE_NOT_SUPPORTED_CODE = 12
+    private const val ERROR_LANGUAGE_UNAVAILABLE_CODE = 13
+
+    /** Ошибка самого приложения без кода Android: микрофон не открылся, туркменская модель скачивается. */
+    private const val APP_ERROR_CODE = -1
+
+    private val ANNOUNCED = setOf(
+        APP_ERROR_CODE,
+        SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+        SpeechRecognizer.ERROR_NETWORK,
+        SpeechRecognizer.ERROR_AUDIO,
+        SpeechRecognizer.ERROR_SERVER,
+        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS,
+        ERROR_LANGUAGE_NOT_SUPPORTED_CODE,
+        ERROR_LANGUAGE_UNAVAILABLE_CODE
+    )
+
+    /**
+     * После «Омни» распознавание сорвалось не из-за тишины, а из-за поломки (нет интернета,
+     * микрофона, разрешения, модели языка): человеку нужно это сказать, а не молча вернуться
+     * в ожидание. Тишина, шум и служебные коды ([isRestartable]) по-прежнему тихие.
+     */
+    fun shouldAnnounce(errorCode: Int): Boolean = errorCode in ANNOUNCED
 }
 
 /**
