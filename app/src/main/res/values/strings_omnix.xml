@@ -675,6 +675,8 @@
     <string name="omnix_offline_state_builtin">Built in</string>
     <string name="omnix_offline_action_download">Download</string>
     <string name="omnix_offline_action_remove">Remove</string>
+    <string name="omnix_offline_remove_title">Remove “%1$s”?</string>
+    <string name="omnix_offline_remove_body">It will be deleted from the phone. To use it without internet again, you’ll have to download it again.</string>
     <string name="omnix_offline_local_ai">On-device AI</string>
     <string name="omnix_offline_download_all">Download offline mode · %1$d MB</string>
     <string name="omnix_offline_download_wifi">Wi-Fi only</string>

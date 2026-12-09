@@ -597,6 +597,8 @@
     <string name="omnix_offline_state_builtin">Yerleşik</string>
     <string name="omnix_offline_action_download">İndir</string>
     <string name="omnix_offline_action_remove">Kaldır</string>
+    <string name="omnix_offline_remove_title">“%1$s” kaldırılsın mı?</string>
+    <string name="omnix_offline_remove_body">Dosya telefondan silinecek. İnternetsiz yeniden çalışmak için tekrar indirmeniz gerekecek.</string>
     <string name="omnix_offline_local_ai">Cihaz içi yapay zekâ</string>
     <string name="omnix_offline_download_all">Çevrimdışı modu indir · %1$d MB</string>
     <string name="omnix_offline_download_wifi">Yalnızca Wi-Fi</string>

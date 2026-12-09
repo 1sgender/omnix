@@ -597,6 +597,8 @@
     <string name="omnix_offline_state_builtin">Oʻrnatilgan</string>
     <string name="omnix_offline_action_download">Yuklab olish</string>
     <string name="omnix_offline_action_remove">Oʻchirish</string>
+    <string name="omnix_offline_remove_title">“%1$s” oʻchirilsinmi?</string>
+    <string name="omnix_offline_remove_body">Fayl telefondan oʻchiriladi. Yana internetsiz ishlash uchun uni qaytadan yuklab olish kerak boʻladi.</string>
     <string name="omnix_offline_local_ai">Qurilmadagi sunʻiy intellekt</string>
     <string name="omnix_offline_download_all">Oflayn rejimni yuklab olish · %1$d MB</string>
     <string name="omnix_offline_download_wifi">Faqat Wi-Fi orqali</string>

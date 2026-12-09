@@ -597,6 +597,8 @@
     <string name="omnix_offline_state_builtin">Кірістірілген</string>
     <string name="omnix_offline_action_download">Жүктеу</string>
     <string name="omnix_offline_action_remove">Жою</string>
+    <string name="omnix_offline_remove_title">«%1$s» жойылсын ба?</string>
+    <string name="omnix_offline_remove_body">Файл телефоннан жойылады. Қайтадан интернетсіз жұмыс істеу үшін оны жаңадан жүктеу керек болады.</string>
     <string name="omnix_offline_local_ai">Құрылғыдағы ЖИ</string>
     <string name="omnix_offline_download_all">Офлайн режимді жүктеу · %1$d МБ</string>
     <string name="omnix_offline_download_wifi">Тек Wi-Fi арқылы</string>
