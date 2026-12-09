@@ -186,10 +186,19 @@ class SpeechRecognizerManager @Inject constructor(
             // Туркменского у распознавателя Android нет: фраза уходит на сервер (Whisper).
             // Явно заданный другой язык (речь собеседника в синхронном переводе) слушает Android:
             // серверный путь не даёт промежуточного текста.
-            if (audioSource == null && languageTag == SpeechLanguage.recognitionTag() &&
-                SpeechLanguage.usesServerRecognition(online = isOnline())
+            if (RecognitionRouting.ownCapture(
+                    languageTag = languageTag,
+                    appTag = SpeechLanguage.recognitionTag(),
+                    usesOwnRecognizer = SpeechLanguage.usesServerRecognition(online = isOnline()),
+                    hasAudioSource = audioSource != null,
+                    continuous = continuous
+                )
             ) {
-                startServerListening(continuous)
+                // Фраза, которой перебили OMNIX (Android 13+): звук идёт каналом от слушателя
+                // перебивания. Раньше его слушал распознаватель Android по-русски, и туркменские
+                // «Dur», «Bes» не останавливали ответ.
+                val pipe = audioSource?.invoke()?.also { currentAudioSource = it }
+                startServerListening(continuous, audioSource = pipe)
                 return
             }
 
@@ -258,7 +267,11 @@ class SpeechRecognizerManager @Inject constructor(
     }.getOrDefault(true)
 
     /** Одна фраза через сервер: слушаем сами, отправляем в Whisper, отдаём как обычный результат. */
-    private fun startServerListening(continuous: Boolean, languageHint: String = SpeechLanguage.serverHint()) {
+    private fun startServerListening(
+        continuous: Boolean,
+        languageHint: String = SpeechLanguage.serverHint(),
+        audioSource: ParcelFileDescriptor? = null
+    ) {
         val session = generation.incrementAndGet()
         isListening = true
         _speechState.value = SpeechRecognitionEvent.ReadyForSpeech
@@ -268,7 +281,8 @@ class SpeechRecognizerManager @Inject constructor(
             val outcome = serverCapture.listen(
                 languageHint,
                 prompt = AsrContextHints.serverPrompt(),
-                onLevel = { if (isCurrentSession(session)) _audioLevel.value = it }
+                onLevel = { if (isCurrentSession(session)) _audioLevel.value = it },
+                audioSource = audioSource
             )
             if (!isCurrentSession(session)) return@launch
             isListening = false

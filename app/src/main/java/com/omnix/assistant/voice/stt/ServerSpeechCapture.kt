@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.ParcelFileDescriptor
 import android.util.Log
 import com.omnix.assistant.core.result.Resource
 import com.omnix.assistant.data.remote.OmnixApiClient
@@ -17,6 +18,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import java.io.FileInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.sqrt
@@ -54,15 +56,25 @@ class ServerSpeechCapture @Inject constructor(
      * @param languageHint код языка для Whisper, например «tk».
      * @param prompt подсказка Whisper (слово вызова, названия функций); без личных данных.
      * @param onLevel громкость 0..1 для индикатора на экране.
+     * @param audioSource канал со звуком (PCM 16 кГц, моно) вместо своего микрофона: фраза,
+     *  которой перебили OMNIX, — микрофон уже держит слушатель перебивания. Канал закрывает вызывающий.
      */
     @SuppressLint("MissingPermission") // Голосовой ввод запускается только с разрешением на микрофон.
     suspend fun listen(
         languageHint: String,
         waitForSpeechMs: Long = WAIT_FOR_SPEECH_MS,
         prompt: String? = null,
-        onLevel: (Float) -> Unit = {}
+        onLevel: (Float) -> Unit = {},
+        audioSource: ParcelFileDescriptor? = null
     ): Outcome = withContext(Dispatchers.IO) {
-        when (val captured = record(waitForSpeechMs, onLevel)) {
+        val captured = if (audioSource != null) {
+            // Поток из дескриптора не закрываем: дескриптор закрывает вызывающий.
+            val reader = PcmFrameReader(FileInputStream(audioSource.fileDescriptor))
+            segment(waitForSpeechMs, onLevel) { frame -> reader.read(frame) }
+        } else {
+            record(waitForSpeechMs, onLevel)
+        }
+        when (captured) {
             Captured.Busy -> Outcome.MicrophoneBusy
             Captured.Quiet -> Outcome.Silence
             is Captured.Speech -> recognizeOnPhoneThenServer(enhance(captured.samples), languageHint, prompt)
@@ -151,39 +163,51 @@ class ServerSpeechCapture @Inject constructor(
             return Captured.Busy
         }
         val effects = MicEffects.attach(record.audioSessionId)
-        val segmenter = UtteranceSegmenter(SAMPLE_RATE, endSilenceMs = END_OF_PHRASE_SILENCE_MS)
-        val frame = ShortArray(FRAME)
-        var waitedSamples = 0L
-        val waitLimit = SAMPLE_RATE * waitForSpeechMs / 1000
-        val failures = ReadFailureGuard()
         try {
             record.startRecording()
-            while (currentCoroutineContext().isActive) {
-                val read = record.read(frame, 0, FRAME)
-                if (read <= 0) {
-                    if (failures.onFailure()) {
-                        Log.w(TAG, "microphone lost while listening (read=$read)")
-                        return Captured.Busy
-                    }
-                    delay(ReadFailureGuard.BACKOFF_MS)
-                    continue
-                }
-                failures.onSuccess()
-                val chunk = if (read == FRAME) frame.copyOf() else frame.copyOf(read)
-                onLevel(level(chunk))
-                val utterance = segmenter.accept(chunk)
-                if (utterance != null) return Captured.Speech(utterance)
-                if (!segmenter.isCapturing) {
-                    waitedSamples += read
-                    if (waitedSamples >= waitLimit) return Captured.Quiet
-                }
-            }
-            return Captured.Quiet
+            return segment(waitForSpeechMs, onLevel) { frame -> record.read(frame, 0, FRAME) }
         } finally {
             runCatching { record.stop() }
             effects.release()
             record.release()
         }
+    }
+
+    /**
+     * Ждёт начала речи до [waitForSpeechMs] и отдаёт фразу целиком (конец — по паузе).
+     * [readFrame] заполняет кадр и возвращает число отсчётов; ноль или меньше — неудачное чтение.
+     */
+    private suspend fun segment(
+        waitForSpeechMs: Long,
+        onLevel: (Float) -> Unit,
+        readFrame: (ShortArray) -> Int
+    ): Captured {
+        val segmenter = UtteranceSegmenter(SAMPLE_RATE, endSilenceMs = END_OF_PHRASE_SILENCE_MS)
+        val frame = ShortArray(FRAME)
+        var waitedSamples = 0L
+        val waitLimit = SAMPLE_RATE * waitForSpeechMs / 1000
+        val failures = ReadFailureGuard()
+        while (currentCoroutineContext().isActive) {
+            val read = readFrame(frame)
+            if (read <= 0) {
+                if (failures.onFailure()) {
+                    Log.w(TAG, "microphone lost while listening (read=$read)")
+                    return Captured.Busy
+                }
+                delay(ReadFailureGuard.BACKOFF_MS)
+                continue
+            }
+            failures.onSuccess()
+            val chunk = if (read == FRAME) frame.copyOf() else frame.copyOf(read)
+            onLevel(level(chunk))
+            val utterance = segmenter.accept(chunk)
+            if (utterance != null) return Captured.Speech(utterance)
+            if (!segmenter.isCapturing) {
+                waitedSamples += read
+                if (waitedSamples >= waitLimit) return Captured.Quiet
+            }
+        }
+        return Captured.Quiet
     }
 
     /** Фильтр 80 Гц и выравнивание громкости; при любом сбое фраза уходит как записана. */
