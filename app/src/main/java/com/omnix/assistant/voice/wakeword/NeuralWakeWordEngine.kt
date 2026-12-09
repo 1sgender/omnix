@@ -62,8 +62,8 @@ import kotlinx.coroutines.sync.withLock
  * owner review 2026-09-26, п.3/п.4): раньше каждый вход в STANDBY перечитывал
  * ~3.7 МБ ассетов и создавал три OrtSession заново — теперь один раз до
  * [destroy] (или до смены путей моделей в конфиге). Это же инфраструктура
- * для «тёплого» буфера: когда движок будет получать аудио и в фазе
- * AI_THINKING, стартовый прогон 1.3 с закроется без пересоздания.
+ * для «тёплого» буфера: на каждом старте контекст прогревается тишиной
+ * ([FrameDetector.prime]), и «Омни» слышно с первого кадра, а не через 2 с.
  *
  * Ошибки громкие: отсутствующая модель, ПОВРЕЖДЁННАЯ модель (digest
  * mismatch), падение инференса, занятый микрофон, МЁРТВЫЙ микрофон
@@ -344,7 +344,8 @@ class NeuralWakeWordEngine @Inject constructor(
         applyConfig(config)
 
         val p = try {
-            ensureDetector(config)
+            // Прогрев тишиной: без него после каждого старта «Омни» 2 с не слышно.
+            ensureDetector(config).also { it.prime() }
         } catch (e: ModelDigestMismatch) {
             Log.e(TAG, "wakeword model digest mismatch", e)
             report(
