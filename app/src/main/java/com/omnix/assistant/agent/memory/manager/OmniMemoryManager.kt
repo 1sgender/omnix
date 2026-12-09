@@ -176,7 +176,7 @@ class OmniMemoryManager @Inject constructor(
      */
     suspend fun forgetMemory(targetQuery: String): ForgetResult = withContext(Dispatchers.IO) {
         val cleanTarget = targetQuery.lowercase().trim()
-        if (cleanTarget.isEmpty() || cleanTarget == "всё" || cleanTarget == "все") {
+        if (cleanTarget == "всё" || cleanTarget == "все") {
             // Полная очистка памяти — ВСЕ четыре таблицы: воспоминания,
             // факты, предпочтения и процедуры. Факты/предпочтения —
             // структурированные близнецы воспоминаний (remember() пишет их
@@ -197,15 +197,29 @@ class OmniMemoryManager @Inject constructor(
             )
         }
 
+        // «Забудь.», «Забудь про это»: пустая или местоимённая цель — не
+        // команда стереть всё и не повод удалять всё, где встречается «это».
+        if (cleanTarget.length < MIN_FORGET_TARGET_LENGTH || cleanTarget in FORGET_STOPWORDS) {
+            return@withContext ForgetResult(
+                isSuccess = false,
+                deletedCount = 0,
+                deletedSummaries = emptyList(),
+                confirmationMessage = "Я не нашёл в памяти записей о \"$cleanTarget\"."
+            )
+        }
+
         val queryVector = featureEngine.featurize(cleanTarget)
         val allMemories = memoryDao.getAllMemoriesForVectorSearch()
         val toDelete = mutableListOf<MemoryEntity>()
+        // Цель должна начинать слово: «александр» находит «Александра»,
+        // но «это» не находит «поэтому».
+        val wordStart = Regex("(?iu)(^|[^\\p{L}\\p{N}])" + Regex.escape(cleanTarget))
 
         for (mem in allMemories) {
             val memVector = featureEngine.deserializeVector(mem.embeddingVector)
             val similarity = featureEngine.computeCosineSimilarity(queryVector, memVector)
-            val containsWord = mem.content.contains(cleanTarget, ignoreCase = true) ||
-                    (mem.keyName?.contains(cleanTarget, ignoreCase = true) == true)
+            val containsWord = wordStart.containsMatchIn(mem.content) ||
+                    (mem.keyName?.let { wordStart.containsMatchIn(it) } == true)
 
             if (similarity >= 0.40f || containsWord) {
                 toDelete.add(mem)
@@ -298,5 +312,16 @@ class OmniMemoryManager @Inject constructor(
         val intersection = w1.intersect(w2).size
         val union = w1.union(w2).size
         return intersection.toFloat() / union.toFloat()
+    }
+
+    private companion object {
+        /** Короче — это не цель забывания, а «Забудь.» или обрывок фразы. */
+        const val MIN_FORGET_TARGET_LENGTH = 3
+
+        /** Местоимения вместо цели: «забудь про это» не должно стирать всё подряд. */
+        val FORGET_STOPWORDS = setOf(
+            "это", "этом", "эту", "этот", "того", "том", "тот", "всего", "всём",
+            "всем", "него", "неё", "нее", "них", "меня", "мне", "обо мне"
+        )
     }
 }
