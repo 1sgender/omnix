@@ -25,6 +25,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AttachFile
@@ -48,6 +49,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -69,12 +72,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -348,8 +353,34 @@ private fun ChatThread(
     val localOnly = state.localOnlyAnswer
     val rowCount = state.messages.size + (if (showThinking) 1 else 0) + (if (localOnly != null) 1 else 0)
 
-    LaunchedEffect(rowCount) {
-        if (rowCount > 0) listState.animateScrollToItem(rowCount - 1)
+    // Открыт другой разговор (или чат только что открыт) — сразу в конец, без
+    // долгой анимации через всю ленту; новое сообщение в том же — плавно.
+    // Разговор берём из самих сообщений: они приходят позже смены разговора.
+    var scrolledThread by remember { mutableStateOf<Long?>(null) }
+    val threadId = state.messages.firstOrNull()?.conversationId
+    LaunchedEffect(rowCount, threadId) {
+        if (rowCount == 0) return@LaunchedEffect
+        if (threadId != scrolledThread) {
+            scrolledThread = threadId
+            listState.scrollToItem(rowCount - 1)
+        } else {
+            listState.animateScrollToItem(rowCount - 1)
+        }
+    }
+
+    // Клавиатура выезжает и сжимает ленту снизу (imePadding): сдвигаем ленту
+    // на столько же, чтобы последнее сообщение не пряталось под клавиатурой.
+    val density = LocalDensity.current
+    val imeInsets = WindowInsets.ime
+    LaunchedEffect(listState, imeInsets, density) {
+        var lastImeBottom = imeInsets.getBottom(density)
+        snapshotFlow { imeInsets.getBottom(density) }.collect { bottom ->
+            val grown = bottom - lastImeBottom
+            lastImeBottom = bottom
+            if (grown > 0 && listState.layoutInfo.totalItemsCount > 0) {
+                listState.scrollBy(grown.toFloat())
+            }
+        }
     }
 
     // Для «Ещё раз»: к каждому ответу — последний вопрос пользователя перед ним.
