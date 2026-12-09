@@ -69,6 +69,7 @@ import com.omnix.assistant.presentation.components.SystemStateView
 import com.omnix.assistant.presentation.components.clipDotColor
 import com.omnix.assistant.presentation.components.clipLabel
 import com.omnix.assistant.presentation.components.omnixPressScale
+import com.omnix.assistant.presentation.components.rememberSystemMessage
 import com.omnix.assistant.presentation.design.OmnixMonoLabelStyle
 import com.omnix.assistant.presentation.design.OmnixSans
 import com.omnix.assistant.presentation.design.OmnixTheme
@@ -350,6 +351,8 @@ private fun markMode(power: AssistantPower, phase: OmnixPhase): MarkMode = when 
     AssistantPower.ON -> when (phase) {
         is OmnixPhase.Thinking, is OmnixPhase.Executing -> MarkMode.THINK
         is OmnixPhase.Speaking -> MarkMode.SPEAK
+        // Ошибка — OMNIX сейчас не слушает, анимация «слушаю» была бы враньём.
+        is OmnixPhase.Error -> MarkMode.IDLE
         else -> MarkMode.LISTEN
     }
 }
@@ -375,9 +378,16 @@ private fun StatusText(state: OmnixUiState) {
         }
         AssistantPower.ON -> {
             title = stateLabel(state)
-            hint = when (state.phase) {
+            hint = when (val phase = state.phase) {
                 is OmnixPhase.Listening, is OmnixPhase.Recognizing -> stringResource(R.string.omnix_home_hint_listening)
-                is OmnixPhase.Idle, is OmnixPhase.Error -> stringResource(R.string.omnix_home_on_hint)
+                is OmnixPhase.Idle -> stringResource(R.string.omnix_home_on_hint)
+                // Что делать дальше; если ту же причину уже объясняет карточка
+                // ниже, не повторяем её.
+                is OmnixPhase.Error -> if (phase.systemState == state.systemState) {
+                    stringResource(R.string.omnix_home_on_hint)
+                } else {
+                    rememberSystemMessage(phase.systemState).description
+                }
                 else -> null
             }
         }
@@ -671,7 +681,13 @@ fun stateLabel(state: OmnixUiState): String = when (val phase = state.phase) {
     is OmnixPhase.Success -> phase.message.ifBlank {
         stringResource(R.string.omnix_result_done)
     }
-    is OmnixPhase.Error -> stringResource(R.string.omnix_state_ready)
+    // Честная причина вместо «Готов». Если ту же причину уже показывает
+    // карточка системного состояния под логотипом, заголовок её не дублирует.
+    is OmnixPhase.Error -> if (phase.systemState == state.systemState) {
+        stringResource(R.string.omnix_state_ready)
+    } else {
+        rememberSystemMessage(phase.systemState).title
+    }
 }
 
 private val SCREEN_PADDING = 16.dp
