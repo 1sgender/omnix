@@ -5,6 +5,8 @@ import android.media.AudioManager
 import com.omnix.assistant.agent.capability.DeviceCapabilityRegistry
 import com.omnix.assistant.agent.core.CapabilityAwareTool
 import com.omnix.assistant.agent.core.OmniTool
+import com.omnix.assistant.agent.media.hinlen.HinlenClient
+import com.omnix.assistant.agent.media.hinlen.HinlenPlayer
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.model.ToolExecutionStatus
 import com.omnix.assistant.agent.safety.PreflightVerdict
@@ -13,6 +15,8 @@ import com.omnix.assistant.agent.tools.device.BluetoothTool
 import com.omnix.assistant.agent.tools.device.OpenAppTool
 import com.omnix.assistant.agent.tools.device.SetVolumeTool
 import com.omnix.assistant.agent.tools.device.WifiTool
+import com.omnix.assistant.agent.tools.media.MediaControlTool
+import com.omnix.assistant.agent.tools.media.MusicSearchTool
 import com.omnix.assistant.agent.tools.productivity.AlarmTimerTool
 import com.omnix.assistant.agent.apps.AppResolver
 import io.mockk.every
@@ -62,6 +66,20 @@ class ToolContractConformanceTest {
             // permissions: контрактный член доступен у всех
             assertNotNull(tool.requiredPermissions)
             // verify()/mapError() — члены контракта (наследуют дефолты)
+        }
+    }
+
+    @Test
+    fun `hinlen music tools get a budget for network search and stream preparation`() {
+        val context = mockk<Context>(relaxed = true)
+        val player = mockk<HinlenPlayer>(relaxed = true)
+        val musicTools: List<OmniTool> = listOf(
+            MusicSearchTool(context, mockk<HinlenClient>(relaxed = true), player),
+            MediaControlTool(context, player)
+        )
+        // Общие 4 с обрывали включение песни посреди подготовки HLS-потока.
+        for (tool in musicTools) {
+            assertTrue("${tool.toolId} executionTimeoutMs", tool.executionTimeoutMs >= 30_000L)
         }
     }
 
