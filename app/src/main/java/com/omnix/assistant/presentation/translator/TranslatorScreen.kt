@@ -335,6 +335,7 @@ private fun StatusLine(state: ConversationState) {
     val colors = OmnixTheme.colors
     val text = when {
         state.problem == ConversationProblem.MICROPHONE -> stringResource(R.string.omnix_translator_problem_mic)
+        state.problem == ConversationProblem.PERMISSION -> stringResource(R.string.omnix_translator_problem_permission)
         state.problem == ConversationProblem.RECOGNITION ->
             stringResource(R.string.omnix_translator_problem_recognition, state.problemDetail.orEmpty())
         !state.running -> null
