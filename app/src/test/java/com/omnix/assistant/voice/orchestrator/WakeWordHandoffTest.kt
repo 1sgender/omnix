@@ -4,6 +4,8 @@ import android.content.Context
 import com.omnix.assistant.agent.executor.ToolExecutor
 import com.omnix.assistant.agent.metrics.VoiceLatencyMetrics
 import com.omnix.assistant.agent.translator.LiveTranslatorEngine
+import com.omnix.assistant.core.result.Resource
+import com.omnix.assistant.domain.models.PromptExecutionResult
 import com.omnix.assistant.domain.models.VoiceAssistantState
 import com.omnix.assistant.domain.models.VoiceSettings
 import com.omnix.assistant.domain.usecases.GetSettingsUseCase
@@ -16,6 +18,7 @@ import com.omnix.assistant.voice.tts.TtsState
 import com.omnix.assistant.voice.wakeword.WakeWordDetection
 import com.omnix.assistant.voice.wakeword.WakeWordEngine
 import com.omnix.assistant.voice.wakeword.WakeWordEngineError
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -23,6 +26,7 @@ import io.mockk.Runs
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -63,6 +67,7 @@ class WakeWordHandoffTest {
     private lateinit var detections: MutableSharedFlow<WakeWordDetection>
     private lateinit var engineErrors: MutableSharedFlow<WakeWordEngineError>
     private lateinit var ttsStates: MutableStateFlow<TtsState>
+    private lateinit var speech: MutableStateFlow<SpeechRecognitionEvent>
     private lateinit var orchestrator: VoiceInteractionOrchestrator
 
     @Before
@@ -86,7 +91,8 @@ class WakeWordHandoffTest {
         every { context.getString(any()) } returns ""
         every { engine.detections } returns detections
         every { engine.errors } returns engineErrors
-        every { stt.speechState } returns MutableStateFlow(SpeechRecognitionEvent.Idle)
+        speech = MutableStateFlow(SpeechRecognitionEvent.Idle)
+        every { stt.speechState } returns speech
         every { stt.audioLevel } returns MutableStateFlow(0f)
         ttsStates = MutableStateFlow(TtsState.Idle)
         every { tts.ttsState } returns ttsStates
@@ -257,6 +263,116 @@ class WakeWordHandoffTest {
         ttsStates.value = TtsState.Ready
         runCurrent()
         verify(exactly = 3) { engine.start() }
+    }
+
+    /**
+     * Ассистент включён, кнопкой наушника начат запрос и распознана команда «погода»;
+     * дальше всё зависит от того, что ответит [sendPrompt] (замокать до вызова).
+     */
+    private fun TestScope.askWeather() {
+        every { latency.nowMs() } returns 0L
+        every { latency.record(any(), any(), any()) } just Runs
+        every { tts.stop() } just Runs
+        every { tts.speak(any(), any(), any(), any(), any()) } just Runs
+        every { tts.isBusy() } returns false
+        runCurrent()
+        orchestrator.startServicePipeline()
+        runCurrent()
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+        speech.value = SpeechRecognitionEvent.FinalResult("погода")
+        runCurrent()
+    }
+
+    private fun TestScope.driveToSpeaking() {
+        coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } returns
+            Resource.Success(PromptExecutionResult.DirectAnswer("Солнечно"))
+        askWeather()
+        assertEquals(OrchestratorMode.TTS_SPEAKING, orchestrator.currentMode.value)
+    }
+
+    private fun TestScope.driveToThinking() {
+        coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } coAnswers { awaitCancellation() }
+        askWeather()
+        assertEquals(OrchestratorMode.AI_THINKING, orchestrator.currentMode.value)
+    }
+
+    private fun TestScope.driveToFollowUpWindow() {
+        driveToSpeaking()
+        ttsStates.value = TtsState.Done
+        runCurrent()
+        assertEquals(OrchestratorMode.CONTINUOUS_CONVERSATION, orchestrator.currentMode.value)
+    }
+
+    @Test
+    fun `кнопка наушника перебивает ответ и слушает новую команду`() = runTest {
+        buildOrchestrator()
+        driveToSpeaking()
+
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        verify(atLeast = 2) { tts.stop() }
+        verify(exactly = 2) { stt.startListening() }
+    }
+
+    @Test
+    fun `кнопка наушника во время раздумий отменяет запрос и слушает`() = runTest {
+        buildOrchestrator()
+        driveToThinking()
+
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        verify(exactly = 2) { stt.startListening() }
+    }
+
+    @Test
+    fun `кнопка наушника в окне продолжения начинает новую команду`() = runTest {
+        buildOrchestrator()
+        driveToFollowUpWindow()
+
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        verify(exactly = 3) { stt.startListening() }
+    }
+
+    @Test
+    fun `тап по ядру во время ответа останавливает OMNIX`() = runTest {
+        buildOrchestrator()
+        driveToSpeaking()
+
+        orchestrator.toggleListeningFromUi()
+        runCurrent()
+
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        verify(atLeast = 2) { tts.stop() }
+    }
+
+    @Test
+    fun `тап по ядру во время раздумий отменяет запрос`() = runTest {
+        buildOrchestrator()
+        driveToThinking()
+
+        orchestrator.toggleListeningFromUi()
+        runCurrent()
+
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+    }
+
+    @Test
+    fun `тап по ядру в окне продолжения выключает прослушивание`() = runTest {
+        buildOrchestrator()
+        driveToFollowUpWindow()
+
+        orchestrator.toggleListeningFromUi()
+        runCurrent()
+
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
     }
 
     @Test

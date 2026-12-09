@@ -934,14 +934,28 @@ class VoiceInteractionOrchestrator @Inject constructor(
      * Долгое нажатие на наушник (системная голосовая команда гарнитуры, см.
      * HeadsetAssistActivity): то же, что «Омни», только без слова. Работает и когда играет
      * музыка, а телефон в кармане и микрофон телефона «Омни» не слышит.
+     *
+     * Нажатие — явное намерение: пока OMNIX говорит, думает или ждёт продолжения, оно
+     * перебивает его и сразу слушает новую команду. Подтверждение «да/нет» и переводчик
+     * нажатием не прерываются.
      */
     fun activateFromHeadsetButton() {
         if (!isServiceActive) return
-        if (_currentMode.value == OrchestratorMode.STANDBY_WAKE_WORD) {
-            Log.i(TAG, "activated by headset button")
-            activateByUser()
-        } else {
-            Log.d(TAG, "headset button ignored in ${_currentMode.value}")
+        when (_currentMode.value) {
+            OrchestratorMode.STANDBY_WAKE_WORD -> {
+                Log.i(TAG, "activated by headset button")
+                activateByUser()
+            }
+            OrchestratorMode.TTS_SPEAKING,
+            OrchestratorMode.AI_THINKING,
+            OrchestratorMode.CONTINUOUS_CONVERSATION -> {
+                Log.i(TAG, "headset button interrupts ${_currentMode.value}")
+                cancelInFlightInteraction()
+                activateByUser()
+            }
+            // Уже слушаем: звук подтверждает, что нажатие услышано.
+            OrchestratorMode.LISTENING_USER_QUERY -> playWakeChime()
+            else -> Log.d(TAG, "headset button ignored in ${_currentMode.value}")
         }
     }
 
@@ -976,15 +990,20 @@ class VoiceInteractionOrchestrator @Inject constructor(
 
     /**
      * Tap on the Core (design v2). From standby it takes the same path as a
-     * confirmed wake word; while OMNIX is listening for a query it goes back
-     * to standby. Any other mode is left alone, so a tap never interrupts an
-     * answer, a pending confirmation or the live interpreter.
+     * confirmed wake word; while OMNIX is listening (a query or the follow-up
+     * window, both shown as "Listening") it goes back to standby; while it is
+     * thinking or speaking the tap stops it, like "stop". A pending
+     * confirmation and the live interpreter have their own buttons and are
+     * left alone.
      */
     fun toggleListeningFromUi() {
         if (!isServiceActive) return
         when (_currentMode.value) {
             OrchestratorMode.STANDBY_WAKE_WORD -> activateByUser()
-            OrchestratorMode.LISTENING_USER_QUERY -> startStandbyMode()
+            OrchestratorMode.LISTENING_USER_QUERY,
+            OrchestratorMode.CONTINUOUS_CONVERSATION -> startStandbyMode()
+            OrchestratorMode.TTS_SPEAKING,
+            OrchestratorMode.AI_THINKING -> handleCancel()
             else -> Unit
         }
     }
