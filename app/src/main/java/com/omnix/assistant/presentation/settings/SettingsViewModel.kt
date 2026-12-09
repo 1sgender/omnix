@@ -177,11 +177,19 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun onSystemPromptChanged(prompt: String) {
-        _uiState.update { it.copy(systemPrompt = prompt) }
+        // Новая правка «Характера» снова делает «Сохранить» активной.
+        _uiState.update { it.copy(systemPrompt = prompt, isSavedSuccess = false) }
     }
 
+    /**
+     * Скорость речи сохраняется сразу, как наушники и чувствительность:
+     * общий [saveAllSettings] молча отказывал при битом токене.
+     */
     fun onSpeechRateChanged(rate: Float) {
         _uiState.update { it.copy(speechRate = rate) }
+        viewModelScope.launch {
+            saveSettingsUseCase.saveSpeechRate(rate)
+        }
     }
 
     fun onSpeechPitchChanged(pitch: Float) {

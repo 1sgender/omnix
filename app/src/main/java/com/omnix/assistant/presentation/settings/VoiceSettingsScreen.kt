@@ -56,7 +56,6 @@ fun VoiceSettingsScreen(
     onHeadsetOnlyChange: (Boolean) -> Unit = {},
     onListeningChange: (Boolean) -> Unit = {},
     onHapticsChange: (Boolean) -> Unit = {},
-    onCommitChanges: () -> Unit = {},
     onOpenBackgroundSettings: () -> Unit = {},
     onOpenAutomations: () -> Unit = {}
 ) {
@@ -96,8 +95,9 @@ fun VoiceSettingsScreen(
                 value = wakeSensitivity,
                 valueLabel = levelLabel(wakeSensitivity, 0f, 1f),
                 valueRange = 0f..1f,
+                // Сохраняется на каждом изменении (onWakeWordSensitivityChanged);
+                // общий «сохранить всё» здесь не нужен.
                 onValueChange = onWakeSensitivityChange,
-                onValueChangeFinished = onCommitChanges,
                 inset = true
             )
             OmnixGroupDivider()
@@ -119,13 +119,7 @@ fun VoiceSettingsScreen(
             color = OmnixTheme.colors.textPrimary,
             modifier = Modifier.padding(bottom = 8.dp)
         )
-        SpeedSegments(
-            rate = speechRate,
-            onSelect = { rate ->
-                onSpeechRateChange(rate)
-                onCommitChanges()
-            }
-        )
+        SpeedSegments(rate = speechRate, onSelect = onSpeechRateChange)
         Spacer(Modifier.height(12.dp))
         // «Голосовые ответы» убраны: тумблер сохранялся, но озвучку никто
         // не проверял — OMNIX всегда отвечает голосом.

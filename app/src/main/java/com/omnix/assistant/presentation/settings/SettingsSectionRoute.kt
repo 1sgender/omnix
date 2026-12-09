@@ -73,7 +73,6 @@ fun SettingsSectionRoute(
             onWakeWordEnabledChange = viewModel::onWakeWordEnabledChanged,
             onHeadsetOnlyChange = viewModel::onHeadsetOnlyModeChanged,
             onHapticsChange = appearanceViewModel::setHaptics,
-            onCommitChanges = viewModel::saveAllSettings,
             onOpenAutomations = onOpenAutomations
         )
 
