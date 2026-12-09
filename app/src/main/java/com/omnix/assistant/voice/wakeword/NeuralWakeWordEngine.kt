@@ -393,7 +393,7 @@ class NeuralWakeWordEngine @Inject constructor(
         // сменить комнату/устройство).
         val noise = NoiseAdaptiveThreshold()
         val dead = DeadSignalDetector()
-        personalVerifier = if (config.engine == WakeEngineKind.LEGACY_OMNI) personal.verifier() else null
+        personalVerifier = if (config.engine.usesPersonalFilter) personal.verifier() else null
         // Вторая ступень: срабатывание детектора ждёт VERIFY_AFTER_CHUNKS кадров, затем проверка.
         var pendingChunks = -1
         var pendingScore = 0f
@@ -524,8 +524,9 @@ class NeuralWakeWordEngine @Inject constructor(
                     continue
                 }
                 // Личный фильтр обучен: детектор ставим чувствительнее (ловит почти любое «Омни»),
-                // а лишнее отсекает фильтр по голосу хозяина.
-                val verifier = personalVerifier
+                // а лишнее отсекает фильтр по голосу хозяина. Разметка «я / не я» обновляет фильтр
+                // в фоне при любом движке — без проверки движка личная модель слушала бы на 0.5.
+                val verifier = if (config.engine.usesPersonalFilter) personalVerifier else null
                 val stageThreshold = if (verifier != null) minOf(threshold, VERIFIED_STAGE_THRESHOLD) else threshold
                 effectiveThreshold = stageThreshold
                 var fired = policy.observe(result.score, stageThreshold)

@@ -39,6 +39,13 @@ enum class WakeEngineKind(val storageKey: String) {
     /** Детектор — openWakeWord (модель «Омни»), а не фраза. */
     val usesOww: Boolean get() = this != PHRASE
 
+    /**
+     * Личный фильтр по голосу хозяина (и пониженный порог детектора при обученном фильтре)
+     * рассчитан только на прежнюю модель «Омни». Личная модель уже обучена на голосе
+     * владельца: фильтр опустил бы её порог 0.95 до 0.5.
+     */
+    val usesPersonalFilter: Boolean get() = this == LEGACY_OMNI
+
     companion object {
         fun fromStorageKey(raw: String?): WakeEngineKind = entries.firstOrNull { it.storageKey == raw } ?: OWNER
     }
