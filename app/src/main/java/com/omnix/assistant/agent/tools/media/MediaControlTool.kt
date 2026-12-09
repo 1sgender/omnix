@@ -3,6 +3,7 @@ package com.omnix.assistant.agent.tools.media
 import android.content.Context
 import android.media.AudioManager
 import android.view.KeyEvent
+import com.omnix.assistant.R
 import com.omnix.assistant.agent.capability.DangerLevel
 import com.omnix.assistant.agent.capability.DeviceCapability
 import com.omnix.assistant.agent.capability.OmniCapability
@@ -11,8 +12,10 @@ import com.omnix.assistant.agent.core.CapabilityAwareTool
 import com.omnix.assistant.agent.core.ToolCategory
 import com.omnix.assistant.agent.media.MediaIntent
 import com.omnix.assistant.agent.media.MediaIntentParser
+import com.omnix.assistant.agent.media.hinlen.HinlenClient
 import com.omnix.assistant.agent.media.hinlen.HinlenPlayer
 import com.omnix.assistant.agent.media.hinlen.HlPlayResult
+import com.omnix.assistant.agent.media.hinlen.HlResult
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.model.ToolRisk
 import com.omnix.assistant.agent.tools.verification.ExecutionVerification
@@ -31,11 +34,14 @@ import javax.inject.Singleton
  *    («команда отправлена плееру»), а не неподтверждаемый результат
  *    («поставлена на паузу») — без Fake Success;
  *  - когда играет встроенный плеер Hiňlen ([HinlenPlayer]), команды
- *    идут прямо в него, и результат известен точно.
+ *    идут прямо в него, и результат известен точно;
+ *  - «включи музыку», когда плеер OMNIX не играет, запускает топ Hiňlen
+ *    (музыка — только Hiňlen), а не системную клавишу чужому плееру.
  */
 @Singleton
 class MediaControlTool @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val client: HinlenClient,
     private val musicPlayer: HinlenPlayer
 ) : CapabilityAwareTool {
 
@@ -121,6 +127,8 @@ class MediaControlTool @Inject constructor(
 
         if (musicPlayer.isActive) {
             internalPlayerResult(intent)?.let { return it }
+        } else if (intent == MediaIntent.PLAY_MEDIA) {
+            return playHinlenTop()
         }
 
         val keyCode = when (intent) {
@@ -160,6 +168,31 @@ class MediaControlTool @Inject constructor(
         } catch (e: Exception) {
             ToolExecutionResult.failure("Ошибка управления медиа: ${e.localizedMessage}", "MEDIA_ERROR")
         }
+    }
+
+    /** «Включи музыку» без названия: популярные треки Hiňlen во встроенном плеере. */
+    private suspend fun playHinlenTop(): ToolExecutionResult {
+        val played = when (val top = client.top()) {
+            is HlResult.Ok -> musicPlayer.play(top.value)
+            HlResult.NoResults, HlResult.Unavailable -> null
+        }
+        if (played !is HlPlayResult.Started) {
+            return ToolExecutionResult.failure(context.getString(R.string.music_unavailable), "MUSIC_UNAVAILABLE")
+        }
+        val track = played.track
+        val summary = if (track.artists.isEmpty()) {
+            context.getString(R.string.music_now_playing_no_artist, track.title)
+        } else {
+            context.getString(R.string.music_now_playing, track.title, track.artistLine)
+        }
+        return ToolExecutionResult.success(
+            summary = summary,
+            data = buildJsonObject {
+                put("intent", MediaIntent.PLAY_MEDIA.name)
+                put("track", track.title)
+                put("target", "OMNIX_PLAYER")
+            }
+        )
     }
 
     /** Команда встроенному плееру; null — команда ему не относится, пусть решает система. */

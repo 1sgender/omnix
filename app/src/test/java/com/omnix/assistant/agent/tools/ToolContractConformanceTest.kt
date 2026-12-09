@@ -72,10 +72,11 @@ class ToolContractConformanceTest {
     @Test
     fun `hinlen music tools get a budget for network search and stream preparation`() {
         val context = mockk<Context>(relaxed = true)
+        val client = mockk<HinlenClient>(relaxed = true)
         val player = mockk<HinlenPlayer>(relaxed = true)
         val musicTools: List<OmniTool> = listOf(
-            MusicSearchTool(context, mockk<HinlenClient>(relaxed = true), player),
-            MediaControlTool(context, player)
+            MusicSearchTool(context, client, player),
+            MediaControlTool(context, client, player)
         )
         // Общие 4 с обрывали включение песни посреди подготовки HLS-потока.
         for (tool in musicTools) {
