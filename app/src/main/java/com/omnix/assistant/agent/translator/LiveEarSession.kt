@@ -51,6 +51,9 @@ class LiveEarSession(
     private val queue = Channel<String>(Channel.UNLIMITED)
     private val history = ArrayDeque<String>()
     private var pauseJob: Job? = null
+
+    /** Последняя сказанная вслух ошибка: одна и та же причина не повторяется на каждый кусок. */
+    private var lastSpokenError: String? = null
     private val worker: Job = scope.launch { consume() }
 
     fun onPartial(text: String) {
@@ -115,10 +118,19 @@ class LiveEarSession(
             if (result is TranslationResult.Success) {
                 val text = result.translatedText.trim()
                 _view.update { it.copy(translation = tail(it.translation, text), error = null) }
+                lastSpokenError = null
                 echoGuard?.onSpoken(text, now())
                 speak(text)
             } else {
-                _view.update { it.copy(error = describeFailure(result)) }
+                val message = describeFailure(result)
+                _view.update { it.copy(error = message) }
+                // На экран в этом режиме не смотрят: причину тишины говорим в ухо, но один раз,
+                // пока перевод снова не заработает.
+                if (message != lastSpokenError) {
+                    lastSpokenError = message
+                    echoGuard?.onSpoken(message, now())
+                    speak(message)
+                }
             }
         }
     }
