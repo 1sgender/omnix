@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Омни»: экран тренировки. -->
+<resources>
+    <string name="omnix_wake_training_reset_confirm">Стереть все записи обучения? Вернуть их будет нельзя.</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Omni»: öwreniş ekrany. -->
+<resources>
+    <string name="omnix_wake_training_reset_confirm">Öwreniş ýazgylarynyň hemmesi pozulsynmy? Olary yzyna gaýtaryp bolmaz.</string>
+</resources>

@@ -9,18 +9,26 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.omnix.assistant.R
+import com.omnix.assistant.presentation.components.ConfirmationSheet
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixTextButton
 import com.omnix.assistant.presentation.design.OmnixTheme
+import com.omnix.assistant.presentation.state.ConfirmationRequest
 import com.omnix.assistant.voice.wakeword.WakeWordEngine
 import com.omnix.assistant.voice.wakeword.personal.PersonalWakeStore
 import com.omnix.assistant.voice.wakeword.personal.WakeTrainer
@@ -63,19 +71,47 @@ class WakeTrainingViewModel @Inject constructor(
     private var job: Job? = null
     private var engineWasRunning = false
 
+    /** Микрофон забран у фонового «Омни» (повторные вызовы ничего не ломают). */
+    private var holdingMic = false
+
+    /** Экран на виду (между ON_START и ON_STOP). */
+    private var visible = false
+
     init {
         refreshCounts()
     }
 
-    /** Экран открыт: фоновый «Омни» уступает микрофон тренировке. */
+    /** Экран на виду: фоновый «Омни» уступает микрофон тренировке. */
     fun onShown() {
+        visible = true
+        if (holdingMic) return
+        holdingMic = true
         engineWasRunning = wakeWordEngine.isRunning()
         wakeWordEngine.stop()
     }
 
-    /** Экран закрыт: вернуть фоновый «Омни», если он работал. */
+    /**
+     * Свернули приложение или погас экран: вернуть фоновый «Омни». Только получасовая
+     * фоновая проверка слушает дальше — она и рассчитана на обычную жизнь с погасшим экраном;
+     * «Омни» вернётся, когда она закончится.
+     */
     fun onHidden() {
+        visible = false
+        if (_state.value.backgroundRunning) return
         job?.cancel()
+        releaseMic()
+    }
+
+    /** Экран закрыт: остановить всё и вернуть фоновый «Омни», если он работал. */
+    fun onClosed() {
+        visible = false
+        job?.cancel()
+        releaseMic()
+    }
+
+    private fun releaseMic() {
+        if (!holdingMic) return
+        holdingMic = false
         if (engineWasRunning) wakeWordEngine.start()
     }
 
@@ -118,6 +154,8 @@ class WakeTrainingViewModel @Inject constructor(
                 _state.update { it.copy(backgroundRunning = false, error = true) }
             }
             refreshCounts()
+            // Проверка закончилась, пока экран свёрнут: микрофон снова фоновому «Омни».
+            if (!visible) releaseMic()
         }
     }
 
@@ -170,10 +208,24 @@ internal fun WakeTrainingScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    DisposableEffect(Unit) {
-        viewModel.onShown()
-        onDispose { viewModel.onHidden() }
+    // Микрофон — по жизненному циклу, а не по составу экрана: свёрнутое приложение экран
+    // не закрывает, и раньше фоновый «Омни» оставался выключенным.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> viewModel.onShown()
+                Lifecycle.Event.ON_STOP -> viewModel.onHidden()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.onClosed()
+        }
     }
+    var confirmReset by remember { mutableStateOf(false) }
     val spacing = OmnixTheme.spacing
 
     SectionScaffold(stringResource(R.string.omnix_wake_training_title), modifier, onBack) {
@@ -255,7 +307,23 @@ internal fun WakeTrainingScreen(
         )
         OmnixTextButton(
             text = stringResource(R.string.omnix_wake_training_reset),
-            onClick = viewModel::reset
+            onClick = { confirmReset = true }
+        )
+    }
+
+    if (confirmReset) {
+        ConfirmationSheet(
+            request = ConfirmationRequest(
+                title = stringResource(R.string.omnix_wake_training_reset_confirm),
+                confirmLabel = stringResource(R.string.omnix_wake_training_reset),
+                cancelLabel = stringResource(R.string.omnix_cancel),
+                voiceEnabled = false
+            ),
+            onConfirm = {
+                confirmReset = false
+                viewModel.reset()
+            },
+            onCancel = { confirmReset = false }
         )
     }
 }

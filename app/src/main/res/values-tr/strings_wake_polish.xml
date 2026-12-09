@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Omni»: eğitim ekranı. -->
+<resources>
+    <string name="omnix_wake_training_reset_confirm">Tüm eğitim kayıtları silinsin mi? Bu işlem geri alınamaz.</string>
+</resources>
