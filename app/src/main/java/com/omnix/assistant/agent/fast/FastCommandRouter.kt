@@ -113,26 +113,32 @@ class FastCommandRouter @Inject constructor() {
         }
 
         // 1.1 Создание голосовых сценариев автоматизации ("Когда подключатся наушники — включи музыку")
-        if (q.startsWith("когда") || q.startsWith("при подключении") || q.startsWith("если")) {
+        //     Только с глаголом-приказом и без признаков вопроса: «Когда зарядится
+        //     телефон?» раньше молча создавало правило «при низком заряде — музыка».
+        if ((q.startsWith("когда") || q.startsWith("при подключении") || q.startsWith("если")) &&
+            AUTOMATION_ACTION_VERB.containsMatchIn(q) && !AUTOMATION_QUESTION.containsMatchIn(q)
+        ) {
             val isHeadphones = q.contains("наушник") || q.contains("гарнитур")
             val isWifi = q.contains("вайфай") || q.contains("wifi") || q.contains("интернет")
             val isBattery = q.contains("батаре") || q.contains("заряд") || q.contains("разрядит")
 
-            if (isHeadphones || isWifi || isBattery) {
+            // Действие должно быть названо явно: без него правило не создаём
+            // (раньше по умолчанию подставлялось «включить музыку»).
+            val actionTool = when {
+                q.contains("музык") || q.contains("трек") || q.contains("песн") || q.contains("плей") -> "media.control"
+                q.contains("фонарик") -> "device.flashlight"
+                q.contains("тише") || q.contains("громче") || q.contains("звук") -> "device.volume"
+                q.contains("телеграм") || q.contains("тг") -> "device.open_app"
+                else -> null
+            }
+
+            if ((isHeadphones || isWifi || isBattery) && actionTool != null) {
                 val triggerType = when {
                     isHeadphones && (q.contains("отключ") || q.contains("сниму")) -> "HEADPHONES_DISCONNECTED"
                     isHeadphones -> "HEADPHONES_CONNECTED"
                     isBattery -> "BATTERY_LOW"
                     isWifi -> "WIFI_CONNECTED"
                     else -> "HEADPHONES_CONNECTED"
-                }
-
-                val actionTool = when {
-                    q.contains("музык") || q.contains("трек") || q.contains("песн") || q.contains("плей") -> "media.control"
-                    q.contains("фонарик") -> "device.flashlight"
-                    q.contains("тише") || q.contains("громче") || q.contains("звук") -> "device.volume"
-                    q.contains("телеграм") || q.contains("тг") -> "device.open_app"
-                    else -> "media.control"
                 }
 
                 val actionParams = when (actionTool) {
@@ -645,6 +651,17 @@ class FastCommandRouter @Inject constructor() {
         return city
     }
 }
+
+/** Глагол-приказ в правиле автоматизации: «…включи музыку», «…поставь на паузу». */
+private val AUTOMATION_ACTION_VERB = Regex(
+    "(?<!\\p{L})(?:включи|включай|выключи|выключай|отключи|запусти|открой|поставь|ставь|сделай|" +
+        "убавь|прибавь|вруби|выруби|останови|приостанови|зажги|погаси)(?!\\p{L})"
+)
+
+/** Признаки вопроса: такую фразу правилом не считаем, её разберёт ИИ. */
+private val AUTOMATION_QUESTION = Regex(
+    "\\?|(?<!\\p{L})(?:почему|зачем|сколько|что делать|как|ли|можно)(?!\\p{L})"
+)
 
 private val SPLIT_VERBS: List<Pair<Regex, String>> = listOf(
     Regex("^по[\\s-]+звони(?=\\s|$)") to "позвони",

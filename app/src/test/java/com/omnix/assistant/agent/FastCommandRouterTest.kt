@@ -543,6 +543,40 @@ class FastCommandRouterTest {
         }
     }
 
+    // ===========================================
+    // Voice automations
+    // ===========================================
+
+    @Test
+    fun `questions starting with when or if never create an automation`() {
+        listOf(
+            "Когда зарядится телефон?",
+            "когда зарядится телефон",
+            "если интернет пропадёт что делать",
+            "когда выйдут новые наушники",
+            "если наушники сломаются, как их починить"
+        ).forEach { phrase ->
+            val toolId = (router.route(phrase) as? FastRouteResult.HandledLocally)?.toolCall?.toolId
+            assertNotEquals(phrase, "productivity.create_automation", toolId)
+        }
+    }
+
+    @Test
+    fun `automation command with an explicit action is still created`() {
+        val result = router.route("когда подключатся наушники включи музыку")
+        val call = (result as FastRouteResult.HandledLocally).toolCall!!
+        assertEquals("productivity.create_automation", call.toolId)
+        assertEquals("HEADPHONES_CONNECTED", call.arguments["trigger_type"]?.jsonPrimitive?.content)
+        assertEquals("media.control", call.arguments["tool_action"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun `automation without a named action is not created with music by default`() {
+        val toolId = (router.route("когда подключатся наушники открой ютуб") as? FastRouteResult.HandledLocally)
+            ?.toolCall?.toolId
+        assertNotEquals("productivity.create_automation", toolId)
+    }
+
     @Test
     fun `joining split verbs does not touch ordinary words`() {
         assertTrue(router.route("по звонку мне нужен совет") is FastRouteResult.ForwardToLlm)
