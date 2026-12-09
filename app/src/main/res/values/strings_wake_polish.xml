@@ -2,4 +2,5 @@
 <!-- Wake word «Omni»: training screen. -->
 <resources>
     <string name="omnix_wake_training_reset_confirm">Delete all training recordings? This cannot be undone.</string>
+    <string name="omnix_wake_training_saved_for_retrain">Recordings are saved to retrain the «Omni» model: «me» — %1$d, «not me» — %2$d.</string>
 </resources>

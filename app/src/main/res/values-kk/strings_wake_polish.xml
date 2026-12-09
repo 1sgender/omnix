@@ -2,4 +2,5 @@
 <!-- «Омни»: үйрету экраны. -->
 <resources>
     <string name="omnix_wake_training_reset_confirm">Барлық үйрету жазбалары өшірілсін бе? Оларды қайтару мүмкін емес.</string>
+    <string name="omnix_wake_training_saved_for_retrain">Жазбалар «Омни» моделін қайта үйрету үшін сақталады: «мен» — %1$d, «мен емес» — %2$d.</string>
 </resources>

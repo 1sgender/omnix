@@ -1,17 +1,23 @@
 package com.omnix.assistant.presentation.settings
 
+import com.omnix.assistant.data.preferences.SettingsDataStore
 import com.omnix.assistant.testing.MainDispatcherRule
+import com.omnix.assistant.voice.wakeword.WakeWordConfig
 import com.omnix.assistant.voice.wakeword.WakeWordEngine
 import com.omnix.assistant.voice.wakeword.personal.PersonalWakeStore
 import com.omnix.assistant.voice.wakeword.personal.WakeTrainer
+import com.omnix.assistant.voice.wakeword.phrase.WakeEngineKind
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -28,10 +34,14 @@ class WakeTrainingViewModelTest {
     private val trainer = mockk<WakeTrainer>(relaxed = true)
     private val store = mockk<PersonalWakeStore>(relaxed = true)
     private val engine = mockk<WakeWordEngine>(relaxed = true)
+    private val wakeConfig = MutableStateFlow(WakeWordConfig())
+    private val settings = mockk<SettingsDataStore>(relaxed = true).also {
+        every { it.wakeWordConfig } returns wakeConfig
+    }
 
     private fun viewModel(engineRunning: Boolean = true): WakeTrainingViewModel {
         every { engine.isRunning() } returns engineRunning
-        return WakeTrainingViewModel(trainer, store, engine)
+        return WakeTrainingViewModel(trainer, store, engine, settings)
     }
 
     @Test
@@ -90,5 +100,17 @@ class WakeTrainingViewModelTest {
             finish.complete(Unit)
             advanceUntilIdle()
             verify(exactly = 1) { engine.start() }
+        }
+
+    @Test
+    fun `personal filter is shown as active only for the legacy model`() =
+        runTest(mainDispatcher.dispatcher) {
+            val vm = viewModel()
+            advanceUntilIdle()
+            assertFalse(vm.state.value.filterActive)
+
+            wakeConfig.value = WakeWordConfig(engine = WakeEngineKind.LEGACY_OMNI)
+            advanceUntilIdle()
+            assertTrue(vm.state.value.filterActive)
         }
 }

@@ -24,6 +24,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.omnix.assistant.R
+import com.omnix.assistant.data.preferences.SettingsDataStore
 import com.omnix.assistant.presentation.components.ConfirmationSheet
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixTextButton
@@ -35,12 +36,16 @@ import com.omnix.assistant.voice.wakeword.personal.WakeTrainer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 const val SECTION_WAKE_TRAINING = "wake_training"
 
@@ -49,6 +54,8 @@ data class WakeTrainingState(
     val positives: Int = 0,
     val negatives: Int = 0,
     val filterReady: Boolean = false,
+    /** Личный фильтр участвует в распознавании (только прежняя модель «Омни»). */
+    val filterActive: Boolean = false,
     val recording: Boolean = false,
     /** null — попыток ещё не было; true/false — последняя засчитана или нет. */
     val lastAccepted: Boolean? = null,
@@ -62,7 +69,8 @@ data class WakeTrainingState(
 class WakeTrainingViewModel @Inject constructor(
     private val trainer: WakeTrainer,
     private val store: PersonalWakeStore,
-    private val wakeWordEngine: WakeWordEngine
+    private val wakeWordEngine: WakeWordEngine,
+    settings: SettingsDataStore
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(WakeTrainingState())
@@ -79,6 +87,12 @@ class WakeTrainingViewModel @Inject constructor(
 
     init {
         refreshCounts()
+        viewModelScope.launch {
+            settings.wakeWordConfig
+                .map { it.engine.usesPersonalFilter }
+                .distinctUntilChanged()
+                .collect { active -> _state.update { it.copy(filterActive = active) } }
+        }
     }
 
     /** Экран на виду: фоновый «Омни» уступает микрофон тренировке. */
@@ -161,9 +175,12 @@ class WakeTrainingViewModel @Inject constructor(
 
     fun reset() {
         job?.cancel()
-        store.clear()
-        _state.update { WakeTrainingState() }
-        refreshCounts()
+        viewModelScope.launch {
+            // До 300 записей на диске: стирать не на главном потоке.
+            withContext(Dispatchers.IO) { store.clear() }
+            _state.update { WakeTrainingState(filterActive = it.filterActive) }
+            refreshCounts()
+        }
     }
 
     fun share(context: Context) {
@@ -236,10 +253,13 @@ internal fun WakeTrainingScreen(
         )
         Spacer(Modifier.height(spacing.sm))
         Text(
-            text = if (state.filterReady) {
-                stringResource(R.string.omnix_wake_training_filter_on, state.positives, state.negatives)
-            } else {
-                stringResource(
+            text = when {
+                // Личная модель фильтр не использует: не обещать «фильтр включён».
+                !state.filterActive ->
+                    stringResource(R.string.omnix_wake_training_saved_for_retrain, state.positives, state.negatives)
+                state.filterReady ->
+                    stringResource(R.string.omnix_wake_training_filter_on, state.positives, state.negatives)
+                else -> stringResource(
                     R.string.omnix_wake_training_filter_off,
                     state.positives,
                     (PersonalWakeStore.MIN_POSITIVES - state.positives).coerceAtLeast(0)

@@ -2,4 +2,5 @@
 <!-- «Omni»: eğitim ekranı. -->
 <resources>
     <string name="omnix_wake_training_reset_confirm">Tüm eğitim kayıtları silinsin mi? Bu işlem geri alınamaz.</string>
+    <string name="omnix_wake_training_saved_for_retrain">Kayıtlar «Omni» modelini yeniden eğitmek için saklanıyor: «ben» — %1$d, «ben değil» — %2$d.</string>
 </resources>
