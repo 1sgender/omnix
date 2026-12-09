@@ -15,6 +15,7 @@ import com.omnix.assistant.domain.usecases.GetSettingsUseCase
 import com.omnix.assistant.domain.usecases.SendPromptUseCase
 import com.omnix.assistant.voice.stt.SpeechRecognizerManager
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
@@ -146,5 +147,43 @@ class ChatViewModelSendScopeTest {
         testDispatcher.scheduler.advanceUntilIdle()
         assertFalse(reopened.uiState.value.isSending)
         assertNull(reopened.uiState.value.sendingConversationId)
+    }
+
+    // ------------------------------------------------ «Повторить» (A5-4)
+
+    @Test
+    fun `retry keeps the typed draft and replaces the failed pair`() = runTest {
+        coEvery {
+            sendPrompt.invoke(any(), any(), any(), any(), any(), any())
+        } returns Resource.Success(PromptExecutionResult.DirectAnswer("ответ"))
+        val vm = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+        vm.onInputTextChanged("черновик")
+
+        vm.resend("какая погода?", listOf(1L, 2L))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("черновик", vm.uiState.value.inputText)
+        assertFalse(vm.uiState.value.isSending)
+        coVerify { messageRepository.deleteMessageById(1L) }
+        coVerify { messageRepository.deleteMessageById(2L) }
+        coVerify { sendPrompt.invoke("какая погода?", any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `retry is ignored while a request is in flight`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        suspendSendUntil(gate) {}
+        val vm = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+        vm.sendTextMessage("первый")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        vm.resend("второй", listOf(1L, 2L))
+        gate.complete(Unit)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify(exactly = 0) { sendPrompt.invoke("второй", any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { messageRepository.deleteMessageById(any()) }
     }
 }

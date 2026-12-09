@@ -590,8 +590,31 @@ class ChatViewModel @Inject constructor(
             )
         }
 
+        dispatchPrompt(query, sendHint)
+    }
+
+    /**
+     * «Повторить» под ошибкой, «Ещё раз» под ответом и подсказки пустого чата.
+     *
+     * Раньше они шли через поле ввода: набранный черновик стирался, а
+     * приложенный файл или фото уходили вместе со старым вопросом. Здесь
+     * [question] отправляется как есть, поле ввода и вложение не трогаются.
+     * [replaceIds] — неудачная пара «вопрос + ошибка»: убирается из ленты,
+     * чтобы после повтора вопрос не задваивался.
+     */
+    fun resend(question: String, replaceIds: List<Long> = emptyList()) {
+        val query = question.trim()
+        if (query.isBlank() || _uiState.value.isSending) return
+        _uiState.update {
+            it.copy(localOnlyAnswer = null, isSending = true, pendingCloudConsent = null)
+        }
+        dispatchPrompt(query, PrivacyLevel.UNKNOWN, replaceIds)
+    }
+
+    private fun dispatchPrompt(query: String, sendHint: PrivacyLevel, replaceIds: List<Long> = emptyList()) {
         sendScope.launch(conversationStore.currentId.value) {
             val result = try {
+                replaceIds.forEach { messageRepository.deleteMessageById(it) }
                 sendPromptUseCase(
                     query,
                     privacyLevel = sendHint

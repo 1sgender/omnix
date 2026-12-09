@@ -161,7 +161,13 @@ fun OmnixChatScreen(
     onImagePicked: (android.net.Uri) -> Unit = {},
     onClearImage: () -> Unit = {},
     onCancelReminder: (Long) -> Unit = {},
-    onEditReminder: (Long, Int, Int) -> Unit = { _, _, _ -> }
+    onEditReminder: (Long, Int, Int) -> Unit = { _, _, _ -> },
+    /**
+     * «Повторить», «Ещё раз» и подсказки пустого чата: вопрос и id пары
+     * «вопрос + ошибка», которую повтор заменяет ([ChatViewModel.resend]).
+     * null — старый путь через поле ввода.
+     */
+    onResend: ((String, List<Long>) -> Unit)? = null
 ) {
     val colors = OmnixTheme.colors
     val attachPicker = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -216,7 +222,11 @@ fun OmnixChatScreen(
             },
             onClearImage = onClearImage,
             onCancelReminder = onCancelReminder,
-            onEditReminder = onEditReminder
+            onEditReminder = onEditReminder,
+            onResend = onResend ?: { question, _ ->
+                onInputChange(question)
+                onSend()
+            }
         )
     }
 
@@ -322,7 +332,8 @@ private fun ChatThread(
     onTakePhoto: () -> Unit,
     onClearImage: () -> Unit,
     onCancelReminder: (Long) -> Unit,
-    onEditReminder: (Long, Int, Int) -> Unit
+    onEditReminder: (Long, Int, Int) -> Unit,
+    onResend: (String, List<Long>) -> Unit
 ) {
     val colors = OmnixTheme.colors
     val listState = rememberLazyListState()
@@ -340,18 +351,7 @@ private fun ChatThread(
     }
 
     // Для «Ещё раз»: к каждому ответу — последний вопрос пользователя перед ним.
-    val repeatTargets = remember(state.messages) {
-        val targets = HashMap<Long, String>()
-        var lastQuestion: String? = null
-        for (m in state.messages) {
-            when (m.role) {
-                MessageRole.USER -> lastQuestion = m.text
-                MessageRole.ASSISTANT, MessageRole.ERROR -> lastQuestion?.let { targets[m.id] = it }
-                else -> Unit
-            }
-        }
-        targets
-    }
+    val repeatTargets = remember(state.messages) { chatRepeatTargets(state.messages) }
 
     Column(
         modifier = Modifier
@@ -370,10 +370,7 @@ private fun ChatThread(
         if (rowCount == 0) {
             EmptyChat(
                 modifier = Modifier.weight(1f),
-                onSuggestion = { text ->
-                    onInputChange(text)
-                    onSend()
-                }
+                onSuggestion = { text -> onResend(text, emptyList()) }
             )
         } else {
             BoxWithConstraints(
@@ -398,7 +395,7 @@ private fun ChatThread(
                             )
                             return@items
                         }
-                        val question = repeatTargets[message.id]
+                        val repeat = repeatTargets[message.id]
                         MessageRow(
                             message = message,
                             fromCloud = message.id in state.cloudMessageIds,
@@ -407,11 +404,8 @@ private fun ChatThread(
                             tier = state.answeredTiers[message.id],
                             onSwitchToFlash = if (message.id in state.proQuotaIds) onSwitchToFlash else null,
                             threadWidth = threadWidth,
-                            onRepeat = if (question != null && !state.isSending) {
-                                {
-                                    onInputChange(question)
-                                    onSend()
-                                }
+                            onRepeat = if (repeat != null && !state.isSending) {
+                                { onResend(repeat.question, repeat.replaceIds) }
                             } else {
                                 null
                             }
