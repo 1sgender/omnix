@@ -265,34 +265,26 @@ class MainActivity : ComponentActivity() {
                             var packPromptDismissed by rememberSaveable { mutableStateOf(false) }
                             // Свой голос OMNIX — основной: качается сам по Wi-Fi при подходящем языке.
                             LaunchedEffect(Unit) { offlinePack.ensurePrimaryVoice() }
-                            if (modelState is LocalModelState.Loading) {
-                                // Первый запрос: модель грузится в память. Спокойный
-                                // экран загрузки на весь период Loading — навграф
-                                // перестраивается, когда состояние уйдёт (Ready,
-                                // Failed, InsufficientMemory — фолбэк в облако
-                                // делает приложение пригодным в любом исходе).
-                                // Downloading намеренно НЕ блокирует: у
-                                // пользователя должен остаться путь в настройки,
-                                // где загрузку можно отменить.
-                                OmnixLaunchScreen(status = LaunchStatus.LoadingModel)
-                            } else {
-                                OmnixNavGraph()
-                                if (packInstalled == false && !packPromptDismissed &&
-                                    !offlinePack.isDownloading(modelState)
-                                ) {
-                                    OfflinePackDialog(
-                                        totalSizeMb = offlinePack.totalSizeMb,
-                                        onDownloadAny = {
-                                            packPromptDismissed = true
-                                            lifecycleScope.launch { offlinePack.downloadAll(overMetered = true) }
-                                        },
-                                        onDownloadWifi = {
-                                            packPromptDismissed = true
-                                            lifecycleScope.launch { offlinePack.downloadAll(overMetered = false) }
-                                        },
-                                        onLater = { packPromptDismissed = true }
-                                    )
-                                }
+                            // Навграф не убирается, пока локальная модель грузится в
+                            // память (перезагрузка после простоя, переключение на
+                            // «На телефоне»): иначе теряются открытый экран, стек
+                            // навигации и ответ в чате. Ожидание показывает сам чат.
+                            OmnixNavGraph()
+                            if (packInstalled == false && !packPromptDismissed &&
+                                !offlinePack.isDownloading(modelState)
+                            ) {
+                                OfflinePackDialog(
+                                    totalSizeMb = offlinePack.totalSizeMb,
+                                    onDownloadAny = {
+                                        packPromptDismissed = true
+                                        lifecycleScope.launch { offlinePack.downloadAll(overMetered = true) }
+                                    },
+                                    onDownloadWifi = {
+                                        packPromptDismissed = true
+                                        lifecycleScope.launch { offlinePack.downloadAll(overMetered = false) }
+                                    },
+                                    onLater = { packPromptDismissed = true }
+                                )
                             }
                         }
                     }
