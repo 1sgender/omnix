@@ -61,4 +61,13 @@ class FollowUpWindowTest {
             ""
         ).forEach { assertFalse(it, FollowUpAddressee.isForAssistant(it)) }
     }
+
+    @Test
+    fun `answer to the assistant's own question is for the assistant`() {
+        assertFalse(FollowUpAddressee.isForAssistant("Мамедову"))
+        assertTrue(FollowUpAddressee.isForAssistant("Мамедову", assistantAsked = true))
+        assertTrue(FollowUpAddressee.isForAssistant("Ашхабад", assistantAsked = true))
+        assertFalse(FollowUpAddressee.isForAssistant("", assistantAsked = true))
+        assertFalse(FollowUpAddressee.isForAssistant("   ", assistantAsked = true))
+    }
 }

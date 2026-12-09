@@ -88,9 +88,14 @@ object FollowUpAddressee {
         "we", "ýene", "hem", "onda", "ve", "peki", "yana", "va", "ал", "және", "тағы"
     )
 
-    fun isForAssistant(text: String): Boolean {
+    /**
+     * @param assistantAsked OMNIX только что сам задал вопрос («Какому Сердару позвонить?»):
+     * любая непустая фраза — ответ ему («Мамедову», «Ашхабад»).
+     */
+    fun isForAssistant(text: String, assistantAsked: Boolean = false): Boolean {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return false
+        if (assistantAsked) return true
         if (trimmed.endsWith("?")) return true
         val words = trimmed.lowercase().split(SPLIT).filter { it.isNotEmpty() }
         if (words.isEmpty()) return false

@@ -1776,11 +1776,12 @@ class VoiceInteractionOrchestrator @Inject constructor(
 
     /**
      * Фраза в окне продолжения (без обязательного «Омни») адресована OMNIX: есть «Омни» или
-     * она похожа на вопрос, команду или продолжение разговора ([FollowUpAddressee]).
+     * она похожа на вопрос, команду или продолжение разговора ([FollowUpAddressee]), либо
+     * последний ответ OMNIX сам был вопросом — тогда фраза считается ответом на него.
      */
     private fun isAddressedFollowUp(raw: String, query: String): Boolean {
         val addressed = WakeWordExtractor.containsWakeWord(raw, wakeKeywords) ||
-            FollowUpAddressee.isForAssistant(query)
+            FollowUpAddressee.isForAssistant(query, assistantAsked = _lastAnswer.value.trimEnd().endsWith("?"))
         if (!addressed) Log.d(TAG, "follow-up ignored: not addressed to the assistant (chars=${query.length})")
         return addressed
     }
