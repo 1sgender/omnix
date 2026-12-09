@@ -339,8 +339,10 @@ private fun ChatThread(
     val listState = rememberLazyListState()
 
     // The thinking row closes the list while a round trip is in flight; the
-    // confirmation paths replace it with their own surfaces.
+    // confirmation paths replace it with their own surfaces. Only in the
+    // conversation that is waiting: «Новый чат» mid-request shows no dots.
     val showThinking = state.isSending &&
+        (state.sendingConversationId ?: state.currentConversationId) == state.currentConversationId &&
         state.pendingConfirmation == null &&
         state.pendingCloudConsent == null
     val localOnly = state.localOnlyAnswer

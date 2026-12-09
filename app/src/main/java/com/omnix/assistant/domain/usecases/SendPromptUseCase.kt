@@ -26,6 +26,7 @@ import com.omnix.assistant.domain.models.PromptExecutionResult
 import com.omnix.assistant.agent.decision.AiTier
 import com.omnix.assistant.agent.decision.ExecutionType
 import com.omnix.assistant.domain.chat.ChatAnswerOriginStore
+import com.omnix.assistant.domain.chat.ChatConversationStore
 import com.omnix.assistant.domain.repository.MessageRepository
 import com.omnix.assistant.domain.repository.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -53,7 +54,9 @@ class SendPromptUseCase @Inject constructor(
     private val answerOriginStore: ChatAnswerOriginStore,
     /** Кто ответил (Pro/Flash) и отказы по лимиту — пишет облачный клиент по request id. */
     private val tierLedger: AiTierLedger = AiTierLedger(),
-    private val tierPreference: AiTierPreference = AiTierPreference.FLASH
+    private val tierPreference: AiTierPreference = AiTierPreference.FLASH,
+    /** Разговор, в котором задан вопрос: ответ пишется туда же, даже если открыли другой. */
+    private val conversationStore: ChatConversationStore = ChatConversationStore()
 ) {
     /**
      * Дедупликация офлайн-fallback-уведомлений: одна и та же причина сбоя
@@ -91,6 +94,10 @@ class SendPromptUseCase @Inject constructor(
         // логируется (пункт 20 ТЗ) — только id и форма маршрута.
         Log.i("SendPrompt", "request started | requestId=$requestId | source=$source")
 
+        // Разговор фиксируется в момент вопроса: пока конвейер думает, можно
+        // нажать «Новый чат» или открыть старый — ответ не должен уйти туда.
+        val conversationId = conversationStore.currentId.value
+
         // 1. Фиксируем последнюю реплику (для анафоры) и разрешаем контекст.
         memoryManager.workingMemory.setLastMessage(trimmedPrompt)
         val resolvedPrompt = memoryManager.workingMemory.resolveContextualQuery(trimmedPrompt)
@@ -102,7 +109,8 @@ class SendPromptUseCase @Inject constructor(
             Message(
                 role = MessageRole.USER,
                 text = trimmedPrompt,
-                timestamp = System.currentTimeMillis()
+                timestamp = System.currentTimeMillis(),
+                conversationId = conversationId
             )
         )
         memoryManager.processTurnGovernance(resolvedPrompt)
@@ -206,7 +214,8 @@ class SendPromptUseCase @Inject constructor(
                                         R.string.omnix_local_fallback_notice,
                                         reason
                                     ),
-                                    timestamp = System.currentTimeMillis()
+                                    timestamp = System.currentTimeMillis(),
+                                    conversationId = conversationId
                                 )
                             )
                         }
@@ -216,16 +225,17 @@ class SendPromptUseCase @Inject constructor(
                             Message(
                                 role = MessageRole.REMINDER,
                                 text = ReminderMessage.encode(exec.reminderId),
-                                timestamp = System.currentTimeMillis()
+                                timestamp = System.currentTimeMillis(),
+                                conversationId = conversationId
                             )
                         )
                     } else {
-                        saveAssistantMessage(persistedText, exec.executionType, requestId)
+                        saveAssistantMessage(persistedText, exec.executionType, requestId, conversationId)
                     }
                     memoryManager.workingMemory.updateEntityFromResponse(persistedText)
                 }
                 is PromptExecutionResult.ConfirmationRequired -> {
-                    saveAssistantMessage(exec.promptMessage, null, requestId)
+                    saveAssistantMessage(exec.promptMessage, null, requestId, conversationId)
                 }
             }
         } else if (result is Resource.Error) {
@@ -233,19 +243,19 @@ class SendPromptUseCase @Inject constructor(
             // кнопка «Переключиться на Flash» под ним. Тот же текст уходит в голос.
             tierLedger.takeQuotaExceeded(requestId)?.let { exceeded ->
                 val text = quotaText(QuotaNotice.of(exceeded, proInPlan = tierPreference.proInPlan()))
-                val messageId = saveErrorMessage(text)
+                val messageId = saveErrorMessage(text, conversationId)
                 if (exceeded.bucket == AiQuotaBucket.PRO) answerOriginStore.markProQuota(messageId)
                 return result.copy(message = text)
             }
             // Перегрузка сервера / ИИ: человеческая фраза вместо «ошибки». В голос уходит та же короткая фраза.
             tierLedger.takeServerBusy(requestId)?.let { busy ->
                 val text = busyText(busy)
-                saveErrorMessage(text)
+                saveErrorMessage(text, conversationId)
                 return result.copy(message = text)
             }
             // Авария сохраняется СОБСТВЕННОЙ ролью (mock 2026-09-26), чтобы чат
             // отрисовал её ошибочным пузырём, а не обычным ответом OMNIX.
-            saveErrorMessage(errorTextFor(result.message, result.exception))
+            saveErrorMessage(errorTextFor(result.message, result.exception), conversationId)
         }
 
         return result
@@ -316,12 +326,18 @@ class SendPromptUseCase @Inject constructor(
      * (CLOUD_AI), помечает id строки для подписи «Ответ из облака» в чате
      * (design v2).
      */
-    private suspend fun saveAssistantMessage(text: String, executionType: ExecutionType?, requestId: String) {
+    private suspend fun saveAssistantMessage(
+        text: String,
+        executionType: ExecutionType?,
+        requestId: String,
+        conversationId: Long
+    ) {
         val messageId = messageRepository.insertMessage(
             Message(
                 role = MessageRole.ASSISTANT,
                 text = text,
-                timestamp = System.currentTimeMillis()
+                timestamp = System.currentTimeMillis(),
+                conversationId = conversationId
             )
         )
         if (executionType == ExecutionType.CLOUD_AI) {
@@ -340,12 +356,13 @@ class SendPromptUseCase @Inject constructor(
         answerOriginStore.markAdminLabel(messageId, executionType)
     }
 
-    private suspend fun saveErrorMessage(text: String): Long =
+    private suspend fun saveErrorMessage(text: String, conversationId: Long): Long =
         messageRepository.insertMessage(
             Message(
                 role = MessageRole.ERROR,
                 text = text,
-                timestamp = System.currentTimeMillis()
+                timestamp = System.currentTimeMillis(),
+                conversationId = conversationId
             )
         )
 }

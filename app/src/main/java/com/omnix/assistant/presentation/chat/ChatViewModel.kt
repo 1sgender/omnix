@@ -612,7 +612,8 @@ class ChatViewModel @Inject constructor(
     }
 
     private fun dispatchPrompt(query: String, sendHint: PrivacyLevel, replaceIds: List<Long> = emptyList()) {
-        sendScope.launch(conversationStore.currentId.value) {
+        val conversationId = conversationStore.currentId.value
+        sendScope.launch(conversationId) {
             val result = try {
                 replaceIds.forEach { messageRepository.deleteMessageById(it) }
                 sendPromptUseCase(
@@ -627,7 +628,7 @@ class ChatViewModel @Inject constructor(
                 // журнал, а пользователю показываем ошибку в ленте (там же
                 // кнопка «Повторить»).
                 Log.e(TAG_SEND, "sendTextMessage failed", e)
-                reportSendFailure()
+                reportSendFailure(conversationId)
                 return@launch
             }
             _uiState.update { it.copy(isSending = false) }
@@ -684,15 +685,19 @@ class ChatViewModel @Inject constructor(
             ConfirmationIntent.isDefinitive(text)
     }
 
-    /** Снимает «отправляется» и кладёт в ленту ошибку (ERROR-пузырь с «Повторить»). */
-    private suspend fun reportSendFailure() {
+    /**
+     * Снимает «отправляется» и кладёт ошибку (ERROR-пузырь с «Повторить») в
+     * разговор [conversationId], где задан вопрос, даже если открыт уже другой.
+     */
+    private suspend fun reportSendFailure(conversationId: Long) {
         _uiState.update { it.copy(isSending = false) }
         try {
             messageRepository.insertMessage(
                 Message(
                     role = MessageRole.ERROR,
                     text = context.getString(R.string.omnix_chat_send_failed),
-                    timestamp = System.currentTimeMillis()
+                    timestamp = System.currentTimeMillis(),
+                    conversationId = conversationId
                 )
             )
         } catch (e: Exception) {
@@ -716,7 +721,8 @@ class ChatViewModel @Inject constructor(
         // контекстом на момент consent-retry. Уровень из consent.privacyLevel — это
         // effective, который был посчитан use case в момент первого вызова и уже
         // показан в UI-карточке; его достаточно для hint.
-        sendScope.launch(conversationStore.currentId.value) {
+        val conversationId = conversationStore.currentId.value
+        sendScope.launch(conversationId) {
             val result = try {
                 sendPromptUseCase(
                     userPrompt = consent.userPrompt,
@@ -729,7 +735,7 @@ class ChatViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG_SEND, "confirmCloudConsent failed", e)
-                reportSendFailure()
+                reportSendFailure(conversationId)
                 return@launch
             }
             _uiState.update { it.copy(isSending = false) }
