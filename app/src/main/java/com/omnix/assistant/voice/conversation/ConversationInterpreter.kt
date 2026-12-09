@@ -76,13 +76,17 @@ class ConversationInterpreter @Inject constructor(
     private val translator: LiveTranslatorEngine,
     private val audioRouter: BluetoothAudioRouter
 ) {
-    private val _state = MutableStateFlow(ConversationState())
+    private val _state = MutableStateFlow(
+        TranslatorLanguagePrefs.load(context).let { saved ->
+            ConversationState(myLanguage = saved.myLanguage, theirLanguage = saved.theirLanguage, theirEar = saved.theirEar)
+        }
+    )
     val state: StateFlow<ConversationState> = _state.asStateFlow()
 
     private var captureJob: Job? = null
     private var workJob: Job? = null
     private var player: EarSplitPlayer? = null
-    private var resolver = SpeakerResolver("ru")
+    private var resolver = SpeakerResolver(_state.value.myLanguage, _state.value.theirLanguage)
 
     @Volatile
     private var muted = false
@@ -95,6 +99,8 @@ class ConversationInterpreter @Inject constructor(
     fun configure(myLanguage: String, theirLanguage: String?, theirEar: Ear) {
         _state.update { it.copy(myLanguage = myLanguage, theirLanguage = theirLanguage, theirEar = theirEar) }
         resolver = SpeakerResolver(myLanguage, theirLanguage)
+        // Язык, определённый по первой фразе, не сохраняется: «Определю сам» остаётся выбором.
+        TranslatorLanguagePrefs.saveLanguages(context, myLanguage, theirLanguage)
     }
 
     fun setSplitEars(enabled: Boolean) {
@@ -103,6 +109,7 @@ class ConversationInterpreter @Inject constructor(
 
     fun swapEars() {
         _state.update { it.copy(theirEar = it.theirEar.other) }
+        TranslatorLanguagePrefs.saveEar(context, _state.value.theirEar)
     }
 
     fun start(scope: CoroutineScope) {
