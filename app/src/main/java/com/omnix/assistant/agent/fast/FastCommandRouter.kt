@@ -489,7 +489,7 @@ class FastCommandRouter @Inject constructor() {
 
         // 10. Навигация и карты
         if (q.startsWith("навигатор в") || q.startsWith("маршрут в") || q.startsWith("поехали в") || q.startsWith("проложи маршрут до")) {
-            val dest = q.replace(Regex("^(навигатор в|маршрут в|поехали в|проложи маршрут до)\\s*"), "").trim()
+            val dest = stripPoliteFillers(q.replace(Regex("^(навигатор в|маршрут в|поехали в|проложи маршрут до)\\s*"), ""))
             if (dest.isNotEmpty()) {
                 return FastRouteResult.HandledLocally(
                     toolCall = ToolCall(toolId = "location.navigation", arguments = buildJsonObject { put("destination", dest) }),
@@ -500,7 +500,9 @@ class FastCommandRouter @Inject constructor() {
 
         // 11. Телефонный звонок
         if (q.startsWith("позвони") || q.startsWith("набери") || q.startsWith("вызови")) {
-            val contact = q.replace(Regex("^(позвони|набери|вызови)\\s*"), "").trim()
+            // «позвони маме, пожалуйста»: вежливость не часть имени контакта,
+            // иначе поиск «маме пожалуйста» не находит никого.
+            val contact = stripPoliteFillers(q.replace(Regex("^(позвони|набери|вызови)\\s*"), ""))
             if (contact.isNotEmpty()) {
                 return FastRouteResult.HandledLocally(
                     toolCall = ToolCall(toolId = "communication.call", arguments = buildJsonObject { put("recipient", contact) }),
@@ -686,6 +688,15 @@ class FastCommandRouter @Inject constructor() {
 }
 
 private const val SECONDS_PER_MINUTE = 60
+
+/** «пожалуйста», «срочно», «сейчас» в начале или конце имени/адреса. */
+private val TRAILING_POLITE_FILLERS = Regex(
+    "(?:(?:^|[,\\s]+)(?:пожалуйста|срочно|сейчас|быстро|скорее|please|now))+[,.!\\s]*$"
+)
+private val LEADING_POLITE_FILLERS = Regex("^(?:(?:пожалуйста|срочно|please)(?:[,\\s]+|$))+")
+
+private fun stripPoliteFillers(text: String): String =
+    LEADING_POLITE_FILLERS.replace(TRAILING_POLITE_FILLERS.replace(text.trim(), ""), "").trim(' ', ',', '.', '!')
 
 /** Глагол-приказ в правиле автоматизации: «…включи музыку», «…поставь на паузу». */
 private val AUTOMATION_ACTION_VERB = Regex(

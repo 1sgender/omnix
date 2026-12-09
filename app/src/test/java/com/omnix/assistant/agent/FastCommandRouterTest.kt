@@ -544,6 +544,24 @@ class FastCommandRouterTest {
         }
     }
 
+    @Test
+    fun `polite words are not part of the contact name`() {
+        val expected = mapOf(
+            "позвони маме пожалуйста" to "маме",
+            "позвони маме, пожалуйста" to "маме",
+            "позвони папе срочно" to "папе",
+            "позвони пожалуйста брату" to "брату",
+            "набери Осману сейчас" to "осману"
+        )
+        for ((phrase, recipient) in expected) {
+            val call = (router.route(phrase) as FastRouteResult.HandledLocally).toolCall!!
+            assertEquals(phrase, "communication.call", call.toolId)
+            assertEquals(phrase, recipient, call.arguments["recipient"]?.jsonPrimitive?.content)
+        }
+        val route = router.route("маршрут в аэропорт пожалуйста") as FastRouteResult.HandledLocally
+        assertEquals("аэропорт", route.toolCall?.arguments?.get("destination")?.jsonPrimitive?.content)
+    }
+
     // ===========================================
     // Voice automations
     // ===========================================
