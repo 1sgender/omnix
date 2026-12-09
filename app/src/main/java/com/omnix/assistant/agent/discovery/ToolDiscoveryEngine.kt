@@ -214,12 +214,14 @@ class ToolDiscoveryEngine @Inject constructor(
     }
 
     /**
-     * Генерирует компактный системный промпт ТОЛЬКО для отобранных инструментов
+     * Генерирует компактный системный промпт ТОЛЬКО для отобранных инструментов.
+     *
+     * Длину ответа здесь НЕ задаём: сервер сам выбирает правила по источнику
+     * (голос — коротко, чат — развёрнуто). Клиентское «1-2 предложения»
+     * добавлялось после серверного промпта и делало чат куцым.
      */
     fun buildTargetedToolsPrompt(discoveredTools: List<OmniTool>): String {
-        if (discoveredTools.isEmpty()) {
-            return "Отвечай кратко и емко (1-2 предложения) живым разговорным языком."
-        }
+        if (discoveredTools.isEmpty()) return ""
 
         val sb = StringBuilder()
         sb.append("Отобранные системные инструменты для текущей задачи:\n")
@@ -231,7 +233,7 @@ class ToolDiscoveryEngine @Inject constructor(
 
         sb.append("\nЕсли требуется действие, верни JSON:\n")
         sb.append("{\"tool_calls\": [{\"tool\": \"идентификатор_инструмента\", \"arguments\": { ... }}]}\n")
-        sb.append("Если действие не требуется — отвечай кратко в 1-2 предложения.\n")
+        sb.append("Если действие не требуется — отвечай обычным текстом, без JSON.\n")
 
         return sb.toString()
     }
