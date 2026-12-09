@@ -1449,7 +1449,8 @@ class VoiceInteractionOrchestrator @Inject constructor(
             // N-02: захватываем pendingToolCall в локальную val ДО ветвления,
             // чтобы не использовать !! и не словить NPE между проверкой
             // `!= null` и smart-cast в многопоточном контексте.
-            isYes -> {
+            // Отказ сильнее согласия: «нет, не звони» никогда не выполняет действие.
+            isYes && !isNo -> {
                 val callToExecute = pendingToolCall
                 if (callToExecute == null) {
                     // Гонка: pending сбросили другим cancellation-path —
@@ -1563,7 +1564,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
         val consentCaptureEpoch = pendingCloudConsentCaptureEpoch
 
         when {
-            isYes -> {
+            isYes && !isNo -> {
                 if (consentQuery == null) {
                     // Гонка — consent уже сброшен (таймаут / отмена / новая сессия).
                     startStandbyMode()

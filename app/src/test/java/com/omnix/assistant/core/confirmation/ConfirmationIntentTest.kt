@@ -98,6 +98,66 @@ class ConfirmationIntentTest {
     }
 
     @Test
+    fun `negated action is never yes`() {
+        listOf(
+            "Нет, не отправляй",
+            "не звони",
+            "Не звони!",
+            "не отправляй",
+            "нет, звонить не надо",
+            "да не надо",
+            "давай не будем",
+            "don't call",
+            "Don’t send it",
+            "no, do not call"
+        ).forEach { phrase ->
+            assertTrue("isNo должен распознать '$phrase'", ConfirmationIntent.isNo(phrase))
+            assertFalse("isYes НЕ должен распознать '$phrase'", ConfirmationIntent.isYes(phrase))
+        }
+    }
+
+    @Test
+    fun `ok inside another word is not yes`() {
+        assertFalse(ConfirmationIntent.isYes("около дома"))
+        assertFalse(ConfirmationIntent.isYes("документ"))
+        assertFalse(ConfirmationIntent.isDefinitive("около дома"))
+    }
+
+    @Test
+    fun `not against means yes`() {
+        assertTrue(ConfirmationIntent.isYes("не против"))
+        assertFalse(ConfirmationIntent.isNo("не против"))
+    }
+
+    @Test
+    fun `yes in all app languages`() {
+        listOf(
+            "hawa", "Hawa, jaň et", "bolýar",
+            "yes", "Yeah", "sure", "okay", "go ahead",
+            "evet", "Tamam",
+            "ha", "mayli", "xo'p", "xoʻp",
+            "иә", "жарайды"
+        ).forEach { phrase ->
+            assertTrue("isYes должен распознать '$phrase'", ConfirmationIntent.isYes(phrase))
+            assertFalse("isNo НЕ должен распознать '$phrase'", ConfirmationIntent.isNo(phrase))
+        }
+    }
+
+    @Test
+    fun `no in all app languages`() {
+        listOf(
+            "ýok", "Ýok!", "gerek däl",
+            "no", "Nope", "cancel", "not now",
+            "hayır", "iptal", "yok",
+            "yo'q", "yoʻq", "kerak emas",
+            "жоқ", "керек емес"
+        ).forEach { phrase ->
+            assertTrue("isNo должен распознать '$phrase'", ConfirmationIntent.isNo(phrase))
+            assertFalse("isYes НЕ должен распознать '$phrase'", ConfirmationIntent.isYes(phrase))
+        }
+    }
+
+    @Test
     fun `case and whitespace are ignored`() {
         assertTrue(ConfirmationIntent.isYes("  ДА  "))
         assertTrue(ConfirmationIntent.isNo("  НЕТ  "))

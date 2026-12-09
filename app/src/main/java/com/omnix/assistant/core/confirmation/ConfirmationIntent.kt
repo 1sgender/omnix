@@ -6,49 +6,104 @@ package com.omnix.assistant.core.confirmation
  * Единый источник списков «да/нет» — используется текстовым чатом и
  * голосовым оркестратором, чтобы поведение было консистентным.
  *
- * «да»/«нет» проверяются как отдельные слова (word boundary): иначе
- * «погода» содержит подстроку «да», а «интернет» — «нет».
+ * Слова сравниваются целиком (по словам, а не подстрокой): иначе «погода»
+ * содержит «да», «интернет» — «нет», а «около» — «ок». Отказ сильнее согласия:
+ * «Нет, не звони» содержит «звони», но это «нет» — звонить нельзя.
+ * Языки: ru, en, tk, tr, uz, kk (вопрос OMNIX задаёт на языке приложения).
  */
 object ConfirmationIntent {
 
-    private val YES_WORD = Regex("""(^|[\s,.;:!?\-])да([\s,.;:!?\-]|$)""")
-    private val NO_WORD = Regex("""(^|[\s,.;:!?\-])нет([\s,.;:!?\-]|$)""")
+    private val SPLIT = Regex("[\\s,.;:!?«»\"()\\-—–]+")
 
-    /** Ответ «Да»: подтверждаем отложенное действие. */
+    /** Отказ, который пишется несколькими словами (ищется в нормализованном тексте). */
+    private val NO_PHRASES = listOf(
+        "не надо", "не нужно", "не стоит", "не сейчас", "не будем", "не хочу",
+        "do not", "don't", "not now",
+        "gerek däl", "gerek dal",
+        "gerek yok", "istemiyorum",
+        "kerak emas", "kerakmas",
+        "керек емес", "қажет емес"
+    )
+
+    /** Отказ одним словом. */
+    private val NO_WORDS = setOf(
+        // ru
+        "нет", "неа", "отмена", "отменить", "отмени", "стоп", "отбой", "передумал", "передумала", "хватит",
+        // en
+        "no", "nope", "nah", "dont", "cancel", "stop",
+        // tk
+        "ýok", "yok", "goýbolsun", "goybolsun", "ýatyr", "iberme", "etme",
+        // tr
+        "hayır", "hayir", "iptal", "vazgeç", "vazgec", "yapma", "gönderme",
+        // uz
+        "yo'q", "yoq", "bekor", "kerakmas",
+        // kk
+        "жоқ", "жок", "болдырма", "керекпес"
+    )
+
+    /** Согласие одним словом. */
+    private val YES_WORDS = setOf(
+        // ru
+        "да", "ага", "угу", "конечно", "добро", "согласен", "согласна", "окей", "ок", "ладно",
+        // en
+        "yes", "yeah", "yep", "yup", "sure", "ok", "okay",
+        // tk
+        "hawa", "bolýar", "bolyar", "dogry",
+        // tr
+        "evet", "tamam", "olur", "peki", "tabii",
+        // uz
+        "ha", "xa", "mayli", "albatta", "xo'p", "xop",
+        // kk
+        "иә", "ия", "жарайды", "әрине", "иа"
+    )
+
+    /** Согласие, которое пишется несколькими словами. */
+    private val YES_PHRASES = listOf("не против", "без проблем", "go ahead", "do it")
+
+    /** Начала слов-согласий: «звони», «позвони», «отправляй», «подтверждаю», «confirm». */
+    private val YES_STEMS = listOf(
+        "подтвержд", "давай", "выполня", "выполни", "разреша", "звони", "позвони", "набира", "набери",
+        "отправля", "отправь", "делай", "сделай", "confirm"
+    )
+
+    /** Ответ «Да»: подтверждаем отложенное действие. Отказ («не звони») — никогда не «да». */
     fun isYes(text: String): Boolean {
-        val t = text.lowercase().trim()
-        return YES_WORD.containsMatchIn(t) ||
-            t.contains("подтверждаю") ||
-            t.contains("давай") ||
-            t.contains("окей") ||
-            t.contains("ок") ||
-            t.contains("выполняй") ||
-            t.contains("разрешаю") ||
-            t.contains("звони") ||
-            t.contains("набирай") ||
-            t.contains("отправляй") ||
-            t.contains("согласен") ||
-            t.contains("делай") ||
-            t.contains("конечно") ||
-            t.contains("ага") ||
-            t.contains("добро")
+        val t = normalize(text)
+        if (isNoNormalized(t)) return false
+        return tokens(t).any(::isYesToken) || YES_PHRASES.any { t.contains(it) }
     }
 
     /** Ответ «Нет»: отменяем отложенное действие. */
-    fun isNo(text: String): Boolean {
-        val t = text.lowercase().trim()
-        return NO_WORD.containsMatchIn(t) ||
-            t.contains("отмена") ||
-            t.contains("стоп") ||
-            t.contains("отменить") ||
-            t.contains("не надо") ||
-            t.contains("не нужно") ||
-            t.contains("отбой") ||
-            t.contains("не стоит") ||
-            t.contains("передумал") ||
-            t.contains("хватит")
-    }
+    fun isNo(text: String): Boolean = isNoNormalized(normalize(text))
 
     /** Ответ распознан как однозначный да/нет (для быстрого скоупа). */
     fun isDefinitive(text: String): Boolean = isYes(text) || isNo(text)
+
+    private fun isNoNormalized(t: String): Boolean {
+        if (t.isEmpty()) return false
+        if (YES_PHRASES.any { t.contains(it) } && NO_PHRASES.none { t.contains(it) }) {
+            // «не против» — согласие, хотя начинается с «не».
+            return tokens(t).any { it in NO_WORDS }
+        }
+        if (NO_PHRASES.any { t.contains(it) }) return true
+        val words = tokens(t)
+        if (words.any { it in NO_WORDS }) return true
+        // «Не-не», «не»: одно отрицание без глагола.
+        if (words.isNotEmpty() && words.all { it == "не" }) return true
+        // «не звони», «не отправляй»: отрицание перед словом-согласием.
+        return words.zipWithNext().any { (a, b) -> a == "не" && isYesToken(b) }
+    }
+
+    private fun isYesToken(token: String): Boolean =
+        token in YES_WORDS || YES_STEMS.any { token.startsWith(it) }
+
+    private fun normalize(text: String): String =
+        text.lowercase().trim()
+            .replace('ʼ', '\'')
+            .replace('’', '\'')
+            .replace('‘', '\'')
+            .replace('ʻ', '\'')
+            .replace('`', '\'')
+
+    private fun tokens(t: String): List<String> = t.split(SPLIT).filter { it.isNotEmpty() }
 }
