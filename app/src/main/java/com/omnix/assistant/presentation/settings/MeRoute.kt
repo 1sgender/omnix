@@ -17,6 +17,8 @@ import com.omnix.assistant.presentation.components.OmnixHeadphonesLineIcon
 import com.omnix.assistant.presentation.components.OmnixLockLineIcon
 import com.omnix.assistant.presentation.components.OmnixMemoryLineIcon
 import com.omnix.assistant.presentation.components.OmnixMicLineIcon
+import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
+import com.omnix.assistant.presentation.components.OmnixPersonLineIcon
 import com.omnix.assistant.presentation.components.OmnixSparkLineIcon
 import com.omnix.assistant.presentation.components.OmnixTranslatorLineIcon
 import com.omnix.assistant.presentation.components.OmnixVoiceLineIcon
@@ -151,7 +153,7 @@ fun MeRoute(
                     ),
                     // Офлайн-голос: модели речи, которые работают без интернета.
                     MeRow(
-                        icon = OmnixBoltLineIcon,
+                        icon = OmnixOnDeviceLineIcon,
                         label = stringResource(R.string.omnix_offline_title),
                         value = "",
                         destination = OmnixDestination.SettingsSection(SECTION_OFFLINE_SPEECH)
@@ -165,7 +167,7 @@ fun MeRoute(
                     ),
                     // Необязательная служба специальных возможностей: мастер включения.
                     MeRow(
-                        icon = OmnixLockLineIcon,
+                        icon = OmnixPersonLineIcon,
                         label = stringResource(R.string.omnix_a11y_title),
                         value = "",
                         destination = OmnixDestination.SettingsSection(SECTION_ACCESSIBILITY_WIZARD)
