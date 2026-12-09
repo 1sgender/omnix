@@ -142,7 +142,7 @@ class FastCommandRouter @Inject constructor() {
                 }
 
                 val actionParams = when (actionTool) {
-                    "media.control" -> buildJsonObject { put("action", MediaIntent.PLAY_MEDIA.action) }
+                    "media.control" -> buildJsonObject { put("action", automationMediaIntent(q).action) }
                     "device.flashlight" -> buildJsonObject { put("enabled", !q.contains("выключ")) }
                     "device.volume" -> buildJsonObject { put("action", if (q.contains("тише")) "down" else "up") }
                     "device.open_app" -> buildJsonObject { put("app_name", "telegram") }
@@ -582,6 +582,18 @@ class FastCommandRouter @Inject constructor() {
         MusicRequestParser.parseBare(q)?.let { return musicSearchRoute(it) }
 
         return FastRouteResult.ForwardToLlm
+    }
+
+    /**
+     * Какое действие с музыкой выполнить в правиле автоматизации: «…поставь
+     * музыку на паузу» — пауза, а не воспроизведение (раньше всегда PLAY).
+     * Громкость здесь не выбирается: её правило задаёт через device.volume.
+     */
+    private fun automationMediaIntent(q: String): MediaIntent {
+        val parsed = MediaIntentParser.parse(q)
+        if (parsed != null && parsed != MediaIntent.VOLUME_UP && parsed != MediaIntent.VOLUME_DOWN) return parsed
+        val stop = q.contains("пауз") || q.contains("стоп") || q.contains("выключ") || q.contains("останов")
+        return if (stop) MediaIntent.PAUSE_MEDIA else MediaIntent.PLAY_MEDIA
     }
 
     private fun musicSearchRoute(query: String): FastRouteResult.HandledLocally =

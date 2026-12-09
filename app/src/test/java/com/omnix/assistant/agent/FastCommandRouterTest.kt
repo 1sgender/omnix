@@ -3,6 +3,7 @@ package com.omnix.assistant.agent
 import com.omnix.assistant.agent.fast.FastCommandRouter
 import com.omnix.assistant.agent.fast.FastRouteResult
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.*
 import org.junit.Before
@@ -568,6 +569,23 @@ class FastCommandRouterTest {
         assertEquals("productivity.create_automation", call.toolId)
         assertEquals("HEADPHONES_CONNECTED", call.arguments["trigger_type"]?.jsonPrimitive?.content)
         assertEquals("media.control", call.arguments["tool_action"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun `pause automation on headphones removal keeps both the trigger and the action`() {
+        for (phrase in listOf(
+            "когда сниму наушники поставь музыку на паузу",
+            "когда отключу наушники, поставь музыку на паузу"
+        )) {
+            val call = (router.route(phrase) as FastRouteResult.HandledLocally).toolCall!!
+            assertEquals(phrase, "productivity.create_automation", call.toolId)
+            assertEquals(phrase, "HEADPHONES_DISCONNECTED", call.arguments["trigger_type"]?.jsonPrimitive?.content)
+            assertEquals(
+                phrase,
+                "pause",
+                call.arguments["action_params"]?.jsonObject?.get("action")?.jsonPrimitive?.content
+            )
+        }
     }
 
     @Test
