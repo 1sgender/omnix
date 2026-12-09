@@ -86,4 +86,10 @@ object TranslationLanguages {
         SUPPORTED.firstOrNull { it.code == code }?.displayName ?: code
 
     fun isSupported(code: String): Boolean = SUPPORTED.any { it.code == code }
+
+    /** Языки, которые маленькая локальная модель переводит плохо: при сети их переводит облако. */
+    private val CLOUD_QUALITY = setOf("tk", "uz", "kk")
+
+    fun prefersCloud(sourceLang: String, targetLang: String): Boolean =
+        sourceLang in CLOUD_QUALITY || targetLang in CLOUD_QUALITY
 }

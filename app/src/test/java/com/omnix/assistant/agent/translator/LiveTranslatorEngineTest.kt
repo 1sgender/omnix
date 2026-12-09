@@ -136,4 +136,39 @@ class LiveTranslatorEngineTest {
         assertEquals(0, cloud.translateCalls)
     }
 
+    @Test
+    fun `turkmen pair goes to the cloud first when it is available`() = runBlocking {
+        val local = FakeProvider("local_llm", isOffline = true, supportedTargets = setOf("tk", "ru"))
+        val cloud = FakeProvider("llm", isOffline = false, supportedTargets = setOf("tk", "ru"))
+        val engine = LiveTranslatorEngine(setOf(local, cloud))
+
+        val result = engine.translateStructured("Salam", "tk", "ru")
+
+        assertTrue(result is TranslationResult.Success)
+        assertEquals(1, cloud.translateCalls)
+        assertEquals(0, local.translateCalls)
+    }
+
+    @Test
+    fun `turkmen pair falls back to the local model without network`() = runBlocking {
+        val local = FakeProvider("local_llm", isOffline = true, supportedTargets = setOf("tk", "ru"))
+        val cloud = FakeProvider("llm", isOffline = false, available = false, supportedTargets = setOf("tk", "ru"))
+        val engine = LiveTranslatorEngine(setOf(local, cloud))
+
+        val result = engine.translateStructured("Привет", "ru", "tk")
+
+        assertTrue(result is TranslationResult.Success)
+        assertEquals(1, local.translateCalls)
+        assertEquals(0, cloud.translateCalls)
+    }
+
+    @Test
+    fun `cloud preference covers turkmen uzbek and kazakh only`() {
+        assertTrue(TranslationLanguages.prefersCloud("tk", "ru"))
+        assertTrue(TranslationLanguages.prefersCloud("en", "uz"))
+        assertTrue(TranslationLanguages.prefersCloud("auto", "kk"))
+        assertFalse(TranslationLanguages.prefersCloud("en", "ru"))
+        assertFalse(TranslationLanguages.prefersCloud("auto", "tr"))
+    }
+
 }

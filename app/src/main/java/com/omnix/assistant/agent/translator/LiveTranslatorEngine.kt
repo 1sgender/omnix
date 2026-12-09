@@ -205,7 +205,14 @@ class LiveTranslatorEngine @Inject constructor(
         }
 
         // Офлайн-провайдеры приоритетнее: быстрее и работают без сети.
-        val ordered = capable.sortedByDescending { it.isOffline }
+        val localFirst = capable.sortedByDescending { it.isOffline }
+        // Маленькая on-device модель не умеет туркменский, узбекский и казахский: для таких
+        // пар сначала облако, а без сети облако недоступно и переводит локальная модель.
+        val ordered = if (TranslationLanguages.prefersCloud(sourceLang, targetLang)) {
+            localFirst.sortedBy { it.isOffline }
+        } else {
+            localFirst
+        }
 
         var lastFailure: TranslationResult = TranslationResult.ModelUnavailable(
             "Ни один переводчик недоступен"
