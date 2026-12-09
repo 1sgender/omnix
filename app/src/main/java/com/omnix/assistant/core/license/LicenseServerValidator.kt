@@ -144,6 +144,15 @@ class HttpLicenseServerValidator @Inject constructor(
         .followSslRedirects(false)
         .build()
 
+    // Проверка лицензии держит экран запуска: без ответа за несколько секунд
+    // LicenseManager применяет офлайн-льготу по кэшу, а не ждёт до 30 с.
+    // Ответ сервера по-прежнему решает всегда, когда он успел прийти.
+    private val validateClient = client.newBuilder()
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(6, TimeUnit.SECONDS)
+        .callTimeout(8, TimeUnit.SECONDS)
+        .build()
+
     override suspend fun redeem(code: String, hardwareId: String): ServerRedemptionResult =
         withContext(Dispatchers.IO) {
             val requestId = UUID.randomUUID().toString()
@@ -196,7 +205,7 @@ class HttpLicenseServerValidator @Inject constructor(
                 .post(body.toRequestBody(mediaType))
                 .build()
             try {
-                client.newCall(request).execute().use { response ->
+                validateClient.newCall(request).execute().use { response ->
                     val responseBody = response.body?.readUtf8Bounded(MAX_RESPONSE_BYTES).orEmpty()
                     when (response.code) {
                         200 -> parseValidation(responseBody)
