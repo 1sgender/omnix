@@ -2,6 +2,7 @@ package com.omnix.assistant.voice.orchestrator
 
 import android.content.Context
 import android.speech.SpeechRecognizer
+import com.omnix.assistant.R
 import com.omnix.assistant.agent.executor.ToolExecutor
 import com.omnix.assistant.agent.metrics.VoiceLatencyMetrics
 import com.omnix.assistant.agent.translator.LiveTranslatorEngine
@@ -475,6 +476,53 @@ class WakeWordHandoffTest {
         assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
         assertEquals(VoiceAssistantState.Error("Server unavailable"), orchestrator.assistantState.value)
         verify(exactly = 1) { tts.speak("Server unavailable", any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `исключение в запросе к ИИ не оставляет «Думаю» навсегда`() = runTest {
+        buildOrchestrator()
+        every { context.getString(R.string.oshibka_svyazi_s_ai) } returns "AI unreachable"
+        coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } throws IllegalStateException("db")
+        askWeather()
+
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        assertEquals(VoiceAssistantState.Error("AI unreachable"), orchestrator.assistantState.value)
+        verify(exactly = 1) { tts.speak("AI unreachable", any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `ответа ИИ нет слишком долго — OMNIX говорит об этом и возвращается в ожидание`() = runTest {
+        buildOrchestrator()
+        every { context.getString(R.string.voice_answer_timeout) } returns "Too slow"
+        driveToThinking()
+
+        advanceTimeBy(40_000L)
+        runCurrent()
+        assertEquals(OrchestratorMode.AI_THINKING, orchestrator.currentMode.value)
+
+        advanceTimeBy(6_000L)
+        runCurrent()
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        assertEquals(VoiceAssistantState.Error("Too slow"), orchestrator.assistantState.value)
+        verify(exactly = 1) { tts.speak("Too slow", any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `страж «Думаю» не обрывает ответ, который уже звучит по предложениям`() = runTest {
+        buildOrchestrator()
+        every { tts.speakQueued(any(), any(), any(), any()) } just Runs
+        coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } coAnswers {
+            arg<((String) -> Unit)?>(6)?.invoke("Первое предложение.")
+            awaitCancellation()
+        }
+        askWeather()
+
+        advanceTimeBy(60_000L)
+        runCurrent()
+
+        assertEquals(OrchestratorMode.AI_THINKING, orchestrator.currentMode.value)
+        verify(exactly = 1) { tts.speakQueued("Первое предложение.", any(), any(), any()) }
+        verify(exactly = 0) { tts.speak(any(), any(), any(), any(), any()) }
     }
 
     @Test
