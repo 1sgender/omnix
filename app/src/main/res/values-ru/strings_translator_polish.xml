@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="omnix_translator_problem_permission">Нет разрешения на микрофон. Нажмите «Начать» и разрешите доступ или включите его в настройках телефона.</string>
+    <string name="omnix_translator_ready">Готов — говорите по очереди</string>
 </resources>
