@@ -275,8 +275,10 @@ class OmnixViewModel @Inject constructor(
         // Ассистент был включён и не выключался пользователем, но служба не
         // идёт (перезагрузка, обновление, система убила процесс) — приложение
         // на экране, поднимать микрофонную службу сейчас можно.
+        // Тихо: только вернуть ожидание «Омни», без сигнала и записи — человек
+        // открыл приложение, а не позвал ассистента.
         if (AssistantAutoStart.isEnabled(context) && !orchestrator.serviceActive.value) {
-            startAssistant()
+            startAssistant(listenAfterStart = false)
         }
 
         // A real, persisted signal for progressive disclosure: one increment
@@ -372,10 +374,18 @@ class OmnixViewModel @Inject constructor(
         if (powerTransition.value != null) return
         // Работающий ассистент: тап по логотипу сразу слушает (повторный тап
         // возвращает в ожидание). Выключить можно из уведомления и настроек.
-        if (orchestrator.serviceActive.value) orchestrator.toggleListeningFromUi() else startAssistant()
+        if (orchestrator.serviceActive.value) {
+            orchestrator.toggleListeningFromUi()
+        } else {
+            startAssistant(listenAfterStart = true)
+        }
     }
 
-    private fun startAssistant() {
+    /**
+     * @param listenAfterStart true — запуск по нажатию: сразу начать слушать
+     *   команду; false — фоновый перезапуск: только ожидание «Омни».
+     */
+    private fun startAssistant(listenAfterStart: Boolean) {
         powerError.value = null
         refreshPermissions()
         if (!hasMicrophonePermission()) {
@@ -397,7 +407,8 @@ class OmnixViewModel @Inject constructor(
             powerTransition.value = null
             // Нажатие на логотип сразу начинает слушать: ждём, пока
             // ассистент встанет в ожидание, и включаем запись без второго тапа.
-            if (started) {
+            // Фоновый перезапуск при открытии приложения сюда не попадает.
+            if (started && listenAfterStart) {
                 withTimeoutOrNull(LISTEN_AFTER_START_TIMEOUT_MS) {
                     orchestrator.currentMode.first { it == OrchestratorMode.STANDBY_WAKE_WORD }
                 }?.let { orchestrator.toggleListeningFromUi() }
