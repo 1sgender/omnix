@@ -103,6 +103,8 @@ data class ChatUiState(
     val imageError: com.omnix.assistant.domain.files.ChatImageRules.Reject? = null,
     val inputText: String = "",
     val isSending: Boolean = false,
+    /** Разговор, в котором ждут ответа: «думает» показывается только в нём. */
+    val sendingConversationId: Long? = null,
     val isVoiceDictating: Boolean = false,
     val privacyClassification: PrivacyClassification =
         PrivacyClassification.unknown(PrivacyReason.NOT_CLASSIFIED),
@@ -154,7 +156,9 @@ class ChatViewModel @Inject constructor(
         com.omnix.assistant.data.files.ChatDocumentStore(context),
     private val audioTranscriber: com.omnix.assistant.data.files.AudioTranscriber =
         com.omnix.assistant.data.files.AudioTranscriber.NONE,
-    private val reminderActions: ReminderActions = ReminderActions.NONE
+    private val reminderActions: ReminderActions = ReminderActions.NONE,
+    /** Отправка переживает закрытие экрана чата (уход на «Главную», «Назад»). */
+    private val sendScope: ChatSendScope = ChatSendScope()
 ) : ViewModel() {
 
     companion object {
@@ -262,6 +266,13 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch {
             conversationStore.currentId.collectLatest { id ->
                 _uiState.update { it.copy(currentConversationId = id) }
+            }
+        }
+        // Запрос мог начаться на прошлом экране чата (его закрыли, пока OMNIX
+        // думал): новый экран показывает «думает» и не даёт отправить второй.
+        viewModelScope.launch {
+            sendScope.sendingConversationId.collectLatest { id ->
+                _uiState.update { it.copy(isSending = id != null, sendingConversationId = id) }
             }
         }
         viewModelScope.launch {
@@ -579,7 +590,7 @@ class ChatViewModel @Inject constructor(
             )
         }
 
-        viewModelScope.launch {
+        sendScope.launch(conversationStore.currentId.value) {
             val result = try {
                 sendPromptUseCase(
                     query,
@@ -682,7 +693,7 @@ class ChatViewModel @Inject constructor(
         // контекстом на момент consent-retry. Уровень из consent.privacyLevel — это
         // effective, который был посчитан use case в момент первого вызова и уже
         // показан в UI-карточке; его достаточно для hint.
-        viewModelScope.launch {
+        sendScope.launch(conversationStore.currentId.value) {
             val result = try {
                 sendPromptUseCase(
                     userPrompt = consent.userPrompt,
