@@ -305,7 +305,6 @@
     <string name="omnix_privacy_confirmations_body">Calls, messages, trusted contacts</string>
     <string name="omnix_confirmations_title">Confirmations</string>
     <string name="omnix_confirmations_intro">When OMNIX asks you before calling or writing.</string>
-    <string name="omnix_language_voice_soon">voice soon</string>
     <string name="omnix_offline_includes">What’s included</string>
 
     <string name="omnix_ai_title">AI model</string>
@@ -385,7 +384,7 @@
 
     <string name="omnix_language_title">Language</string>
     <string name="omnix_language_system">As on the phone</string>
-    <string name="omnix_language_hint">OMNIX shows, hears and speaks the chosen language. Turkmen is heard and spoken in Russian for now, until OMNIX has its own Turkmen voice.</string>
+    <string name="omnix_language_hint">OMNIX shows, hears and speaks the chosen language. For Turkmen, the voice and speech recognition download to the phone by themselves over Wi-Fi.</string>
     <string name="omnix_language_old_android">Choosing a language inside the app needs Android 13 or newer. OMNIX follows the phone’s language.</string>
 
 

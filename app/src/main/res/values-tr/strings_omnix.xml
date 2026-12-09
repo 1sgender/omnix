@@ -250,7 +250,6 @@
     <string name="omnix_privacy_confirmations_body">Aramalar, mesajlar, güvenilir kişiler</string>
     <string name="omnix_confirmations_title">Onaylar</string>
     <string name="omnix_confirmations_intro">OMNIX aramadan veya yazmadan önce size sorduğunda.</string>
-    <string name="omnix_language_voice_soon">ses yakında</string>
     <string name="omnix_offline_includes">Neler dahil</string>
     <string name="omnix_ai_title">Yapay zekâ modeli</string>
     <string name="omnix_ai_model_auto">Otomatik</string>
@@ -327,7 +326,7 @@
     <string name="omnix_local_model_later">Sonra</string>
     <string name="omnix_language_title">Dil</string>
     <string name="omnix_language_system">Telefondaki gibi</string>
-    <string name="omnix_language_hint">OMNIX seçilen dilde gösterir, dinler ve konuşur. Türkmence, OMNIX’in kendi Türkmence sesi olana kadar şimdilik Rusça dinlenir ve seslendirilir.</string>
+    <string name="omnix_language_hint">OMNIX seçilen dilde gösterir, dinler ve konuşur. Türkmence için ses ve konuşma tanıma, Wi-Fi üzerinden telefona kendiliğinden indirilir.</string>
     <string name="omnix_language_old_android">Uygulama içinde dil seçmek Android 13 veya üstünü gerektirir. OMNIX telefonun dilini kullanır.</string>
     <string name="omnix_appearance_title">Görünüm</string>
     <string name="omnix_appearance_system">Sistem</string>

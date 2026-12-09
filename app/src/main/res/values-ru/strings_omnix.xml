@@ -303,7 +303,6 @@
     <string name="omnix_privacy_confirmations_body">Звонки, сообщения, доверенные контакты</string>
     <string name="omnix_confirmations_title">Подтверждения</string>
     <string name="omnix_confirmations_intro">Когда OMNIX спрашивает вас, прежде чем позвонить или написать.</string>
-    <string name="omnix_language_voice_soon">голос скоро</string>
     <string name="omnix_offline_includes">Что входит</string>
 
     <string name="omnix_ai_title">ИИ-модель</string>
@@ -383,7 +382,7 @@
 
     <string name="omnix_language_title">Язык</string>
     <string name="omnix_language_system">Как на телефоне</string>
-    <string name="omnix_language_hint">OMNIX показывает, слушает и говорит на выбранном языке. Туркменский пока слушается и озвучивается по-русски — до собственного туркменского голоса OMNIX.</string>
+    <string name="omnix_language_hint">OMNIX показывает, слушает и говорит на выбранном языке. Для туркменского голос и распознавание речи сами скачиваются на телефон по Wi-Fi.</string>
     <string name="omnix_language_old_android">Выбор языка в приложении есть с Android 13. OMNIX говорит на языке телефона.</string>
 
 

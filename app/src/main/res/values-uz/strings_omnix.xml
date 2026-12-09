@@ -250,7 +250,6 @@
     <string name="omnix_privacy_confirmations_body">Qoʻngʻiroqlar, xabarlar, ishonchli kontaktlar</string>
     <string name="omnix_confirmations_title">Tasdiqlashlar</string>
     <string name="omnix_confirmations_intro">OMNIX qoʻngʻiroq qilish yoki yozishdan oldin sizdan soraganda.</string>
-    <string name="omnix_language_voice_soon">ovoz tez orada</string>
     <string name="omnix_offline_includes">Nimalar kiradi</string>
     <string name="omnix_ai_title">Sunʼiy intellekt modeli</string>
     <string name="omnix_ai_model_auto">Avtomatik</string>
@@ -327,7 +326,7 @@
     <string name="omnix_local_model_later">Keyinroq</string>
     <string name="omnix_language_title">Til</string>
     <string name="omnix_language_system">Telefondagi kabi</string>
-    <string name="omnix_language_hint">OMNIX tanlangan tilda koʻrsatadi, tinglaydi va gapiradi. Turkmancha hozircha ruscha tinglanadi va ovozlanadi — OMNIX’ning oʻz turkmancha ovozi paydo boʻlguncha.</string>
+    <string name="omnix_language_hint">OMNIX tanlangan tilda koʻrsatadi, tinglaydi va gapiradi. Turkman tili uchun ovoz va nutqni tanish telefonga Wi-Fi orqali oʻzi yuklab olinadi.</string>
     <string name="omnix_language_old_android">Ilova ichida til tanlash Android 13 yoki yangisini talab qiladi. OMNIX telefon tilida gapiradi.</string>
     <string name="omnix_appearance_title">Koʻrinish</string>
     <string name="omnix_appearance_system">Tizim</string>

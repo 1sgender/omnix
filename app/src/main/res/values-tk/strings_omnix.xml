@@ -304,7 +304,6 @@
     <string name="omnix_privacy_confirmations_body">Jaňlar, habarlar, ygtybarly kontaktlar</string>
     <string name="omnix_confirmations_title">Tassyklamalar</string>
     <string name="omnix_confirmations_intro">OMNIX jaň etmezden ýa-da ýazmazdan öň sizden soranda.</string>
-    <string name="omnix_language_voice_soon">ses basym</string>
     <string name="omnix_offline_includes">Näme girýär</string>
 
     <string name="omnix_ai_title">EA modeli</string>
@@ -384,7 +383,7 @@
 
     <string name="omnix_language_title">Dil</string>
     <string name="omnix_language_system">Telefondaky ýaly</string>
-    <string name="omnix_language_hint">OMNIX saýlanan dilde görkezýär, diňleýär we gürleýär. Türkmençe häzirlikçe rusça diňlenýär we sesleşdirilýär — OMNIX-iň öz türkmen sesi peýda bolýança.</string>
+    <string name="omnix_language_hint">OMNIX saýlanan dilde görkezýär, diňleýär we gürleýär. Türkmen dili üçin ses we sözi tanamak telefona Wi-Fi arkaly özbaşdak ýüklenýär.</string>
     <string name="omnix_language_old_android">Programmada dil saýlamak Android 13-den başlap bar. OMNIX telefonyň dilinde gürleýär.</string>
 
 

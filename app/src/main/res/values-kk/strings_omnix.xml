@@ -250,7 +250,6 @@
     <string name="omnix_privacy_confirmations_body">Қоңыраулар, хабарламалар, сенімді контактілер</string>
     <string name="omnix_confirmations_title">Растаулар</string>
     <string name="omnix_confirmations_intro">OMNIX қоңырау шалмас немесе жазбас бұрын сізден сұрағанда.</string>
-    <string name="omnix_language_voice_soon">дауыс жақында</string>
     <string name="omnix_offline_includes">Не кіреді</string>
     <string name="omnix_ai_title">Жасанды интеллект моделі</string>
     <string name="omnix_ai_model_auto">Автоматты</string>
@@ -327,7 +326,7 @@
     <string name="omnix_local_model_later">Кейінірек</string>
     <string name="omnix_language_title">Тіл</string>
     <string name="omnix_language_system">Телефондағыдай</string>
-    <string name="omnix_language_hint">OMNIX таңдалған тілде көрсетеді, тыңдайды және сөйлейді. Түрікменше әзірге орысша тыңдалады және дыбысталады — OMNIX-тің өз түрікмен дауысы пайда болғанша.</string>
+    <string name="omnix_language_hint">OMNIX таңдалған тілде көрсетеді, тыңдайды және сөйлейді. Түрікмен тілі үшін дауыс пен сөйлеуді тану телефонға Wi-Fi арқылы өздігінен жүктеледі.</string>
     <string name="omnix_language_old_android">Қолданба ішінде тіл таңдау үшін Android 13 немесе жаңасы қажет. OMNIX телефон тілінде сөйлейді.</string>
     <string name="omnix_appearance_title">Көрініс</string>
     <string name="omnix_appearance_system">Жүйелік</string>
