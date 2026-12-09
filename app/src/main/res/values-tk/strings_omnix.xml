@@ -41,6 +41,7 @@
     <string name="omnix_home_error_timeout">OMNIX açylmady. Täzeden synanyşyň.</string>
     <string name="omnix_home_error_retry">Gaýtala</string>
     <string name="omnix_home_error_dismiss">Ýap</string>
+    <string name="omnix_home_background_restricted">Android batareýany tygşytlamak üçin OMNIX-i uklatyp biler — onda ekran öçüli wagtynda ol «Omni» sözüni eşitmez.</string>
     <string name="omnix_home_hint_listening">Gürläň — men gulaklyklaryňyzda</string>
     <string name="omnix_home_offline_pill">OFLAÝN · ENJAMDA</string>
     <string name="omnix_home_clip_battery">%1$d%%</string>

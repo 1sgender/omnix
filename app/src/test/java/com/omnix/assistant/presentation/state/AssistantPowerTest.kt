@@ -31,4 +31,13 @@ class AssistantPowerTest {
         assertEquals(false, listeningToggleOn(AssistantPower.OFF))
         assertEquals(false, listeningToggleOn(AssistantPower.STOPPING))
     }
+
+    @Test
+    fun `background card shows only while on without the battery exemption`() {
+        assertEquals(true, showBackgroundRestrictedCard(AssistantPower.ON, batteryExempt = false, dismissed = false))
+        assertEquals(false, showBackgroundRestrictedCard(AssistantPower.ON, batteryExempt = true, dismissed = false))
+        assertEquals(false, showBackgroundRestrictedCard(AssistantPower.ON, batteryExempt = false, dismissed = true))
+        assertEquals(false, showBackgroundRestrictedCard(AssistantPower.OFF, batteryExempt = false, dismissed = false))
+        assertEquals(false, showBackgroundRestrictedCard(AssistantPower.STARTING, batteryExempt = false, dismissed = false))
+    }
 }

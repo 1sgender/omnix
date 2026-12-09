@@ -114,6 +114,9 @@ fun HomeScreen(
     modelPicker: ChatModelPickerState? = null,
     onOpenModelPicker: () -> Unit = {},
     microphoneSettingsNeeded: Boolean = false,
+    backgroundRestricted: Boolean = false,
+    onAllowBackground: () -> Unit = {},
+    onDismissBackground: () -> Unit = {},
     music: HlPlayerState = HlPlayerState(),
     onMusicToggle: () -> Unit = {},
     onMusicNext: () -> Unit = {},
@@ -159,6 +162,18 @@ fun HomeScreen(
                     microphoneSettingsNeeded = microphoneSettingsNeeded,
                     onAction = { onPowerErrorAction(error) },
                     onDismiss = onPowerErrorDismiss
+                )
+            }
+
+            // Нет исключения из оптимизации батареи — «Омни» может перестать
+            // слышать при выключенном экране; одна кнопка это исправляет.
+            if (backgroundRestricted) {
+                Spacer(Modifier.height(20.dp))
+                HomeNoticeCard(
+                    message = stringResource(R.string.omnix_home_background_restricted),
+                    action = stringResource(R.string.omnix_voice_background_action),
+                    onAction = onAllowBackground,
+                    onDismiss = onDismissBackground
                 )
             }
 
@@ -433,7 +448,6 @@ private fun PowerErrorCard(
     onAction: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val colors = OmnixTheme.colors
     val message = stringResource(
         when (error) {
             AssistantPowerError.MICROPHONE_PERMISSION -> R.string.omnix_home_error_mic
@@ -448,6 +462,18 @@ private fun PowerErrorCard(
             else -> R.string.omnix_home_error_mic_action
         }
     )
+    HomeNoticeCard(message = message, action = action, onAction = onAction, onDismiss = onDismiss)
+}
+
+/** Карточка под логотипом: что не так и одна кнопка, которая это исправляет. */
+@Composable
+private fun HomeNoticeCard(
+    message: String,
+    action: String,
+    onAction: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = OmnixTheme.colors
     Column(
         modifier = Modifier
             .fillMaxWidth()

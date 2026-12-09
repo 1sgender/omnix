@@ -26,6 +26,7 @@
     <string name="omnix_home_error_timeout">OMNIX açılmadı. Tekrar deneyin.</string>
     <string name="omnix_home_error_retry">Tekrar dene</string>
     <string name="omnix_home_error_dismiss">Kapat</string>
+    <string name="omnix_home_background_restricted">Android pil tasarrufu için OMNIX’i uyutabilir — o zaman ekran kapalıyken “Omni” sözünü duymaz.</string>
     <string name="omnix_home_hint_listening">Buyurun — kulaklığınızdayım</string>
     <string name="omnix_home_offline_pill">ÇEVRİMDIŞI · CİHAZDA</string>
     <string name="omnix_home_clip_battery">%%%1$d</string>

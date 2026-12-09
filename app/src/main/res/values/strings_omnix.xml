@@ -42,6 +42,7 @@
     <string name="omnix_home_error_timeout">OMNIX did not turn on. Try again.</string>
     <string name="omnix_home_error_retry">Try again</string>
     <string name="omnix_home_error_dismiss">Close</string>
+    <string name="omnix_home_background_restricted">Android may put OMNIX to sleep to save battery — then it won’t hear “Omni” while the screen is off.</string>
     <string name="omnix_home_hint_listening">Go ahead — I’m in your headphones</string>
     <string name="omnix_home_offline_pill">OFFLINE · ON DEVICE</string>
     <string name="omnix_home_clip_battery">%1$d%%</string>

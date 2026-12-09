@@ -26,6 +26,7 @@
     <string name="omnix_home_error_timeout">OMNIX қосылмады. Қайталап көріңіз.</string>
     <string name="omnix_home_error_retry">Қайталау</string>
     <string name="omnix_home_error_dismiss">Жабу</string>
+    <string name="omnix_home_background_restricted">Android батареяны үнемдеу үшін OMNIX-ті ұйықтатып қоюы мүмкін — сонда экран өшірулі кезде ол «Омни» сөзін естімейді.</string>
     <string name="omnix_home_hint_listening">Айта беріңіз — құлаққабыңыздамын</string>
     <string name="omnix_home_offline_pill">ОФЛАЙН · ҚҰРЫЛҒЫДА</string>
     <string name="omnix_home_clip_battery">%1$d%%</string>

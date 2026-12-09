@@ -26,6 +26,7 @@
     <string name="omnix_home_error_timeout">OMNIX yoqilmadi. Qayta urinib koʻring.</string>
     <string name="omnix_home_error_retry">Qayta urinish</string>
     <string name="omnix_home_error_dismiss">Yopish</string>
+    <string name="omnix_home_background_restricted">Android batareyani tejash uchun OMNIX’ni uxlatib qoʻyishi mumkin — unda ekran oʻchiq boʻlganda u “Omni” soʻzini eshitmaydi.</string>
     <string name="omnix_home_hint_listening">Gapiring — quloqchiningizdaman</string>
     <string name="omnix_home_offline_pill">OFLAYN · QURILMADA</string>
     <string name="omnix_home_clip_battery">%1$d%%</string>

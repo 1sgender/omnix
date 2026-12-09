@@ -197,3 +197,12 @@ fun resolveAssistantPower(serviceActive: Boolean, transition: AssistantPower?): 
  */
 fun listeningToggleOn(power: AssistantPower): Boolean =
     power == AssistantPower.ON || power == AssistantPower.STARTING
+
+/**
+ * Карточка «OMNIX может уснуть в фоне» на главном: ассистент включён, а
+ * исключения из оптимизации батареи нет (системный вопрос задаётся один раз,
+ * после отказа One UI усыпляет службу молча). «Закрыть» прячет её до
+ * следующего открытия приложения.
+ */
+fun showBackgroundRestrictedCard(power: AssistantPower, batteryExempt: Boolean, dismissed: Boolean): Boolean =
+    power == AssistantPower.ON && !batteryExempt && !dismissed

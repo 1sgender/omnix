@@ -41,6 +41,7 @@
     <string name="omnix_home_error_timeout">OMNIX не включился. Попробуйте ещё раз.</string>
     <string name="omnix_home_error_retry">Повторить</string>
     <string name="omnix_home_error_dismiss">Закрыть</string>
+    <string name="omnix_home_background_restricted">Android может усыпить OMNIX ради экономии батареи — тогда при выключенном экране он не услышит «Омни».</string>
     <string name="omnix_home_hint_listening">Говорите — я в ваших наушниках</string>
     <string name="omnix_home_offline_pill">ОФЛАЙН · НА УСТРОЙСТВЕ</string>
     <string name="omnix_home_clip_battery">%1$d%%</string>
