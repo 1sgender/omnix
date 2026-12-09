@@ -14,6 +14,7 @@ import com.omnix.assistant.voice.conversation.UtteranceSegmenter
 import com.omnix.assistant.voice.offline.LocalSpeechRecognizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -154,11 +155,20 @@ class ServerSpeechCapture @Inject constructor(
         val frame = ShortArray(FRAME)
         var waitedSamples = 0L
         val waitLimit = SAMPLE_RATE * waitForSpeechMs / 1000
+        val failures = ReadFailureGuard()
         try {
             record.startRecording()
             while (currentCoroutineContext().isActive) {
                 val read = record.read(frame, 0, FRAME)
-                if (read <= 0) continue
+                if (read <= 0) {
+                    if (failures.onFailure()) {
+                        Log.w(TAG, "microphone lost while listening (read=$read)")
+                        return Captured.Busy
+                    }
+                    delay(ReadFailureGuard.BACKOFF_MS)
+                    continue
+                }
+                failures.onSuccess()
                 val chunk = if (read == FRAME) frame.copyOf() else frame.copyOf(read)
                 onLevel(level(chunk))
                 val utterance = segmenter.accept(chunk)
