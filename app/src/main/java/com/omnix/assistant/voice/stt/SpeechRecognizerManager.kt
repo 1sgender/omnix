@@ -35,7 +35,16 @@ sealed interface SpeechRecognitionEvent {
     data object ReadyForSpeech : SpeechRecognitionEvent
     data class PartialResult(val partialText: String) : SpeechRecognitionEvent
     data class FinalResult(val recognizedText: String) : SpeechRecognitionEvent
-    data class RecognitionError(val errorMessage: String, val errorCode: Int) : SpeechRecognitionEvent
+
+    /**
+     * Не data class намеренно: [SpeechRecognizerManager.speechState] — StateFlow, он не отдаёт
+     * значение, равное предыдущему. Ошибки до onReadyForSpeech (5, 8, 12/13) повторяются один в
+     * один, и вторая не доходила до оркестратора — OMNIX навсегда оставался в «Слушаю».
+     * Каждая ошибка — отдельное событие (равенство по ссылке).
+     */
+    class RecognitionError(val errorMessage: String, val errorCode: Int) : SpeechRecognitionEvent {
+        override fun toString(): String = "RecognitionError(errorCode=$errorCode)"
+    }
 }
 
 /**
@@ -455,6 +464,11 @@ class SpeechRecognizerManager @Inject constructor(
 
         if (isContinuousMode) {
             scheduleContinuousRestart(30)
+        } else if (best.isEmpty()) {
+            // Пустой результат — тоже конец фразы: без события оркестратор ждал бы вечно.
+            _speechState.value = SpeechRecognitionEvent.RecognitionError(
+                context.getString(R.string.ya_ne_rasslyshal_zapros), SpeechRecognizer.ERROR_NO_MATCH
+            )
         }
     }
 
