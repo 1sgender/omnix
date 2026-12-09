@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,6 +83,7 @@ import com.omnix.assistant.presentation.state.OmnixPhase
 import com.omnix.assistant.presentation.state.OmnixUiState
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
 
 /**
  * Home — the OMNIX logo is the assistant's power switch.
@@ -245,8 +247,15 @@ fun HomeScreen(
 private fun HomeHeader(on: Boolean, clip: ClipState, onClipTap: () -> Unit) {
     val colors = OmnixTheme.colors
     val locale = LocalConfiguration.current.locales[0]
-    val now = remember { LocalDateTime.now() }
-    val date = remember(locale) {
+    // Главный открыт часами: время перечитываем раз в минуту, иначе ночью
+    // висело бы «Доброе утро», а после полуночи — вчерашняя дата.
+    val now by produceState(initialValue = LocalDateTime.now()) {
+        while (true) {
+            delay(CLOCK_TICK_MS)
+            value = LocalDateTime.now()
+        }
+    }
+    val date = remember(locale, now.toLocalDate()) {
         now.format(DateTimeFormatter.ofPattern("EEE · d MMMM", locale)).uppercase(locale)
     }
     val greeting = stringResource(
@@ -716,6 +725,7 @@ fun stateLabel(state: OmnixUiState): String = when (val phase = state.phase) {
     }
 }
 
+private const val CLOCK_TICK_MS = 60_000L
 private val SCREEN_PADDING = 16.dp
 private val LOGO_MIN = 200.dp
 private val LOGO_MAX = 320.dp
