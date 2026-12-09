@@ -220,7 +220,6 @@
     <string name="omnix_settings_appearance">Көрініс</string>
     <string name="omnix_voice_title">Дауыс</string>
     <string name="omnix_voice_speaking_speed">Сөйлеу жылдамдығы</string>
-    <string name="omnix_voice_feedback">Дауыстық кері байланыс</string>
     <string name="omnix_voice_haptics">Діріл жауабы</string>
     <string name="omnix_voice_haptics_body">«Омни» дегенде және жібергенде жеңіл діріл</string>
     <string name="omnix_voice_listening">Тыңдау</string>

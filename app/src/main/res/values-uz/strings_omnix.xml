@@ -220,7 +220,6 @@
     <string name="omnix_settings_appearance">Koʻrinish</string>
     <string name="omnix_voice_title">Ovoz</string>
     <string name="omnix_voice_speaking_speed">Gapirish tezligi</string>
-    <string name="omnix_voice_feedback">Ovozli javob</string>
     <string name="omnix_voice_haptics">Tebranish aloqasi</string>
     <string name="omnix_voice_haptics_body">«Omni» deganda va yuborishda yengil tebranish</string>
     <string name="omnix_voice_listening">Tinglash</string>

@@ -220,7 +220,6 @@
     <string name="omnix_settings_appearance">Görünüm</string>
     <string name="omnix_voice_title">Ses</string>
     <string name="omnix_voice_speaking_speed">Konuşma hızı</string>
-    <string name="omnix_voice_feedback">Sesli geri bildirim</string>
     <string name="omnix_voice_haptics">Titreşim geri bildirimi</string>
     <string name="omnix_voice_haptics_body">«Omni» dediğinizde ve gönderirken hafif titreşim</string>
     <string name="omnix_voice_listening">Dinleme</string>

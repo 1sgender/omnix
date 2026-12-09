@@ -44,7 +44,6 @@ class OmnixExperienceStore @Inject constructor(
         val APPEARANCE = stringPreferencesKey("appearance")
         val NIGHT_DIMMING = booleanPreferencesKey("night_dimming")
         val REDUCE_MOTION_OVERRIDE = stringPreferencesKey("reduce_motion_override")
-        val VOICE_FEEDBACK = booleanPreferencesKey("voice_feedback")
         val HAPTICS = booleanPreferencesKey("haptics")
     }
 
@@ -90,9 +89,6 @@ class OmnixExperienceStore @Inject constructor(
     val reduceMotionOverride: Flow<String> =
         preferences.map { it[Keys.REDUCE_MOTION_OVERRIDE] ?: "system" }
 
-    val voiceFeedback: Flow<Boolean> =
-        preferences.map { it[Keys.VOICE_FEEDBACK] ?: true }
-
     val haptics: Flow<Boolean> =
         preferences.map { it[Keys.HAPTICS] ?: true }
 
@@ -131,8 +127,6 @@ class OmnixExperienceStore @Inject constructor(
     suspend fun setReduceMotionOverride(value: String) = edit {
         it[Keys.REDUCE_MOTION_OVERRIDE] = value
     }
-
-    suspend fun setVoiceFeedback(enabled: Boolean) = edit { it[Keys.VOICE_FEEDBACK] = enabled }
 
     suspend fun setHaptics(enabled: Boolean) {
         com.omnix.assistant.voice.audio.Haptics.setEnabled(context, enabled)

@@ -272,7 +272,6 @@
 
     <string name="omnix_voice_title">Голос</string>
     <string name="omnix_voice_speaking_speed">Скорость речи</string>
-    <string name="omnix_voice_feedback">Голосовые ответы</string>
     <string name="omnix_voice_haptics">Вибро-отклик</string>
     <string name="omnix_voice_haptics_body">Лёгкий «тик» на «Омни» и при отправке</string>
     <string name="omnix_voice_listening">Прослушивание</string>

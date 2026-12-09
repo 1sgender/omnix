@@ -31,7 +31,6 @@ class AppearanceViewModelTest {
     private val appearance = MutableStateFlow("System")
     private val nightDimming = MutableStateFlow(false)
     private val reduceMotion = MutableStateFlow(REDUCE_MOTION_SYSTEM)
-    private val voiceFeedback = MutableStateFlow(true)
     private val haptics = MutableStateFlow(true)
 
     private fun store(): OmnixExperienceStore {
@@ -39,7 +38,6 @@ class AppearanceViewModelTest {
         io.mockk.every { store.appearance } returns appearance
         io.mockk.every { store.nightDimming } returns nightDimming
         io.mockk.every { store.reduceMotionOverride } returns reduceMotion
-        io.mockk.every { store.voiceFeedback } returns voiceFeedback
         io.mockk.every { store.haptics } returns haptics
         return store
     }

@@ -274,7 +274,6 @@
 
     <string name="omnix_voice_title">Voice</string>
     <string name="omnix_voice_speaking_speed">Speaking speed</string>
-    <string name="omnix_voice_feedback">Voice feedback</string>
     <string name="omnix_voice_haptics">Haptic feedback</string>
     <string name="omnix_voice_haptics_body">A light tap on “Omni” and when sending</string>
     <string name="omnix_voice_listening">Listening</string>

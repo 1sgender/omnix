@@ -66,14 +66,12 @@ fun SettingsSectionRoute(
             // state; until that is surfaced, the toggle mirrors headset mode
             // rather than pretending to know.
             listeningActive = true,
-            voiceFeedback = appearanceState.voiceFeedback,
             haptics = appearanceState.haptics,
             automationCount = state.automations.size,
             onSpeechRateChange = viewModel::onSpeechRateChanged,
             onWakeSensitivityChange = viewModel::onWakeWordSensitivityChanged,
             onWakeWordEnabledChange = viewModel::onWakeWordEnabledChanged,
             onHeadsetOnlyChange = viewModel::onHeadsetOnlyModeChanged,
-            onVoiceFeedbackChange = appearanceViewModel::setVoiceFeedback,
             onHapticsChange = appearanceViewModel::setHaptics,
             onCommitChanges = viewModel::saveAllSettings,
             onOpenAutomations = onOpenAutomations
