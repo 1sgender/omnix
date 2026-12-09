@@ -81,6 +81,32 @@ class LiveEarSessionTest {
     }
 
     @Test
+    fun `pieces wait while the voice is speaking and go as one request`() = runTest {
+        var speaking = false
+        val asked = mutableListOf<String>()
+        val session = LiveEarSession(
+            scope = backgroundScope,
+            translate = { fragment, _ -> asked += fragment; ok(fragment) },
+            speak = { speaking = true },
+            describeFailure = { "fail" },
+            chunkWords = 1,
+            isSpeaking = { speaking }
+        )
+        session.onPartial("one")
+        session.onPartial("one two")
+        runCurrent() // «one» переведено и звучит
+        session.onPartial("one two three")
+        session.onFinal("one two three four")
+        runCurrent()
+        assertEquals(listOf("one"), asked)
+        speaking = false
+        advanceTimeBy(LiveEarSession.SPEAK_POLL_MS + 1)
+        runCurrent()
+        assertEquals(listOf("one", "two three four"), asked)
+        session.stop()
+    }
+
+    @Test
     fun `failure is shown and spoken once`() = runTest {
         val spoken = mutableListOf<String>()
         val session = LiveEarSession(

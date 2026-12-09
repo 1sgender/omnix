@@ -35,7 +35,12 @@ class LiveEarSession(
      * проверяется снова (собеседник мог только что заговорить), потом отбрасывается.
      */
     private val isForeign: () -> Boolean = { false },
-    private val recheckMs: Long = DEFAULT_RECHECK_MS
+    private val recheckMs: Long = DEFAULT_RECHECK_MS,
+    /**
+     * Голос ещё читает прошлый перевод. [speak] не ждёт конца речи, поэтому без этой проверки
+     * переводы копились бы в очереди озвучки и отставание росло без предела.
+     */
+    private val isSpeaking: () -> Boolean = { false }
 ) {
     /** Что показывать на экране: живой оригинал и накопленный перевод. */
     data class View(
@@ -98,6 +103,8 @@ class LiveEarSession(
 
     private suspend fun consume() {
         for (first in queue) {
+            // Пока звучит прошлый перевод, новые куски копятся и уходят одним запросом.
+            while (isSpeaking()) delay(SPEAK_POLL_MS)
             val piece = buildString {
                 append(first)
                 while (true) {
@@ -156,6 +163,9 @@ class LiveEarSession(
 
         /** Сколько ждать перед повторной проверкой языка подозрительного куска. */
         const val DEFAULT_RECHECK_MS = 1_200L
+
+        /** Как часто проверять, договорил ли голос. */
+        const val SPEAK_POLL_MS = 50L
 
         /** Хвост перевода на экране. */
         const val SCREEN_CHARS = 400
