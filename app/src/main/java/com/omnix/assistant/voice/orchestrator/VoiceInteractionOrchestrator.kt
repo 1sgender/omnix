@@ -224,7 +224,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
     private var confirmationTimeoutJob: Job? = null
     private var failureClearJob: Job? = null
 
-    /** CR-22:актуальный job перевода в режиме LIVE_EAR_INTERPRETER. Новый перевод
+    /** CR-22: актуальный job перевода в режиме LIVE_EAR_INTERPRETER. Новый перевод
      * отменяет предыдущий — «последний побеждает». Без этого параллельные
      * переводы могут завершиться в неправильном порядке и перекрыться в TTS. */
     private var translationJob: Job? = null
@@ -2074,11 +2074,6 @@ class VoiceInteractionOrchestrator @Inject constructor(
     }
 
     /**
-     * Сбой, о котором человек должен узнать (нет интернета, микрофона, ответа ИИ): возврат
-     * в ожидание «Омни», сообщение на экране и голосом. Движок фразы гасится на время речи
-     * self-voice guard'ом и включается снова по её окончании ([resumeWakeWordAfterSpeech]).
-     */
-    /**
      * Страж «Думаю»: ответа ИИ нет [THINKING_TIMEOUT_MS] и ничего не прозвучало — говорим, что
      * не успели, и возвращаемся в ожидание. Запускается внутри задачи запроса: её отмена
      * (стоп, новое «Омни», ответ пришёл) отменяет и стража.
@@ -2095,6 +2090,11 @@ class VoiceInteractionOrchestrator @Inject constructor(
             }
         }
 
+    /**
+     * Сбой, о котором человек должен узнать (нет интернета, микрофона, ответа ИИ): возврат
+     * в ожидание «Омни», сообщение на экране и голосом. Движок фразы гасится на время речи
+     * self-voice guard'ом и включается снова по её окончании ([resumeWakeWordAfterSpeech]).
+     */
     private fun announceFailure(message: String) {
         startStandbyMode()
         if (_currentMode.value != OrchestratorMode.STANDBY_WAKE_WORD) return
