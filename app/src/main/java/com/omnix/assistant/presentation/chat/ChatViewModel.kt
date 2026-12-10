@@ -103,6 +103,8 @@ data class ChatUiState(
     val imageError: com.omnix.assistant.domain.files.ChatImageRules.Reject? = null,
     val inputText: String = "",
     val isSending: Boolean = false,
+    /** Разговор, в котором ждут ответа: «думает» показывается только в нём. */
+    val sendingConversationId: Long? = null,
     val isVoiceDictating: Boolean = false,
     val privacyClassification: PrivacyClassification =
         PrivacyClassification.unknown(PrivacyReason.NOT_CLASSIFIED),
@@ -154,7 +156,9 @@ class ChatViewModel @Inject constructor(
         com.omnix.assistant.data.files.ChatDocumentStore(context),
     private val audioTranscriber: com.omnix.assistant.data.files.AudioTranscriber =
         com.omnix.assistant.data.files.AudioTranscriber.NONE,
-    private val reminderActions: ReminderActions = ReminderActions.NONE
+    private val reminderActions: ReminderActions = ReminderActions.NONE,
+    /** Отправка переживает закрытие экрана чата (уход на «Главную», «Назад»). */
+    private val sendScope: ChatSendScope = ChatSendScope()
 ) : ViewModel() {
 
     companion object {
@@ -262,6 +266,13 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch {
             conversationStore.currentId.collectLatest { id ->
                 _uiState.update { it.copy(currentConversationId = id) }
+            }
+        }
+        // Запрос мог начаться на прошлом экране чата (его закрыли, пока OMNIX
+        // думал): новый экран показывает «думает» и не даёт отправить второй.
+        viewModelScope.launch {
+            sendScope.sendingConversationId.collectLatest { id ->
+                _uiState.update { it.copy(isSending = id != null, sendingConversationId = id) }
             }
         }
         viewModelScope.launch {
@@ -579,8 +590,32 @@ class ChatViewModel @Inject constructor(
             )
         }
 
-        viewModelScope.launch {
+        dispatchPrompt(query, sendHint)
+    }
+
+    /**
+     * «Повторить» под ошибкой, «Ещё раз» под ответом и подсказки пустого чата.
+     *
+     * Раньше они шли через поле ввода: набранный черновик стирался, а
+     * приложенный файл или фото уходили вместе со старым вопросом. Здесь
+     * [question] отправляется как есть, поле ввода и вложение не трогаются.
+     * [replaceIds] — неудачная пара «вопрос + ошибка»: убирается из ленты,
+     * чтобы после повтора вопрос не задваивался.
+     */
+    fun resend(question: String, replaceIds: List<Long> = emptyList()) {
+        val query = question.trim()
+        if (query.isBlank() || _uiState.value.isSending) return
+        _uiState.update {
+            it.copy(localOnlyAnswer = null, isSending = true, pendingCloudConsent = null)
+        }
+        dispatchPrompt(query, PrivacyLevel.UNKNOWN, replaceIds)
+    }
+
+    private fun dispatchPrompt(query: String, sendHint: PrivacyLevel, replaceIds: List<Long> = emptyList()) {
+        val conversationId = conversationStore.currentId.value
+        sendScope.launch(conversationId) {
             val result = try {
+                replaceIds.forEach { messageRepository.deleteMessageById(it) }
                 sendPromptUseCase(
                     query,
                     privacyLevel = sendHint
@@ -593,7 +628,7 @@ class ChatViewModel @Inject constructor(
                 // журнал, а пользователю показываем ошибку в ленте (там же
                 // кнопка «Повторить»).
                 Log.e(TAG_SEND, "sendTextMessage failed", e)
-                reportSendFailure()
+                reportSendFailure(conversationId)
                 return@launch
             }
             _uiState.update { it.copy(isSending = false) }
@@ -650,15 +685,19 @@ class ChatViewModel @Inject constructor(
             ConfirmationIntent.isDefinitive(text)
     }
 
-    /** Снимает «отправляется» и кладёт в ленту ошибку (ERROR-пузырь с «Повторить»). */
-    private suspend fun reportSendFailure() {
+    /**
+     * Снимает «отправляется» и кладёт ошибку (ERROR-пузырь с «Повторить») в
+     * разговор [conversationId], где задан вопрос, даже если открыт уже другой.
+     */
+    private suspend fun reportSendFailure(conversationId: Long) {
         _uiState.update { it.copy(isSending = false) }
         try {
             messageRepository.insertMessage(
                 Message(
                     role = MessageRole.ERROR,
                     text = context.getString(R.string.omnix_chat_send_failed),
-                    timestamp = System.currentTimeMillis()
+                    timestamp = System.currentTimeMillis(),
+                    conversationId = conversationId
                 )
             )
         } catch (e: Exception) {
@@ -682,7 +721,8 @@ class ChatViewModel @Inject constructor(
         // контекстом на момент consent-retry. Уровень из consent.privacyLevel — это
         // effective, который был посчитан use case в момент первого вызова и уже
         // показан в UI-карточке; его достаточно для hint.
-        viewModelScope.launch {
+        val conversationId = conversationStore.currentId.value
+        sendScope.launch(conversationId) {
             val result = try {
                 sendPromptUseCase(
                     userPrompt = consent.userPrompt,
@@ -695,7 +735,7 @@ class ChatViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG_SEND, "confirmCloudConsent failed", e)
-                reportSendFailure()
+                reportSendFailure(conversationId)
                 return@launch
             }
             _uiState.update { it.copy(isSending = false) }

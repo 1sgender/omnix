@@ -20,6 +20,7 @@ import com.omnix.assistant.domain.models.Message
 import com.omnix.assistant.domain.models.MessageRole
 import com.omnix.assistant.domain.models.PromptExecutionResult
 import com.omnix.assistant.domain.chat.ChatAnswerOriginStore
+import com.omnix.assistant.domain.chat.ChatConversationStore
 import com.omnix.assistant.domain.repository.MessageRepository
 import com.omnix.assistant.domain.repository.SettingsRepository
 import io.mockk.clearAllMocks
@@ -205,5 +206,42 @@ class SendPromptUseCaseErrorTest {
         useCase("привет", RequestSource.CHAT, PrivacyLevel.NORMAL, false)
 
         assertEquals("DEFAULT_ERR", storedErrors().first().text)
+    }
+
+    // ------------------------------------------------ «Новый чат» во время ответа (A5-7)
+
+    private fun conversationUseCase(store: ChatConversationStore) = SendPromptUseCase(
+        context, messageRepo, settingsRepo, memoryManager, pipeline, localModelManager, ChatAnswerOriginStore(),
+        conversationStore = store
+    )
+
+    @Test
+    fun `answer lands in the conversation where the question was asked`() = runTest {
+        val store = ChatConversationStore()
+        val asked = store.currentId.value
+        coEvery { pipeline.process(any<ExecutionRequest>()) } answers {
+            store.startNew()
+            Resource.Success(PromptExecutionResult.DirectAnswer("ответ"))
+        }
+
+        conversationUseCase(store)("привет", RequestSource.CHAT, PrivacyLevel.NORMAL, false)
+
+        assertTrue("пока думал, открыли новый чат", store.currentId.value != asked)
+        assertEquals(listOf(asked, asked), inserted.map(Message::conversationId))
+        assertEquals(listOf(MessageRole.USER, MessageRole.ASSISTANT), inserted.map(Message::role))
+    }
+
+    @Test
+    fun `error lands in the conversation where the question was asked`() = runTest {
+        val store = ChatConversationStore()
+        val asked = store.currentId.value
+        coEvery { pipeline.process(any<ExecutionRequest>()) } answers {
+            store.startNew()
+            Resource.Error(IOException("boom"), "boom")
+        }
+
+        conversationUseCase(store)("привет", RequestSource.CHAT, PrivacyLevel.NORMAL, false)
+
+        assertEquals(asked, storedErrors().single().conversationId)
     }
 }
