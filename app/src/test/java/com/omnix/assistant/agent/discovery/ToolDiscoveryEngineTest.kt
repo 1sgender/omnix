@@ -121,4 +121,17 @@ class ToolDiscoveryEngineTest {
         val discovered = engine.discoverTools("почему трава зеленая", mockTools)
         assertTrue(discovered.isEmpty())
     }
+
+    @Test
+    fun `empty discovery adds no answer length rule`() {
+        assertEquals("", engine.buildTargetedToolsPrompt(emptyList()))
+    }
+
+    @Test
+    fun `tools prompt does not cap the answer length`() {
+        val prompt = engine.buildTargetedToolsPrompt(mockTools.take(1))
+        assertTrue(prompt.contains("device.flashlight"))
+        assertFalse(prompt.contains("1-2 предложения"))
+        assertFalse(prompt.contains("кратко"))
+    }
 }
