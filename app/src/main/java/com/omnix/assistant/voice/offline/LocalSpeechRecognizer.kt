@@ -76,10 +76,15 @@ class LocalSpeechRecognizer @Inject constructor(
     /**
      * Загрузить модель языка [languageHint] заранее — пока человек ещё говорит, — чтобы после
      * конца фразы не ждать загрузки (первая фраза после запуска приложения).
+     * Если распознаватель занят, разогрев пропускается: он никогда не ждёт и не держит очередь.
+     * Грузит в потоке вызывающего (фоновый scope), без переключения диспетчера под замком.
      */
-    suspend fun prewarm(languageHint: String) {
-        mutex.withLock {
-            withContext(dispatchers.default) { load(languageHint) }
+    fun prewarm(languageHint: String) {
+        if (!mutex.tryLock()) return
+        try {
+            load(languageHint)
+        } finally {
+            mutex.unlock()
         }
     }
 
