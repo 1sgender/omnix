@@ -615,8 +615,6 @@
     <string name="omnix_home_greeting_day">Good afternoon</string>
     <string name="omnix_home_greeting_evening">Good evening</string>
     <string name="omnix_home_greeting_night">Good night</string>
-    <string name="omnix_home_example_weather">“Weather tomorrow?”</string>
-    <string name="omnix_home_example_remind">“Remind me at 6 pm”</string>
     <string name="omnix_profile_title">Profile</string>
     <string name="omnix_profile_edit">Edit name</string>
     <string name="omnix_profile_save">Save</string>

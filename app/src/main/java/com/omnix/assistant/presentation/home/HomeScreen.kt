@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -125,13 +126,27 @@ fun HomeScreen(
     onMusicStop: () -> Unit = {}
 ) {
     val on = state.assistantPower == AssistantPower.ON
-    // Карточки видны, пока OMNIX выключен, и уходят с первого нажатия на
-    // логотип: при работающем ассистенте экран — только для разговора.
-    val showCards = state.assistantPower == AssistantPower.OFF || state.assistantPower == AssistantPower.STOPPING
+    // Блоки видны, пока OMNIX выключен или ждёт «Омни» («Готов»). Большой
+    // логотип без блоков — только пока он слушает, думает или отвечает.
+    val showCards = state.assistantPower == AssistantPower.OFF ||
+        state.assistantPower == AssistantPower.STOPPING ||
+        (on && state.phase is OmnixPhase.Idle)
+    // При включённом OMNIX над блоками ещё плашка наушников и выбор модели —
+    // логотип уступает им место, чтобы всё влезло без прокрутки.
+    val compactLogo = on && showCards
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         // The logo gives up size on short screens before anything else.
-        val logoSize = (maxHeight * 0.40f).coerceIn(LOGO_MIN, LOGO_MAX)
+        val targetLogo = if (compactLogo) {
+            (maxHeight * 0.26f).coerceIn(LOGO_COMPACT_MIN, LOGO_COMPACT_MAX)
+        } else {
+            (maxHeight * 0.40f).coerceIn(LOGO_MIN, LOGO_MAX)
+        }
+        val logoSize by animateDpAsState(
+            targetValue = targetLogo,
+            animationSpec = tween(OmnixTheme.motion.stateTransitionMs),
+            label = "home_logo_size"
+        )
 
         Column(
             modifier = Modifier
@@ -148,14 +163,6 @@ fun HomeScreen(
             Spacer(Modifier.height(12.dp))
 
             StatusText(state = state)
-
-            AnimatedVisibility(
-                visible = on && state.phase is OmnixPhase.Idle,
-                enter = fadeIn(tween(OmnixTheme.motion.contentFadeMs)),
-                exit = fadeOut(tween(OmnixTheme.motion.contentFadeMs))
-            ) {
-                ExamplePhrases()
-            }
 
             state.assistantPowerError?.let { error ->
                 Spacer(Modifier.height(20.dp))
@@ -286,28 +293,6 @@ private fun HomeHeader(on: Boolean, clip: ClipState, onClipTap: () -> Unit) {
             exit = fadeOut(tween(OmnixTheme.motion.contentFadeMs)) + shrinkVertically()
         ) {
             Box(modifier = Modifier.padding(top = 6.dp)) { ClipPill(clip = clip, onClick = onClipTap) }
-        }
-    }
-}
-
-/** What to say after «Омни»: two quiet examples while OMNIX waits. */
-@Composable
-private fun ExamplePhrases() {
-    val colors = OmnixTheme.colors
-    Row(
-        modifier = Modifier.padding(top = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        listOf(R.string.omnix_home_example_weather, R.string.omnix_home_example_remind).forEach { res ->
-            Text(
-                text = stringResource(res),
-                style = TextStyle(fontFamily = OmnixSans, fontSize = 13.sp),
-                color = colors.textPrimary,
-                maxLines = 1,
-                modifier = Modifier
-                    .border(BorderStroke(1.dp, colors.border), PillShape)
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
-            )
         }
     }
 }
@@ -729,4 +714,6 @@ private const val CLOCK_TICK_MS = 60_000L
 private val SCREEN_PADDING = 16.dp
 private val LOGO_MIN = 200.dp
 private val LOGO_MAX = 320.dp
+private val LOGO_COMPACT_MIN = 150.dp
+private val LOGO_COMPACT_MAX = 220.dp
 private val PillShape = RoundedCornerShape(16.dp)
