@@ -48,7 +48,7 @@ class MessengerReplyPlanner(private val store: IncomingMessageStore) {
         private const val MIN_NAME_CHARS = 3
 
         private val PRONOUNS = setOf("ему", "ей", "им", "him", "her", "them", "oňa", "ona", "olara")
-        private val LEADING = Regex("^(что|чтобы|мол|типа|that|say|diýip|diyip)\\b[\\s,:—-]*", RegexOption.IGNORE_CASE)
+        private val LEADING = Regex("^(что|чтобы|мол|типа|that|say|diýip|diyip)(?![\\p{L}\\p{N}])[\\s,:—-]*", RegexOption.IGNORE_CASE)
         private val PUNCT = Regex("^[\\s,:;—-]+")
 
         /** «что скоро буду» → «Скоро буду». */

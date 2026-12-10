@@ -28,20 +28,20 @@ object MessengerVoiceCommand {
         data class Reply(val phrase: String, val app: MessengerApp?) : Command
     }
 
-    private val READ_VERB = Regex("^(прочитай|прочти|зачитай|читай|прочитать|озвучь|read|oka|okap ber|okaber)\\b")
+    private val READ_VERB = Regex("^(прочитай|прочти|зачитай|читай|прочитать|озвучь|read|oka|okap ber|okaber)(?![\\p{L}\\p{N}])")
     private val READ_OBJECT = Regex("(сообщени|смс|эсэмэс|почт|письм|переписк|message|texts|sms|habar|hat|email|mail)")
     private val HAS_NEW = Regex("^(есть ли|есть|какие|сколько)\\s+(у меня\\s+)?(ещё\\s+|еще\\s+)?(новые\\s+|новых\\s+)?(сообщени|смс|письм)")
     private val WHO_WROTE = Regex("^кто\\s+(мне\\s+)?(писал|написал|пишет)(\\s+(мне|в|во)(\\s+\\S+)?)?$")
-    private val WHAT_WROTE_SENDER_FIRST = Regex("^что\\s+(мне\\s+)?(.+?)\\s+(написал|написала|написали|пишет|пишут|прислал|прислала|прислали|ответил|ответила)\\b.*$")
+    private val WHAT_WROTE_SENDER_FIRST = Regex("^что\\s+(мне\\s+)?(.+?)\\s+(написал|написала|написали|пишет|пишут|прислал|прислала|прислали|ответил|ответила)(?![\\p{L}\\p{N}]).*$")
     private val WHAT_WROTE_SENDER_LAST = Regex("^что\\s+(мне\\s+)?(написал|написала|написали|пишет|пишут|прислал|прислала|прислали|ответил|ответила)\\s*(.*)$")
     private val WHAT_IN_APP = Regex("^что\\s+(нового\\s+)?(там\\s+)?(в|во)\\s+(\\S+)\\s*$")
     private val EN_NEW = Regex("^(any|do i have any|are there any)\\s+(new\\s+)?(messages|texts|emails)")
-    private val EN_WHAT = Regex("^what did\\s+(.+?)\\s+(write|say|send)\\b")
+    private val EN_WHAT = Regex("^what did\\s+(.+?)\\s+(write|say|send)(?![\\p{L}\\p{N}])")
     private val TK_NEW = Regex("^(täze\\s+)?(habar|hat|sms)(lar)?\\s+(barmy|bar mi|geldimi)")
     private val TK_WHO = Regex("^kim\\s+(ýazdy|yazdy|ýazypdyr)")
-    private val FROM = Regex("\\b(от|from)\\s+(.+)$")
+    private val FROM = Regex("(?<![\\p{L}\\p{N}])(от|from)\\s+(.+)$")
 
-    private val REPLY = Regex("^(ответь|ответить|отпиши|напиши в ответ|ответ|reply|respond|jogap ber|jogap ýaz|jogap yaz)\\b[\\s,:—-]*(.*)$")
+    private val REPLY = Regex("^(ответь|ответить|отпиши|напиши в ответ|ответ|reply|respond|jogap ber|jogap ýaz|jogap yaz)(?![\\p{L}\\p{N}])[\\s,:—-]*(.*)$")
     /** «ответь мне на вопрос», «ответь на вопрос» — это вопрос OMNIX, а не ответ в чат. */
     private val REPLY_NOT_CHAT = Regex("^(мне|на |пожалуйста на |честно|me |to me|the question|on )")
 
