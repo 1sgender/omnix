@@ -406,7 +406,7 @@ class WakeWordHandoffTest {
     }
 
     @Test
-    fun `«Стоп.» с точкой отменяет команду без запроса к ИИ`() = runTest {
+    fun `«Стоп» с точкой в конце отменяет команду без запроса к ИИ`() = runTest {
         buildOrchestrator()
         startListeningForCommand()
 
