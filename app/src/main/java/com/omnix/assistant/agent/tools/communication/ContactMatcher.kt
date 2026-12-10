@@ -74,14 +74,14 @@ object ContactMatcher {
 
     /**
      * Родство на шести языках: «позвони маме» находит «Ejem», «Мамуля», «Mom».
-     * Слова, которые бывают обычными именами («Ana», «Baba», «Doğan», «Erim», «Anne» ≈ «Анне»),
+     * Слова, которые бывают обычными именами («Ana», «Baba», «Doğan», «Erim», «Мать» ≈ «Matt», «Anne» ≈ «Анне»),
      * сюда намеренно не входят, чтобы «позвони Анне» не путалось с мамой.
      */
     private val KIN_GROUPS: List<Set<String>> by lazy {
         listOf(
             listOf(
-                "мама", "мамочка", "мамуля", "маман", "мать", "eje", "ejem", "ejeke", "ejejan", "annem",
-                "onam", "oyi", "oyim", "oyijon", "анам", "mom", "mum", "mommy", "mummy", "mother"
+                "мама", "мамочка", "мамуля", "маман", "eje", "ejem", "ejeke", "ejejan", "annem",
+                "onam", "oyim", "oyijon", "анам", "mom", "mum", "mommy", "mummy", "mother"
             ),
             listOf(
                 "папа", "папочка", "папуля", "батя", "отец", "kaka", "kakam", "kakajan", "otam", "dadam",
