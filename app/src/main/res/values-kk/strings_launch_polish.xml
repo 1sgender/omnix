@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launch and licence gate: expired subscription on the activation screen. -->
+<resources>
+    <string name="omnix_activation_expired_title">Жазылым мерзімі өтті</string>
+    <string name="omnix_activation_expired_body">Тарифті ұзартыңыз немесе Clip карточкасындағы жаңа кодты енгізіңіз.</string>
+    <string name="omnix_activation_renew">Жазылымды ұзарту</string>
+</resources>

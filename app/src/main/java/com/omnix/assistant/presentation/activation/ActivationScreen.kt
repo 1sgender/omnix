@@ -35,6 +35,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.omnix.assistant.R
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
+import com.omnix.assistant.presentation.components.OmnixSecondaryButton
 import com.omnix.assistant.presentation.components.OmnixTextButton
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.firstrun.OmnixRingMark
@@ -50,11 +51,15 @@ import com.omnix.assistant.presentation.firstrun.OmnixRingMark
  *
  * Экран живёт и как гейт лицензии, и внутри флоу подключения Clip: кнопка
  * «Ввести код активации» открывает его поверх поиска.
+ *
+ * [onRenew] не null — подписка закончилась: экран говорит об этом прямо
+ * и ведёт к тарифам, код с карточки остаётся вторым путём.
  */
 @Composable
 fun ActivationScreen(
     onActivationSuccess: () -> Unit,
     modifier: Modifier = Modifier,
+    onRenew: (() -> Unit)? = null,
     viewModel: ActivationViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -89,7 +94,9 @@ fun ActivationScreen(
             Spacer(Modifier.height(AFTER_MARK_GAP))
 
             Text(
-                text = stringResource(R.string.omnix_activation_title),
+                text = stringResource(
+                    if (onRenew != null) R.string.omnix_activation_expired_title else R.string.omnix_activation_title
+                ),
                 style = ActivationTitleStyle,
                 color = colors.textPrimary,
                 textAlign = TextAlign.Center
@@ -98,7 +105,9 @@ fun ActivationScreen(
             Spacer(Modifier.height(TITLE_BODY_GAP))
 
             Text(
-                text = stringResource(R.string.omnix_activation_body),
+                text = stringResource(
+                    if (onRenew != null) R.string.omnix_activation_expired_body else R.string.omnix_activation_body
+                ),
                 style = ActivationBodyStyle,
                 color = colors.textSecondary,
                 textAlign = TextAlign.Center
@@ -127,6 +136,16 @@ fun ActivationScreen(
             // ошибки не двигают кнопку.
             Spacer(Modifier.height(HINT_TOP_GAP))
             ActivationErrorHint(message = uiState.errorMessage)
+        }
+
+        if (onRenew != null) {
+            OmnixSecondaryButton(
+                text = stringResource(R.string.omnix_activation_renew),
+                onClick = onRenew,
+                enabled = !uiState.isLoading,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(RENEW_GAP))
         }
 
         OmnixPrimaryButton(
@@ -212,3 +231,4 @@ private val LABEL_CELLS_GAP = 8.dp
 private val HINT_TOP_GAP = 10.dp
 private val HINT_MIN_HEIGHT = 20.dp
 private val BOTTOM_GAP = 28.dp
+private val RENEW_GAP = 10.dp
