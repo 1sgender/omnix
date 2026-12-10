@@ -1,9 +1,13 @@
 package com.omnix.assistant.voice.orchestrator
 
 import android.content.Context
+import android.speech.SpeechRecognizer
+import com.omnix.assistant.R
 import com.omnix.assistant.agent.executor.ToolExecutor
 import com.omnix.assistant.agent.metrics.VoiceLatencyMetrics
 import com.omnix.assistant.agent.translator.LiveTranslatorEngine
+import com.omnix.assistant.core.result.Resource
+import com.omnix.assistant.domain.models.PromptExecutionResult
 import com.omnix.assistant.domain.models.VoiceAssistantState
 import com.omnix.assistant.domain.models.VoiceSettings
 import com.omnix.assistant.domain.usecases.GetSettingsUseCase
@@ -16,6 +20,8 @@ import com.omnix.assistant.voice.tts.TtsState
 import com.omnix.assistant.voice.wakeword.WakeWordDetection
 import com.omnix.assistant.voice.wakeword.WakeWordEngine
 import com.omnix.assistant.voice.wakeword.WakeWordEngineError
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -23,11 +29,13 @@ import io.mockk.Runs
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -63,6 +71,7 @@ class WakeWordHandoffTest {
     private lateinit var detections: MutableSharedFlow<WakeWordDetection>
     private lateinit var engineErrors: MutableSharedFlow<WakeWordEngineError>
     private lateinit var ttsStates: MutableStateFlow<TtsState>
+    private lateinit var speech: MutableStateFlow<SpeechRecognitionEvent>
     private lateinit var orchestrator: VoiceInteractionOrchestrator
 
     @Before
@@ -86,7 +95,8 @@ class WakeWordHandoffTest {
         every { context.getString(any()) } returns ""
         every { engine.detections } returns detections
         every { engine.errors } returns engineErrors
-        every { stt.speechState } returns MutableStateFlow(SpeechRecognitionEvent.Idle)
+        speech = MutableStateFlow(SpeechRecognitionEvent.Idle)
+        every { stt.speechState } returns speech
         every { stt.audioLevel } returns MutableStateFlow(0f)
         ttsStates = MutableStateFlow(TtsState.Idle)
         every { tts.ttsState } returns ttsStates
@@ -257,6 +267,262 @@ class WakeWordHandoffTest {
         ttsStates.value = TtsState.Ready
         runCurrent()
         verify(exactly = 3) { engine.start() }
+    }
+
+    /**
+     * Ассистент включён, кнопкой наушника начат запрос и распознана команда «погода»;
+     * дальше всё зависит от того, что ответит [sendPrompt] (замокать до вызова).
+     */
+    private fun TestScope.askWeather() {
+        every { latency.nowMs() } returns 0L
+        every { latency.record(any(), any(), any()) } just Runs
+        every { tts.stop() } just Runs
+        every { tts.speak(any(), any(), any(), any(), any()) } just Runs
+        every { tts.isBusy() } returns false
+        runCurrent()
+        orchestrator.startServicePipeline()
+        runCurrent()
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+        speech.value = SpeechRecognitionEvent.FinalResult("погода")
+        runCurrent()
+    }
+
+    private fun TestScope.driveToSpeaking() {
+        coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } returns
+            Resource.Success(PromptExecutionResult.DirectAnswer("Солнечно"))
+        askWeather()
+        assertEquals(OrchestratorMode.TTS_SPEAKING, orchestrator.currentMode.value)
+    }
+
+    private fun TestScope.driveToThinking() {
+        coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } coAnswers { awaitCancellation() }
+        askWeather()
+        assertEquals(OrchestratorMode.AI_THINKING, orchestrator.currentMode.value)
+    }
+
+    private fun TestScope.driveToFollowUpWindow() {
+        driveToSpeaking()
+        ttsStates.value = TtsState.Done
+        runCurrent()
+        assertEquals(OrchestratorMode.CONTINUOUS_CONVERSATION, orchestrator.currentMode.value)
+    }
+
+    @Test
+    fun `кнопка наушника перебивает ответ и слушает новую команду`() = runTest {
+        buildOrchestrator()
+        driveToSpeaking()
+
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        verify(atLeast = 2) { tts.stop() }
+        verify(exactly = 2) { stt.startListening() }
+    }
+
+    @Test
+    fun `кнопка наушника во время раздумий отменяет запрос и слушает`() = runTest {
+        buildOrchestrator()
+        driveToThinking()
+
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        verify(exactly = 2) { stt.startListening() }
+    }
+
+    @Test
+    fun `кнопка наушника в окне продолжения начинает новую команду`() = runTest {
+        buildOrchestrator()
+        driveToFollowUpWindow()
+
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        verify(exactly = 3) { stt.startListening() }
+    }
+
+    @Test
+    fun `тап по ядру во время ответа останавливает OMNIX`() = runTest {
+        buildOrchestrator()
+        driveToSpeaking()
+
+        orchestrator.toggleListeningFromUi()
+        runCurrent()
+
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        verify(atLeast = 2) { tts.stop() }
+    }
+
+    @Test
+    fun `тап по ядру во время раздумий отменяет запрос`() = runTest {
+        buildOrchestrator()
+        driveToThinking()
+
+        orchestrator.toggleListeningFromUi()
+        runCurrent()
+
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+    }
+
+    @Test
+    fun `тап по ядру в окне продолжения выключает прослушивание`() = runTest {
+        buildOrchestrator()
+        driveToFollowUpWindow()
+
+        orchestrator.toggleListeningFromUi()
+        runCurrent()
+
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+    }
+
+    /** Ассистент включён, кнопкой наушника начат запрос: OMNIX слушает команду. */
+    private fun TestScope.startListeningForCommand() {
+        every { latency.nowMs() } returns 0L
+        every { tts.stop() } just Runs
+        runCurrent()
+        orchestrator.startServicePipeline()
+        runCurrent()
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+    }
+
+    @Test
+    fun `одно «Омни» с паузой не уходит в ИИ как запрос`() = runTest {
+        buildOrchestrator()
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.PartialResult("Омни")
+        runCurrent()
+        advanceTimeBy(3_000L)
+        runCurrent()
+
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        coVerify(exactly = 0) { sendPrompt(any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `«Стоп» с точкой в конце отменяет команду без запроса к ИИ`() = runTest {
+        buildOrchestrator()
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.FinalResult("Стоп.")
+        runCurrent()
+
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        coVerify(exactly = 0) { sendPrompt(any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `отмена на паузе после промежуточного текста не уходит в ИИ`() = runTest {
+        buildOrchestrator()
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.PartialResult("Омни, cancel")
+        runCurrent()
+        advanceTimeBy(3_000L)
+        runCurrent()
+
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        coVerify(exactly = 0) { sendPrompt(any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `сбой распознавания после «Омни» озвучивается, а не молча уходит в ожидание`() = runTest {
+        buildOrchestrator()
+        every { tts.speak(any(), any(), any(), any(), any()) } just Runs
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.RecognitionError("Нет интернета.", SpeechRecognizer.ERROR_NETWORK)
+        runCurrent()
+
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        assertEquals(VoiceAssistantState.Error("Нет интернета."), orchestrator.assistantState.value)
+        assertEquals("Нет интернета.", orchestrator.lastAnswer.value)
+        verify(exactly = 1) { tts.speak("Нет интернета.", any(), any(), any(), any()) }
+
+        // Сообщение не висит на экране вечно — ядро возвращается в покой.
+        advanceTimeBy(6_000L)
+        runCurrent()
+        assertEquals(VoiceAssistantState.Idle, orchestrator.assistantState.value)
+    }
+
+    @Test
+    fun `тишина после «Омни» по-прежнему без голосового сообщения`() = runTest {
+        buildOrchestrator()
+        every { tts.speak(any(), any(), any(), any(), any()) } just Runs
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.RecognitionError("", SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
+        runCurrent()
+        advanceTimeBy(500L)
+        runCurrent()
+
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        verify(exactly = 0) { tts.speak(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `ошибка ИИ звучит своим текстом без русского «Ошибка»`() = runTest {
+        buildOrchestrator()
+        coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } returns
+            Resource.Error(IllegalStateException("boom"), "Server unavailable")
+        askWeather()
+
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        assertEquals(VoiceAssistantState.Error("Server unavailable"), orchestrator.assistantState.value)
+        verify(exactly = 1) { tts.speak("Server unavailable", any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `исключение в запросе к ИИ не оставляет «Думаю» навсегда`() = runTest {
+        buildOrchestrator()
+        every { context.getString(R.string.oshibka_svyazi_s_ai) } returns "AI unreachable"
+        coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } throws IllegalStateException("db")
+        askWeather()
+
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        assertEquals(VoiceAssistantState.Error("AI unreachable"), orchestrator.assistantState.value)
+        verify(exactly = 1) { tts.speak("AI unreachable", any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `ответа ИИ нет слишком долго — OMNIX говорит об этом и возвращается в ожидание`() = runTest {
+        buildOrchestrator()
+        every { context.getString(R.string.voice_answer_timeout) } returns "Too slow"
+        driveToThinking()
+
+        advanceTimeBy(40_000L)
+        runCurrent()
+        assertEquals(OrchestratorMode.AI_THINKING, orchestrator.currentMode.value)
+
+        advanceTimeBy(6_000L)
+        runCurrent()
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        assertEquals(VoiceAssistantState.Error("Too slow"), orchestrator.assistantState.value)
+        verify(exactly = 1) { tts.speak("Too slow", any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `страж «Думаю» не обрывает ответ, который уже звучит по предложениям`() = runTest {
+        buildOrchestrator()
+        every { tts.speakQueued(any(), any(), any(), any()) } just Runs
+        coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } coAnswers {
+            arg<((String) -> Unit)?>(6)?.invoke("Первое предложение.")
+            awaitCancellation()
+        }
+        askWeather()
+
+        advanceTimeBy(60_000L)
+        runCurrent()
+
+        assertEquals(OrchestratorMode.AI_THINKING, orchestrator.currentMode.value)
+        verify(exactly = 1) { tts.speakQueued("Первое предложение.", any(), any(), any()) }
+        verify(exactly = 0) { tts.speak(any(), any(), any(), any(), any()) }
     }
 
     @Test
