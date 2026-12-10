@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -26,10 +25,14 @@ class LiveNetworkMonitor @Inject constructor(
     private val connectivityManager =
         context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
 
+    /**
+     * Следим только за сетью по умолчанию: колбэки по всем сетям сразу (Wi-Fi и мобильная)
+     * перетирали общее состояние тем, что случилось с неактивной сетью.
+     */
     override val isOnline: Flow<Boolean> = callbackFlow {
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                trySend(true)
+                trySend(isCurrentlyOnline())
             }
 
             override fun onLost(network: Network) {
@@ -40,17 +43,11 @@ class LiveNetworkMonitor @Inject constructor(
                 network: Network,
                 networkCapabilities: NetworkCapabilities
             ) {
-                val hasInternet = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                        networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-                trySend(hasInternet)
+                trySend(usable(networkCapabilities))
             }
         }
 
-        val request = NetworkRequest.Builder()
-            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            .build()
-
-        connectivityManager?.registerNetworkCallback(request, callback)
+        connectivityManager?.registerDefaultNetworkCallback(callback)
 
         // Send initial value immediately
         trySend(isCurrentlyOnline())
@@ -63,7 +60,22 @@ class LiveNetworkMonitor @Inject constructor(
     override fun isCurrentlyOnline(): Boolean {
         val activeNetwork = connectivityManager?.activeNetwork ?: return false
         val capabilities = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return false
-        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        return usable(capabilities)
+    }
+
+    private fun usable(capabilities: NetworkCapabilities): Boolean = usable(
+        hasInternet = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+        captivePortal = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
+    )
+
+    internal companion object {
+        /**
+         * Сеть годится для облака, если у неё есть интернет и она не заперта страницей входа
+         * (captive portal). Проверку Google (VALIDATED) не требуем: там, где connectivitycheck
+         * недоступен, Android помечает рабочую сеть «без интернета», и OMNIX зря уходил
+         * в офлайн. Если сети на самом деле нет, запросы упрутся в свои таймауты.
+         */
+        fun usable(hasInternet: Boolean, captivePortal: Boolean): Boolean =
+            hasInternet && !captivePortal
     }
 }
