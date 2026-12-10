@@ -537,8 +537,6 @@
     <string name="omnix_home_greeting_day">İyi günler</string>
     <string name="omnix_home_greeting_evening">İyi akşamlar</string>
     <string name="omnix_home_greeting_night">İyi geceler</string>
-    <string name="omnix_home_example_weather">“Yarın hava nasıl?”</string>
-    <string name="omnix_home_example_remind">“18:00\'de hatırlat”</string>
     <string name="omnix_profile_title">Profil</string>
     <string name="omnix_profile_edit">Adı düzenle</string>
     <string name="omnix_profile_save">Kaydet</string>

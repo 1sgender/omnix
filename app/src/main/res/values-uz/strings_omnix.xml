@@ -537,8 +537,6 @@
     <string name="omnix_home_greeting_day">Xayrli kun</string>
     <string name="omnix_home_greeting_evening">Xayrli kech</string>
     <string name="omnix_home_greeting_night">Xayrli tun</string>
-    <string name="omnix_home_example_weather">«Ertaga ob-havo qanday?»</string>
-    <string name="omnix_home_example_remind">«18:00 da eslat»</string>
     <string name="omnix_profile_title">Profil</string>
     <string name="omnix_profile_edit">Ismni o‘zgartirish</string>
     <string name="omnix_profile_save">Saqlash</string>

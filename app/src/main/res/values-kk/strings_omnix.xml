@@ -537,8 +537,6 @@
     <string name="omnix_home_greeting_day">Қайырлы күн</string>
     <string name="omnix_home_greeting_evening">Қайырлы кеш</string>
     <string name="omnix_home_greeting_night">Қайырлы түн</string>
-    <string name="omnix_home_example_weather">«Ертең ауа райы қандай?»</string>
-    <string name="omnix_home_example_remind">«18:00-де еске сал»</string>
     <string name="omnix_profile_title">Профиль</string>
     <string name="omnix_profile_edit">Атын өзгерту</string>
     <string name="omnix_profile_save">Сақтау</string>
