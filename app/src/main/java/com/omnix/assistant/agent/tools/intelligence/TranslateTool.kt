@@ -31,7 +31,7 @@ class TranslateTool @Inject constructor(
             }
             putJsonObject("target_lang") {
                 put("type", "string")
-                put("description", "Язык перевода: ru, en, tk, tr, de, zh, ar")
+                put("description", "Язык перевода: ru, en, tk, tr, uz, kk, de, zh, ar")
             }
             putJsonObject("source_lang") {
                 put("type", "string")

@@ -51,6 +51,13 @@ object ContactMatcher {
     const val SCORE_PREFIX = 60
     const val SCORE_FUZZY = 30
 
+    /**
+     * Совпадение по родству («маме» → «Ejem»): уверенное как полное слово (не
+     * переспрашиваем), но в ранге ниже прямого совпадения больше чем на
+     * [CLOSE_MARGIN] — при контактах «Мама» и «Мамуля» выбирается «Мама».
+     */
+    private const val SCORE_KIN = 84
+
     private const val COVERAGE_BONUS = 20
     private const val EXTRA_NAME_PENALTY = 15
     private const val CLOSE_MARGIN = 5
@@ -64,6 +71,39 @@ object ContactMatcher {
         PhoneKind.WORK to listOf("rabo", "work", "ofis", "office"),
         PhoneKind.HOME to listOf("domaS", "home")
     )
+
+    /**
+     * Родство на шести языках: «позвони маме» находит «Ejem», «Мамуля», «Mom».
+     * Слова, которые бывают обычными именами («Ana», «Baba», «Doğan», «Erim», «Мать» ≈ «Matt», «Anne» ≈ «Анне»),
+     * сюда намеренно не входят, чтобы «позвони Анне» не путалось с мамой.
+     */
+    private val KIN_GROUPS: List<Set<String>> by lazy {
+        listOf(
+            listOf(
+                "мама", "мамочка", "мамуля", "маман", "eje", "ejem", "ejeke", "ejejan", "annem",
+                "onam", "oyim", "oyijon", "анам", "mom", "mum", "mommy", "mummy", "mother"
+            ),
+            listOf(
+                "папа", "папочка", "папуля", "батя", "отец", "kaka", "kakam", "kakajan", "otam", "dadam",
+                "әке", "әкем", "dad", "daddy", "father"
+            ),
+            listOf(
+                "брат", "братик", "братишка", "братан", "doganym", "doganjan", "agam", "akam",
+                "ukam", "ағам", "інім", "brother"
+            ),
+            listOf(
+                "сестра", "сестрёнка", "сестричка", "uýam", "uýajan", "jigi", "jigim", "singlim", "opam",
+                "әпкем", "сіңлім", "sister"
+            ),
+            listOf("жена", "жёнушка", "aýalym", "eşim", "karım", "xotinim", "әйелім", "wife"),
+            listOf("муж", "adamym", "eşim", "kocam", "күйеуім", "husband"),
+            listOf("бабушка", "бабуля", "nenem", "buvi", "buvijon", "әжем", "grandma", "granny", "grandmother"),
+            listOf("дедушка", "дед", "деда", "dedem", "bobo", "bobojon", "grandpa", "grandfather")
+        ).map { words ->
+            // Короткие ключи («e» из «eje») совпали бы с инициалом в «Иван Е.».
+            words.flatMap { NameTranslit.keys(it) }.filter { it.length >= MIN_PREFIX_LEN }.toSet()
+        }
+    }
 
     private class QueryToken(val word: String) {
         val keys: Set<String> = NameTranslit.keys(word)
@@ -103,17 +143,26 @@ object ContactMatcher {
         return significant.ifEmpty { all }
     }
 
+    /** «мам» — основа «мама»: ключ начинается с основы и длиннее не больше чем на гласную. */
+    private fun stemFits(stem: String, k: String): Boolean =
+        stem.length >= 2 && k.startsWith(stem) && k.length - stem.length <= 1 &&
+            (k.length == stem.length || k.last() in VOWELS)
+
+    /** Слово запроса и слово имени — разные названия одного родственника («маме» и «Ejem»). */
+    private fun sameKin(q: QueryToken, keys: Set<String>): Boolean = KIN_GROUPS.any { group ->
+        keys.any { it in group } &&
+            (q.keys.any { it in group } ||
+                q.stemKeys.any { stem -> stem.length >= MIN_PREFIX_LEN && group.any { stemFits(stem, it) } })
+    }
+
     private fun tokenScore(q: QueryToken, keys: Set<String>, includeFuzzy: Boolean): Int {
         if (q.keys.any { it in keys }) return SCORE_EXACT
         for (stem in q.stemKeys) {
             for (k in keys) {
-                if (stem.length >= 2 && k.startsWith(stem) && k.length - stem.length <= 1 &&
-                    (k.length == stem.length || k.last() in VOWELS)
-                ) {
-                    return SCORE_STEM
-                }
+                if (stemFits(stem, k)) return SCORE_STEM
             }
         }
+        if (sameKin(q, keys)) return SCORE_KIN
         for (stem in q.stemKeys + q.keys) {
             if (stem.length >= MIN_PREFIX_LEN && keys.any { it.startsWith(stem) }) return SCORE_PREFIX
         }
@@ -150,19 +199,22 @@ object ContactMatcher {
         for (qt in q) {
             var best = -1
             var bestScore = 0
+            var bestRaw = 0
             for (i in candidates.indices) {
                 if (used[i]) continue
-                val s = tokenScore(qt, candidates[i].keys, includeFuzzy) -
-                    (if (candidates[i].isExtra) EXTRA_NAME_PENALTY else 0)
+                val raw = tokenScore(qt, candidates[i].keys, includeFuzzy)
+                val s = raw - (if (candidates[i].isExtra) EXTRA_NAME_PENALTY else 0)
                 if (s > bestScore) {
                     bestScore = s
                     best = i
+                    bestRaw = raw
                 }
             }
             if (best < 0) return null
             used[best] = true
             total += bestScore
-            weakest = minOf(weakest, bestScore + (if (candidates[best].isExtra) EXTRA_NAME_PENALTY else 0))
+            // Родство — полное слово, а не начало имени: переспрашивать не нужно.
+            weakest = minOf(weakest, if (bestRaw == SCORE_KIN) SCORE_STEM else bestRaw)
         }
         var score = total / q.size
         if (nameKeys.indices.all { used[it] }) score += COVERAGE_BONUS

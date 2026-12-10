@@ -206,6 +206,27 @@ class ContactMatcherTest {
     }
 
     @Test
+    fun `kinship words find affectionate and turkmen contact names`() {
+        for (name in listOf("Ejem", "Мамуля", "Mom")) {
+            assertEquals(name, resolved(ContactMatcher.decide("маме", listOf(contact(name), contact("Osman")))))
+        }
+        assertEquals("Doganym", resolved(ContactMatcher.decide("брату", listOf(contact("Doganym"), contact("Hasan")))))
+        assertEquals("Kakam", resolved(ContactMatcher.decide("папе", listOf(contact("Kakam")))))
+    }
+
+    @Test
+    fun `direct name still wins over a kinship synonym`() {
+        assertEquals("Мама", resolved(ContactMatcher.decide("маме", listOf(contact("Мама"), contact("Мамуля")))))
+    }
+
+    @Test
+    fun `kinship does not match initials or ordinary names`() {
+        assertEquals(MatchOutcome.None, ContactMatcher.decide("маме", listOf(contact("Иван Е."))))
+        assertEquals(MatchOutcome.None, ContactMatcher.decide("брату", listOf(contact("Doğan Yılmaz"))))
+        assertEquals("Анна", resolved(ContactMatcher.decide("Анне", listOf(contact("Анна"), contact("Ejem")))))
+    }
+
+    @Test
     fun `ambiguity message lists the people`() {
         val text = ambiguityMessage(listOf("Осман Каримов" to "+1", "Osman Aliyev" to "+2"))
         assertTrue(text.contains("Осман Каримов"))

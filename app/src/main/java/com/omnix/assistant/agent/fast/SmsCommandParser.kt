@@ -44,6 +44,18 @@ object SmsCommandParser {
         OPTIONS
     )
 
+    /**
+     * «напиши маме, что я опоздаю», «напиши брату привет» — без слова «смс».
+     * Только близкие по родству/дружбе в дательном падеже: произвольное слово
+     * после «напиши» («напиши стих про осень») командой SMS не считается.
+     */
+    private val kinRegex = Regex(
+        "^(?:напиши(?:те)?|отправь(?:те)?|скинь|пошли(?:те)?|черкани)\\s+" +
+            "(маме|мамочке|папе|брату|сестре|жене|мужу|сыну|дочке|дочери|бабушке|дедушке|" +
+            "тёте|тете|дяде|другу|подруге)(?=[\\s,:]|$)[,:]?\\s*(.*)$",
+        OPTIONS
+    )
+
     private val polite = Regex("^(?:пожалуйста|please|lütfen|bolsa|илтимос|өтінемін)[,\\s]+", OPTIONS)
     private val otherMessenger = Regex(
         "^(?:в|во|через|via|in|on|на)\\s+(?:телеграм|telegram|whatsapp|ватсап|вотсап|вацап|вайбер|viber|инст|instagram|почт|email|e-mail|вк|vk|discord|слак|slack)",
@@ -74,6 +86,11 @@ object SmsCommandParser {
             val who = m.groupValues[1].trim('\'', '‘', '’')
             val msg = m.groupValues[2].trim().let { textMarker.replace("$it ", "").trim() }
             return SmsIntent(who, msg.ifEmpty { null })
+        }
+        kinRegex.find(s)?.let { m ->
+            val rest = m.groupValues[2]
+            if (otherMessenger.containsMatchIn(rest.trim())) return null
+            return SmsIntent(m.groupValues[1], cleanMessage(rest))
         }
         return null
     }

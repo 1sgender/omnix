@@ -173,6 +173,53 @@ class ToolVerificationBehaviorTest {
     }
 
     @Test
+    fun `alarm with minutes is verified against hour and minute`() = runBlocking {
+        val context = mockk<Context>()
+        val am = mockk<AlarmManager>()
+        val pm = mockk<PackageManager>()
+        every { context.getSystemService(Context.ALARM_SERVICE) } returns am
+        every { context.packageManager } returns pm
+        every { pm.resolveActivity(any(), any<Int>()) } returns mockk<ResolveInfo>()
+        every { context.startActivity(any()) } just runs
+
+        val zone = ZoneId.systemDefault()
+        val now = ZonedDateTime.now(zone)
+        var candidate = now.toLocalDate().atTime(6, 0).atZone(zone)
+        if (!candidate.toInstant().isAfter(now.toInstant())) candidate = candidate.plusDays(1)
+        val info = mockk<AlarmManager.AlarmClockInfo>()
+        // Часы сохранили 6:00 вместо 6:30 — это не подтверждение.
+        every { info.triggerTime } returns candidate.toInstant().toEpochMilli()
+        every { am.nextAlarmClock } returns info
+
+        val tool = AlarmTimerTool(context)
+        val arguments = buildJsonObject { put("type", "alarm"); put("value", 6); put("minute", 30) }
+        val draft = tool.execute(arguments)
+        assertEquals(ToolExecutionStatus.SUCCESS, draft.status)
+        assertTrue(draft.summary.contains("6:30"))
+
+        val result = tool.verify(arguments, draft)
+        assertEquals(ToolExecutionStatus.USER_ACTION_REQUIRED, result.status)
+        assertTrue(result.summary.contains("6:30"))
+    }
+
+    @Test
+    fun `timer in seconds is not turned into minutes`() = runBlocking {
+        val context = mockk<Context>()
+        val pm = mockk<PackageManager>()
+        every { context.packageManager } returns pm
+        every { pm.resolveActivity(any(), any<Int>()) } returns mockk<ResolveInfo>()
+        every { context.startActivity(any()) } just runs
+
+        val result = AlarmTimerTool(context).execute(
+            buildJsonObject { put("type", "timer"); put("value", 1); put("seconds", 30) }
+        )
+
+        assertEquals(ToolExecutionStatus.SUCCESS, result.status)
+        assertTrue(result.summary.contains("30 секунд"))
+        assertEquals(30, result.data?.get("seconds")?.jsonPrimitive?.int)
+    }
+
+    @Test
     fun `alarm returns user action required when system never confirms it`() = runBlocking {
         val context = mockk<Context>()
         val am = mockk<AlarmManager>()
