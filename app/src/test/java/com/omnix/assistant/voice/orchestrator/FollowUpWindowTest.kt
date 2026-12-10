@@ -32,6 +32,25 @@ class FollowUpWindowTest {
     }
 
     @Test
+    fun `broken network mic permission or language model is announced, silence is not`() {
+        assertTrue(FollowUpWindow.shouldAnnounce(SpeechRecognizer.ERROR_NETWORK))
+        assertTrue(FollowUpWindow.shouldAnnounce(SpeechRecognizer.ERROR_NETWORK_TIMEOUT))
+        assertTrue(FollowUpWindow.shouldAnnounce(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS))
+        assertTrue(FollowUpWindow.shouldAnnounce(SpeechRecognizer.ERROR_AUDIO))
+        assertTrue(FollowUpWindow.shouldAnnounce(SpeechRecognizer.ERROR_SERVER))
+        // Нет микрофона / туркменская модель скачивается — ошибка приложения без кода Android.
+        assertTrue(FollowUpWindow.shouldAnnounce(-1))
+        // ERROR_LANGUAGE_NOT_SUPPORTED / ERROR_LANGUAGE_UNAVAILABLE (API 31).
+        assertTrue(FollowUpWindow.shouldAnnounce(12))
+        assertTrue(FollowUpWindow.shouldAnnounce(13))
+
+        assertFalse(FollowUpWindow.shouldAnnounce(SpeechRecognizer.ERROR_SPEECH_TIMEOUT))
+        assertFalse(FollowUpWindow.shouldAnnounce(SpeechRecognizer.ERROR_NO_MATCH))
+        assertFalse(FollowUpWindow.shouldAnnounce(SpeechRecognizer.ERROR_CLIENT))
+        assertFalse(FollowUpWindow.shouldAnnounce(SpeechRecognizer.ERROR_RECOGNIZER_BUSY))
+    }
+
+    @Test
     fun `questions commands and continuations are for the assistant`() {
         listOf(
             "сколько времени",
@@ -60,5 +79,14 @@ class FollowUpWindowTest {
             "men häzir gelýärin",
             ""
         ).forEach { assertFalse(it, FollowUpAddressee.isForAssistant(it)) }
+    }
+
+    @Test
+    fun `answer to the assistant's own question is for the assistant`() {
+        assertFalse(FollowUpAddressee.isForAssistant("Мамедову"))
+        assertTrue(FollowUpAddressee.isForAssistant("Мамедову", assistantAsked = true))
+        assertTrue(FollowUpAddressee.isForAssistant("Ашхабад", assistantAsked = true))
+        assertFalse(FollowUpAddressee.isForAssistant("", assistantAsked = true))
+        assertFalse(FollowUpAddressee.isForAssistant("   ", assistantAsked = true))
     }
 }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Omni»: o‘qitish ekrani. -->
+<resources>
+    <string name="omnix_wake_training_reset_confirm">Barcha o‘qitish yozuvlari o‘chirilsinmi? Ularni qaytarib bo‘lmaydi.</string>
+    <string name="omnix_wake_training_saved_for_retrain">Yozuvlar «Omni» modelini qayta o‘qitish uchun saqlanadi: «men» — %1$d, «men emas» — %2$d.</string>
+</resources>

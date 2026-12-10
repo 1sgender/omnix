@@ -69,4 +69,17 @@ class BargeInDetectorTest {
             assertFalse(it, BargeInPhrases.isStop(it))
         }
     }
+
+    @Test
+    fun `cancel phrases in all app languages cancel the command`() {
+        listOf(
+            "Стоп.", "стоп", "Омни стоп", "Омни, отмена", "отмена", "выйти", "хватит",
+            "stop", "Cancel", "never mind", "bes", "goýbolsun", "iptal", "dur", "bekor qil", "болдырма", "тоқта"
+        ).forEach {
+            assertTrue(it, BargeInPhrases.isCancel(it))
+        }
+        listOf("стоп-кран это что", "позвони маме", "отмени будильник на семь", "cancel my meeting", "").forEach {
+            assertFalse(it, BargeInPhrases.isCancel(it))
+        }
+    }
 }

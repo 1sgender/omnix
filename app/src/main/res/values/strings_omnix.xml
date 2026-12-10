@@ -42,6 +42,7 @@
     <string name="omnix_home_error_timeout">OMNIX did not turn on. Try again.</string>
     <string name="omnix_home_error_retry">Try again</string>
     <string name="omnix_home_error_dismiss">Close</string>
+    <string name="omnix_home_background_restricted">Android may put OMNIX to sleep to save battery — then it won’t hear “Omni” while the screen is off.</string>
     <string name="omnix_home_hint_listening">Go ahead — I’m in your headphones</string>
     <string name="omnix_home_offline_pill">OFFLINE · ON DEVICE</string>
     <string name="omnix_home_clip_battery">%1$d%%</string>
@@ -274,7 +275,6 @@
 
     <string name="omnix_voice_title">Voice</string>
     <string name="omnix_voice_speaking_speed">Speaking speed</string>
-    <string name="omnix_voice_feedback">Voice feedback</string>
     <string name="omnix_voice_haptics">Haptic feedback</string>
     <string name="omnix_voice_haptics_body">A light tap on “Omni” and when sending</string>
     <string name="omnix_voice_listening">Listening</string>
@@ -285,6 +285,7 @@
     <string name="omnix_voice_background">Background</string>
     <string name="omnix_voice_background_body">Allow OMNIX to keep working when the screen is off.</string>
     <string name="omnix_voice_background_action">Allow</string>
+    <string name="omnix_voice_background_allowed">Allowed</string>
     <string name="omnix_voice_automations">Protocols</string>
     <string name="omnix_voice_automations_empty">No protocols yet. Describe one in words or tap “New protocol”, or say: “Omni, when my headphones connect, play music”.</string>
 
@@ -304,7 +305,6 @@
     <string name="omnix_privacy_confirmations_body">Calls, messages, trusted contacts</string>
     <string name="omnix_confirmations_title">Confirmations</string>
     <string name="omnix_confirmations_intro">When OMNIX asks you before calling or writing.</string>
-    <string name="omnix_language_voice_soon">voice soon</string>
     <string name="omnix_offline_includes">What’s included</string>
 
     <string name="omnix_ai_title">AI model</string>
@@ -384,7 +384,7 @@
 
     <string name="omnix_language_title">Language</string>
     <string name="omnix_language_system">As on the phone</string>
-    <string name="omnix_language_hint">OMNIX shows, hears and speaks the chosen language. Turkmen is heard and spoken in Russian for now, until OMNIX has its own Turkmen voice.</string>
+    <string name="omnix_language_hint">OMNIX shows, hears and speaks the chosen language. For Turkmen, the voice and speech recognition download to the phone by themselves over Wi-Fi.</string>
     <string name="omnix_language_old_android">Choosing a language inside the app needs Android 13 or newer. OMNIX follows the phone’s language.</string>
 
 
@@ -674,6 +674,8 @@
     <string name="omnix_offline_state_builtin">Built in</string>
     <string name="omnix_offline_action_download">Download</string>
     <string name="omnix_offline_action_remove">Remove</string>
+    <string name="omnix_offline_remove_title">Remove “%1$s”?</string>
+    <string name="omnix_offline_remove_body">It will be deleted from the phone. To use it without internet again, you’ll have to download it again.</string>
     <string name="omnix_offline_local_ai">On-device AI</string>
     <string name="omnix_offline_download_all">Download offline mode · %1$d MB</string>
     <string name="omnix_offline_download_wifi">Wi-Fi only</string>

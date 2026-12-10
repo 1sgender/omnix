@@ -2,6 +2,7 @@ package com.omnix.assistant.voice.wakeword.phrase
 
 import com.omnix.assistant.voice.wakeword.WakeWordConfig
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -26,6 +27,14 @@ class WakePhraseTest {
         assertEquals(WakeEngineKind.OWNER, WakeEngineKind.fromStorageKey("jarvis"))
         assertEquals(WakePhrase.ALL, WakePhrase.fromStorageKey(null))
         assertEquals(WakePhrase.ALL, WakePhrase.fromStorageKey("hey_omni"))
+    }
+
+    @Test
+    fun `only the legacy model lowers its threshold for the personal filter`() {
+        assertTrue(WakeEngineKind.LEGACY_OMNI.usesPersonalFilter)
+        assertFalse(WakeEngineKind.OWNER.usesPersonalFilter)
+        assertFalse(WakeEngineKind.TWO_STAGE.usesPersonalFilter)
+        assertFalse(WakeEngineKind.PHRASE.usesPersonalFilter)
     }
 
     @Test

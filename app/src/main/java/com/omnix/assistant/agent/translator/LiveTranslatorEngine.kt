@@ -46,6 +46,15 @@ class LlmTranslationProvider @Inject constructor(
     private fun pairBlocked(): String? =
         pairAccess.blockedMessage(com.omnix.assistant.agent.decision.CloudUse.FULL)
 
+    /**
+     * Сеть есть, а облако закрыто (нет наушников OMNIX) — это не «нужен интернет»:
+     * пользователь видит настоящую причину из [pairAccess].
+     */
+    override suspend fun unavailableResult(): TranslationResult {
+        if (!networkMonitor.isCurrentlyOnline()) return TranslationResult.NetworkRequired(NO_NETWORK)
+        return pairBlocked()?.let { TranslationResult.Error(it) } ?: TranslationResult.NetworkRequired(NO_NETWORK)
+    }
+
     override suspend fun translate(
         text: String,
         sourceLang: String,
@@ -55,9 +64,9 @@ class LlmTranslationProvider @Inject constructor(
             return@withContext TranslationResult.Unsupported(sourceLang, targetLang)
         }
         if (!networkMonitor.isCurrentlyOnline()) {
-            return@withContext TranslationResult.NetworkRequired("Нет подключения к интернету")
+            return@withContext TranslationResult.NetworkRequired(NO_NETWORK)
         }
-        pairBlocked()?.let { return@withContext TranslationResult.NetworkRequired(it) }
+        pairBlocked()?.let { return@withContext TranslationResult.Error(it) }
 
         val targetName = TranslationLanguages.displayName(targetLang)
         val sourceName = if (sourceLang == "auto") "исходного языка" else TranslationLanguages.displayName(sourceLang)
@@ -86,9 +95,9 @@ class LlmTranslationProvider @Inject constructor(
             return@withContext TranslationResult.Unsupported(sourceLang, targetLang)
         }
         if (!networkMonitor.isCurrentlyOnline()) {
-            return@withContext TranslationResult.NetworkRequired("Нет подключения к интернету")
+            return@withContext TranslationResult.NetworkRequired(NO_NETWORK)
         }
-        pairBlocked()?.let { return@withContext TranslationResult.NetworkRequired(it) }
+        pairBlocked()?.let { return@withContext TranslationResult.Error(it) }
         val targetName = TranslationLanguages.displayName(targetLang)
         val sourceName = if (sourceLang == "auto") "исходного языка" else TranslationLanguages.displayName(sourceLang)
         val systemPrompt = """
@@ -127,6 +136,10 @@ class LlmTranslationProvider @Inject constructor(
             // поэтому честно сообщаем о блокировке.
             is Resource.NeedsConsent -> TranslationResult.Error("Требуется подтверждение отправки перевода в облако")
         }
+    }
+
+    private companion object {
+        const val NO_NETWORK = "нет подключения к интернету"
     }
 }
 
@@ -205,19 +218,24 @@ class LiveTranslatorEngine @Inject constructor(
         }
 
         // Офлайн-провайдеры приоритетнее: быстрее и работают без сети.
-        val ordered = capable.sortedByDescending { it.isOffline }
+        val localFirst = capable.sortedByDescending { it.isOffline }
+        // Маленькая on-device модель не умеет туркменский, узбекский и казахский: для таких
+        // пар сначала облако, а без сети облако недоступно и переводит локальная модель.
+        val ordered = if (TranslationLanguages.prefersCloud(sourceLang, targetLang)) {
+            localFirst.sortedBy { it.isOffline }
+        } else {
+            localFirst
+        }
 
-        var lastFailure: TranslationResult = TranslationResult.ModelUnavailable(
-            "Ни один переводчик недоступен"
-        )
+        var lastFailure: TranslationResult? = null
 
         for (provider in ordered) {
             if (!provider.isAvailable()) {
                 Log.d(TAG, "Provider ${provider.providerId} unavailable, trying next")
-                lastFailure = if (provider.isOffline) {
-                    TranslationResult.ModelUnavailable("Офлайн-модель перевода не готова")
-                } else {
-                    TranslationResult.NetworkRequired("Онлайн-переводчик недоступен без сети")
+                // «Офлайн-модель не скачана» не заслоняет уже известную причину облака
+                // (нет сети, нет наушников OMNIX): её пользователь может исправить.
+                if (lastFailure == null || !provider.isOffline) {
+                    lastFailure = provider.unavailableResult()
                 }
                 continue
             }
@@ -237,7 +255,7 @@ class LiveTranslatorEngine @Inject constructor(
             }
         }
 
-        return lastFailure
+        return lastFailure ?: TranslationResult.ModelUnavailable("нет готового переводчика")
     }
 
     /**
@@ -261,10 +279,13 @@ class LiveTranslatorEngine @Inject constructor(
         is TranslationResult.Unsupported ->
             "Пара языков ${result.sourceLang} → ${result.targetLang} не поддерживается."
         is TranslationResult.NetworkRequired ->
-            "Для перевода нужен интернет: ${result.reason}."
+            "Нет интернета — перевод недоступен."
         is TranslationResult.ModelUnavailable ->
             "Офлайн-переводчик недоступен: ${result.reason}."
+        // Готовая фраза (нет наушников OMNIX, кончился лимит) показывается как есть.
         is TranslationResult.Error ->
-            "Не удалось перевести: ${result.reason}."
+            result.reason.trim().let { reason ->
+                if (reason.endsWith('.') || reason.endsWith('!')) reason else "Не удалось перевести: $reason."
+            }
     }
 }

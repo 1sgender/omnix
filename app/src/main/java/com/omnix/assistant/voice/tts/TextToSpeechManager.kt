@@ -84,8 +84,11 @@ class TextToSpeechManager @Inject constructor(
     private val _spokenSentence = MutableStateFlow<String?>(null)
     val spokenSentence: StateFlow<String?> = _spokenSentence.asStateFlow()
 
-    /** Текст каждой фразы системного голоса: по позиции из onRangeStart находим предложение. */
-    private val utteranceTexts = java.util.concurrent.ConcurrentHashMap<String, String>()
+    /**
+     * Текст каждой фразы системного голоса (по позиции из onRangeStart находим предложение) и
+     * признак конца ответа: «Done» — только когда договорена последняя фраза очереди.
+     */
+    private val utteranceTexts = PendingUtterances()
 
     private val disposed = java.util.concurrent.atomic.AtomicBoolean(false)
 
@@ -126,7 +129,8 @@ class TextToSpeechManager @Inject constructor(
         val speechRate: Float,
         val pitch: Float,
         val queueMode: Int,
-        val stream: Int? = null
+        val stream: Int? = null,
+        val language: AppLanguage
     )
 
     init {
@@ -191,44 +195,47 @@ class TextToSpeechManager @Inject constructor(
             speechRate = pending.speechRate,
             pitch = pending.pitch,
             queueMode = pending.queueMode,
-            stream = pending.stream
+            stream = pending.stream,
+            language = pending.language
         )
     }
 
     private fun configureTts() {
         tts?.apply {
-            applyAppLanguage(this)
+            applyAppLanguage(this, AppLanguage.current())
             
             // Listener для отслеживания состояния
             setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
                     _ttsState.value = TtsState.Speaking
-                    utteranceId?.let { id -> utteranceTexts[id]?.let { _spokenSentence.value = SpokenSentence.at(it, 0) } }
+                    utteranceId?.let { id -> utteranceTexts.textOf(id)?.let { _spokenSentence.value = SpokenSentence.at(it, 0) } }
                     Log.d(TAG, "TTS started: $utteranceId")
                 }
 
                 override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
-                    val text = utteranceId?.let { utteranceTexts[it] } ?: return
+                    val text = utteranceId?.let { utteranceTexts.textOf(it) } ?: return
                     val sentence = SpokenSentence.at(text, start)
                     if (sentence != _spokenSentence.value) _spokenSentence.value = sentence
                 }
 
                 override fun onDone(utteranceId: String?) {
-                    utteranceId?.let { utteranceTexts.remove(it) }
-                    _ttsState.value = TtsState.Done
+                    // Ответ идёт по предложению: «Done» — только после последней фразы очереди,
+                    // иначе оркестратор открывает микрофон, пока OMNIX ещё говорит.
+                    if (utteranceTexts.finish(utteranceId)) _ttsState.value = TtsState.Done
                     onUtteranceFinished()
                     Log.d(TAG, "TTS done: $utteranceId")
                 }
 
                 @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) {
-                    utteranceId?.let { utteranceTexts.remove(it) }
+                    utteranceTexts.finish(utteranceId)
                     _ttsState.value = TtsState.Error
                     onUtteranceFinished()
                     Log.e(TAG, "TTS error: $utteranceId")
                 }
 
                 override fun onError(utteranceId: String?, errorCode: Int) {
+                    utteranceTexts.finish(utteranceId)
                     _ttsState.value = TtsState.Error
                     onUtteranceFinished()
                     Log.e(TAG, "TTS error: $utteranceId, code: $errorCode")
@@ -271,23 +278,32 @@ class TextToSpeechManager @Inject constructor(
             return
         }
 
+        // Голос — по языку самого текста: ответ бывает не на языке интерфейса.
+        val language = SpeechLanguage.voiceLanguageFor(text)
         scope.launch {
             speakMutex.withLock {
                 // Собственный офлайн-голос OMNIX (туркменский): системный движок не нужен.
-                if (offlineVoice.canSpeak(AppLanguage.current())) {
-                    speakOffline(text, speechRate, pitch, queueMode, stream)
+                if (offlineVoice.canSpeak(language)) {
+                    speakOffline(text, speechRate, pitch, queueMode, stream, language)
                     return@withLock
                 }
-                speakWithSystemLocked(text, speechRate, pitch, queueMode, stream)
+                speakWithSystemLocked(text, speechRate, pitch, queueMode, stream, language)
             }
         }
     }
 
     /** Системный голос Android. Вызывать под [speakMutex]. */
-    private fun speakWithSystemLocked(text: String, speechRate: Float, pitch: Float, queueMode: Int, stream: Int?) {
+    private fun speakWithSystemLocked(
+        text: String,
+        speechRate: Float,
+        pitch: Float,
+        queueMode: Int,
+        stream: Int?,
+        language: AppLanguage
+    ) {
         val engine = tts
         if (engine != null && _isInitialized.value && _ttsState.value !is TtsState.Initializing) {
-            speakInternal(text, speechRate, pitch, queueMode, stream)
+            speakInternal(text, speechRate, pitch, queueMode, stream, language)
             return
         }
         // Движок не готов — сохраняем текст (последний вызов «выигрывает»),
@@ -298,7 +314,8 @@ class TextToSpeechManager @Inject constructor(
             speechRate = speechRate.coerceIn(0.5f, 2.0f),
             pitch = pitch.coerceIn(0.5f, 2.0f),
             queueMode = queueMode,
-            stream = stream
+            stream = stream,
+            language = language
         )
         if (_ttsState.value == TtsState.Error || _ttsState.value == TtsState.Idle || tts == null) {
             initializeTts()
@@ -308,12 +325,20 @@ class TextToSpeechManager @Inject constructor(
     /** Число фраз офлайн-голоса, поставленных и ещё не завершённых. */
     private val offlineActive = java.util.concurrent.atomic.AtomicInteger(0)
 
-    private fun speakOffline(text: String, speechRate: Float, pitch: Float, queueMode: Int, stream: Int?) {
+    private fun speakOffline(
+        text: String,
+        speechRate: Float,
+        pitch: Float,
+        queueMode: Int,
+        stream: Int?,
+        language: AppLanguage
+    ) {
         acquireFocusIfNeeded()
         activeUtterances.incrementAndGet()
         offlineActive.incrementAndGet()
         offlineVoice.speak(
             text = text,
+            language = language,
             speed = speechRate,
             flush = queueMode == TextToSpeech.QUEUE_FLUSH,
             voiceCall = stream == AudioManager.STREAM_VOICE_CALL,
@@ -341,7 +366,7 @@ class TextToSpeechManager @Inject constructor(
                     scope.launch {
                         speakMutex.withLock {
                             if (!disposed.get()) {
-                                speakWithSystemLocked(text, speechRate, pitch, TextToSpeech.QUEUE_ADD, stream)
+                                speakWithSystemLocked(text, speechRate, pitch, TextToSpeech.QUEUE_ADD, stream, language)
                             }
                         }
                         onUtteranceFinished()
@@ -353,14 +378,13 @@ class TextToSpeechManager @Inject constructor(
 
     /** Внутренний вызов speak, вызывается ТОЛЬКО когда движок гарантированно готов. */
     /**
-     * Голос на языке приложения (6 языков); если движок его не знает —
-     * русский, затем английский. Язык можно сменить на ходу, поэтому он
-     * сверяется перед каждой фразой.
+     * Голос на языке фразы (6 языков, см. [SpeechLanguage.voiceLanguageFor]); если движок его
+     * не знает — русский, затем английский. Язык меняется от фразы к фразе, поэтому он
+     * сверяется перед каждой.
      */
     private var appliedLanguage: AppLanguage? = null
 
-    private fun applyAppLanguage(engine: TextToSpeech) {
-        val language = AppLanguage.current()
+    private fun applyAppLanguage(engine: TextToSpeech, language: AppLanguage) {
         if (language == appliedLanguage) return
         val locale = SpeechLanguage.ttsLocale(language) {
             engine.isLanguageAvailable(it) >= TextToSpeech.LANG_AVAILABLE
@@ -377,7 +401,8 @@ class TextToSpeechManager @Inject constructor(
         speechRate: Float,
         pitch: Float,
         queueMode: Int,
-        stream: Int?
+        stream: Int?,
+        language: AppLanguage
     ) {
         val engine = tts
         if (engine == null) {
@@ -385,7 +410,7 @@ class TextToSpeechManager @Inject constructor(
             _ttsState.value = TtsState.Error
             return
         }
-        applyAppLanguage(engine)
+        applyAppLanguage(engine, language)
         engine.setSpeechRate(speechRate.coerceIn(0.5f, 2.0f))
         engine.setPitch(pitch.coerceIn(0.5f, 2.0f))
 
@@ -393,14 +418,18 @@ class TextToSpeechManager @Inject constructor(
         // приглушается на время речи, а не играет поверх перевода/ответа.
         acquireFocusIfNeeded()
         val utteranceId = "${UTTERANCE_ID_PREFIX}${++utteranceCounter}"
-        utteranceTexts[utteranceId] = text
+        // QUEUE_FLUSH снимает с очереди прежние фразы: их callback может не прийти.
+        if (queueMode == TextToSpeech.QUEUE_FLUSH) utteranceTexts.clear()
+        utteranceTexts.add(utteranceId, text)
+        // Счёт — до speak(): короткая фраза может закончиться (onDone) раньше, чем speak() вернётся.
+        activeUtterances.incrementAndGet()
         val params = stream?.let { Bundle().apply { putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, it) } }
         val result = engine.speak(text, queueMode, params, utteranceId)
         if (result == TextToSpeech.ERROR) {
             Log.e(TAG, "TTS speak() returned error")
+            utteranceTexts.finish(utteranceId)
             _ttsState.value = TtsState.Error
-        } else {
-            activeUtterances.incrementAndGet()
+            onUtteranceFinished()
         }
     }
 
@@ -483,6 +512,7 @@ class TextToSpeechManager @Inject constructor(
                 // стоявшие в очереди (QUEUE_ADD) не принесут callback, поэтому
                 // счётчик активных фраз сбрасываем принудительно.
                 activeUtterances.set(0)
+                utteranceTexts.clear()
                 _spokenSentence.value = null
                 releaseFocusIfIdle()
                 if (_isInitialized.value) {
@@ -516,6 +546,7 @@ class TextToSpeechManager @Inject constructor(
         pendingUtterance = null
         abandonFocus() // EAR-MODE: не держим audio focus после уничтожения движка
         activeUtterances.set(0)
+        utteranceTexts.clear()
         ttsJob.cancel()
         try {
             offlineVoice.stop()

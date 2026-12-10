@@ -6,10 +6,13 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.util.Log
+import com.omnix.assistant.data.preferences.SettingsDataStore
 import com.omnix.assistant.voice.wakeword.AudioRingBuffer
+import com.omnix.assistant.voice.wakeword.OwnerWakeModel
 import com.omnix.assistant.voice.wakeword.WakeWordConfig
 import com.omnix.assistant.voice.wakeword.oww.OpenWakeWordPipeline
 import com.omnix.assistant.voice.wakeword.oww.OrtOwwSessions
+import com.omnix.assistant.voice.wakeword.phrase.WakeEngineKind
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.util.zip.ZipEntry
@@ -18,6 +21,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
@@ -34,7 +38,8 @@ import kotlinx.coroutines.withContext
 @Singleton
 class WakeTrainer @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val store: PersonalWakeStore
+    private val store: PersonalWakeStore,
+    private val settings: SettingsDataStore
 ) {
     data class Attempt(val accepted: Boolean, val score: Float)
 
@@ -106,7 +111,9 @@ class WakeTrainer @Inject constructor(
      */
     @SuppressLint("MissingPermission") // Экран тренировки открывается с разрешением на микрофон.
     private suspend fun capture(totalSamples: Int, onFrame: (ShortArray, OpenWakeWordPipeline.FrameResult?) -> Boolean) {
-        val sessions = OrtOwwSessions(context.assets, WakeWordConfig())
+        // Та же модель «Омни», что слушает в фоне: прежде тренировка оценивала прежней моделью.
+        val engine = settings.wakeWordConfig.first().engine
+        val sessions = OrtOwwSessions(context.assets, WakeWordConfig(modelAssetPath = modelAssetFor(engine)))
         try {
             sessions.open()
             val pipeline = OpenWakeWordPipeline(sessions, sessions, sessions)
@@ -151,11 +158,18 @@ class WakeTrainer @Inject constructor(
         private const val CHUNK = OpenWakeWordPipeline.CHUNK_SAMPLES
         const val ATTEMPT_SECONDS = 3f
 
-        /** Попытка засчитывается, если детектор хоть немного узнал «Омни». */
-        const val ACCEPT_SCORE = 0.15f
+        /**
+         * Попытка засчитывается, если детектор узнал «Омни» хотя бы наполовину (при 0.15 засчитывался
+         * почти любой звук, и в примеры «я» попадал шум).
+         */
+        const val ACCEPT_SCORE = 0.5f
 
         /** Порог срабатывания при фоновой проверке — как у детектора с личным фильтром. */
         const val FIRE_SCORE = 0.5f
         private const val COOLDOWN_SAMPLES = SAMPLE_RATE * 2L
+
+        /** Модель классификатора для тренировки: личная — у [WakeEngineKind.OWNER], иначе прежняя. */
+        fun modelAssetFor(engine: WakeEngineKind): String =
+            if (engine == WakeEngineKind.OWNER) OwnerWakeModel.ASSET else WakeWordConfig().modelAssetPath
     }
 }

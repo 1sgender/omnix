@@ -318,7 +318,8 @@ private fun Conversation(state: ConversationState, languages: List<SupportedLang
         item(key = "status") { StatusLine(state) }
         val latestId = state.lines.lastOrNull()?.id
         items(state.lines.asReversed(), key = { it.id }) { line -> LineEntry(line, languages, latest = line.id == latestId) }
-        if (state.lines.isEmpty() && !state.running) {
+        // Подсказка остаётся и после «Начать», пока никто ничего не сказал.
+        if (state.lines.isEmpty()) {
             item(key = "hint") {
                 Text(
                     text = stringResource(R.string.omnix_translator_hint),
@@ -335,13 +336,15 @@ private fun StatusLine(state: ConversationState) {
     val colors = OmnixTheme.colors
     val text = when {
         state.problem == ConversationProblem.MICROPHONE -> stringResource(R.string.omnix_translator_problem_mic)
+        state.problem == ConversationProblem.PERMISSION -> stringResource(R.string.omnix_translator_problem_permission)
         state.problem == ConversationProblem.RECOGNITION ->
             stringResource(R.string.omnix_translator_problem_recognition, state.problemDetail.orEmpty())
         !state.running -> null
         state.working -> stringResource(R.string.omnix_translator_working)
         state.hearing -> stringResource(R.string.omnix_translator_hearing)
         state.theirLanguage == null -> stringResource(R.string.omnix_translator_waiting)
-        else -> null
+        // Идёт разговор, но тихо: видно, что OMNIX готов и можно говорить.
+        else -> stringResource(R.string.omnix_translator_ready)
     } ?: return
     Text(
         text = text,

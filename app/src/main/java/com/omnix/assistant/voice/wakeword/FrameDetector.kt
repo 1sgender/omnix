@@ -16,6 +16,9 @@ interface FrameDetector : Closeable {
 
     /** Забыть накопленный звук: после STT слушаем с чистого листа. */
     fun reset()
+
+    /** Подготовить контекст к первому кадру после старта, чтобы слушать сразу. */
+    fun prime() = Unit
 }
 
 /** Прежняя модель «Omni»: мел-спектрограмма → эмбеддинги → классификатор. */
@@ -25,6 +28,8 @@ class OwwFrameDetector(private val sessions: OrtOwwSessions) : FrameDetector {
     override fun accept(frame: ShortArray): OpenWakeWordPipeline.FrameResult? = pipeline.accept(frame)
 
     override fun reset() = pipeline.reset()
+
+    override fun prime() = pipeline.primeWithSilence()
 
     override fun close() = sessions.close()
 }

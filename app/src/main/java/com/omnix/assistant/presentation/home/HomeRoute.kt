@@ -8,15 +8,21 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.omnix.assistant.core.battery.BatteryOptimizationHelper
 import com.omnix.assistant.presentation.chat.ChatModelSheet
 import com.omnix.assistant.presentation.chat.collectModelPickerState
 import com.omnix.assistant.presentation.navigation.OmnixDestination
@@ -24,6 +30,7 @@ import com.omnix.assistant.presentation.settings.AiModelViewModel
 import com.omnix.assistant.presentation.state.AssistantPowerError
 import com.omnix.assistant.presentation.state.OmnixUiState
 import com.omnix.assistant.presentation.state.OmnixViewModel
+import com.omnix.assistant.presentation.state.showBackgroundRestrictedCard
 
 /**
  * Wires [HomeScreen] to the assistant: the logo turns the voice service on
@@ -48,6 +55,24 @@ fun HomeRoute(
     val microphonePrompted by viewModel.microphonePrompted.collectAsStateWithLifecycle()
     val musicViewModel: MusicMiniPlayerViewModel = hiltViewModel()
     val music by musicViewModel.state.collectAsStateWithLifecycle()
+
+    // Исключение из оптимизации батареи: системный вопрос задаётся один раз,
+    // после отказа One UI усыпляет OMNIX в фоне молча. Перечитываем на
+    // ON_RESUME — пользователь возвращается из системного диалога.
+    var batteryExempt by remember {
+        mutableStateOf(BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context))
+    }
+    var backgroundCardDismissed by rememberSaveable { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                batteryExempt = BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -98,6 +123,13 @@ fun HomeRoute(
         },
         onPowerErrorDismiss = viewModel::dismissPowerError,
         onSystemStateAction = viewModel::refreshPermissions,
+        backgroundRestricted = showBackgroundRestrictedCard(
+            power = state.assistantPower,
+            batteryExempt = batteryExempt,
+            dismissed = backgroundCardDismissed
+        ),
+        onAllowBackground = { BatteryOptimizationHelper.requestIgnoreBatteryOptimizations(context) },
+        onDismissBackground = { backgroundCardDismissed = true },
         music = music,
         onMusicToggle = musicViewModel::toggle,
         onMusicNext = musicViewModel::next,

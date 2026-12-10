@@ -93,6 +93,17 @@ class NoiseAdaptiveThresholdTest {
     }
 
     @Test
+    fun defaultCeilingKeepsSettingsThreshold() {
+        // A9-11: порог 0.8 из настроек прежде срезался потолком 0.60.
+        val defaults = NoiseAdaptiveThreshold()
+        repeat(30) { defaults.update(10f) }
+        assertEquals(0.8f, defaults.effectiveThreshold(0.8f, 1000f), 1e-4f)
+        // В шуме буст +0.10 сверху, а не обрезка вниз.
+        repeat(30) { defaults.update(500f) }
+        assertEquals(0.9f, defaults.effectiveThreshold(0.8f, 501f), 1e-3f)
+    }
+
+    @Test
     fun snrDbValuesAreConsistent() {
         seedSilence(30, rms = 10f)
         // 10x = 20 дБ.

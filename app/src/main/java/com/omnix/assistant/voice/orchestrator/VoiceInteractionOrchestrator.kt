@@ -121,6 +121,13 @@ class VoiceInteractionOrchestrator @Inject constructor(
         private const val BARGE_IN_LISTEN_MS = 4_000L
         private const val MAX_FALSE_BARGE_INS = 2
         private const val CONFIRMATION_TIMEOUT_MS = 10000L
+        /** Сколько сообщение о сбое видно на экране, прежде чем ядро вернётся в покой. */
+        private const val FAILURE_SHOWN_MS = 5_000L
+        /**
+         * Сколько ждать ответа ИИ, пока ничего не прозвучало (сетевой вызов сам
+         * обрывается за 30 с). Дольше — говорим, что не успели, а не висим в «Думаю».
+         */
+        private const val THINKING_TIMEOUT_MS = 45_000L
 
         /** Паузы перед повторным запуском движка фразы после его ошибки. */
         private val WAKE_RETRY_DELAYS_MS = longArrayOf(1_000L, 2_000L, 5_000L, 15_000L, 60_000L)
@@ -215,6 +222,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
         }
     }
     private var confirmationTimeoutJob: Job? = null
+    private var failureClearJob: Job? = null
 
     /** CR-22: актуальный job перевода в режиме LIVE_EAR_INTERPRETER. Новый перевод
      * отменяет предыдущий — «последний побеждает». Без этого параллельные
@@ -934,14 +942,28 @@ class VoiceInteractionOrchestrator @Inject constructor(
      * Долгое нажатие на наушник (системная голосовая команда гарнитуры, см.
      * HeadsetAssistActivity): то же, что «Омни», только без слова. Работает и когда играет
      * музыка, а телефон в кармане и микрофон телефона «Омни» не слышит.
+     *
+     * Нажатие — явное намерение: пока OMNIX говорит, думает или ждёт продолжения, оно
+     * перебивает его и сразу слушает новую команду. Подтверждение «да/нет» и переводчик
+     * нажатием не прерываются.
      */
     fun activateFromHeadsetButton() {
         if (!isServiceActive) return
-        if (_currentMode.value == OrchestratorMode.STANDBY_WAKE_WORD) {
-            Log.i(TAG, "activated by headset button")
-            activateByUser()
-        } else {
-            Log.d(TAG, "headset button ignored in ${_currentMode.value}")
+        when (_currentMode.value) {
+            OrchestratorMode.STANDBY_WAKE_WORD -> {
+                Log.i(TAG, "activated by headset button")
+                activateByUser()
+            }
+            OrchestratorMode.TTS_SPEAKING,
+            OrchestratorMode.AI_THINKING,
+            OrchestratorMode.CONTINUOUS_CONVERSATION -> {
+                Log.i(TAG, "headset button interrupts ${_currentMode.value}")
+                cancelInFlightInteraction()
+                activateByUser()
+            }
+            // Уже слушаем: звук подтверждает, что нажатие услышано.
+            OrchestratorMode.LISTENING_USER_QUERY -> playWakeChime()
+            else -> Log.d(TAG, "headset button ignored in ${_currentMode.value}")
         }
     }
 
@@ -976,15 +998,20 @@ class VoiceInteractionOrchestrator @Inject constructor(
 
     /**
      * Tap on the Core (design v2). From standby it takes the same path as a
-     * confirmed wake word; while OMNIX is listening for a query it goes back
-     * to standby. Any other mode is left alone, so a tap never interrupts an
-     * answer, a pending confirmation or the live interpreter.
+     * confirmed wake word; while OMNIX is listening (a query or the follow-up
+     * window, both shown as "Listening") it goes back to standby; while it is
+     * thinking or speaking the tap stops it, like "stop". A pending
+     * confirmation and the live interpreter have their own buttons and are
+     * left alone.
      */
     fun toggleListeningFromUi() {
         if (!isServiceActive) return
         when (_currentMode.value) {
             OrchestratorMode.STANDBY_WAKE_WORD -> activateByUser()
-            OrchestratorMode.LISTENING_USER_QUERY -> startStandbyMode()
+            OrchestratorMode.LISTENING_USER_QUERY,
+            OrchestratorMode.CONTINUOUS_CONVERSATION -> startStandbyMode()
+            OrchestratorMode.TTS_SPEAKING,
+            OrchestratorMode.AI_THINKING -> handleCancel()
             else -> Unit
         }
     }
@@ -1011,8 +1038,10 @@ class VoiceInteractionOrchestrator @Inject constructor(
                         }
                         if (_currentMode.value == OrchestratorMode.LISTENING_USER_QUERY ||
                             _currentMode.value == OrchestratorMode.CONTINUOUS_CONVERSATION) {
+                            // Одно «Омни» без команды — пустая строка, а не сырое «Омни»: иначе
+                            // по таймеру тишины имя ассистента уходило в ИИ как запрос.
                             val cleaned = WakeWordExtractor.extractQuery(AsrPostProcessor.process(event.partialText), wakeKeywords)
-                                ?: event.partialText
+                                .orEmpty()
                             // Человек говорит в окне продолжения — не обрываем его на середине.
                             if (_currentMode.value == OrchestratorMode.CONTINUOUS_CONVERSATION) armFollowUpWindow()
                             _assistantState.value = VoiceAssistantState.Recognizing(event.partialText)
@@ -1031,6 +1060,8 @@ class VoiceInteractionOrchestrator @Inject constructor(
                                     speechRecognizerManager.stopListening()
                                     if (bargeInPending && handleBargeInUtterance(cleaned)) {
                                         // Перебивание оказалось эхом/«стоп» — обработано.
+                                    } else if (BargeInPhrases.isCancel(cleaned)) {
+                                        handleCancel()
                                     } else if (current == OrchestratorMode.CONTINUOUS_CONVERSATION &&
                                         !isAddressedFollowUp(event.partialText, cleaned)
                                     ) {
@@ -1062,7 +1093,13 @@ class VoiceInteractionOrchestrator @Inject constructor(
                         }
                         finishBargeInCapture()
 
-                        if (text.lowercase() in listOf("стоп", "хватит", "отмена", "джарвис стоп", "выйти")) {
+                        // «Стоп.», «Омни, отмена», «stop», «bes», «iptal»… — на всех языках приложения.
+                        // Только пока слушаем команду: у переводчика свои слова выхода (речь
+                        // собеседника «wait» не должна его выключать), «да/нет» разбирает
+                        // ConfirmationIntent («стоп» там — отказ).
+                        val listeningMode = _currentMode.value == OrchestratorMode.LISTENING_USER_QUERY ||
+                            _currentMode.value == OrchestratorMode.CONTINUOUS_CONVERSATION
+                        if (listeningMode && BargeInPhrases.isCancel(text)) {
                             handleCancel()
                             return@collectLatest
                         }
@@ -1146,6 +1183,12 @@ class VoiceInteractionOrchestrator @Inject constructor(
                                     speechRecognizerManager.startListening()
                                 }
                             }
+                        } else if (_currentMode.value == OrchestratorMode.LISTENING_USER_QUERY &&
+                            FollowUpWindow.shouldAnnounce(event.errorCode)
+                        ) {
+                            // После «Омни» распознавание сломалось (нет интернета, микрофона,
+                            // модели языка) — говорим об этом, а не молча уходим в ожидание.
+                            announceFailure(event.errorMessage)
                         } else if (_currentMode.value == OrchestratorMode.LISTENING_USER_QUERY ||
                             _currentMode.value == OrchestratorMode.CONTINUOUS_CONVERSATION) {
                             if (wakeLabelPending && _currentMode.value == OrchestratorMode.LISTENING_USER_QUERY &&
@@ -1257,6 +1300,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
         val streamedSentences = AtomicInteger(0)
         beginCommand()
         aiJob = scope.launch {
+            val thinkingWatchdog = launchThinkingWatchdog(captureEpoch, streamedSentences)
             try {
                 // CR-07: если пользователь успел перейти в standby до отправки запроса,
                 // выходим, не тратя ресурсы на AI-вызов.
@@ -1268,22 +1312,34 @@ class VoiceInteractionOrchestrator @Inject constructor(
                 // H-02: передаём quick-уровень как hint — authoritative classification
                 // сделает SendPromptUseCase (с контекстом systemPrompt+history) и вернёт
                 // NeedsConsent при необходимости; мы не дублируем classifySafely здесь.
-                val result = sendPromptUseCase(
-                    clean,
-                    source = RequestSource.VOICE,
-                    privacyLevel = quickClassification.level,
-                    originTimestampMs = sttFinalAtMs,
-                    requestId = voiceRequestId,
-                    // §13 ТЗ: TTS-стриминг — каждое готовое предложение
-                    // локального ответа озвучивается сразу (QUEUE_ADD, без
-                    // прерывания). Вызывается НЕ на Main — speakQueued
-                    // потокобезопасен. Облако стрим не поддерживает:
-                    // там onSentence не вызывается и ответ звучит целиком.
-                    onSentence = { sentence ->
-                        streamedSentences.incrementAndGet()
-                        textToSpeechManager.speakQueued(sentence, speechRate, speechPitch)
-                    }
-                )
+                val result = try {
+                    sendPromptUseCase(
+                        clean,
+                        source = RequestSource.VOICE,
+                        privacyLevel = quickClassification.level,
+                        originTimestampMs = sttFinalAtMs,
+                        requestId = voiceRequestId,
+                        // §13 ТЗ: TTS-стриминг — каждое готовое предложение
+                        // локального ответа озвучивается сразу (QUEUE_ADD, без
+                        // прерывания). Вызывается НЕ на Main — speakQueued
+                        // потокобезопасен. Облако стрим не поддерживает:
+                        // там onSentence не вызывается и ответ звучит целиком.
+                        onSentence = { sentence ->
+                            // Запрос уже отменён или не дождались ответа — его хвост не озвучиваем.
+                            if (sessionEpoch.get() == captureEpoch) {
+                                streamedSentences.incrementAndGet()
+                                textToSpeechManager.speakQueued(sentence, speechRate, speechPitch)
+                            }
+                        }
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Сбой внутри запроса (база, память, сеть) — не висим в «Думаю», а говорим об этом.
+                    Log.e(TAG, "voice query failed", e)
+                    CrashCapture.recordHandled("voice_query", e)
+                    Resource.Error(e, context.getString(R.string.oshibka_svyazi_s_ai))
+                }
                 val resultReceivedAt = latencyMetrics.nowMs()
 
                 // CR-07: вторая точка проверки эпохи — после сетевого/AI-вызова.
@@ -1395,19 +1451,17 @@ class VoiceInteractionOrchestrator @Inject constructor(
                         }
                     }
                     is Resource.Error -> {
-                        val errorMsg = result.message ?: context.getString(R.string.oshibka_svyazi_s_ai)
-                        _lastAnswer.value = "Ошибка: $errorMsg"
-                        _currentMode.value = OrchestratorMode.STANDBY_WAKE_WORD
-                        _assistantState.value = VoiceAssistantState.Error(errorMsg)
-                        textToSpeechManager.speak("Ошибка: $errorMsg", speechRate, speechPitch)
-                        delay(2500)
-                        startStandbyMode()
+                        // Текст ошибки уже на языке приложения — без русского «Ошибка:».
+                        announceFailure(
+                            result.message.orEmpty().ifBlank { context.getString(R.string.oshibka_svyazi_s_ai) }
+                        )
                     }
                     is Resource.Loading -> {
                         _assistantState.value = VoiceAssistantState.Thinking
                     }
                 }
             } finally {
+                thinkingWatchdog.cancel()
                 // CR-07: флаг сбрасываем только для «нашей» эпохи, чтобы не
                 // сломать флаг нового сеанса, запущенного поверх отмены.
                 if (sessionEpoch.get() == captureEpoch) {
@@ -1449,7 +1503,8 @@ class VoiceInteractionOrchestrator @Inject constructor(
             // N-02: захватываем pendingToolCall в локальную val ДО ветвления,
             // чтобы не использовать !! и не словить NPE между проверкой
             // `!= null` и smart-cast в многопоточном контексте.
-            isYes -> {
+            // Отказ сильнее согласия: «нет, не звони» никогда не выполняет действие.
+            isYes && !isNo -> {
                 val callToExecute = pendingToolCall
                 if (callToExecute == null) {
                     // Гонка: pending сбросили другим cancellation-path —
@@ -1472,18 +1527,28 @@ class VoiceInteractionOrchestrator @Inject constructor(
 
                 scope.launch {
                     val confirmedStartedAtMs = System.currentTimeMillis()
-                    val result = toolExecutor.executeWithBypass(
-                        call = callToExecute,
-                        confirmationToken = tokenToUse,
-                        source = "voice_orchestrator"
-                    )
+                    val result = try {
+                        toolExecutor.executeWithBypass(
+                            call = callToExecute,
+                            confirmationToken = tokenToUse,
+                            source = "voice_orchestrator"
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Сбой подтверждённого действия — не висим в «Думаю», а говорим об этом.
+                        Log.e(TAG, "confirmed tool call failed", e)
+                        CrashCapture.recordHandled("voice_tool", e)
+                        null
+                    }
                     _lastToolResult.value = result
                     val voiceResponse = when {
+                        result == null -> context.getString(R.string.oshibka_vypolneniya_zaprosa)
                         result.isSuccess -> "${result.summary}."
                         // Разрешение/системный UI/неподдерживаемая возможность —
                         // это не «ошибка выполнения», а понятное объяснение.
                         result.isBlockedByAndroid -> permissionHintOr(result.summary, confirmedStartedAtMs)
-                        else -> "Не удалось выполнить: ${result.error ?: result.summary}"
+                        else -> context.getString(R.string.ne_udalos_vypolnit, result.error ?: result.summary)
                     }
                     _lastAnswer.value = voiceResponse
                     _currentMode.value = OrchestratorMode.TTS_SPEAKING
@@ -1563,7 +1628,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
         val consentCaptureEpoch = pendingCloudConsentCaptureEpoch
 
         when {
-            isYes -> {
+            isYes && !isNo -> {
                 if (consentQuery == null) {
                     // Гонка — consent уже сброшен (таймаут / отмена / новая сессия).
                     startStandbyMode()
@@ -1595,21 +1660,33 @@ class VoiceInteractionOrchestrator @Inject constructor(
                     // в которой мы задавали вопрос. Если пользователь уже ушёл
                     // в standby — не выполняем ничего.
                     if (sessionEpoch.get() != consentCaptureEpoch) return@launch
+                    val thinkingWatchdog = launchThinkingWatchdog(consentCaptureEpoch, consentStreamedSentences)
 
                     // H-02: передаём сохранённый уровень как hint; authoritative
                     // classification с учётом systemPrompt+history будет сделана
                     // один раз в SendPromptUseCase.
-                    val result = sendPromptUseCase(
-                        userPrompt = consentQuery,
-                        source = RequestSource.VOICE,
-                        privacyLevel = consentLevel,
-                        cloudExplicitlyAllowed = true,
-                        // §13: тот же TTS-стриминг, что и в основном пути.
-                        onSentence = { sentence ->
-                            consentStreamedSentences.incrementAndGet()
-                            textToSpeechManager.speakQueued(sentence, speechRate, speechPitch)
-                        }
-                    )
+                    val result = try {
+                        sendPromptUseCase(
+                            userPrompt = consentQuery,
+                            source = RequestSource.VOICE,
+                            privacyLevel = consentLevel,
+                            cloudExplicitlyAllowed = true,
+                            // §13: тот же TTS-стриминг, что и в основном пути.
+                            onSentence = { sentence ->
+                                if (sessionEpoch.get() == consentCaptureEpoch) {
+                                    consentStreamedSentences.incrementAndGet()
+                                    textToSpeechManager.speakQueued(sentence, speechRate, speechPitch)
+                                }
+                            }
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e(TAG, "voice query after cloud consent failed", e)
+                        CrashCapture.recordHandled("voice_query", e)
+                        Resource.Error(e, context.getString(R.string.oshibka_svyazi_s_ai))
+                    }
+                    thinkingWatchdog.cancel()
                     if (sessionEpoch.get() != consentCaptureEpoch) return@launch
 
                     when (result) {
@@ -1650,12 +1727,9 @@ class VoiceInteractionOrchestrator @Inject constructor(
                             startStandbyMode()
                         }
                         is Resource.Error -> {
-                            val err = result.message ?: context.getString(R.string.oshibka_svyazi_s_ai)
-                            _lastAnswer.value = "Ошибка: $err"
-                            _assistantState.value = VoiceAssistantState.Error(err)
-                            textToSpeechManager.speak("Ошибка: $err", speechRate, speechPitch)
-                            delay(2500)
-                            startStandbyMode()
+                            announceFailure(
+                                result.message.orEmpty().ifBlank { context.getString(R.string.oshibka_svyazi_s_ai) }
+                            )
                         }
                         is Resource.Loading -> Unit
                     }
@@ -1775,11 +1849,12 @@ class VoiceInteractionOrchestrator @Inject constructor(
 
     /**
      * Фраза в окне продолжения (без обязательного «Омни») адресована OMNIX: есть «Омни» или
-     * она похожа на вопрос, команду или продолжение разговора ([FollowUpAddressee]).
+     * она похожа на вопрос, команду или продолжение разговора ([FollowUpAddressee]), либо
+     * последний ответ OMNIX сам был вопросом — тогда фраза считается ответом на него.
      */
     private fun isAddressedFollowUp(raw: String, query: String): Boolean {
         val addressed = WakeWordExtractor.containsWakeWord(raw, wakeKeywords) ||
-            FollowUpAddressee.isForAssistant(query)
+            FollowUpAddressee.isForAssistant(query, assistantAsked = _lastAnswer.value.trimEnd().endsWith("?"))
         if (!addressed) Log.d(TAG, "follow-up ignored: not addressed to the assistant (chars=${query.length})")
         return addressed
     }
@@ -1996,6 +2071,44 @@ class VoiceInteractionOrchestrator @Inject constructor(
         cancelInFlightInteraction()
         playCancelChime()
         startStandbyMode()
+    }
+
+    /**
+     * Страж «Думаю»: ответа ИИ нет [THINKING_TIMEOUT_MS] и ничего не прозвучало — говорим, что
+     * не успели, и возвращаемся в ожидание. Запускается внутри задачи запроса: её отмена
+     * (стоп, новое «Омни», ответ пришёл) отменяет и стража.
+     */
+    private fun CoroutineScope.launchThinkingWatchdog(captureEpoch: Int, streamedSentences: AtomicInteger): Job =
+        launch {
+            delay(THINKING_TIMEOUT_MS)
+            if (sessionEpoch.get() == captureEpoch &&
+                _currentMode.value == OrchestratorMode.AI_THINKING &&
+                streamedSentences.get() == 0
+            ) {
+                Log.w(TAG, "thinking watchdog: no answer in $THINKING_TIMEOUT_MS ms")
+                announceFailure(context.getString(R.string.voice_answer_timeout))
+            }
+        }
+
+    /**
+     * Сбой, о котором человек должен узнать (нет интернета, микрофона, ответа ИИ): возврат
+     * в ожидание «Омни», сообщение на экране и голосом. Движок фразы гасится на время речи
+     * self-voice guard'ом и включается снова по её окончании ([resumeWakeWordAfterSpeech]).
+     */
+    private fun announceFailure(message: String) {
+        startStandbyMode()
+        if (_currentMode.value != OrchestratorMode.STANDBY_WAKE_WORD) return
+        val shown = VoiceAssistantState.Error(message)
+        _lastAnswer.value = message
+        _assistantState.value = shown
+        textToSpeechManager.speak(message, speechRate, speechPitch)
+        failureClearJob?.cancel()
+        failureClearJob = scope.launch {
+            delay(FAILURE_SHOWN_MS)
+            if (_currentMode.value == OrchestratorMode.STANDBY_WAKE_WORD && _assistantState.value == shown) {
+                _assistantState.value = VoiceAssistantState.Idle
+            }
+        }
     }
 
     /**

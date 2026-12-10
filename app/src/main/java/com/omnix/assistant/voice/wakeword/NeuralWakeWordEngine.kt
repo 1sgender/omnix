@@ -42,6 +42,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -62,8 +65,8 @@ import kotlinx.coroutines.sync.withLock
  * owner review 2026-09-26, п.3/п.4): раньше каждый вход в STANDBY перечитывал
  * ~3.7 МБ ассетов и создавал три OrtSession заново — теперь один раз до
  * [destroy] (или до смены путей моделей в конфиге). Это же инфраструктура
- * для «тёплого» буфера: когда движок будет получать аудио и в фазе
- * AI_THINKING, стартовый прогон 1.3 с закроется без пересоздания.
+ * для «тёплого» буфера: на каждом старте контекст прогревается тишиной
+ * ([FrameDetector.prime]), и «Омни» слышно с первого кадра, а не через 2 с.
  *
  * Ошибки громкие: отсутствующая модель, ПОВРЕЖДЁННАЯ модель (digest
  * mismatch), падение инференса, занятый микрофон, МЁРТВЫЙ микрофон
@@ -239,12 +242,33 @@ class NeuralWakeWordEngine @Inject constructor(
     var lastMicReadError: Int = 0
         private set
 
+    /**
+     * Прослушивание заказано ([start] без последующего [stop]), даже если запуск сам
+     * закончился (выключен в настройках, ошибка). По нему смена настроек перезапускает цикл.
+     */
+    @Volatile
+    private var requested = false
+
+    // Выключатель «Омни» и ползунок чувствительности действуют сразу: раньше конфиг читался
+    // только на старте, и включённый обратно «Омни» молчал до перезапуска OMNIX.
+    init {
+        scope.launch {
+            settings.wakeWordConfig
+                .distinctUntilChanged()
+                .drop(1)
+                .catch { e -> Log.w(TAG, "wake config watch failed", e) }
+                .collect { restartIfRequested() }
+        }
+    }
+
     private suspend fun report(error: WakeWordEngineError) {
         lastProblem = error.toString()
         _errors.emit(error)
     }
 
+    @Synchronized
     override fun start() {
+        requested = true
         if (!running.compareAndSet(false, true)) return
         val run = generation.incrementAndGet()
         // Новый цикл ждёт, пока прошлый выйдет (он видит смену номера на
@@ -256,12 +280,26 @@ class NeuralWakeWordEngine @Inject constructor(
         }
     }
 
+    @Synchronized
     override fun stop() {
+        requested = false
+        halt()
+    }
+
+    private fun halt() {
         if (!running.compareAndSet(true, false)) return
         generation.incrementAndGet()
         worker?.cancel()
         worker = null
         policy.reset()
+    }
+
+    /** Настройки сменились: заказанное прослушивание перезапускаем с новым конфигом. */
+    @Synchronized
+    private fun restartIfRequested() {
+        if (!requested) return
+        halt()
+        start()
     }
 
     override fun isRunning(): Boolean = running.get()
@@ -344,7 +382,8 @@ class NeuralWakeWordEngine @Inject constructor(
         applyConfig(config)
 
         val p = try {
-            ensureDetector(config)
+            // Прогрев тишиной: без него после каждого старта «Омни» 2 с не слышно.
+            ensureDetector(config).also { it.prime() }
         } catch (e: ModelDigestMismatch) {
             Log.e(TAG, "wakeword model digest mismatch", e)
             report(
@@ -393,7 +432,7 @@ class NeuralWakeWordEngine @Inject constructor(
         // сменить комнату/устройство).
         val noise = NoiseAdaptiveThreshold()
         val dead = DeadSignalDetector()
-        personalVerifier = if (config.engine == WakeEngineKind.LEGACY_OMNI) personal.verifier() else null
+        personalVerifier = if (config.engine.usesPersonalFilter) personal.verifier() else null
         // Вторая ступень: срабатывание детектора ждёт VERIFY_AFTER_CHUNKS кадров, затем проверка.
         var pendingChunks = -1
         var pendingScore = 0f
@@ -524,8 +563,9 @@ class NeuralWakeWordEngine @Inject constructor(
                     continue
                 }
                 // Личный фильтр обучен: детектор ставим чувствительнее (ловит почти любое «Омни»),
-                // а лишнее отсекает фильтр по голосу хозяина.
-                val verifier = personalVerifier
+                // а лишнее отсекает фильтр по голосу хозяина. Разметка «я / не я» обновляет фильтр
+                // в фоне при любом движке — без проверки движка личная модель слушала бы на 0.5.
+                val verifier = if (config.engine.usesPersonalFilter) personalVerifier else null
                 val stageThreshold = if (verifier != null) minOf(threshold, VERIFIED_STAGE_THRESHOLD) else threshold
                 effectiveThreshold = stageThreshold
                 var fired = policy.observe(result.score, stageThreshold)
@@ -630,7 +670,7 @@ class NeuralWakeWordEngine @Inject constructor(
         val threshold = when {
             phrase -> PHRASE_THRESHOLD
             config.engine == WakeEngineKind.TWO_STAGE -> com.omnix.assistant.voice.wakeword.verify.WakeVerifier.STAGE1_THRESHOLD
-            config.engine == WakeEngineKind.OWNER -> OwnerWakeModel.THRESHOLD
+            config.engine == WakeEngineKind.OWNER -> OwnerWakeModel.threshold(config.threshold)
             else -> config.threshold
         }
         baseThreshold = threshold

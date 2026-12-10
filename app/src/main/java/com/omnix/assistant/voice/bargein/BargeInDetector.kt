@@ -106,10 +106,31 @@ object BargeInPhrases {
         "тоқта", "жетер", "күте тұр"
     )
 
+    /** Отмена команды целиком (ru, en, tk, tr, uz, kk) — вместе с [STOP]. */
+    private val CANCEL = setOf(
+        "отмена", "отменить", "отмени", "выйти", "выход",
+        "cancel", "exit", "never mind", "nevermind",
+        "goýbolsun", "goybolsun", "ýatyr",
+        "iptal", "vazgeç", "boş ver",
+        "bekor", "bekor qil",
+        "болдырма", "болдырмау"
+    )
+
     fun isStop(text: String): Boolean {
         val q = text.lowercase().trim().trimEnd('.', '!', '?', ',')
         if (q in STOP) return true
         val words = q.split(Regex("[\\s,]+")).filter { it.isNotEmpty() }
         return words.size <= 2 && words.isNotEmpty() && words.all { it in STOP || it == "омни" || it == "omni" }
+    }
+
+    /**
+     * Человек отменяет команду, пока OMNIX её слушает: «стоп», «Стоп.», «Омни, отмена»,
+     * «cancel», «iptal». Фраза с продолжением («стоп-кран это что») — не отмена.
+     */
+    fun isCancel(text: String): Boolean {
+        if (isStop(text)) return true
+        val words = text.lowercase().split(Regex("[\\s,.!?…]+")).filter { it.isNotEmpty() }
+        val command = if (words.firstOrNull() == "омни" || words.firstOrNull() == "omni") words.drop(1) else words
+        return command.isNotEmpty() && command.joinToString(" ") in CANCEL
     }
 }

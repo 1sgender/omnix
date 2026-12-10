@@ -37,6 +37,12 @@ object ReminderTimeParser {
             """(?:поставь|создай|добавь|сделай|установи)\s+(?:мне\s+)?напоминание|""" +
             """remind\s+me|(?:set|add|create)\s+(?:a\s+)?reminder)${L1}"""
     )
+    /**
+     * Повелительный глагол не в начале фразы: «через 20 минут напомни выключить
+     * плиту», «завтра в 10 напомни купить хлеб», «in an hour remind me to…».
+     * Только повелительная форма: «можешь напомнить…» остаётся разговором.
+     */
+    private val midVerb = Regex("""${L0}(?:напомни(?:те)?(?:\s+мне)?|remind\s+me)${L1}""")
     private val anyVerb = Regex("""(?:hatırlat|ýatla|ýadyma\s+sal|eslat|еске\s+сал|ескерт)\p{L}*""")
 
     private val halfHour = Regex(
@@ -82,13 +88,13 @@ object ReminderTimeParser {
     /** Похоже ли на просьбу поставить напоминание. */
     fun isReminderRequest(query: String): Boolean {
         val q = query.lowercase().trim()
-        return startVerb.containsMatchIn(q) || anyVerb.containsMatchIn(q)
+        return startVerb.containsMatchIn(q) || midVerb.containsMatchIn(q) || anyVerb.containsMatchIn(q)
     }
 
     fun parse(input: String, now: Long, zone: ZoneId = ZoneId.systemDefault()): Result {
         val q = input.lowercase().trim()
         val consumed = mutableListOf<IntRange>()
-        startVerb.find(q)?.let { consumed += it.range }
+        (startVerb.find(q) ?: midVerb.find(q))?.let { consumed += it.range }
         anyVerb.findAll(q).forEach { consumed += it.range }
 
         val triggerAt = relativeTime(q, now, consumed) ?: absoluteTime(q, now, zone, consumed)

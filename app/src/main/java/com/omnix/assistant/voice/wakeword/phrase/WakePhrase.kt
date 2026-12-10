@@ -16,7 +16,8 @@ enum class WakeEngineKind(val storageKey: String) {
     /**
      * Обученная модель «Омни» (openWakeWord omni_v0.2fp) + личный фильтр по голосу хозяина.
      * Была умолчанием в 614 и вернулась в выбор по желанию 2026-11-28: владелец — «много ложных
-     * срабатываний, невозможно пользоваться». Замер: на пороге 0.8 ~160 ложных в час на речи.
+     * срабатываний, невозможно пользоваться». Замер: на пороге 0.8 ~160 ложных в час на речи
+     * (тогда фактически действовал 0.6: потолок шумового порога, теперь снят).
      */
     LEGACY_OMNI("legacy_omni"),
 
@@ -38,6 +39,13 @@ enum class WakeEngineKind(val storageKey: String) {
 
     /** Детектор — openWakeWord (модель «Омни»), а не фраза. */
     val usesOww: Boolean get() = this != PHRASE
+
+    /**
+     * Личный фильтр по голосу хозяина (и пониженный порог детектора при обученном фильтре)
+     * рассчитан только на прежнюю модель «Омни». Личная модель уже обучена на голосе
+     * владельца: фильтр опустил бы её порог 0.95 до 0.5.
+     */
+    val usesPersonalFilter: Boolean get() = this == LEGACY_OMNI
 
     companion object {
         fun fromStorageKey(raw: String?): WakeEngineKind = entries.firstOrNull { it.storageKey == raw } ?: OWNER

@@ -60,17 +60,19 @@ class CreateAutomationTool @Inject constructor(
     }
 
     override suspend fun execute(arguments: JsonObject): ToolExecutionResult {
-        val rawTrigger = arguments["trigger_type"]?.jsonPrimitive?.contentOrNull?.uppercase() ?: "HEADPHONES_CONNECTED"
-        val triggerType = when {
-            rawTrigger.contains("TIME") || rawTrigger.contains("ВРЕМ") || rawTrigger.contains("РАСПИСАН") -> AutomationTriggerType.TIME_SCHEDULE
-            rawTrigger.contains("HEADPHONE") || rawTrigger.contains("НАУШНИК") -> AutomationTriggerType.HEADPHONES_CONNECTED
-            rawTrigger.contains("DISCONNECT") || rawTrigger.contains("ОТКЛЮЧ") -> AutomationTriggerType.HEADPHONES_DISCONNECTED
-            rawTrigger.contains("BATTERY") || rawTrigger.contains("БАТАРЕ") -> AutomationTriggerType.BATTERY_LOW
-            rawTrigger.contains("WIFI") || rawTrigger.contains("ВАЙФАЙ") -> AutomationTriggerType.WIFI_CONNECTED
-            else -> AutomationTriggerType.HEADPHONES_CONNECTED
-        }
+        val triggerType = parseTrigger(arguments["trigger_type"]?.jsonPrimitive?.contentOrNull ?: "HEADPHONES_CONNECTED")
 
-        val triggerParam = arguments["trigger_param"]?.jsonPrimitive?.contentOrNull ?: ""
+        val rawTriggerParam = arguments["trigger_param"]?.jsonPrimitive?.contentOrNull ?: ""
+        // Расписание сработает только при каноническом «HH:MM»: «7:00» от ИИ
+        // раньше сохранялось как есть и правило молча не срабатывало никогда.
+        val triggerParam = if (triggerType == AutomationTriggerType.TIME_SCHEDULE) {
+            normalizeTime(rawTriggerParam) ?: return ToolExecutionResult.failure(
+                "Не понял время. Скажите, например, «в 07:30».",
+                "MISSING_PARAM"
+            )
+        } else {
+            rawTriggerParam
+        }
 
         val toolAction = arguments["tool_action"]?.jsonPrimitive?.contentOrNull ?: "media.control"
         val actionParams = arguments["action_params"]?.jsonObject ?: buildJsonObject { put("action", "next") }
@@ -104,6 +106,40 @@ class CreateAutomationTool @Inject constructor(
             )
         } catch (e: Exception) {
             ToolExecutionResult.failure("Не удалось создать автоматизацию: ${e.localizedMessage}", "AUTOMATION_ERROR")
+        }
+    }
+
+    companion object {
+        private val CLOCK = Regex("^(\\d{1,2})(?:[:.\\s](\\d{2}))?$")
+        private const val MAX_HOUR = 23
+        private const val MAX_MINUTE = 59
+
+        /**
+         * Тип триггера из ответа ИИ или роутера. «Отключение» проверяется раньше
+         * «наушников»: строка HEADPHONES_DISCONNECTED содержит и то и другое, и раньше
+         * правило «сняли наушники — пауза» записывалось как «надели — играть».
+         */
+        internal fun parseTrigger(raw: String): AutomationTriggerType {
+            val trigger = raw.uppercase()
+            return when {
+                trigger.contains("TIME") || trigger.contains("ВРЕМ") || trigger.contains("РАСПИСАН") ->
+                    AutomationTriggerType.TIME_SCHEDULE
+                trigger.contains("DISCONNECT") || trigger.contains("ОТКЛЮЧ") || trigger.contains("СНЯ") ->
+                    AutomationTriggerType.HEADPHONES_DISCONNECTED
+                trigger.contains("HEADPHONE") || trigger.contains("НАУШНИК") -> AutomationTriggerType.HEADPHONES_CONNECTED
+                trigger.contains("BATTERY") || trigger.contains("БАТАРЕ") -> AutomationTriggerType.BATTERY_LOW
+                trigger.contains("WIFI") || trigger.contains("ВАЙФАЙ") -> AutomationTriggerType.WIFI_CONNECTED
+                else -> AutomationTriggerType.HEADPHONES_CONNECTED
+            }
+        }
+
+        /** «7:00», «7.00», «7», «07 30» → «07:00» / «07:30»; непонятное время → null. */
+        internal fun normalizeTime(raw: String): String? {
+            val match = CLOCK.matchEntire(raw.trim()) ?: return null
+            val hour = match.groupValues[1].toInt()
+            val minute = match.groupValues[2].ifEmpty { "0" }.toInt()
+            if (hour > MAX_HOUR || minute > MAX_MINUTE) return null
+            return hour.toString().padStart(2, '0') + ":" + minute.toString().padStart(2, '0')
         }
     }
 }

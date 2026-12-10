@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +70,7 @@ import com.omnix.assistant.presentation.components.SystemStateView
 import com.omnix.assistant.presentation.components.clipDotColor
 import com.omnix.assistant.presentation.components.clipLabel
 import com.omnix.assistant.presentation.components.omnixPressScale
+import com.omnix.assistant.presentation.components.rememberSystemMessage
 import com.omnix.assistant.presentation.design.OmnixMonoLabelStyle
 import com.omnix.assistant.presentation.design.OmnixSans
 import com.omnix.assistant.presentation.design.OmnixTheme
@@ -81,6 +83,7 @@ import com.omnix.assistant.presentation.state.OmnixPhase
 import com.omnix.assistant.presentation.state.OmnixUiState
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
 
 /**
  * Home — the OMNIX logo is the assistant's power switch.
@@ -113,6 +116,9 @@ fun HomeScreen(
     modelPicker: ChatModelPickerState? = null,
     onOpenModelPicker: () -> Unit = {},
     microphoneSettingsNeeded: Boolean = false,
+    backgroundRestricted: Boolean = false,
+    onAllowBackground: () -> Unit = {},
+    onDismissBackground: () -> Unit = {},
     music: HlPlayerState = HlPlayerState(),
     onMusicToggle: () -> Unit = {},
     onMusicNext: () -> Unit = {},
@@ -158,6 +164,18 @@ fun HomeScreen(
                     microphoneSettingsNeeded = microphoneSettingsNeeded,
                     onAction = { onPowerErrorAction(error) },
                     onDismiss = onPowerErrorDismiss
+                )
+            }
+
+            // Нет исключения из оптимизации батареи — «Омни» может перестать
+            // слышать при выключенном экране; одна кнопка это исправляет.
+            if (backgroundRestricted) {
+                Spacer(Modifier.height(20.dp))
+                HomeNoticeCard(
+                    message = stringResource(R.string.omnix_home_background_restricted),
+                    action = stringResource(R.string.omnix_voice_background_action),
+                    onAction = onAllowBackground,
+                    onDismiss = onDismissBackground
                 )
             }
 
@@ -229,8 +247,15 @@ fun HomeScreen(
 private fun HomeHeader(on: Boolean, clip: ClipState, onClipTap: () -> Unit) {
     val colors = OmnixTheme.colors
     val locale = LocalConfiguration.current.locales[0]
-    val now = remember { LocalDateTime.now() }
-    val date = remember(locale) {
+    // Главный открыт часами: время перечитываем раз в минуту, иначе ночью
+    // висело бы «Доброе утро», а после полуночи — вчерашняя дата.
+    val now by produceState(initialValue = LocalDateTime.now()) {
+        while (true) {
+            delay(CLOCK_TICK_MS)
+            value = LocalDateTime.now()
+        }
+    }
+    val date = remember(locale, now.toLocalDate()) {
         now.format(DateTimeFormatter.ofPattern("EEE · d MMMM", locale)).uppercase(locale)
     }
     val greeting = stringResource(
@@ -350,6 +375,8 @@ private fun markMode(power: AssistantPower, phase: OmnixPhase): MarkMode = when 
     AssistantPower.ON -> when (phase) {
         is OmnixPhase.Thinking, is OmnixPhase.Executing -> MarkMode.THINK
         is OmnixPhase.Speaking -> MarkMode.SPEAK
+        // Ошибка — OMNIX сейчас не слушает, анимация «слушаю» была бы враньём.
+        is OmnixPhase.Error -> MarkMode.IDLE
         else -> MarkMode.LISTEN
     }
 }
@@ -375,9 +402,16 @@ private fun StatusText(state: OmnixUiState) {
         }
         AssistantPower.ON -> {
             title = stateLabel(state)
-            hint = when (state.phase) {
+            hint = when (val phase = state.phase) {
                 is OmnixPhase.Listening, is OmnixPhase.Recognizing -> stringResource(R.string.omnix_home_hint_listening)
-                is OmnixPhase.Idle, is OmnixPhase.Error -> stringResource(R.string.omnix_home_on_hint)
+                is OmnixPhase.Idle -> stringResource(R.string.omnix_home_on_hint)
+                // Что делать дальше; если ту же причину уже объясняет карточка
+                // ниже, не повторяем её.
+                is OmnixPhase.Error -> if (phase.systemState == state.systemState) {
+                    stringResource(R.string.omnix_home_on_hint)
+                } else {
+                    rememberSystemMessage(phase.systemState).description
+                }
                 else -> null
             }
         }
@@ -423,7 +457,6 @@ private fun PowerErrorCard(
     onAction: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val colors = OmnixTheme.colors
     val message = stringResource(
         when (error) {
             AssistantPowerError.MICROPHONE_PERMISSION -> R.string.omnix_home_error_mic
@@ -438,6 +471,18 @@ private fun PowerErrorCard(
             else -> R.string.omnix_home_error_mic_action
         }
     )
+    HomeNoticeCard(message = message, action = action, onAction = onAction, onDismiss = onDismiss)
+}
+
+/** Карточка под логотипом: что не так и одна кнопка, которая это исправляет. */
+@Composable
+private fun HomeNoticeCard(
+    message: String,
+    action: String,
+    onAction: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = OmnixTheme.colors
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -671,9 +716,16 @@ fun stateLabel(state: OmnixUiState): String = when (val phase = state.phase) {
     is OmnixPhase.Success -> phase.message.ifBlank {
         stringResource(R.string.omnix_result_done)
     }
-    is OmnixPhase.Error -> stringResource(R.string.omnix_state_ready)
+    // Честная причина вместо «Готов». Если ту же причину уже показывает
+    // карточка системного состояния под логотипом, заголовок её не дублирует.
+    is OmnixPhase.Error -> if (phase.systemState == state.systemState) {
+        stringResource(R.string.omnix_state_ready)
+    } else {
+        rememberSystemMessage(phase.systemState).title
+    }
 }
 
+private const val CLOCK_TICK_MS = 60_000L
 private val SCREEN_PADDING = 16.dp
 private val LOGO_MIN = 200.dp
 private val LOGO_MAX = 320.dp

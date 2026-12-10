@@ -1,0 +1,53 @@
+package com.omnix.assistant.core.locale
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class VoiceLanguageTest {
+
+    private fun voice(text: String, app: AppLanguage) = SpeechLanguage.voiceLanguageFor(text, app)
+
+    @Test
+    fun `russian answer with turkmen interface is read by the russian voice`() {
+        assertEquals(AppLanguage.RU, voice("Привет, как дела?", AppLanguage.TK))
+        assertEquals(AppLanguage.RU, voice("Включаю Spotify, приятного прослушивания.", AppLanguage.TK))
+    }
+
+    @Test
+    fun `turkmen answer with russian interface is read by the turkmen voice`() {
+        assertEquals(AppLanguage.TK, voice("Salam, näme habar?", AppLanguage.RU))
+        assertEquals(AppLanguage.TK, voice("Bolýar, aýdym goýýaryn.", AppLanguage.KK))
+    }
+
+    @Test
+    fun `latin text without marks keeps a latin interface language`() {
+        assertEquals(AppLanguage.TK, voice("Salam", AppLanguage.TK))
+        assertEquals(AppLanguage.UZ, voice("Salom", AppLanguage.UZ))
+    }
+
+    @Test
+    fun `latin text with a cyrillic interface is english unless marks say otherwise`() {
+        assertEquals(AppLanguage.EN, voice("Hello there", AppLanguage.RU))
+        assertEquals(AppLanguage.TR, voice("Merhaba, nasılsın?", AppLanguage.RU))
+        assertEquals(AppLanguage.UZ, voice("Yaxshi, hozir qoʻyaman.", AppLanguage.RU))
+    }
+
+    @Test
+    fun `english answer is recognised by common words`() {
+        assertEquals(AppLanguage.EN, voice("Sure, the weather is sunny today.", AppLanguage.TK))
+        assertEquals(AppLanguage.EN, voice("Who's calling? What is this", AppLanguage.UZ))
+    }
+
+    @Test
+    fun `kazakh letters choose the kazakh voice, plain cyrillic the russian one`() {
+        assertEquals(AppLanguage.KK, voice("Сәлем", AppLanguage.KK))
+        assertEquals(AppLanguage.KK, voice("Қазір қосамын", AppLanguage.RU))
+        assertEquals(AppLanguage.RU, voice("Хорошо", AppLanguage.KK))
+    }
+
+    @Test
+    fun `text without letters or with mixed scripts keeps the interface language`() {
+        assertEquals(AppLanguage.TK, voice("12:30", AppLanguage.TK))
+        assertEquals(AppLanguage.RU, voice("OMNIX Омни", AppLanguage.RU))
+    }
+}

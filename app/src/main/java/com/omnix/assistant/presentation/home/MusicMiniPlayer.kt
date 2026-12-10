@@ -19,7 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -30,6 +30,10 @@ import androidx.lifecycle.viewModelScope
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.media.hinlen.HinlenPlayer
 import com.omnix.assistant.agent.media.hinlen.HlPlayerState
+import com.omnix.assistant.presentation.components.OmnixCloseLineIcon
+import com.omnix.assistant.presentation.components.OmnixNextLineIcon
+import com.omnix.assistant.presentation.components.OmnixPauseLineIcon
+import com.omnix.assistant.presentation.components.OmnixPlayLineIcon
 import com.omnix.assistant.presentation.design.OmnixSans
 import com.omnix.assistant.presentation.design.OmnixTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -107,17 +111,17 @@ fun MusicMiniPlayer(
             }
         }
         MiniButton(
-            icon = if (state.playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+            icon = if (state.playing) OmnixPauseLineIcon else OmnixPlayLineIcon,
             label = stringResource(if (state.playing) R.string.music_action_pause else R.string.music_action_play),
             onClick = onToggle
         )
-        MiniButton(android.R.drawable.ic_media_next, stringResource(R.string.music_action_next), onNext)
-        MiniButton(android.R.drawable.ic_menu_close_clear_cancel, stringResource(R.string.music_action_stop), onStop)
+        MiniButton(OmnixNextLineIcon, stringResource(R.string.music_action_next), onNext)
+        MiniButton(OmnixCloseLineIcon, stringResource(R.string.music_action_stop), onStop)
     }
 }
 
 @Composable
-private fun MiniButton(icon: Int, label: String, onClick: () -> Unit) {
+private fun MiniButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(48.dp)
@@ -126,7 +130,7 @@ private fun MiniButton(icon: Int, label: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            painter = painterResource(icon),
+            imageVector = icon,
             contentDescription = label,
             tint = OmnixTheme.colors.textPrimary,
             modifier = Modifier.size(24.dp)

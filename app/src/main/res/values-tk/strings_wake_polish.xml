@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Omni»: öwreniş ekrany. -->
+<resources>
+    <string name="omnix_wake_training_reset_confirm">Öwreniş ýazgylarynyň hemmesi pozulsynmy? Olary yzyna gaýtaryp bolmaz.</string>
+    <string name="omnix_wake_training_saved_for_retrain">«Omni» modelini täzeden öwretmek üçin ýazgylar saklanýar: «men» — %1$d, «men däl» — %2$d.</string>
+</resources>

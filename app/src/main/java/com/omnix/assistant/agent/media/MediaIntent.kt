@@ -44,7 +44,8 @@ enum class MediaIntent(val action: String) {
 object MediaIntentParser {
 
     fun parse(rawPhrase: String): MediaIntent? {
-        val q = rawPhrase.lowercase().trim()
+        // Распознавание речи ставит точку или «!» в конце: «Давай следующую.» — та же команда.
+        val q = rawPhrase.lowercase().trim().trimEnd('.', '!', '?', ',').trim()
         if (q.isEmpty()) return null
 
         // 1. Переключение вперёд (самое специфичное). Одиночные слова
@@ -60,7 +61,7 @@ object MediaIntentParser {
         }
 
         // 3. Остановка (стоп «жёстче» паузы)
-        if (STOP_PATTERNS.any { q.contains(it) }) return MediaIntent.STOP_MEDIA
+        if (STOP_PATTERNS.any { q.contains(it) } || q in STOP_STANDALONE) return MediaIntent.STOP_MEDIA
 
         // 4. Продолжить после паузы (RESUME — отдельный интент от PLAY;
         //    проверяется раньше PAUSE, чтобы «продолжи после паузы» не уехало в паузу)
@@ -117,32 +118,50 @@ object MediaIntentParser {
     private val NEXT_PATTERNS = listOf(
         "следующий трек", "следующая песня", "следующую песню",
         "переключи вперед", "переключи вперёд", "перемотай вперед", "перемотай вперёд",
-        "след трек", "next track", "next song", "skip track"
+        "след трек", "next track", "next song", "skip track",
+        "другую песню", "другой трек", "переключи песню", "переключи трек",
+        // tk, tr, uz, kk
+        "indiki aýdym", "sonraki şarkı", "keyingi qo'shiq", "келесі ән"
     )
-    private val NEXT_STANDALONE = setOf("следующий", "дальше", "next", "skip")
+    private val NEXT_STANDALONE = setOf(
+        "следующий", "следующую", "следующая", "дальше", "давай следующую", "давай дальше",
+        "включи следующую", "переключи", "другую", "next", "skip",
+        "indiki", "indikisi", "sonraki", "sıradaki", "keyingi", "keyingisi", "келесі", "келесісі"
+    )
 
     private val PREV_PATTERNS = listOf(
         "предыдущий трек", "предыдущая песня", "предыдущую песню",
         "назад трек", "верни трек", "прошлый трек", "previous track", "previous song"
     )
-    private val PREV_STANDALONE = setOf("предыдущий", "назад", "previous")
+    private val PREV_STANDALONE = setOf(
+        "предыдущий", "предыдущую", "назад", "previous", "öňki", "önceki", "oldingi", "алдыңғы"
+    )
 
     private val STOP_PATTERNS = listOf(
         "останови музыку", "выключи музыку", "выключить музыку", "стоп музыка",
-        "музыка стоп", "прекрати играть", "stop music"
+        "музыка стоп", "прекрати играть", "stop music",
+        "хватит музыки", "выключи песню", "останови песню",
+        // tk, tr, uz, kk
+        "sazy öçür", "aýdymy öçür", "müziği durdur", "müziği kapat", "şarkıyı durdur",
+        "musiqani o'chir", "musiqani to'xtat", "музыканы өшір", "музыканы тоқтат", "әнді өшір"
     )
+    private val STOP_STANDALONE = setOf("dur", "durdur", "to'xtat", "to‘xtat", "тоқтат")
 
     private val PAUSE_PATTERNS = listOf(
         "поставь на паузу", "на паузу", "приостанови музыку", "приостанови воспроизведение",
         "притормози музыку", "pause music"
     )
-    private val PAUSE_STANDALONE = setOf("пауза", "паузу", "приостанови", "pause")
+    private val PAUSE_STANDALONE = setOf(
+        "пауза", "паузу", "приостанови", "pause", "arakesme", "duraklat", "pauza", "үзіліс"
+    )
 
     private val RESUME_PATTERNS = listOf(
         "продолжи музыку", "продолжи воспроизведение", "продолжи после паузы", "продолжай музыку",
         "возобнови музыку", "возобнови воспроизведение", "continue music", "resume music"
     )
-    private val RESUME_STANDALONE = setOf("продолжи", "продолжай", "continue", "resume")
+    private val RESUME_STANDALONE = setOf(
+        "продолжи", "продолжай", "continue", "resume", "dowam et", "devam et", "davom et", "жалғастыр"
+    )
 
     private val VOLUME_UP_PATTERNS = listOf(
         "громче", "прибавь звук", "прибавь громкость", "сделай громче",
@@ -159,7 +178,9 @@ object MediaIntentParser {
         "поставь музыку", "запусти музыку", "играй музыку",
         "вруби музыку", "play music"
     )
-    private val PLAY_STANDALONE = setOf("играй", "play")
+    private val PLAY_STANDALONE = setOf(
+        "играй", "play", "saz goý", "aýdym goý", "müzik aç", "müzik çal", "musiqa qo'y", "музыка қос"
+    )
 
     private val TOGGLE_PATTERNS = listOf("плей", "воспроизведение", "play_pause")
 }

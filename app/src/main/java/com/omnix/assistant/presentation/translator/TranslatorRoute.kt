@@ -1,9 +1,15 @@
 package com.omnix.assistant.presentation.translator
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.omnix.assistant.agent.translator.LiveTranslatorEngine
 
@@ -12,7 +18,7 @@ import com.omnix.assistant.agent.translator.LiveTranslatorEngine
  *
  * The route feeds [TranslatorScreen] from [LiveInterpreterViewModel]: the
  * conversation, the language pair, whose earbud is whose and where the
- * translation sounds.
+ * translation sounds. A missing microphone grant is asked for on "Start".
  */
 @Composable
 fun TranslatorRoute(
@@ -21,8 +27,14 @@ fun TranslatorRoute(
     onBack: () -> Unit = {},
     viewModel: LiveInterpreterViewModel = hiltViewModel()
 ) {
+    val context = LocalContext.current
     val state by viewModel.state.collectAsState()
     val outputToPhone by viewModel.outputToPhone.collectAsState()
+
+    // После ответа start() сам проверит разрешение: без него экран скажет, что микрофона нет.
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        viewModel.start()
+    }
 
     TranslatorScreen(
         state = state,
@@ -35,7 +47,14 @@ fun TranslatorRoute(
         onTheirLanguage = viewModel::setTheirLanguage,
         onSwapEars = viewModel::swapEars,
         onOutputToPhone = viewModel::setOutputToPhone,
-        onToggle = { if (state.running) viewModel.stop() else viewModel.start() },
+        onToggle = {
+            when {
+                state.running -> viewModel.stop()
+                ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                    PackageManager.PERMISSION_GRANTED -> viewModel.start()
+                else -> micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        },
         onEnd = viewModel::endConversation
     )
 }

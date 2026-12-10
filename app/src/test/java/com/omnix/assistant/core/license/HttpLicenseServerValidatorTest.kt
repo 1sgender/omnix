@@ -15,6 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.net.InetAddress
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Transport blips retry once silently; definitive answers never retry. */
@@ -121,6 +122,24 @@ class HttpLicenseServerValidatorTest {
 
         assertEquals(0, license.entitlements.dailyProAi)
         assertEquals(null, license.aiUsage)
+    }
+
+    @Test
+    fun `validate gives up on a silent server within the launch budget`(): Unit = runBlocking {
+        // Ответ приходит через 9 с: старые таймауты (чтение 15 с) дождались бы
+        // его, короткие таймауты validate отдают «недоступен» и офлайн-льготу.
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"valid":true,"plan_id":"omnix","product_id":"omnix","starts_at":"2026-09-16T00:00:00Z",""" +
+                    """"expires_at":"2026-12-16T00:00:00Z","billing_status":"PAID"}"""
+            ).setHeadersDelay(9, TimeUnit.SECONDS)
+        )
+        val security = mockk<SecurityManager>(relaxed = true)
+        every { security.getAccessToken() } returns "omx_" + "A".repeat(43)
+
+        val result = HttpLicenseServerValidator(security, baseUrlFor(server)).validate("OMX-TEST-DEVICE-ABCDEF")
+
+        assertEquals(ServerLicenseValidationResult.ServiceUnavailable, result)
     }
 
     private companion object {

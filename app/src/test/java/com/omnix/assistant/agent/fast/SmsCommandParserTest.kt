@@ -27,6 +27,22 @@ class SmsCommandParserTest {
     }
 
     @Test
+    fun `write to a relative without the word sms`() {
+        assertEquals(SmsIntent("брату", "привет"), parse("напиши брату привет"))
+        assertEquals(SmsIntent("маме", "я опоздаю"), parse("напиши маме, что я опоздаю"))
+        assertEquals(SmsIntent("папе", "буду через час"), parse("напиши папе: буду через час"))
+        assertEquals(SmsIntent("жене", null), parse("напиши жене"))
+    }
+
+    @Test
+    fun `write without sms noun is not taken for other requests`() {
+        assertNull(parse("напиши стих про осень"))
+        assertNull(parse("напиши маме в телеграм привет"))
+        assertNull(parse("напиши маме в whatsapp что я еду"))
+        assertNull(parse("напиши мамин номер"))
+    }
+
+    @Test
     fun `missing recipient`() {
         assertEquals(SmsIntent(null, null), parse("отправь смс"))
     }

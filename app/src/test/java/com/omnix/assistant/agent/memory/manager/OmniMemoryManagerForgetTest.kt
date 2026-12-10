@@ -17,6 +17,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,7 +38,8 @@ class OmniMemoryManagerForgetTest {
         memoryDao: MemoryDao,
         factDao: FactDao,
         preferenceDao: PreferenceDao,
-        procedureDao: ProcedureDao
+        procedureDao: ProcedureDao,
+        memoryExtractor: AutonomousMemoryExtractor = mockk(relaxed = true)
     ) = OmniMemoryManager(
         workingMemory = mockk(relaxed = true),
         memoryDao = memoryDao,
@@ -45,8 +47,79 @@ class OmniMemoryManagerForgetTest {
         preferenceDao = preferenceDao,
         procedureDao = procedureDao,
         featureEngine = SemanticTextMatcher(),
-        memoryExtractor = mockk(relaxed = true)
+        memoryExtractor = memoryExtractor
     )
+
+    private fun memoriesDao(): MemoryDao {
+        val memoryDao = mockk<MemoryDao>(relaxed = true)
+        coEvery { memoryDao.getAllMemoriesForVectorSearch() } returns listOf(
+            MemoryEntity(id = 1L, type = "FACT", content = "Пользователя зовут Александр", keyName = "user.name"),
+            MemoryEntity(id = 2L, type = "EPISODIC", content = "Поэтому встреча перенесена"),
+            MemoryEntity(id = 3L, type = "FACT", content = "Этот номер — рабочий")
+        )
+        return memoryDao
+    }
+
+    @Test
+    fun `bare forget with empty target deletes nothing`() = runTest {
+        val memoryDao = memoriesDao()
+        val factDao = mockk<FactDao>(relaxed = true)
+        val preferenceDao = mockk<PreferenceDao>(relaxed = true)
+        val procedureDao = mockk<ProcedureDao>(relaxed = true)
+
+        val result = manager(memoryDao, factDao, preferenceDao, procedureDao).forgetMemory("")
+
+        assertFalse(result.isSuccess)
+        assertEquals(0, result.deletedCount)
+        coVerify(exactly = 0) { memoryDao.deleteMemoryById(any()) }
+        coVerify(exactly = 0) { factDao.deleteFact(any()) }
+        coVerify(exactly = 0) { preferenceDao.deletePreference(any()) }
+        coVerify(exactly = 0) { procedureDao.deleteProcedure(any()) }
+    }
+
+    @Test
+    fun `pronoun target keeps unrelated memories`() = runTest {
+        val memoryDao = memoriesDao()
+
+        val result = manager(memoryDao, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true))
+            .forgetMemory("это")
+
+        assertFalse(result.isSuccess)
+        coVerify(exactly = 0) { memoryDao.deleteMemoryById(any()) }
+    }
+
+    @Test
+    fun `targeted forget matches word starts, not the middle of words`() = runTest {
+        val memoryDao = mockk<MemoryDao>(relaxed = true)
+        coEvery { memoryDao.getAllMemoriesForVectorSearch() } returns listOf(
+            MemoryEntity(id = 1L, type = "FACT", content = "Маму пользователя зовут Аманда"),
+            MemoryEntity(id = 2L, type = "FACT", content = "Друга зовут Рахман")
+        )
+
+        manager(memoryDao, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true))
+            .forgetMemory("аман")
+
+        coVerify(exactly = 1) { memoryDao.deleteMemoryById(1L) }
+        coVerify(exactly = 0) { memoryDao.deleteMemoryById(2L) }
+    }
+
+    @Test
+    fun `spoken bare forget commands never wipe memory`() = runTest {
+        listOf("Забудь.", "Забудь!", "забудь обо мне", "Забудь про это").forEach { phrase ->
+            val memoryDao = memoriesDao()
+            val factDao = mockk<FactDao>(relaxed = true)
+            val procedureDao = mockk<ProcedureDao>(relaxed = true)
+
+            manager(
+                memoryDao, factDao, mockk(relaxed = true), procedureDao,
+                memoryExtractor = AutonomousMemoryExtractor()
+            ).processTurnGovernance(phrase)
+
+            coVerify(exactly = 0) { memoryDao.deleteMemoryById(any()) }
+            coVerify(exactly = 0) { factDao.deleteFact(any()) }
+            coVerify(exactly = 0) { procedureDao.deleteProcedure(any()) }
+        }
+    }
 
     @Test
     fun `full wipe clears memories, facts, preferences and procedures`() = runTest {

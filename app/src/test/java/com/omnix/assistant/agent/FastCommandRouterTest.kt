@@ -3,6 +3,7 @@ package com.omnix.assistant.agent
 import com.omnix.assistant.agent.fast.FastCommandRouter
 import com.omnix.assistant.agent.fast.FastRouteResult
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.*
 import org.junit.Before
@@ -541,6 +542,89 @@ class FastCommandRouterTest {
             assertEquals("communication.call", call.toolId)
             assertEquals("маме", call.arguments["recipient"]?.jsonPrimitive?.content)
         }
+    }
+
+    @Test
+    fun `translation to uzbek and kazakh keeps the requested language`() {
+        val expected = mapOf(
+            "переведи на узбекский спасибо" to "uz",
+            "переведи на казахский доброе утро" to "kk",
+            "переведи на английский спасибо" to "en"
+        )
+        for ((phrase, lang) in expected) {
+            val call = (router.route(phrase) as FastRouteResult.HandledLocally).toolCall!!
+            assertEquals(phrase, "intelligence.translate", call.toolId)
+            assertEquals(phrase, lang, call.arguments["target_lang"]?.jsonPrimitive?.content)
+        }
+    }
+
+    @Test
+    fun `polite words are not part of the contact name`() {
+        val expected = mapOf(
+            "позвони маме пожалуйста" to "маме",
+            "позвони маме, пожалуйста" to "маме",
+            "позвони папе срочно" to "папе",
+            "позвони пожалуйста брату" to "брату",
+            "набери Осману сейчас" to "осману"
+        )
+        for ((phrase, recipient) in expected) {
+            val call = (router.route(phrase) as FastRouteResult.HandledLocally).toolCall!!
+            assertEquals(phrase, "communication.call", call.toolId)
+            assertEquals(phrase, recipient, call.arguments["recipient"]?.jsonPrimitive?.content)
+        }
+        val route = router.route("маршрут в аэропорт пожалуйста") as FastRouteResult.HandledLocally
+        assertEquals("аэропорт", route.toolCall?.arguments?.get("destination")?.jsonPrimitive?.content)
+    }
+
+    // ===========================================
+    // Voice automations
+    // ===========================================
+
+    @Test
+    fun `questions starting with when or if never create an automation`() {
+        listOf(
+            "Когда зарядится телефон?",
+            "когда зарядится телефон",
+            "если интернет пропадёт что делать",
+            "когда выйдут новые наушники",
+            "если наушники сломаются, как их починить"
+        ).forEach { phrase ->
+            val toolId = (router.route(phrase) as? FastRouteResult.HandledLocally)?.toolCall?.toolId
+            assertNotEquals(phrase, "productivity.create_automation", toolId)
+        }
+    }
+
+    @Test
+    fun `automation command with an explicit action is still created`() {
+        val result = router.route("когда подключатся наушники включи музыку")
+        val call = (result as FastRouteResult.HandledLocally).toolCall!!
+        assertEquals("productivity.create_automation", call.toolId)
+        assertEquals("HEADPHONES_CONNECTED", call.arguments["trigger_type"]?.jsonPrimitive?.content)
+        assertEquals("media.control", call.arguments["tool_action"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun `pause automation on headphones removal keeps both the trigger and the action`() {
+        for (phrase in listOf(
+            "когда сниму наушники поставь музыку на паузу",
+            "когда отключу наушники, поставь музыку на паузу"
+        )) {
+            val call = (router.route(phrase) as FastRouteResult.HandledLocally).toolCall!!
+            assertEquals(phrase, "productivity.create_automation", call.toolId)
+            assertEquals(phrase, "HEADPHONES_DISCONNECTED", call.arguments["trigger_type"]?.jsonPrimitive?.content)
+            assertEquals(
+                phrase,
+                "pause",
+                call.arguments["action_params"]?.jsonObject?.get("action")?.jsonPrimitive?.content
+            )
+        }
+    }
+
+    @Test
+    fun `automation without a named action is not created with music by default`() {
+        val toolId = (router.route("когда подключатся наушники открой ютуб") as? FastRouteResult.HandledLocally)
+            ?.toolCall?.toolId
+        assertNotEquals("productivity.create_automation", toolId)
     }
 
     @Test

@@ -9,30 +9,43 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.omnix.assistant.R
+import com.omnix.assistant.data.preferences.SettingsDataStore
+import com.omnix.assistant.presentation.components.ConfirmationSheet
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixTextButton
 import com.omnix.assistant.presentation.design.OmnixTheme
+import com.omnix.assistant.presentation.state.ConfirmationRequest
 import com.omnix.assistant.voice.wakeword.WakeWordEngine
 import com.omnix.assistant.voice.wakeword.personal.PersonalWakeStore
 import com.omnix.assistant.voice.wakeword.personal.WakeTrainer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 const val SECTION_WAKE_TRAINING = "wake_training"
 
@@ -41,6 +54,8 @@ data class WakeTrainingState(
     val positives: Int = 0,
     val negatives: Int = 0,
     val filterReady: Boolean = false,
+    /** Личный фильтр участвует в распознавании (только прежняя модель «Омни»). */
+    val filterActive: Boolean = false,
     val recording: Boolean = false,
     /** null — попыток ещё не было; true/false — последняя засчитана или нет. */
     val lastAccepted: Boolean? = null,
@@ -54,7 +69,8 @@ data class WakeTrainingState(
 class WakeTrainingViewModel @Inject constructor(
     private val trainer: WakeTrainer,
     private val store: PersonalWakeStore,
-    private val wakeWordEngine: WakeWordEngine
+    private val wakeWordEngine: WakeWordEngine,
+    settings: SettingsDataStore
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(WakeTrainingState())
@@ -63,19 +79,53 @@ class WakeTrainingViewModel @Inject constructor(
     private var job: Job? = null
     private var engineWasRunning = false
 
+    /** Микрофон забран у фонового «Омни» (повторные вызовы ничего не ломают). */
+    private var holdingMic = false
+
+    /** Экран на виду (между ON_START и ON_STOP). */
+    private var visible = false
+
     init {
         refreshCounts()
+        viewModelScope.launch {
+            settings.wakeWordConfig
+                .map { it.engine.usesPersonalFilter }
+                .distinctUntilChanged()
+                .collect { active -> _state.update { it.copy(filterActive = active) } }
+        }
     }
 
-    /** Экран открыт: фоновый «Омни» уступает микрофон тренировке. */
+    /** Экран на виду: фоновый «Омни» уступает микрофон тренировке. */
     fun onShown() {
+        visible = true
+        if (holdingMic) return
+        holdingMic = true
         engineWasRunning = wakeWordEngine.isRunning()
         wakeWordEngine.stop()
     }
 
-    /** Экран закрыт: вернуть фоновый «Омни», если он работал. */
+    /**
+     * Свернули приложение или погас экран: вернуть фоновый «Омни». Только получасовая
+     * фоновая проверка слушает дальше — она и рассчитана на обычную жизнь с погасшим экраном;
+     * «Омни» вернётся, когда она закончится.
+     */
     fun onHidden() {
+        visible = false
+        if (_state.value.backgroundRunning) return
         job?.cancel()
+        releaseMic()
+    }
+
+    /** Экран закрыт: остановить всё и вернуть фоновый «Омни», если он работал. */
+    fun onClosed() {
+        visible = false
+        job?.cancel()
+        releaseMic()
+    }
+
+    private fun releaseMic() {
+        if (!holdingMic) return
+        holdingMic = false
         if (engineWasRunning) wakeWordEngine.start()
     }
 
@@ -118,14 +168,19 @@ class WakeTrainingViewModel @Inject constructor(
                 _state.update { it.copy(backgroundRunning = false, error = true) }
             }
             refreshCounts()
+            // Проверка закончилась, пока экран свёрнут: микрофон снова фоновому «Омни».
+            if (!visible) releaseMic()
         }
     }
 
     fun reset() {
         job?.cancel()
-        store.clear()
-        _state.update { WakeTrainingState() }
-        refreshCounts()
+        viewModelScope.launch {
+            // До 300 записей на диске: стирать не на главном потоке.
+            withContext(Dispatchers.IO) { store.clear() }
+            _state.update { WakeTrainingState(filterActive = it.filterActive) }
+            refreshCounts()
+        }
     }
 
     fun share(context: Context) {
@@ -170,10 +225,24 @@ internal fun WakeTrainingScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    DisposableEffect(Unit) {
-        viewModel.onShown()
-        onDispose { viewModel.onHidden() }
+    // Микрофон — по жизненному циклу, а не по составу экрана: свёрнутое приложение экран
+    // не закрывает, и раньше фоновый «Омни» оставался выключенным.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> viewModel.onShown()
+                Lifecycle.Event.ON_STOP -> viewModel.onHidden()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.onClosed()
+        }
     }
+    var confirmReset by remember { mutableStateOf(false) }
     val spacing = OmnixTheme.spacing
 
     SectionScaffold(stringResource(R.string.omnix_wake_training_title), modifier, onBack) {
@@ -184,10 +253,13 @@ internal fun WakeTrainingScreen(
         )
         Spacer(Modifier.height(spacing.sm))
         Text(
-            text = if (state.filterReady) {
-                stringResource(R.string.omnix_wake_training_filter_on, state.positives, state.negatives)
-            } else {
-                stringResource(
+            text = when {
+                // Личная модель фильтр не использует: не обещать «фильтр включён».
+                !state.filterActive ->
+                    stringResource(R.string.omnix_wake_training_saved_for_retrain, state.positives, state.negatives)
+                state.filterReady ->
+                    stringResource(R.string.omnix_wake_training_filter_on, state.positives, state.negatives)
+                else -> stringResource(
                     R.string.omnix_wake_training_filter_off,
                     state.positives,
                     (PersonalWakeStore.MIN_POSITIVES - state.positives).coerceAtLeast(0)
@@ -255,7 +327,23 @@ internal fun WakeTrainingScreen(
         )
         OmnixTextButton(
             text = stringResource(R.string.omnix_wake_training_reset),
-            onClick = viewModel::reset
+            onClick = { confirmReset = true }
+        )
+    }
+
+    if (confirmReset) {
+        ConfirmationSheet(
+            request = ConfirmationRequest(
+                title = stringResource(R.string.omnix_wake_training_reset_confirm),
+                confirmLabel = stringResource(R.string.omnix_wake_training_reset),
+                cancelLabel = stringResource(R.string.omnix_cancel),
+                voiceEnabled = false
+            ),
+            onConfirm = {
+                confirmReset = false
+                viewModel.reset()
+            },
+            onCancel = { confirmReset = false }
         )
     }
 }

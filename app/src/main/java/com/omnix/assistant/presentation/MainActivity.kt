@@ -6,9 +6,11 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -28,7 +30,7 @@ import com.omnix.assistant.voice.offline.OfflinePack
 import com.omnix.assistant.voice.offline.OfflineSpeechModelStore
 import com.omnix.assistant.presentation.launch.LaunchStatus
 import com.omnix.assistant.presentation.launch.OmnixLaunchScreen
-import com.omnix.assistant.core.license.LicenseRefreshResult
+import com.omnix.assistant.presentation.launch.licenceGateBlocks
 import com.omnix.assistant.presentation.navigation.OmnixNavGraph
 import com.omnix.assistant.update.AppUpdatePrompt
 import com.omnix.assistant.update.OtaDownloadMonitor
@@ -39,6 +41,8 @@ import com.omnix.assistant.presentation.firstrun.FirstRunRoute
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.settings.AppearanceViewModel
+import com.omnix.assistant.presentation.settings.TariffsScreen
+import com.omnix.assistant.presentation.settings.TariffsViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -199,7 +203,11 @@ class MainActivity : ComponentActivity() {
                     val licenseInfo by licenseManager.licenseFlow.collectAsState(
                         initial = licenseManager.getLicenseInfo()
                     )
-                    var serverCheckComplete by remember { mutableStateOf(false) }
+                    // Вердикт сервера живёт в процессе (LicenseManager): новый экран
+                    // (смена языка, повторное открытие при живой голосовой службе)
+                    // не ждёт сеть заново. Не rememberSaveable: после смерти
+                    // процесса проверка снова обязательна.
+                    var serverCheckComplete by remember { mutableStateOf(licenseManager.isActivatedAndValid()) }
                     // Сервер не ответил, а свежей успешной проверки на телефоне нет:
                     // показываем это прямо (повторить / ввести код), а не молча
                     // отправляем человека с действующей лицензией на активацию.
@@ -213,9 +221,8 @@ class MainActivity : ComponentActivity() {
                             // сервер; без связи LicenseManager применяет офлайн-льготу
                             // по непросроченному кэшу последней успешной проверки.
                             val result = licenseManager.refreshFromServer()
-                            serverUnreachable = result is LicenseRefreshResult.ServiceUnavailable ||
-                                result is LicenseRefreshResult.RateLimited
-                            serverCheckComplete = !serverUnreachable
+                            serverUnreachable = licenceGateBlocks(verifiedInProcess = serverCheckComplete, result = result)
+                            if (!serverUnreachable) serverCheckComplete = true
                         }
                     }
 
@@ -244,7 +251,36 @@ class MainActivity : ComponentActivity() {
                             OmnixLaunchScreen(status = LaunchStatus.CheckingLicence)
                         }
                         !licenseInfo.isActivated || licenseInfo.isExpired -> {
-                            ActivationScreen(onActivationSuccess = { serverCheckComplete = true })
+                            // Подписка закончилась: кроме кода с карточки — путь к
+                            // продлению. Тарифы открываются прямо здесь: навграф
+                            // за этим гейтом недоступен.
+                            var showRenewal by rememberSaveable { mutableStateOf(false) }
+                            if (licenseInfo.isExpired && showRenewal) {
+                                val tariffsViewModel: TariffsViewModel = hiltViewModel()
+                                val tariffsState by tariffsViewModel.state.collectAsState()
+                                val closeRenewal = {
+                                    showRenewal = false
+                                    // После оплаты перепроверка у сервера открывает приложение.
+                                    licenceRetry += 1
+                                }
+                                BackHandler(onBack = closeRenewal)
+                                TariffsScreen(
+                                    state = tariffsState,
+                                    onRequest = tariffsViewModel::request,
+                                    onRefresh = tariffsViewModel::refresh,
+                                    modifier = Modifier.systemBarsPadding(),
+                                    onBack = closeRenewal
+                                )
+                            } else {
+                                ActivationScreen(
+                                    onActivationSuccess = { serverCheckComplete = true },
+                                    onRenew = if (licenseInfo.isExpired) {
+                                        { showRenewal = true }
+                                    } else {
+                                        null
+                                    }
+                                )
+                            }
                         }
                         else -> {
                             // Вопрос про офлайн-режим (локальный ИИ + голос +
@@ -262,34 +298,26 @@ class MainActivity : ComponentActivity() {
                             var packPromptDismissed by rememberSaveable { mutableStateOf(false) }
                             // Свой голос OMNIX — основной: качается сам по Wi-Fi при подходящем языке.
                             LaunchedEffect(Unit) { offlinePack.ensurePrimaryVoice() }
-                            if (modelState is LocalModelState.Loading) {
-                                // Первый запрос: модель грузится в память. Спокойный
-                                // экран загрузки на весь период Loading — навграф
-                                // перестраивается, когда состояние уйдёт (Ready,
-                                // Failed, InsufficientMemory — фолбэк в облако
-                                // делает приложение пригодным в любом исходе).
-                                // Downloading намеренно НЕ блокирует: у
-                                // пользователя должен остаться путь в настройки,
-                                // где загрузку можно отменить.
-                                OmnixLaunchScreen(status = LaunchStatus.LoadingModel)
-                            } else {
-                                OmnixNavGraph()
-                                if (packInstalled == false && !packPromptDismissed &&
-                                    !offlinePack.isDownloading(modelState)
-                                ) {
-                                    OfflinePackDialog(
-                                        totalSizeMb = offlinePack.totalSizeMb,
-                                        onDownloadAny = {
-                                            packPromptDismissed = true
-                                            lifecycleScope.launch { offlinePack.downloadAll(overMetered = true) }
-                                        },
-                                        onDownloadWifi = {
-                                            packPromptDismissed = true
-                                            lifecycleScope.launch { offlinePack.downloadAll(overMetered = false) }
-                                        },
-                                        onLater = { packPromptDismissed = true }
-                                    )
-                                }
+                            // Навграф не убирается, пока локальная модель грузится в
+                            // память (перезагрузка после простоя, переключение на
+                            // «На телефоне»): иначе теряются открытый экран, стек
+                            // навигации и ответ в чате. Ожидание показывает сам чат.
+                            OmnixNavGraph()
+                            if (packInstalled == false && !packPromptDismissed &&
+                                !offlinePack.isDownloading(modelState)
+                            ) {
+                                OfflinePackDialog(
+                                    totalSizeMb = offlinePack.totalSizeMb,
+                                    onDownloadAny = {
+                                        packPromptDismissed = true
+                                        lifecycleScope.launch { offlinePack.downloadAll(overMetered = true) }
+                                    },
+                                    onDownloadWifi = {
+                                        packPromptDismissed = true
+                                        lifecycleScope.launch { offlinePack.downloadAll(overMetered = false) }
+                                    },
+                                    onLater = { packPromptDismissed = true }
+                                )
                             }
                         }
                     }

@@ -205,18 +205,22 @@ object ExecutionVerification {
      *  - следующего будильника нет → не подтверждено;
      *  - триггер в прошлом или дальше, чем следующее наступление часа (≤24 ч + допуск) → не подтверждено;
      *  - час триггера в локальной зоне не равен запрошенному → не подтверждено
-     *    (например, ранее стоит другой будильник — мы НЕ можем доказать, что наш сохранился).
+     *    (например, ранее стоит другой будильник — мы НЕ можем доказать, что наш сохранился);
+     *  - если задана [requestedMinute], минута триггера тоже должна совпасть
+     *    (будильник на 6:00 не подтверждает просьбу «разбуди в 6:30»).
      */
     fun nextAlarmMatchesHour(
         nextTriggerEpochMs: Long?,
         nowEpochMs: Long,
         requestedHour: Int,
-        zone: ZoneId = ZoneId.systemDefault()
+        zone: ZoneId = ZoneId.systemDefault(),
+        requestedMinute: Int? = null
     ): Boolean {
         if (nextTriggerEpochMs == null) return false
         if (nextTriggerEpochMs <= nowEpochMs) return false
         if (nextTriggerEpochMs - nowEpochMs > DAY_MS + ALARM_SLACK_MS) return false
-        return Instant.ofEpochMilli(nextTriggerEpochMs).atZone(zone).hour == requestedHour
+        val trigger = Instant.ofEpochMilli(nextTriggerEpochMs).atZone(zone)
+        return trigger.hour == requestedHour && (requestedMinute == null || trigger.minute == requestedMinute)
     }
 
     // ------------------------------------------------------------------

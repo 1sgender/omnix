@@ -45,20 +45,18 @@ fun VoiceSettingsScreen(
     wakeSensitivity: Float,
     headsetOnly: Boolean,
     listeningActive: Boolean,
-    voiceFeedback: Boolean,
     haptics: Boolean,
     automationCount: Int,
     modifier: Modifier = Modifier,
     wakeWordEnabled: Boolean = true,
+    backgroundAllowed: Boolean = false,
     onBack: (() -> Unit)? = null,
     onSpeechRateChange: (Float) -> Unit = {},
     onWakeSensitivityChange: (Float) -> Unit = {},
     onWakeWordEnabledChange: (Boolean) -> Unit = {},
     onHeadsetOnlyChange: (Boolean) -> Unit = {},
     onListeningChange: (Boolean) -> Unit = {},
-    onVoiceFeedbackChange: (Boolean) -> Unit = {},
     onHapticsChange: (Boolean) -> Unit = {},
-    onCommitChanges: () -> Unit = {},
     onOpenBackgroundSettings: () -> Unit = {},
     onOpenAutomations: () -> Unit = {}
 ) {
@@ -98,15 +96,22 @@ fun VoiceSettingsScreen(
                 value = wakeSensitivity,
                 valueLabel = levelLabel(wakeSensitivity, 0f, 1f),
                 valueRange = 0f..1f,
+                // Сохраняется на каждом изменении (onWakeWordSensitivityChanged);
+                // общий «сохранить всё» здесь не нужен.
                 onValueChange = onWakeSensitivityChange,
-                onValueChangeFinished = onCommitChanges,
                 inset = true
             )
             OmnixGroupDivider()
             OmnixSettingRow(
                 title = stringResource(R.string.omnix_voice_background),
                 subtitle = stringResource(R.string.omnix_voice_background_body),
-                value = stringResource(R.string.omnix_voice_background_action),
+                value = stringResource(
+                    if (backgroundAllowed) {
+                        R.string.omnix_voice_background_allowed
+                    } else {
+                        R.string.omnix_voice_background_action
+                    }
+                ),
                 inset = true,
                 chevron = true,
                 onClick = onOpenBackgroundSettings
@@ -121,22 +126,11 @@ fun VoiceSettingsScreen(
             color = OmnixTheme.colors.textPrimary,
             modifier = Modifier.padding(bottom = 8.dp)
         )
-        SpeedSegments(
-            rate = speechRate,
-            onSelect = { rate ->
-                onSpeechRateChange(rate)
-                onCommitChanges()
-            }
-        )
+        SpeedSegments(rate = speechRate, onSelect = onSpeechRateChange)
         Spacer(Modifier.height(12.dp))
+        // «Голосовые ответы» убраны: тумблер сохранялся, но озвучку никто
+        // не проверял — OMNIX всегда отвечает голосом.
         OmnixSettingsGroup {
-            OmnixToggleRow(
-                title = stringResource(R.string.omnix_voice_feedback),
-                checked = voiceFeedback,
-                onCheckedChange = onVoiceFeedbackChange,
-                inset = true
-            )
-            OmnixGroupDivider()
             OmnixToggleRow(
                 title = stringResource(R.string.omnix_voice_haptics),
                 subtitle = stringResource(R.string.omnix_voice_haptics_body),

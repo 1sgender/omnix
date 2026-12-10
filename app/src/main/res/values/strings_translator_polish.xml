@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Переводчик «по наушнику на каждого»: доработки экрана и микрофона. -->
+<resources>
+    <string name="omnix_translator_problem_permission">No microphone permission. Tap Start and allow access, or turn it on in the phone settings.</string>
+    <string name="omnix_translator_ready">Ready — take turns speaking</string>
+</resources>

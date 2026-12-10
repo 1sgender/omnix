@@ -73,6 +73,28 @@ class LocalSpeechRecognizer @Inject constructor(
         }
     }
 
+    /**
+     * Загрузить модель языка [languageHint] заранее — пока человек ещё говорит, — чтобы после
+     * конца фразы не ждать загрузки (первая фраза после запуска приложения).
+     * Если распознаватель занят, разогрев пропускается: он никогда не ждёт и не держит очередь.
+     * Грузит в потоке вызывающего (фоновый scope), без переключения диспетчера под замком.
+     */
+    fun prewarm(languageHint: String) {
+        if (!mutex.tryLock()) return
+        try {
+            load(languageHint)
+        } finally {
+            mutex.unlock()
+        }
+    }
+
+    private fun load(languageHint: String) {
+        when (languageHint) {
+            LANG_TK -> if (turkmen == null) turkmen = createTurkmen()
+            LANG_RU -> if (russianHq == null) russianHq = createRussianHq()
+        }
+    }
+
     /** Улучшенная русская модель (GigaAM) на телефоне — ею проверяется слово вызова «Омни». */
     fun gigaAmReady(): Boolean = store.isInstalled(OfflineSpeechModels.RU_ASR)
 

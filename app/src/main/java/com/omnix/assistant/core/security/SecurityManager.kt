@@ -2,8 +2,6 @@ package com.omnix.assistant.core.security
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
 import com.omnix.assistant.core.constants.AppConstants
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -38,17 +36,7 @@ class SecurityManagerImpl @Inject constructor(
     @ApplicationContext private val context: Context
 ) : SecurityManager {
 
-    private val masterKey = MasterKey.Builder(context)
-        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-        .build()
-
-    private val securePrefs: SharedPreferences = EncryptedSharedPreferences.create(
-        context,
-        AppConstants.SECURE_PREFS_NAME,
-        masterKey,
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
+    private val securePrefs: SharedPreferences = SecurePrefs.open(context, AppConstants.SECURE_PREFS_NAME)
 
     private val _accessTokenFlow = MutableStateFlow(getAccessToken())
     override val accessTokenFlow: Flow<String> = _accessTokenFlow.asStateFlow()

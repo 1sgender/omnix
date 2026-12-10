@@ -9,6 +9,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.omnix.assistant.BuildConfig
 import com.omnix.assistant.R
+import com.omnix.assistant.presentation.components.OmnixAlarmLineIcon
 import com.omnix.assistant.presentation.components.OmnixAppearanceLineIcon
 import com.omnix.assistant.presentation.components.OmnixBoltLineIcon
 import com.omnix.assistant.presentation.components.OmnixGlobeLineIcon
@@ -16,8 +17,11 @@ import com.omnix.assistant.presentation.components.OmnixHeadphonesLineIcon
 import com.omnix.assistant.presentation.components.OmnixLockLineIcon
 import com.omnix.assistant.presentation.components.OmnixMemoryLineIcon
 import com.omnix.assistant.presentation.components.OmnixMicLineIcon
+import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
+import com.omnix.assistant.presentation.components.OmnixPersonLineIcon
 import com.omnix.assistant.presentation.components.OmnixSparkLineIcon
 import com.omnix.assistant.presentation.components.OmnixTranslatorLineIcon
+import com.omnix.assistant.presentation.components.OmnixVoiceLineIcon
 import com.omnix.assistant.presentation.design.OmnixAppearance
 import com.omnix.assistant.presentation.navigation.OmnixDestination
 import java.util.Locale
@@ -75,6 +79,14 @@ fun MeRoute(
                         value = "",
                         destination = OmnixDestination.Translator
                     ),
+                    // Напоминания: плитка на «Главной» видна только при
+                    // выключенном OMNIX, поэтому вход есть и здесь.
+                    MeRow(
+                        icon = OmnixAlarmLineIcon,
+                        label = stringResource(R.string.omnix_home_card_reminders),
+                        value = "",
+                        destination = OmnixDestination.Reminders
+                    ),
                     MeRow(
                         icon = OmnixBoltLineIcon,
                         label = stringResource(R.string.omnix_home_card_automations),
@@ -111,6 +123,14 @@ fun MeRoute(
                         value = "",
                         destination = OmnixDestination.Devices
                     ),
+                    // «Голос»: прослушивание, «Омни», только с наушниками,
+                    // чувствительность, работа в фоне, скорость речи.
+                    MeRow(
+                        icon = OmnixVoiceLineIcon,
+                        label = stringResource(R.string.omnix_voice_title),
+                        value = "",
+                        destination = OmnixDestination.SettingsSection(SECTION_VOICE)
+                    ),
                     // Модель выбирается в чате; здесь — характер ответов,
                     // модель на телефоне и остаток по тарифу.
                     MeRow(
@@ -133,7 +153,7 @@ fun MeRoute(
                     ),
                     // Офлайн-голос: модели речи, которые работают без интернета.
                     MeRow(
-                        icon = OmnixBoltLineIcon,
+                        icon = OmnixOnDeviceLineIcon,
                         label = stringResource(R.string.omnix_offline_title),
                         value = "",
                         destination = OmnixDestination.SettingsSection(SECTION_OFFLINE_SPEECH)
@@ -147,12 +167,21 @@ fun MeRoute(
                     ),
                     // Необязательная служба специальных возможностей: мастер включения.
                     MeRow(
-                        icon = OmnixLockLineIcon,
+                        icon = OmnixPersonLineIcon,
                         label = stringResource(R.string.omnix_a11y_title),
                         value = "",
                         destination = OmnixDestination.SettingsSection(SECTION_ACCESSIBILITY_WIZARD)
                     )
-                )
+                    // «Дополнительно» (токен доступа, служба спецвозможностей) —
+                    // только для админа, как и «Память».
+                ) + (if (isAdmin) listOf(
+                    MeRow(
+                        icon = OmnixLockLineIcon,
+                        label = stringResource(R.string.omnix_advanced_title),
+                        value = "",
+                        destination = OmnixDestination.SettingsSection(SECTION_ADVANCED)
+                    )
+                ) else emptyList())
             )
         ),
         modifier = modifier,

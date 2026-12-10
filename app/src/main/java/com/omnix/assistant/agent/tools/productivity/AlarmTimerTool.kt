@@ -55,6 +55,14 @@ class AlarmTimerTool @Inject constructor(
                 put("type", "number")
                 put("description", "Для таймера: минуты (например 5, 10, 30). Для будильника: час (например 7, 8, 14)")
             }
+            putJsonObject("minute") {
+                put("type", "number")
+                put("description", "Для будильника: минуты 0..59 (например 30 для 6:30). По умолчанию 0")
+            }
+            putJsonObject("seconds") {
+                put("type", "number")
+                put("description", "Для таймера: длительность в секундах (например 30). Если задано, заменяет value")
+            }
             putJsonObject("label") {
                 put("type", "string")
                 put("description", "Название или метка таймера/будильника")
@@ -73,15 +81,22 @@ class AlarmTimerTool @Inject constructor(
         if (!isAlarm && !isTimer) {
             return ToolExecutionResult.failure("Неизвестный тип: $type", "INVALID_TYPE")
         }
+        val minute = arguments["minute"]?.jsonPrimitive?.intOrNull ?: 0
+        // Длительность таймера в секундах: «таймер на 30 секунд» раньше
+        // становился 30 минутами, потому что value — всегда минуты.
+        val timerSeconds = arguments["seconds"]?.jsonPrimitive?.intOrNull ?: (value * SECONDS_PER_MINUTE)
         if (isAlarm && value !in 0..23) {
             return ToolExecutionResult.failure("Час будильника должен быть от 0 до 23", "INVALID_ALARM_HOUR")
         }
-        if (isTimer && value !in 1..1_440) {
-            return ToolExecutionResult.failure("Таймер должен быть от 1 до 1440 минут", "INVALID_TIMER_DURATION")
+        if (isAlarm && minute !in 0..59) {
+            return ToolExecutionResult.failure("Минуты будильника должны быть от 0 до 59", "INVALID_ALARM_MINUTE")
+        }
+        if (isTimer && timerSeconds !in 1..MAX_TIMER_SECONDS) {
+            return ToolExecutionResult.failure("Таймер должен быть от 1 секунды до 24 часов", "INVALID_TIMER_DURATION")
         }
 
         return try {
-            if (isAlarm) setAlarmDraft(value, label) else setHonestTimer(value, label)
+            if (isAlarm) setAlarmDraft(value, minute, label) else setHonestTimer(timerSeconds, label)
         } catch (e: android.content.ActivityNotFoundException) {
             ToolExecutionResult.failure("Приложение часов не найдено на этом устройстве", "CLOCK_APP_NOT_FOUND")
         } catch (e: Exception) {
@@ -93,10 +108,11 @@ class AlarmTimerTool @Inject constructor(
      * Будильник — фаза Execution: интент доставлен приложению часов, draft
      * SUCCESS. Финальный вердикт — [verify] по read-back nextAlarmClock.
      */
-    private fun setAlarmDraft(hour: Int, label: String): ToolExecutionResult {
+    private fun setAlarmDraft(hour: Int, minute: Int, label: String): ToolExecutionResult {
         val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
             putExtra(AlarmClock.EXTRA_HOUR, hour)
-            putExtra(AlarmClock.EXTRA_MINUTES, 0)
+            // Раньше минуты всегда были 0: «разбуди в 6:30» ставило 6:00.
+            putExtra(AlarmClock.EXTRA_MINUTES, minute)
             putExtra(AlarmClock.EXTRA_MESSAGE, label)
             putExtra(AlarmClock.EXTRA_SKIP_UI, true)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -113,9 +129,10 @@ class AlarmTimerTool @Inject constructor(
 
         context.startActivity(intent)
         return ToolExecutionResult.success(
-            summary = "Устанавливаю будильник на $hour:00",
+            summary = "Устанавливаю будильник на ${clockText(hour, minute)}",
             data = buildJsonObject {
                 put("hour", hour)
+                put("minute", minute)
                 put("label", label)
             }
         )
@@ -139,7 +156,9 @@ class AlarmTimerTool @Inject constructor(
                 "Не удалось подтвердить будильник: нет целевого часа",
                 "ALARM_VERIFY_FAILED"
             )
+        val minute = draft.data?.get("minute")?.jsonPrimitive?.intOrNull ?: 0
         val label = draft.data?.get("label")?.jsonPrimitive?.contentOrNull ?: "OMNIX"
+        val time = clockText(hour, minute)
 
         // ---------------------------------------------------------- VERIFY
         // Приложению часов нужно время применить будильник — поллинг read-back.
@@ -148,24 +167,25 @@ class AlarmTimerTool @Inject constructor(
             attempts = ALARM_VERIFY_ATTEMPTS,
             stepMs = ALARM_VERIFY_STEP_MS,
             read = { alarmManager.nextAlarmClock?.triggerTime },
-            satisfied = { ExecutionVerification.nextAlarmMatchesHour(it, now, hour) }
+            satisfied = { ExecutionVerification.nextAlarmMatchesHour(it, now, hour, requestedMinute = minute) }
         )
-        val verified = ExecutionVerification.nextAlarmMatchesHour(verifiedTrigger, now, hour)
+        val verified = ExecutionVerification.nextAlarmMatchesHour(verifiedTrigger, now, hour, requestedMinute = minute)
 
         val data = buildJsonObject {
             put("hour", hour)
+            put("minute", minute)
             put("label", label)
             put("verified", verified)
             put("next_trigger_ms", verifiedTrigger)
         }
 
         return if (verified) {
-            ToolExecutionResult.success("Будильник установлен на $hour:00", data = data)
+            ToolExecutionResult.success("Будильник установлен на $time", data = data)
         } else {
             // Честный исход: отправлено, но система не подтвердила. Для будильника,
             // на который рассчитывают проснуться, это USER_ACTION_REQUIRED.
             ToolExecutionResult.userActionRequired(
-                summary = "Будильник на $hour:00 отправлен в приложение часов, но система его не подтвердила. Проверьте будильник в часах.",
+                summary = "Будильник на $time отправлен в приложение часов, но система его не подтвердила. Проверьте будильник в часах.",
                 reason = "ALARM_UNVERIFIED",
                 data = data
             )
@@ -177,9 +197,9 @@ class AlarmTimerTool @Inject constructor(
      * честно ограничена действием (интент доставлен приложению часов), а не
      * неподтверждаемым результатом.
      */
-    private fun setHonestTimer(minutes: Int, label: String): ToolExecutionResult {
+    private fun setHonestTimer(seconds: Int, label: String): ToolExecutionResult {
         val intent = Intent(AlarmClock.ACTION_SET_TIMER).apply {
-            putExtra(AlarmClock.EXTRA_LENGTH, minutes * 60)
+            putExtra(AlarmClock.EXTRA_LENGTH, seconds)
             putExtra(AlarmClock.EXTRA_MESSAGE, label)
             putExtra(AlarmClock.EXTRA_SKIP_UI, true)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -192,9 +212,10 @@ class AlarmTimerTool @Inject constructor(
         }
         context.startActivity(intent)
         return ToolExecutionResult.success(
-            summary = "Таймер на $minutes минут отправлен в приложение часов",
+            summary = "Таймер на ${timerDurationText(seconds)} отправлен в приложение часов",
             data = buildJsonObject {
-                put("minutes", minutes)
+                put("minutes", seconds / SECONDS_PER_MINUTE)
+                put("seconds", seconds)
                 put("label", label)
                 put("verified", false)
             }
@@ -205,5 +226,35 @@ class AlarmTimerTool @Inject constructor(
         /** Бюджет верификации будильника: 6 × 100 мс — много меньше tool-таймаута 4 с. */
         const val ALARM_VERIFY_ATTEMPTS = 6
         const val ALARM_VERIFY_STEP_MS = 100L
+        const val SECONDS_PER_MINUTE = 60
+        /** Таймер не длиннее суток. */
+        const val MAX_TIMER_SECONDS = 86_400
+    }
+}
+
+/** «6:30», «7:00». */
+internal fun clockText(hour: Int, minute: Int): String = "$hour:${minute.toString().padStart(2, '0')}"
+
+/** Длительность таймера по-русски: «30 секунд», «1 минуту», «1 час 30 минут». */
+internal fun timerDurationText(totalSeconds: Int): String {
+    val hours = totalSeconds / 3_600
+    val minutes = totalSeconds % 3_600 / 60
+    val seconds = totalSeconds % 60
+    val parts = buildList {
+        if (hours > 0) add("$hours ${russianPlural(hours, "час", "часа", "часов")}")
+        if (minutes > 0) add("$minutes ${russianPlural(minutes, "минуту", "минуты", "минут")}")
+        if (seconds > 0 || isEmpty()) add("$seconds ${russianPlural(seconds, "секунду", "секунды", "секунд")}")
+    }
+    return parts.joinToString(" ")
+}
+
+private fun russianPlural(n: Int, one: String, few: String, many: String): String {
+    val mod100 = n % 100
+    val mod10 = n % 10
+    return when {
+        mod100 in 11..14 -> many
+        mod10 == 1 -> one
+        mod10 in 2..4 -> few
+        else -> many
     }
 }

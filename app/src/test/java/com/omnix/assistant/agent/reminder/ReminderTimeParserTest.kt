@@ -154,6 +154,25 @@ class ReminderTimeParserTest {
     }
 
     @Test
+    fun `the verb may come after the time`() {
+        val inTwenty = ok("через 20 минут напомни выключить плиту")
+        assertEquals(now + 20 * 60_000L, inTwenty.triggerAt)
+        assertEquals("Выключить плиту", inTwenty.text)
+
+        val tomorrow = ok("завтра в 10 напомни мне позвонить маме")
+        assertEquals(at(19, 10, 0), tomorrow.triggerAt)
+        assertEquals("Позвонить маме", tomorrow.text)
+
+        val english = ok("in an hour remind me to call mom")
+        assertEquals(now + 3_600_000L, english.triggerAt)
+        assertEquals("Call mom", english.text)
+
+        assertTrue(ReminderTimeParser.isReminderRequest("через 20 минут напомни выключить плиту"))
+        assertFalse(ReminderTimeParser.isReminderRequest("можешь напомнить, что я говорил"))
+        assertFalse(ReminderTimeParser.isReminderRequest("ты напомнишь мне в 10?"))
+    }
+
+    @Test
     fun `next occurrence rolls to tomorrow when the time passed`() {
         assertEquals(at(18, 13, 0), ReminderTimeParser.nextOccurrence(13, 0, now, zone))
         assertEquals(at(19, 11, 0), ReminderTimeParser.nextOccurrence(11, 0, now, zone))

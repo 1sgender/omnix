@@ -47,6 +47,11 @@ class OpenWakeWordPipeline(
         const val FEATURE_BUFFER_MAX = 120
         /** Минимум сырого аудио для mel (эталон кидает ValueError ниже 400). */
         const val MEL_MIN_SAMPLES = 400
+        /**
+         * Чанков тишины для прогрева: 76 мел-кадров (~10 чанков) + 16 эмбеддингов
+         * по одному на чанк — первый скор на 25-м чанке (2 с).
+         */
+        const val WARMUP_CHUNKS = 25
     }
 
     private val raw = FloatCircularBuffer(16000 * 10)
@@ -59,8 +64,8 @@ class OpenWakeWordPipeline(
      * Скормить PCM16-моно-16кГц. Возвращает результат классификатора, если
      * накопился полный чанк и контекст прогрет (>= 16 эмбеддингов), иначе null.
      *
-     * Холодный старт честный: первые ~1.3 с после reset() детекции нет
-     * (вместо прогрева случайным шумом, как в эталоне).
+     * После reset() без [primeWithSilence] первые 2 с детекции нет: контекст
+     * копится только из живого звука.
      */
     fun accept(samples: ShortArray): FrameResult? {
         var x = FloatArray(samples.size) { samples[it].toFloat() }
@@ -123,6 +128,16 @@ class OpenWakeWordPipeline(
         accumulated = 0
         melBuffer.clear()
         featureBuffer.clear()
+    }
+
+    /**
+     * Прогреть контекст тишиной (нули, как паддинг в обучении и scripts/wake_gate.py):
+     * без этого после каждого старта движка «Омни» 2 с не слышно — после ответа,
+     * включения музыки, смены наушников.
+     */
+    fun primeWithSilence() {
+        val silence = ShortArray(CHUNK_SAMPLES)
+        repeat(WARMUP_CHUNKS) { accept(silence) }
     }
 
     private fun nowMs(): Long = System.nanoTime() / 1_000_000L

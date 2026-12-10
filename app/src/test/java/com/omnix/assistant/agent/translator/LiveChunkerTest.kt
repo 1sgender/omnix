@@ -65,4 +65,41 @@ class LiveChunkerTest {
         assertNull(c.onPartial("one"))
         assertEquals("four", c.onFinal("one two three four"))
     }
+
+    @Test
+    fun `new phrase after a silent recognizer restart is not swallowed`() {
+        val c = LiveChunker(chunkWords = 2)
+        c.onPartial("one two three four five")
+        assertEquals("one two three four five", c.onPartial("one two three four five"))
+        // Распознаватель перезапустился без финала: новая фраза начинается с другого слова.
+        assertNull(c.onPartial("hello there"))
+        assertEquals("hello there", c.onPartial("hello there friend"))
+    }
+
+    @Test
+    fun `short phrase after a pause is sent even with the same first word`() {
+        val c = LiveChunker(chunkWords = 4)
+        assertNull(c.onPartial("we can go"))
+        assertEquals("we can go", c.onPause())
+        assertNull(c.onPartial("we"))
+        assertEquals("we agree", c.onFinal("we agree"))
+    }
+
+    @Test
+    fun `final of a new phrase without partials is sent whole`() {
+        val c = LiveChunker(chunkWords = 2)
+        c.onPartial("good morning everyone")
+        assertEquals("good morning everyone", c.onPartial("good morning everyone"))
+        assertEquals("yes please", c.onFinal("yes please"))
+    }
+
+    @Test
+    fun `empty partial does not reset the phrase`() {
+        val c = LiveChunker(chunkWords = 2)
+        c.onPartial("we can meet")
+        assertEquals("we can meet", c.onPartial("we can meet tomorrow"))
+        assertNull(c.onPartial(""))
+        assertNull(c.onPartial("we can meet tomorrow at"))
+        assertEquals("tomorrow at", c.onPartial("we can meet tomorrow at noon"))
+    }
 }

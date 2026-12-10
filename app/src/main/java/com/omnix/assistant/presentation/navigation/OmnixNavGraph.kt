@@ -65,6 +65,7 @@ import com.omnix.assistant.agent.tools.accessibility.AccessibilityWizardRequest
 import com.omnix.assistant.presentation.settings.SECTION_ACCESSIBILITY_WIZARD
 import com.omnix.assistant.presentation.settings.SettingsSectionRoute
 import com.omnix.assistant.presentation.state.OmnixViewModel
+import com.omnix.assistant.presentation.state.listeningToggleOn
 import com.omnix.assistant.voice.audio.Haptics
 import com.omnix.assistant.presentation.state.SystemStateType
 import com.omnix.assistant.presentation.translator.TranslatorRoute
@@ -158,6 +159,7 @@ fun OmnixNavGraph(
                         Haptics.tick(chatContext)
                         chatViewModel.sendTextMessage()
                     },
+                    onResend = chatViewModel::resend,
                     onConfirm = chatViewModel::confirmPendingAction,
                     onCancel = chatViewModel::cancelPendingAction,
                     onAttachmentPicked = chatViewModel::onAttachmentPicked,
@@ -346,7 +348,9 @@ fun OmnixNavGraph(
                     onBack = navController::popBackStack,
                     onOpenAutomations = {
                         navController.navigateSingleTop(OmnixDestination.Automations)
-                    }
+                    },
+                    listeningActive = listeningToggleOn(uiState.assistantPower),
+                    onListeningChange = omnixViewModel::setAssistantEnabled
                 )
             }
         }

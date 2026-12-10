@@ -5,11 +5,10 @@ import android.content.SharedPreferences
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
 import com.omnix.assistant.R
 import com.omnix.assistant.core.admin.AdminModelTesting
 import com.omnix.assistant.core.security.AccessTokenPolicy
+import com.omnix.assistant.core.security.SecurePrefs
 import com.omnix.assistant.core.security.SecurityManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -140,16 +139,7 @@ class LicenseManagerImpl @Inject constructor(
         private const val DAY_IN_MS = 24L * 60 * 60 * 1000L
     }
 
-    private val masterKey = MasterKey.Builder(context)
-        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-        .build()
-    private val securePrefs: SharedPreferences = EncryptedSharedPreferences.create(
-        context,
-        PREFS_NAME,
-        masterKey,
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
+    private val securePrefs: SharedPreferences = SecurePrefs.open(context, PREFS_NAME)
     private val json = Json { ignoreUnknownKeys = true }
 
     // Кэш не открывает продукт сам: новый процесс стартует запертым и

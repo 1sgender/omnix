@@ -45,6 +45,22 @@ object RecognitionRouting {
      */
     fun serverCanImprove(language: String): Boolean = language != LANG_ON_DEVICE_ONLY
 
+    /**
+     * Слушать фразу своим захватом (модель на телефоне, затем сервер), а не распознавателем
+     * Android. Только для языка приложения ([languageTag] == [appTag]) и когда язык этого
+     * требует ([usesOwnRecognizer]: туркменский; русский без интернета). Звук из канала
+     * ([hasAudioSource]) — тоже своим захватом, если это одна фраза (перебивание OMNIX);
+     * непрерывное распознавание из канала — речь собеседника в переводчике — остаётся у Android:
+     * свой захват не даёт промежуточного текста.
+     */
+    fun ownCapture(
+        languageTag: String,
+        appTag: String,
+        usesOwnRecognizer: Boolean,
+        hasAudioSource: Boolean,
+        continuous: Boolean
+    ): Boolean = usesOwnRecognizer && languageTag == appTag && !(hasAudioSource && continuous)
+
     /** Текст подозрительно короткий для такой длинной фразы — стоит переспросить у сервера. */
     fun looksIncomplete(text: String, durationMs: Long): Boolean {
         if (durationMs < MIN_CHECK_MS) return false

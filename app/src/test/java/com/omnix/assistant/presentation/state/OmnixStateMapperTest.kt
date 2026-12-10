@@ -143,4 +143,44 @@ class OmnixStateMapperTest {
 
         assertTrue(phase is OmnixPhase.Executing)
     }
+
+    private fun errorPhase(
+        message: String,
+        isOnline: Boolean,
+        knownErrors: Map<String, SystemStateType> = emptyMap()
+    ): SystemStateType {
+        val phase = OmnixStateMapper.phaseOf(
+            assistantState = VoiceAssistantState.Error(message),
+            mode = OrchestratorMode.STANDBY_WAKE_WORD,
+            pendingCall = null,
+            isOnline = isOnline,
+            knownErrors = knownErrors
+        )
+        assertTrue(phase is OmnixPhase.Error)
+        return (phase as OmnixPhase.Error).systemState
+    }
+
+    @Test
+    fun `known Turkmen wake error is the busy microphone, even offline`() {
+        val wakeError = "Ses bilen oýandyrmak elýeterli däl"
+        val known = mapOf(wakeError to SystemStateType.MICROPHONE_UNAVAILABLE)
+
+        assertEquals(SystemStateType.MICROPHONE_UNAVAILABLE, errorPhase(wakeError, isOnline = true, knownErrors = known))
+        assertEquals(SystemStateType.MICROPHONE_UNAVAILABLE, errorPhase(wakeError, isOnline = false, knownErrors = known))
+    }
+
+    @Test
+    fun `known headphones error is the clip state in any language`() {
+        val headset = "Nauşniki birikdiriň"
+        val known = mapOf(headset to SystemStateType.CLIP_DISCONNECTED)
+
+        assertEquals(SystemStateType.CLIP_DISCONNECTED, errorPhase(headset, isOnline = false, knownErrors = known))
+    }
+
+    @Test
+    fun `unknown error keeps the text heuristic`() {
+        assertEquals(SystemStateType.ACTION_FAILED, errorPhase("Bir zat ýalňyş boldy", isOnline = true))
+        assertEquals(SystemStateType.NETWORK_UNAVAILABLE, errorPhase("Bir zat ýalňyş boldy", isOnline = false))
+        assertEquals(SystemStateType.CLIP_DISCONNECTED, errorPhase("Подключите наушники", isOnline = true))
+    }
 }

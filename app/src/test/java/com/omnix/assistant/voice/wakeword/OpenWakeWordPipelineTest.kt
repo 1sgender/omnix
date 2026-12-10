@@ -138,6 +138,17 @@ class OpenWakeWordPipelineTest {
     }
 
     @Test
+    fun `прогрев тишиной даёт скор на первом же живом чанке после reset`() {
+        val mel = FakeMel()
+        val pipeline = OpenWakeWordPipeline(mel, FakeEmb(), FakeClf())
+        repeat(30) { pipeline.accept(chunk()) }
+        pipeline.reset()
+        pipeline.primeWithSilence()
+        assertEquals(30 + OpenWakeWordPipeline.WARMUP_CHUNKS, mel.calls)
+        assertNotNull(pipeline.accept(chunk()))
+    }
+
+    @Test
     fun `задержки стадий неотрицательны`() {
         val pipeline = OpenWakeWordPipeline(FakeMel(), FakeEmb(), FakeClf())
         var last: OpenWakeWordPipeline.FrameResult? = null
