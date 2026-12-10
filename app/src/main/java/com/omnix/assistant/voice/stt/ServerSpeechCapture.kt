@@ -13,10 +13,13 @@ import com.omnix.assistant.voice.audio.SpeechEnhancer
 import com.omnix.assistant.voice.conversation.PcmWav
 import com.omnix.assistant.voice.conversation.UtteranceSegmenter
 import com.omnix.assistant.voice.offline.LocalSpeechRecognizer
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.FileInputStream
 import javax.inject.Inject
@@ -67,6 +70,7 @@ class ServerSpeechCapture @Inject constructor(
         onLevel: (Float) -> Unit = {},
         audioSource: ParcelFileDescriptor? = null
     ): Outcome = withContext(Dispatchers.IO) {
+        prewarm(languageHint)
         val captured = if (audioSource != null) {
             // Поток из дескриптора не закрываем: дескриптор закрывает вызывающий.
             val reader = PcmFrameReader(FileInputStream(audioSource.fileDescriptor))
@@ -78,6 +82,21 @@ class ServerSpeechCapture @Inject constructor(
             Captured.Busy -> Outcome.MicrophoneBusy
             Captured.Quiet -> Outcome.Silence
             is Captured.Speech -> recognizeOnPhoneThenServer(enhance(captured.samples), languageHint, prompt)
+        }
+    }
+
+    /** Модели грузятся, пока человек говорит; listen их не ждёт (тишина не задерживается). */
+    private val warmScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /**
+     * Определитель языка (выгружается после 2 минут без фраз) и модель языка интерфейса
+     * грузятся параллельно с записью, а не после конца фразы — раньше первая команда после
+     * паузы ждала их ещё 1–3 с.
+     */
+    private fun prewarm(languageHint: String) {
+        warmScope.launch {
+            runCatching { languageDetector.prewarm() }
+            runCatching { local.prewarm(languageHint) }
         }
     }
 
