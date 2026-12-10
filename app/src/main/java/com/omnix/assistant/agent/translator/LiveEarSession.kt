@@ -35,7 +35,12 @@ class LiveEarSession(
      * проверяется снова (собеседник мог только что заговорить), потом отбрасывается.
      */
     private val isForeign: () -> Boolean = { false },
-    private val recheckMs: Long = DEFAULT_RECHECK_MS
+    private val recheckMs: Long = DEFAULT_RECHECK_MS,
+    /**
+     * Голос ещё читает прошлый перевод. [speak] не ждёт конца речи, поэтому без этой проверки
+     * переводы копились бы в очереди озвучки и отставание росло без предела.
+     */
+    private val isSpeaking: () -> Boolean = { false }
 ) {
     /** Что показывать на экране: живой оригинал и накопленный перевод. */
     data class View(
@@ -51,6 +56,9 @@ class LiveEarSession(
     private val queue = Channel<String>(Channel.UNLIMITED)
     private val history = ArrayDeque<String>()
     private var pauseJob: Job? = null
+
+    /** Последняя сказанная вслух ошибка: одна и та же причина не повторяется на каждый кусок. */
+    private var lastSpokenError: String? = null
     private val worker: Job = scope.launch { consume() }
 
     fun onPartial(text: String) {
@@ -95,6 +103,8 @@ class LiveEarSession(
 
     private suspend fun consume() {
         for (first in queue) {
+            // Пока звучит прошлый перевод, новые куски копятся и уходят одним запросом.
+            while (isSpeaking()) delay(SPEAK_POLL_MS)
             val piece = buildString {
                 append(first)
                 while (true) {
@@ -115,10 +125,19 @@ class LiveEarSession(
             if (result is TranslationResult.Success) {
                 val text = result.translatedText.trim()
                 _view.update { it.copy(translation = tail(it.translation, text), error = null) }
+                lastSpokenError = null
                 echoGuard?.onSpoken(text, now())
                 speak(text)
             } else {
-                _view.update { it.copy(error = describeFailure(result)) }
+                val message = describeFailure(result)
+                _view.update { it.copy(error = message) }
+                // На экран в этом режиме не смотрят: причину тишины говорим в ухо, но один раз,
+                // пока перевод снова не заработает.
+                if (message != lastSpokenError) {
+                    lastSpokenError = message
+                    echoGuard?.onSpoken(message, now())
+                    speak(message)
+                }
             }
         }
     }
@@ -144,6 +163,9 @@ class LiveEarSession(
 
         /** Сколько ждать перед повторной проверкой языка подозрительного куска. */
         const val DEFAULT_RECHECK_MS = 1_200L
+
+        /** Как часто проверять, договорил ли голос. */
+        const val SPEAK_POLL_MS = 50L
 
         /** Хвост перевода на экране. */
         const val SCREEN_CHARS = 400

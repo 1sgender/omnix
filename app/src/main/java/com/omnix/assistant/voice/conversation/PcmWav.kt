@@ -88,6 +88,10 @@ object PcmWav {
         return stereo
     }
 
+    /** Float-отсчёты своего голоса (−1…1) → PCM 16 бит; выбросы за пределы обрезаются. */
+    fun fromFloat(samples: FloatArray): ShortArray =
+        ShortArray(samples.size) { (samples[it].coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort() }
+
     /** Стерео (или больше каналов) → моно: синтез может прийти в стерео. */
     fun toMono(samples: ShortArray, channels: Int): ShortArray {
         if (channels <= 1) return samples

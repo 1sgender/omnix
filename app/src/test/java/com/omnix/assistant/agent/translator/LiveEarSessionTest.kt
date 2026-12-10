@@ -81,18 +81,70 @@ class LiveEarSessionTest {
     }
 
     @Test
-    fun `failure is shown and not spoken`() = runTest {
+    fun `pieces wait while the voice is speaking and go as one request`() = runTest {
+        var speaking = false
+        val asked = mutableListOf<String>()
+        val session = LiveEarSession(
+            scope = backgroundScope,
+            translate = { fragment, _ -> asked += fragment; ok(fragment) },
+            speak = { speaking = true },
+            describeFailure = { "fail" },
+            chunkWords = 1,
+            isSpeaking = { speaking }
+        )
+        session.onPartial("one")
+        session.onPartial("one two")
+        runCurrent() // «one» переведено и звучит
+        session.onPartial("one two three")
+        session.onFinal("one two three four")
+        runCurrent()
+        assertEquals(listOf("one"), asked)
+        speaking = false
+        advanceTimeBy(LiveEarSession.SPEAK_POLL_MS + 1)
+        runCurrent()
+        assertEquals(listOf("one", "two three four"), asked)
+        session.stop()
+    }
+
+    @Test
+    fun `failure is shown and spoken once`() = runTest {
         val spoken = mutableListOf<String>()
         val session = LiveEarSession(
             scope = backgroundScope,
             translate = { _, _ -> TranslationResult.NetworkRequired("нет сети") },
             speak = { spoken += it },
-            describeFailure = { "Для перевода нужен интернет" }
+            describeFailure = { "Для перевода нужен интернет" },
+            echoGuard = null
         )
         session.onFinal("hello there")
         runCurrent()
-        assertTrue(spoken.isEmpty())
+        session.onFinal("how are you")
+        runCurrent()
+        assertEquals(listOf("Для перевода нужен интернет"), spoken)
         assertEquals("Для перевода нужен интернет", session.view.value.error)
+        session.stop()
+    }
+
+    @Test
+    fun `same failure is spoken again after a success`() = runTest {
+        var failing = true
+        val spoken = mutableListOf<String>()
+        val session = LiveEarSession(
+            scope = backgroundScope,
+            translate = { fragment, _ -> if (failing) TranslationResult.NetworkRequired("нет сети") else ok("[$fragment]") },
+            speak = { spoken += it },
+            describeFailure = { "нет интернета" },
+            echoGuard = null
+        )
+        session.onFinal("first piece")
+        runCurrent()
+        failing = false
+        session.onFinal("second piece")
+        runCurrent()
+        failing = true
+        session.onFinal("third piece")
+        runCurrent()
+        assertEquals(listOf("нет интернета", "[second piece]", "нет интернета"), spoken)
         session.stop()
     }
 

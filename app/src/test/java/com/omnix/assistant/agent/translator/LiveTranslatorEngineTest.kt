@@ -16,6 +16,7 @@ class LiveTranslatorEngineTest {
         override val isOffline: Boolean,
         private val available: Boolean = true,
         private val supportedTargets: Set<String> = setOf("ru", "en"),
+        private val unavailable: TranslationResult? = null,
         private val response: (String) -> TranslationResult = { text ->
             TranslationResult.Success("translated:$text", "auto", "ru", "fake")
         }
@@ -25,6 +26,7 @@ class LiveTranslatorEngineTest {
 
         override fun supports(sourceLang: String, targetLang: String) = targetLang in supportedTargets
         override suspend fun isAvailable() = available
+        override suspend fun unavailableResult(): TranslationResult = unavailable ?: super.unavailableResult()
         override suspend fun translate(text: String, sourceLang: String, targetLang: String): TranslationResult {
             translateCalls++
             return response(text)
@@ -134,6 +136,85 @@ class LiveTranslatorEngineTest {
         assertTrue(result is TranslationResult.Success)
         assertEquals(1, local.translateCalls)
         assertEquals(0, cloud.translateCalls)
+    }
+
+    @Test
+    fun `turkmen pair goes to the cloud first when it is available`() = runBlocking {
+        val local = FakeProvider("local_llm", isOffline = true, supportedTargets = setOf("tk", "ru"))
+        val cloud = FakeProvider("llm", isOffline = false, supportedTargets = setOf("tk", "ru"))
+        val engine = LiveTranslatorEngine(setOf(local, cloud))
+
+        val result = engine.translateStructured("Salam", "tk", "ru")
+
+        assertTrue(result is TranslationResult.Success)
+        assertEquals(1, cloud.translateCalls)
+        assertEquals(0, local.translateCalls)
+    }
+
+    @Test
+    fun `turkmen pair falls back to the local model without network`() = runBlocking {
+        val local = FakeProvider("local_llm", isOffline = true, supportedTargets = setOf("tk", "ru"))
+        val cloud = FakeProvider("llm", isOffline = false, available = false, supportedTargets = setOf("tk", "ru"))
+        val engine = LiveTranslatorEngine(setOf(local, cloud))
+
+        val result = engine.translateStructured("Привет", "ru", "tk")
+
+        assertTrue(result is TranslationResult.Success)
+        assertEquals(1, local.translateCalls)
+        assertEquals(0, cloud.translateCalls)
+    }
+
+    @Test
+    fun `cloud preference covers turkmen uzbek and kazakh only`() {
+        assertTrue(TranslationLanguages.prefersCloud("tk", "ru"))
+        assertTrue(TranslationLanguages.prefersCloud("en", "uz"))
+        assertTrue(TranslationLanguages.prefersCloud("auto", "kk"))
+        assertFalse(TranslationLanguages.prefersCloud("en", "ru"))
+        assertFalse(TranslationLanguages.prefersCloud("auto", "tr"))
+    }
+
+    @Test
+    fun `cloud blocked without earbuds reports the real reason, not missing internet`() = runBlocking {
+        val local = FakeProvider("local_llm", isOffline = true, available = false)
+        val cloud = FakeProvider(
+            "llm",
+            isOffline = false,
+            available = false,
+            unavailable = TranslationResult.Error("Подключите наушники OMNIX — без них доступен только чат.")
+        )
+        val engine = LiveTranslatorEngine(setOf(local, cloud))
+
+        val result = engine.translateStructured("Hello", "en", "ru")
+
+        assertEquals(
+            TranslationResult.Error("Подключите наушники OMNIX — без них доступен только чат."),
+            result
+        )
+        assertEquals(
+            "Подключите наушники OMNIX — без них доступен только чат.",
+            engine.describeFailure(result)
+        )
+    }
+
+    @Test
+    fun `missing local model does not hide the cloud reason in cloud-first order`() = runBlocking {
+        val local = FakeProvider("local_llm", isOffline = true, available = false, supportedTargets = setOf("tk", "ru"))
+        val cloud = FakeProvider("llm", isOffline = false, available = false, supportedTargets = setOf("tk", "ru"))
+        val engine = LiveTranslatorEngine(setOf(local, cloud))
+
+        val result = engine.translateStructured("Salam", "tk", "ru")
+
+        assertTrue("Expected NetworkRequired, got $result", result is TranslationResult.NetworkRequired)
+    }
+
+    @Test
+    fun `network failure text is not doubled`() {
+        val engine = LiveTranslatorEngine(emptySet())
+        assertEquals(
+            "Нет интернета — перевод недоступен.",
+            engine.describeFailure(TranslationResult.NetworkRequired("нет подключения к интернету"))
+        )
+        assertEquals("Не удалось перевести: boom.", engine.describeFailure(TranslationResult.Error("boom")))
     }
 
 }

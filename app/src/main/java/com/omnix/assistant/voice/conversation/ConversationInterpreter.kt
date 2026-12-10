@@ -1,16 +1,20 @@
 package com.omnix.assistant.voice.conversation
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.util.Log
+import androidx.core.content.ContextCompat
 import com.omnix.assistant.agent.translator.LiveTranslatorEngine
 import com.omnix.assistant.agent.translator.TranslationResult
 import com.omnix.assistant.core.result.Resource
 import com.omnix.assistant.data.remote.OmnixApiClient
 import com.omnix.assistant.voice.audio.BluetoothAudioRouter
+import com.omnix.assistant.voice.offline.OfflineSpeechModelStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,7 +60,7 @@ data class ConversationState(
     val problemDetail: String? = null
 )
 
-enum class ConversationProblem { MICROPHONE, RECOGNITION }
+enum class ConversationProblem { MICROPHONE, PERMISSION, RECOGNITION }
 
 /**
  * Переводчик «по наушнику на каждого» (отзыв владельца на v344): один наушник
@@ -71,15 +75,20 @@ class ConversationInterpreter @Inject constructor(
     @ApplicationContext private val context: Context,
     private val api: OmnixApiClient,
     private val translator: LiveTranslatorEngine,
-    private val audioRouter: BluetoothAudioRouter
+    private val audioRouter: BluetoothAudioRouter,
+    private val speechModels: OfflineSpeechModelStore
 ) {
-    private val _state = MutableStateFlow(ConversationState())
+    private val _state = MutableStateFlow(
+        TranslatorLanguagePrefs.load(context).let { saved ->
+            ConversationState(myLanguage = saved.myLanguage, theirLanguage = saved.theirLanguage, theirEar = saved.theirEar)
+        }
+    )
     val state: StateFlow<ConversationState> = _state.asStateFlow()
 
     private var captureJob: Job? = null
     private var workJob: Job? = null
     private var player: EarSplitPlayer? = null
-    private var resolver = SpeakerResolver("ru")
+    private var resolver = SpeakerResolver(_state.value.myLanguage, _state.value.theirLanguage)
 
     @Volatile
     private var muted = false
@@ -92,6 +101,8 @@ class ConversationInterpreter @Inject constructor(
     fun configure(myLanguage: String, theirLanguage: String?, theirEar: Ear) {
         _state.update { it.copy(myLanguage = myLanguage, theirLanguage = theirLanguage, theirEar = theirEar) }
         resolver = SpeakerResolver(myLanguage, theirLanguage)
+        // Язык, определённый по первой фразе, не сохраняется: «Определю сам» остаётся выбором.
+        TranslatorLanguagePrefs.saveLanguages(context, myLanguage, theirLanguage)
     }
 
     fun setSplitEars(enabled: Boolean) {
@@ -100,15 +111,22 @@ class ConversationInterpreter @Inject constructor(
 
     fun swapEars() {
         _state.update { it.copy(theirEar = it.theirEar.other) }
+        TranslatorLanguagePrefs.saveEar(context, _state.value.theirEar)
     }
 
     fun start(scope: CoroutineScope) {
         if (_state.value.running) return
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            _state.update { it.copy(problem = ConversationProblem.PERMISSION, problemDetail = null) }
+            return
+        }
         val current = _state.value
         resolver = SpeakerResolver(current.myLanguage, current.theirLanguage)
         // Звук перевода — стерео по A2DP; режим гарнитуры (SCO) это ломает.
         audioRouter.routeAudioToSpeaker()
-        player = EarSplitPlayer(context)
+        // Прошлый запуск мог закончиться сам (микрофон отказал) без stop().
+        player?.release()
+        player = EarSplitPlayer(context, TranslatorOwnVoice(speechModels))
         val utterances = Channel<ShortArray>(capacity = 4)
         _state.update { it.copy(running = true, problem = null, problemDetail = null) }
         captureJob = scope.launch(Dispatchers.IO) { capture(utterances) }
@@ -132,7 +150,7 @@ class ConversationInterpreter @Inject constructor(
         _state.update { it.copy(lines = emptyList(), problem = null, problemDetail = null) }
     }
 
-    @SuppressLint("MissingPermission") // Экран переводчика запускается только с разрешением на микрофон.
+    @SuppressLint("MissingPermission") // start() проверяет разрешение на микрофон.
     private suspend fun capture(out: Channel<ShortArray>) {
         val minBuffer = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val record = try {
@@ -145,22 +163,35 @@ class ConversationInterpreter @Inject constructor(
             )
         } catch (e: Exception) {
             Log.w(TAG, "microphone unavailable: ${e.javaClass.simpleName}")
-            _state.update { it.copy(problem = ConversationProblem.MICROPHONE) }
+            microphoneFailed()
+            out.close()
             return
         }
         if (record.state != AudioRecord.STATE_INITIALIZED) {
             record.release()
-            _state.update { it.copy(problem = ConversationProblem.MICROPHONE) }
+            microphoneFailed()
+            out.close()
             return
         }
         val effects = com.omnix.assistant.voice.audio.MicEffects.attach(record.audioSessionId)
         val segmenter = UtteranceSegmenter(SAMPLE_RATE)
         val frame = ShortArray(FRAME)
         try {
-            record.startRecording()
+            runCatching { record.startRecording() }
+            if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                // Микрофон держит звонок или другое приложение.
+                microphoneFailed()
+                return
+            }
             while (kotlinx.coroutines.currentCoroutineContext().isActive) {
                 val read = record.read(frame, 0, FRAME)
-                if (read <= 0) continue
+                if (read == 0) continue
+                if (read < 0) {
+                    // Запись умерла (смена Bluetooth-маршрута, микрофон отобран): не крутим пустой цикл.
+                    Log.w(TAG, "microphone read error $read")
+                    microphoneFailed()
+                    break
+                }
                 if (muted) {
                     segmenter.reset()
                     continue
@@ -179,6 +210,11 @@ class ConversationInterpreter @Inject constructor(
             record.release()
             out.close()
         }
+    }
+
+    /** Микрофон не слушает: разговор остановлен, кнопка снова «Начать». */
+    private fun microphoneFailed() {
+        _state.update { it.copy(running = false, hearing = false, problem = ConversationProblem.MICROPHONE) }
     }
 
     private suspend fun handle(utterance: ShortArray) {
@@ -223,7 +259,8 @@ class ConversationInterpreter @Inject constructor(
                 }
             }
             addLine(resolution.speaker, text, translated, resolution.sourceLang, resolution.targetLang, ok, spoken)
-            _state.update { it.copy(problem = null, problemDetail = null) }
+            // Отказ микрофона остаётся на экране: он и остановил разговор.
+            _state.update { if (it.problem == ConversationProblem.RECOGNITION) it.copy(problem = null, problemDetail = null) else it }
         } finally {
             _state.update { it.copy(working = false) }
         }

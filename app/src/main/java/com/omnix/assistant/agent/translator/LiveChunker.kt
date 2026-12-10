@@ -24,10 +24,19 @@ class LiveChunker(private val chunkWords: Int = DEFAULT_CHUNK_WORDS) {
     /** Последний промежуточный результат, по словам. */
     private var lastWords: List<String> = emptyList()
 
+    /** После последнего промежуточного результата была пауза ([onPause]). */
+    private var paused = false
+
     /** Промежуточный текст фразы. Возвращает кусок для перевода или null. */
     fun onPartial(text: String): String? {
         val words = tokenize(text)
-        val stable = commonPrefix(lastWords, words)
+        if (words.isEmpty()) return null
+        var stable = commonPrefix(lastWords, words)
+        if (startsNewPhrase(stable)) {
+            committed = 0
+            stable = 0
+        }
+        paused = false
         lastWords = words
         val ready = stable - committed
         if (ready < chunkWords) return null
@@ -36,6 +45,7 @@ class LiveChunker(private val chunkWords: Int = DEFAULT_CHUNK_WORDS) {
 
     /** Собеседник замолчал, а фраза ещё не закрыта: отдать всё, что услышано. */
     fun onPause(): String? {
+        paused = true
         if (lastWords.size <= committed) return null
         return take(lastWords, lastWords.size)
     }
@@ -43,14 +53,24 @@ class LiveChunker(private val chunkWords: Int = DEFAULT_CHUNK_WORDS) {
     /** Финальный текст фразы: отдать остаток и начать новую фразу. */
     fun onFinal(text: String): String? {
         val words = tokenize(text)
+        if (startsNewPhrase(commonPrefix(lastWords, words))) committed = 0
         val rest = if (words.size > committed) words.subList(committed, words.size).joinToString(" ") else null
         reset()
         return rest?.takeIf { it.isNotBlank() }
     }
 
+    /**
+     * Распознаватель начал новую фразу без финала (тихий перезапуск непрерывного режима
+     * после паузы): текст не продолжает уже отданные слова, их счёт к нему не относится.
+     * [stable] — сколько первых слов совпало с прошлым промежуточным результатом.
+     */
+    private fun startsNewPhrase(stable: Int): Boolean =
+        committed > 0 && (stable == 0 || (paused && stable < committed))
+
     fun reset() {
         committed = 0
         lastWords = emptyList()
+        paused = false
     }
 
     private fun take(words: List<String>, until: Int): String? {
