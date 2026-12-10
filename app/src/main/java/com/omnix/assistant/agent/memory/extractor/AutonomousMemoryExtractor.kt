@@ -102,7 +102,7 @@ class AutonomousMemoryExtractor @Inject constructor() {
             lower.contains("называй меня") || lower.contains("зови меня")
         ) {
             // Только само имя: «Кстати, меня зовут Аман, я из Ашхабада» → «Аман».
-            val name = nameAfter(q, "меня зовут|м[оё]е имя|называй меня|зови меня")
+            val name = nameAfter(q, "меня зовут|мо[её] имя|называй меня|зови меня")
             if (name != null) {
                 return ExtractedMemory(
                     shouldRemember = true,
