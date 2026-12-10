@@ -12,8 +12,10 @@ import android.media.session.PlaybackState
 import android.net.Uri
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -127,6 +129,17 @@ class HinlenPlayer @Inject constructor(
     /** Пробует трек [from], затем следующие: поток может не отдаться (сеть, удалённый трек). */
     private suspend fun startAt(from: Int): HlPlayResult {
         val myGeneration = ++generation
+        return try {
+            tryTracksFrom(from, myGeneration)
+        } catch (e: CancellationException) {
+            // Вызов отменили посреди подготовки потока (таймаут инструмента, новый голосовой ход):
+            // без этого плеер навсегда оставался «Загрузка…», а уведомление — висеть.
+            if (myGeneration == generation) withContext(NonCancellable) { stop() }
+            throw e
+        }
+    }
+
+    private suspend fun tryTracksFrom(from: Int, myGeneration: Int): HlPlayResult {
         val lastFailure = MusicFailure.UNAVAILABLE
         var i = from
         var attempts = 0
@@ -283,7 +296,7 @@ class HinlenPlayer @Inject constructor(
 
     private companion object {
         const val MAX_ATTEMPTS = 3
-        const val PREPARE_TIMEOUT_MS = 20_000L
+        const val PREPARE_TIMEOUT_MS = 10_000L
         const val DUCK_VOLUME = 0.2f
         const val LEGACY_YANDEX_TOKEN_FILE = "omnix_ymusic_token"
     }

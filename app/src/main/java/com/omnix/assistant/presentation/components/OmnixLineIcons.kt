@@ -125,6 +125,11 @@ val OmnixSwapLineIcon: ImageVector = omnixLineIcon("Swap", "M7 7h13l-4-4", "M17 
 
 val OmnixPauseLineIcon: ImageVector = omnixLineIcon("Pause", 2.2f, "M9 5v14", "M15 5v14")
 
+// Music mini-player (Hiňlen): play and next in the same stroke as Pause.
+val OmnixPlayLineIcon: ImageVector = omnixLineIcon("Play", 2.2f, "M8 5v14l11-7z")
+
+val OmnixNextLineIcon: ImageVector = omnixLineIcon("Next", 2.2f, "M6 6v12l9-6z", "M18 6v12")
+
 val OmnixMicLineIcon: ImageVector = omnixLineIcon(
     "Mic",
     2.2f,

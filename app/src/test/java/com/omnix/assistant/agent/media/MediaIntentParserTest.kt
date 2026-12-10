@@ -89,6 +89,33 @@ class MediaIntentParserTest {
     }
 
     @Test
+    fun `colloquial and turkic next phrases map to NEXT_TRACK`() {
+        listOf(
+            "давай следующую", "Следующую.", "другую песню", "включи другую песню", "переключи",
+            "indiki", "indiki aýdym", "sonraki", "keyingi", "келесі"
+        ).forEach { phrase ->
+            assertEquals("Phrase: $phrase", MediaIntent.NEXT_TRACK, MediaIntentParser.parse(phrase))
+        }
+    }
+
+    @Test
+    fun `turkic stop pause resume and play phrases are understood`() {
+        listOf("dur", "durdur", "to'xtat", "тоқтат", "хватит музыки", "sazy öçür", "müziği kapat")
+            .forEach { phrase ->
+                assertEquals("Phrase: $phrase", MediaIntent.STOP_MEDIA, MediaIntentParser.parse(phrase))
+            }
+        listOf("arakesme", "duraklat", "pauza", "үзіліс").forEach { phrase ->
+            assertEquals("Phrase: $phrase", MediaIntent.PAUSE_MEDIA, MediaIntentParser.parse(phrase))
+        }
+        listOf("dowam et", "devam et", "davom et", "жалғастыр").forEach { phrase ->
+            assertEquals("Phrase: $phrase", MediaIntent.RESUME_MEDIA, MediaIntentParser.parse(phrase))
+        }
+        listOf("saz goý", "aýdym goý", "müzik aç", "музыка қос").forEach { phrase ->
+            assertEquals("Phrase: $phrase", MediaIntent.PLAY_MEDIA, MediaIntentParser.parse(phrase))
+        }
+    }
+
+    @Test
     fun `pause phrases map to PAUSE_MEDIA`() {
         listOf("поставь на паузу", "пауза", "приостанови")
             .forEach { phrase ->

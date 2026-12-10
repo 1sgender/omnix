@@ -53,6 +53,12 @@ class MusicSearchTool @Inject constructor(
     override val mayDiscloseUserContentExternally: Boolean = true
     override val requiresForeground: Boolean = true
 
+    /**
+     * Запрос в Hiňlen и подготовка HLS-потока (до трёх треков подряд) по мобильной сети не укладываются
+     * в общие 4 с: раньше вызов обрывался «Превышен таймаут…», хотя песня вот-вот бы заиграла.
+     */
+    override val executionTimeoutMs: Long = 40_000L
+
     override val capabilityContract = ToolCapabilityContract(
         capabilities = setOf(DeviceCapability.CONTROL_MEDIA),
         dangerLevel = DangerLevel.LOW

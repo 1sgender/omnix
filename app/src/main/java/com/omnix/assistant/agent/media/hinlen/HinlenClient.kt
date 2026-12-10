@@ -28,6 +28,8 @@ class HinlenClient internal constructor(
         OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
+            // Весь запрос целиком: поиск + подготовка потока должны уложиться в бюджет media-инструмента.
+            .callTimeout(8, TimeUnit.SECONDS)
             .build(),
         HinlenProtocol.BASE_URL
     )
