@@ -26,6 +26,7 @@
     <string name="omnix_home_error_timeout">OMNIX açılmadı. Tekrar deneyin.</string>
     <string name="omnix_home_error_retry">Tekrar dene</string>
     <string name="omnix_home_error_dismiss">Kapat</string>
+    <string name="omnix_home_background_restricted">Android pil tasarrufu için OMNIX’i uyutabilir — o zaman ekran kapalıyken “Omni” sözünü duymaz.</string>
     <string name="omnix_home_hint_listening">Buyurun — kulaklığınızdayım</string>
     <string name="omnix_home_offline_pill">ÇEVRİMDIŞI · CİHAZDA</string>
     <string name="omnix_home_clip_battery">%%%1$d</string>
@@ -220,7 +221,6 @@
     <string name="omnix_settings_appearance">Görünüm</string>
     <string name="omnix_voice_title">Ses</string>
     <string name="omnix_voice_speaking_speed">Konuşma hızı</string>
-    <string name="omnix_voice_feedback">Sesli geri bildirim</string>
     <string name="omnix_voice_haptics">Titreşim geri bildirimi</string>
     <string name="omnix_voice_haptics_body">«Omni» dediğinizde ve gönderirken hafif titreşim</string>
     <string name="omnix_voice_listening">Dinleme</string>
@@ -231,6 +231,7 @@
     <string name="omnix_voice_background">Arka plan</string>
     <string name="omnix_voice_background_body">Ekran kapalıyken OMNIX’in çalışmaya devam etmesine izin verin.</string>
     <string name="omnix_voice_background_action">İzin ver</string>
+    <string name="omnix_voice_background_allowed">İzin verildi</string>
     <string name="omnix_voice_automations">Protokoller</string>
     <string name="omnix_voice_automations_empty">Henüz protokol yok. Protokolü kelimelerle anlatın, “Yeni protokol”e dokunun ya da şöyle deyin: “Omni, kulaklığım bağlanınca müzik aç.”</string>
     <string name="omnix_privacy_title">Gizlilik</string>
@@ -249,7 +250,6 @@
     <string name="omnix_privacy_confirmations_body">Aramalar, mesajlar, güvenilir kişiler</string>
     <string name="omnix_confirmations_title">Onaylar</string>
     <string name="omnix_confirmations_intro">OMNIX aramadan veya yazmadan önce size sorduğunda.</string>
-    <string name="omnix_language_voice_soon">ses yakında</string>
     <string name="omnix_offline_includes">Neler dahil</string>
     <string name="omnix_ai_title">Yapay zekâ modeli</string>
     <string name="omnix_ai_model_auto">Otomatik</string>
@@ -326,7 +326,7 @@
     <string name="omnix_local_model_later">Sonra</string>
     <string name="omnix_language_title">Dil</string>
     <string name="omnix_language_system">Telefondaki gibi</string>
-    <string name="omnix_language_hint">OMNIX seçilen dilde gösterir, dinler ve konuşur. Türkmence, OMNIX’in kendi Türkmence sesi olana kadar şimdilik Rusça dinlenir ve seslendirilir.</string>
+    <string name="omnix_language_hint">OMNIX seçilen dilde gösterir, dinler ve konuşur. Türkmence için ses ve konuşma tanıma, Wi-Fi üzerinden telefona kendiliğinden indirilir.</string>
     <string name="omnix_language_old_android">Uygulama içinde dil seçmek Android 13 veya üstünü gerektirir. OMNIX telefonun dilini kullanır.</string>
     <string name="omnix_appearance_title">Görünüm</string>
     <string name="omnix_appearance_system">Sistem</string>
@@ -596,6 +596,8 @@
     <string name="omnix_offline_state_builtin">Yerleşik</string>
     <string name="omnix_offline_action_download">İndir</string>
     <string name="omnix_offline_action_remove">Kaldır</string>
+    <string name="omnix_offline_remove_title">“%1$s” kaldırılsın mı?</string>
+    <string name="omnix_offline_remove_body">Dosya telefondan silinecek. İnternetsiz yeniden çalışmak için tekrar indirmeniz gerekecek.</string>
     <string name="omnix_offline_local_ai">Cihaz içi yapay zekâ</string>
     <string name="omnix_offline_download_all">Çevrimdışı modu indir · %1$d MB</string>
     <string name="omnix_offline_download_wifi">Yalnızca Wi-Fi</string>

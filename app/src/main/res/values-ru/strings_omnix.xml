@@ -41,6 +41,7 @@
     <string name="omnix_home_error_timeout">OMNIX не включился. Попробуйте ещё раз.</string>
     <string name="omnix_home_error_retry">Повторить</string>
     <string name="omnix_home_error_dismiss">Закрыть</string>
+    <string name="omnix_home_background_restricted">Android может усыпить OMNIX ради экономии батареи — тогда при выключенном экране он не услышит «Омни».</string>
     <string name="omnix_home_hint_listening">Говорите — я в ваших наушниках</string>
     <string name="omnix_home_offline_pill">ОФЛАЙН · НА УСТРОЙСТВЕ</string>
     <string name="omnix_home_clip_battery">%1$d%%</string>
@@ -272,7 +273,6 @@
 
     <string name="omnix_voice_title">Голос</string>
     <string name="omnix_voice_speaking_speed">Скорость речи</string>
-    <string name="omnix_voice_feedback">Голосовые ответы</string>
     <string name="omnix_voice_haptics">Вибро-отклик</string>
     <string name="omnix_voice_haptics_body">Лёгкий «тик» на «Омни» и при отправке</string>
     <string name="omnix_voice_listening">Прослушивание</string>
@@ -283,6 +283,7 @@
     <string name="omnix_voice_background">Работа в фоне</string>
     <string name="omnix_voice_background_body">Разрешите OMNIX работать при выключенном экране.</string>
     <string name="omnix_voice_background_action">Разрешить</string>
+    <string name="omnix_voice_background_allowed">Разрешено</string>
     <string name="omnix_voice_automations">Протоколы</string>
     <string name="omnix_voice_automations_empty">Протоколов пока нет. Опишите протокол словами, нажмите «Новый протокол» или скажите: «Омни, когда подключу наушники — включи музыку».</string>
 
@@ -302,7 +303,6 @@
     <string name="omnix_privacy_confirmations_body">Звонки, сообщения, доверенные контакты</string>
     <string name="omnix_confirmations_title">Подтверждения</string>
     <string name="omnix_confirmations_intro">Когда OMNIX спрашивает вас, прежде чем позвонить или написать.</string>
-    <string name="omnix_language_voice_soon">голос скоро</string>
     <string name="omnix_offline_includes">Что входит</string>
 
     <string name="omnix_ai_title">ИИ-модель</string>
@@ -382,7 +382,7 @@
 
     <string name="omnix_language_title">Язык</string>
     <string name="omnix_language_system">Как на телефоне</string>
-    <string name="omnix_language_hint">OMNIX показывает, слушает и говорит на выбранном языке. Туркменский пока слушается и озвучивается по-русски — до собственного туркменского голоса OMNIX.</string>
+    <string name="omnix_language_hint">OMNIX показывает, слушает и говорит на выбранном языке. Для туркменского голос и распознавание речи сами скачиваются на телефон по Wi-Fi.</string>
     <string name="omnix_language_old_android">Выбор языка в приложении есть с Android 13. OMNIX говорит на языке телефона.</string>
 
 
@@ -673,6 +673,8 @@
     <string name="omnix_offline_state_builtin">Встроено</string>
     <string name="omnix_offline_action_download">Скачать</string>
     <string name="omnix_offline_action_remove">Удалить</string>
+    <string name="omnix_offline_remove_title">Удалить «%1$s»?</string>
+    <string name="omnix_offline_remove_body">Файл удалится с телефона. Чтобы снова работать без интернета, его придётся скачать заново.</string>
     <string name="omnix_offline_local_ai">Локальный ИИ</string>
     <string name="omnix_offline_download_all">Скачать офлайн-режим · %1$d МБ</string>
     <string name="omnix_offline_download_wifi">Только по Wi-Fi</string>

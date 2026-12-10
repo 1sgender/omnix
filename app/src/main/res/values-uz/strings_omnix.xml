@@ -26,6 +26,7 @@
     <string name="omnix_home_error_timeout">OMNIX yoqilmadi. Qayta urinib koʻring.</string>
     <string name="omnix_home_error_retry">Qayta urinish</string>
     <string name="omnix_home_error_dismiss">Yopish</string>
+    <string name="omnix_home_background_restricted">Android batareyani tejash uchun OMNIX’ni uxlatib qoʻyishi mumkin — unda ekran oʻchiq boʻlganda u “Omni” soʻzini eshitmaydi.</string>
     <string name="omnix_home_hint_listening">Gapiring — quloqchiningizdaman</string>
     <string name="omnix_home_offline_pill">OFLAYN · QURILMADA</string>
     <string name="omnix_home_clip_battery">%1$d%%</string>
@@ -220,7 +221,6 @@
     <string name="omnix_settings_appearance">Koʻrinish</string>
     <string name="omnix_voice_title">Ovoz</string>
     <string name="omnix_voice_speaking_speed">Gapirish tezligi</string>
-    <string name="omnix_voice_feedback">Ovozli javob</string>
     <string name="omnix_voice_haptics">Tebranish aloqasi</string>
     <string name="omnix_voice_haptics_body">«Omni» deganda va yuborishda yengil tebranish</string>
     <string name="omnix_voice_listening">Tinglash</string>
@@ -231,6 +231,7 @@
     <string name="omnix_voice_background">Fon rejimi</string>
     <string name="omnix_voice_background_body">Ekran oʻchiq boʻlganda OMNIX ishlashda davom etishiga ruxsat bering.</string>
     <string name="omnix_voice_background_action">Ruxsat berish</string>
+    <string name="omnix_voice_background_allowed">Ruxsat berilgan</string>
     <string name="omnix_voice_automations">Protokollar</string>
     <string name="omnix_voice_automations_empty">Hozircha protokol yoʻq. Protokolni soʻzlar bilan tasvirlang, “Yangi protokol”ni bosing yoki ayting: “Omni, quloqchinim ulanganda musiqa qoʻy.”</string>
     <string name="omnix_privacy_title">Maxfiylik</string>
@@ -249,7 +250,6 @@
     <string name="omnix_privacy_confirmations_body">Qoʻngʻiroqlar, xabarlar, ishonchli kontaktlar</string>
     <string name="omnix_confirmations_title">Tasdiqlashlar</string>
     <string name="omnix_confirmations_intro">OMNIX qoʻngʻiroq qilish yoki yozishdan oldin sizdan soraganda.</string>
-    <string name="omnix_language_voice_soon">ovoz tez orada</string>
     <string name="omnix_offline_includes">Nimalar kiradi</string>
     <string name="omnix_ai_title">Sunʼiy intellekt modeli</string>
     <string name="omnix_ai_model_auto">Avtomatik</string>
@@ -326,7 +326,7 @@
     <string name="omnix_local_model_later">Keyinroq</string>
     <string name="omnix_language_title">Til</string>
     <string name="omnix_language_system">Telefondagi kabi</string>
-    <string name="omnix_language_hint">OMNIX tanlangan tilda koʻrsatadi, tinglaydi va gapiradi. Turkmancha hozircha ruscha tinglanadi va ovozlanadi — OMNIX’ning oʻz turkmancha ovozi paydo boʻlguncha.</string>
+    <string name="omnix_language_hint">OMNIX tanlangan tilda koʻrsatadi, tinglaydi va gapiradi. Turkman tili uchun ovoz va nutqni tanish telefonga Wi-Fi orqali oʻzi yuklab olinadi.</string>
     <string name="omnix_language_old_android">Ilova ichida til tanlash Android 13 yoki yangisini talab qiladi. OMNIX telefon tilida gapiradi.</string>
     <string name="omnix_appearance_title">Koʻrinish</string>
     <string name="omnix_appearance_system">Tizim</string>
@@ -596,6 +596,8 @@
     <string name="omnix_offline_state_builtin">Oʻrnatilgan</string>
     <string name="omnix_offline_action_download">Yuklab olish</string>
     <string name="omnix_offline_action_remove">Oʻchirish</string>
+    <string name="omnix_offline_remove_title">“%1$s” oʻchirilsinmi?</string>
+    <string name="omnix_offline_remove_body">Fayl telefondan oʻchiriladi. Yana internetsiz ishlash uchun uni qaytadan yuklab olish kerak boʻladi.</string>
     <string name="omnix_offline_local_ai">Qurilmadagi sunʻiy intellekt</string>
     <string name="omnix_offline_download_all">Oflayn rejimni yuklab olish · %1$d MB</string>
     <string name="omnix_offline_download_wifi">Faqat Wi-Fi orqali</string>

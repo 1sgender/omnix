@@ -41,6 +41,7 @@
     <string name="omnix_home_error_timeout">OMNIX açylmady. Täzeden synanyşyň.</string>
     <string name="omnix_home_error_retry">Gaýtala</string>
     <string name="omnix_home_error_dismiss">Ýap</string>
+    <string name="omnix_home_background_restricted">Android batareýany tygşytlamak üçin OMNIX-i uklatyp biler — onda ekran öçüli wagtynda ol «Omni» sözüni eşitmez.</string>
     <string name="omnix_home_hint_listening">Gürläň — men gulaklyklaryňyzda</string>
     <string name="omnix_home_offline_pill">OFLAÝN · ENJAMDA</string>
     <string name="omnix_home_clip_battery">%1$d%%</string>
@@ -273,7 +274,6 @@
 
     <string name="omnix_voice_title">Dawuş</string>
     <string name="omnix_voice_speaking_speed">Gepleşik tizligi</string>
-    <string name="omnix_voice_feedback">Sesli jogap</string>
     <string name="omnix_voice_haptics">Titreme jogaby</string>
     <string name="omnix_voice_haptics_body">«Omni» aýdylanda we iberilende ýeňil titreme</string>
     <string name="omnix_voice_listening">Diňleme</string>
@@ -284,6 +284,7 @@
     <string name="omnix_voice_background">Fon</string>
     <string name="omnix_voice_background_body">OMNIX-e ekran öçüli wagtynda-da işlemäge rugsat beriň.</string>
     <string name="omnix_voice_background_action">Rugsat ber</string>
+    <string name="omnix_voice_background_allowed">Rugsat berildi</string>
     <string name="omnix_voice_automations">Protokollar</string>
     <string name="omnix_voice_automations_empty">Heniz protokol ýok. Protokoly sözler bilen düşündiriň, «Täze protokol» basyň ýa-da aýdyň: «Omni, gulaklyk birikende aýdym goý».</string>
 
@@ -303,7 +304,6 @@
     <string name="omnix_privacy_confirmations_body">Jaňlar, habarlar, ygtybarly kontaktlar</string>
     <string name="omnix_confirmations_title">Tassyklamalar</string>
     <string name="omnix_confirmations_intro">OMNIX jaň etmezden ýa-da ýazmazdan öň sizden soranda.</string>
-    <string name="omnix_language_voice_soon">ses basym</string>
     <string name="omnix_offline_includes">Näme girýär</string>
 
     <string name="omnix_ai_title">EA modeli</string>
@@ -383,7 +383,7 @@
 
     <string name="omnix_language_title">Dil</string>
     <string name="omnix_language_system">Telefondaky ýaly</string>
-    <string name="omnix_language_hint">OMNIX saýlanan dilde görkezýär, diňleýär we gürleýär. Türkmençe häzirlikçe rusça diňlenýär we sesleşdirilýär — OMNIX-iň öz türkmen sesi peýda bolýança.</string>
+    <string name="omnix_language_hint">OMNIX saýlanan dilde görkezýär, diňleýär we gürleýär. Türkmen dili üçin ses we sözi tanamak telefona Wi-Fi arkaly özbaşdak ýüklenýär.</string>
     <string name="omnix_language_old_android">Programmada dil saýlamak Android 13-den başlap bar. OMNIX telefonyň dilinde gürleýär.</string>
 
 
@@ -672,6 +672,8 @@
     <string name="omnix_offline_state_builtin">Ýerleşdirilen</string>
     <string name="omnix_offline_action_download">Ýükläp almak</string>
     <string name="omnix_offline_action_remove">Aýyrmak</string>
+    <string name="omnix_offline_remove_title">«%1$s» aýyrmalymy?</string>
+    <string name="omnix_offline_remove_body">Faýl telefondan pozular. Internetsiz ýene işlemek üçin ony täzeden ýüklemeli bolarsyňyz.</string>
     <string name="omnix_offline_local_ai">Ýerli emeli aň</string>
     <string name="omnix_offline_download_all">Oflaýn tertibi ýükläp almak · %1$d MB</string>
     <string name="omnix_offline_download_wifi">Diňe Wi-Fi arkaly</string>

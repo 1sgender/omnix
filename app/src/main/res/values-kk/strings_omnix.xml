@@ -26,6 +26,7 @@
     <string name="omnix_home_error_timeout">OMNIX қосылмады. Қайталап көріңіз.</string>
     <string name="omnix_home_error_retry">Қайталау</string>
     <string name="omnix_home_error_dismiss">Жабу</string>
+    <string name="omnix_home_background_restricted">Android батареяны үнемдеу үшін OMNIX-ті ұйықтатып қоюы мүмкін — сонда экран өшірулі кезде ол «Омни» сөзін естімейді.</string>
     <string name="omnix_home_hint_listening">Айта беріңіз — құлаққабыңыздамын</string>
     <string name="omnix_home_offline_pill">ОФЛАЙН · ҚҰРЫЛҒЫДА</string>
     <string name="omnix_home_clip_battery">%1$d%%</string>
@@ -220,7 +221,6 @@
     <string name="omnix_settings_appearance">Көрініс</string>
     <string name="omnix_voice_title">Дауыс</string>
     <string name="omnix_voice_speaking_speed">Сөйлеу жылдамдығы</string>
-    <string name="omnix_voice_feedback">Дауыстық кері байланыс</string>
     <string name="omnix_voice_haptics">Діріл жауабы</string>
     <string name="omnix_voice_haptics_body">«Омни» дегенде және жібергенде жеңіл діріл</string>
     <string name="omnix_voice_listening">Тыңдау</string>
@@ -231,6 +231,7 @@
     <string name="omnix_voice_background">Фондық режим</string>
     <string name="omnix_voice_background_body">Экран өшірулі кезде OMNIX-тің жұмысын жалғастыруына рұқсат беріңіз.</string>
     <string name="omnix_voice_background_action">Рұқсат беру</string>
+    <string name="omnix_voice_background_allowed">Рұқсат етілген</string>
     <string name="omnix_voice_automations">Протоколдар</string>
     <string name="omnix_voice_automations_empty">Әзірге протокол жоқ. Протоколды сөзбен сипаттаңыз, «Жаңа протокол» түймесін басыңыз немесе айтыңыз: «Омни, құлаққап қосылғанда музыка қос».</string>
     <string name="omnix_privacy_title">Құпиялылық</string>
@@ -249,7 +250,6 @@
     <string name="omnix_privacy_confirmations_body">Қоңыраулар, хабарламалар, сенімді контактілер</string>
     <string name="omnix_confirmations_title">Растаулар</string>
     <string name="omnix_confirmations_intro">OMNIX қоңырау шалмас немесе жазбас бұрын сізден сұрағанда.</string>
-    <string name="omnix_language_voice_soon">дауыс жақында</string>
     <string name="omnix_offline_includes">Не кіреді</string>
     <string name="omnix_ai_title">Жасанды интеллект моделі</string>
     <string name="omnix_ai_model_auto">Автоматты</string>
@@ -326,7 +326,7 @@
     <string name="omnix_local_model_later">Кейінірек</string>
     <string name="omnix_language_title">Тіл</string>
     <string name="omnix_language_system">Телефондағыдай</string>
-    <string name="omnix_language_hint">OMNIX таңдалған тілде көрсетеді, тыңдайды және сөйлейді. Түрікменше әзірге орысша тыңдалады және дыбысталады — OMNIX-тің өз түрікмен дауысы пайда болғанша.</string>
+    <string name="omnix_language_hint">OMNIX таңдалған тілде көрсетеді, тыңдайды және сөйлейді. Түрікмен тілі үшін дауыс пен сөйлеуді тану телефонға Wi-Fi арқылы өздігінен жүктеледі.</string>
     <string name="omnix_language_old_android">Қолданба ішінде тіл таңдау үшін Android 13 немесе жаңасы қажет. OMNIX телефон тілінде сөйлейді.</string>
     <string name="omnix_appearance_title">Көрініс</string>
     <string name="omnix_appearance_system">Жүйелік</string>
@@ -596,6 +596,8 @@
     <string name="omnix_offline_state_builtin">Кірістірілген</string>
     <string name="omnix_offline_action_download">Жүктеу</string>
     <string name="omnix_offline_action_remove">Жою</string>
+    <string name="omnix_offline_remove_title">«%1$s» жойылсын ба?</string>
+    <string name="omnix_offline_remove_body">Файл телефоннан жойылады. Қайтадан интернетсіз жұмыс істеу үшін оны жаңадан жүктеу керек болады.</string>
     <string name="omnix_offline_local_ai">Құрылғыдағы ЖИ</string>
     <string name="omnix_offline_download_all">Офлайн режимді жүктеу · %1$d МБ</string>
     <string name="omnix_offline_download_wifi">Тек Wi-Fi арқылы</string>

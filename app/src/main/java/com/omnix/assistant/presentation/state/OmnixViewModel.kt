@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.omnix.assistant.R
 import com.omnix.assistant.agent.model.ToolCall
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.core.network.CloudProcessingMonitor
@@ -14,6 +15,7 @@ import com.omnix.assistant.update.OtaDownloadMonitor
 import com.omnix.assistant.update.OtaDownloadSnapshot
 import com.omnix.assistant.update.otaArcFraction
 import com.omnix.assistant.data.preferences.OmnixExperienceStore
+import com.omnix.assistant.domain.models.VoiceAssistantState
 import com.omnix.assistant.voice.orchestrator.OrchestratorMode
 import com.omnix.assistant.voice.orchestrator.VoiceInteractionOrchestrator
 import com.omnix.assistant.core.battery.BatteryOptimizationHelper
@@ -109,7 +111,14 @@ class OmnixViewModel @Inject constructor(
         orchestrator.audioLevel
     ) { assistantState, mode, toolCall, toolResult, level ->
         val online = isOnline.value
-        val phase = OmnixStateMapper.phaseOf(assistantState, mode, toolCall, online, toolResult)
+        val phase = OmnixStateMapper.phaseOf(
+            assistantState,
+            mode,
+            toolCall,
+            online,
+            toolResult,
+            knownErrors = if (assistantState is VoiceAssistantState.Error) knownVoiceErrors() else emptyMap()
+        )
         VoiceSignals(
             phase = phase,
             audioLevel = level,
@@ -275,8 +284,10 @@ class OmnixViewModel @Inject constructor(
         // Ассистент был включён и не выключался пользователем, но служба не
         // идёт (перезагрузка, обновление, система убила процесс) — приложение
         // на экране, поднимать микрофонную службу сейчас можно.
+        // Тихо: только вернуть ожидание «Омни», без сигнала и записи — человек
+        // открыл приложение, а не позвал ассистента.
         if (AssistantAutoStart.isEnabled(context) && !orchestrator.serviceActive.value) {
-            startAssistant()
+            startAssistant(listenAfterStart = false)
         }
 
         // A real, persisted signal for progressive disclosure: one increment
@@ -321,6 +332,20 @@ class OmnixViewModel @Inject constructor(
             action = voice.action
         )
     }
+
+    /**
+     * Ошибки голосового слоя, которые он пишет готовыми строками: сверяем
+     * точный текст на текущем языке, а не ищем русские слова — иначе на
+     * туркменском, турецком, узбекском и казахском всё становилось
+     * «Не получилось», а без сети — «Нет интернета».
+     */
+    private fun knownVoiceErrors(): Map<String, SystemStateType> = mapOf(
+        // Движок «Омни» остановился: чаще всего микрофон занят другим приложением.
+        context.getString(R.string.wakeword_engine_unavailable) to SystemStateType.MICROPHONE_UNAVAILABLE,
+        context.getString(R.string.podklyuchite_naushniki_dlya_raboty) to SystemStateType.CLIP_DISCONNECTED,
+        context.getString(R.string.podklyuchite_naushniki) to SystemStateType.CLIP_DISCONNECTED,
+        context.getString(R.string.naushniki_otklyucheny_ozhidanie) to SystemStateType.CLIP_DISCONNECTED
+    )
 
     private fun lastInteractionOf(): LastInteraction? {
         val query = orchestrator.lastQuery.value
@@ -372,10 +397,18 @@ class OmnixViewModel @Inject constructor(
         if (powerTransition.value != null) return
         // Работающий ассистент: тап по логотипу сразу слушает (повторный тап
         // возвращает в ожидание). Выключить можно из уведомления и настроек.
-        if (orchestrator.serviceActive.value) orchestrator.toggleListeningFromUi() else startAssistant()
+        if (orchestrator.serviceActive.value) {
+            orchestrator.toggleListeningFromUi()
+        } else {
+            startAssistant(listenAfterStart = true)
+        }
     }
 
-    private fun startAssistant() {
+    /**
+     * @param listenAfterStart true — запуск по нажатию: сразу начать слушать
+     *   команду; false — фоновый перезапуск: только ожидание «Омни».
+     */
+    private fun startAssistant(listenAfterStart: Boolean) {
         powerError.value = null
         refreshPermissions()
         if (!hasMicrophonePermission()) {
@@ -397,7 +430,8 @@ class OmnixViewModel @Inject constructor(
             powerTransition.value = null
             // Нажатие на логотип сразу начинает слушать: ждём, пока
             // ассистент встанет в ожидание, и включаем запись без второго тапа.
-            if (started) {
+            // Фоновый перезапуск при открытии приложения сюда не попадает.
+            if (started && listenAfterStart) {
                 withTimeoutOrNull(LISTEN_AFTER_START_TIMEOUT_MS) {
                     orchestrator.currentMode.first { it == OrchestratorMode.STANDBY_WAKE_WORD }
                 }?.let { orchestrator.toggleListeningFromUi() }
@@ -422,6 +456,21 @@ class OmnixViewModel @Inject constructor(
                 orchestrator.serviceActive.first { !it }
             }
             powerTransition.value = null
+        }
+    }
+
+    /**
+     * Выключатель «Прослушивание» на странице «Голос». Включение — тихое
+     * (только ожидание «Омни», без записи команды); выключение — как из
+     * уведомления, ассистент не поднимется сам при следующем открытии.
+     */
+    fun setAssistantEnabled(enabled: Boolean) {
+        if (powerTransition.value != null) return
+        val active = orchestrator.serviceActive.value
+        if (enabled && !active) {
+            startAssistant(listenAfterStart = false)
+        } else if (!enabled && active) {
+            stopAssistant()
         }
     }
 

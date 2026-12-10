@@ -125,6 +125,42 @@ class SettingsViewModelTest {
         }
 
     @Test
+    fun `speech rate is saved at once even while the token field is invalid`() =
+        runTest(mainDispatcher.dispatcher) {
+            val repository = FakeSettingsRepository()
+            val viewModel = viewModel(repository, FakeSecurityManager(), mockDao(), FakeLicenseManager())
+            advanceUntilIdle()
+            viewModel.onAccessTokenChanged("invalid token with whitespace")
+
+            viewModel.onSpeechRateChanged(0.8f)
+            advanceUntilIdle()
+
+            assertEquals(listOf<Pair<String, Any>>("rate" to 0.8f), repository.writes)
+            assertEquals(0.8f, viewModel.uiState.value.speechRate, 0f)
+        }
+
+    @Test
+    fun `editing the personality after a save enables Save again`() =
+        runTest(mainDispatcher.dispatcher) {
+            val viewModel = viewModel(
+                FakeSettingsRepository(),
+                FakeSecurityManager(VALID_TOKEN),
+                mockDao(),
+                FakeLicenseManager()
+            )
+            advanceUntilIdle()
+            viewModel.onSystemPromptChanged("first")
+            viewModel.saveAllSettings()
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.isSavedSuccess)
+
+            viewModel.onSystemPromptChanged("second")
+
+            assertFalse(viewModel.uiState.value.isSavedSuccess)
+            assertEquals("second", viewModel.uiState.value.systemPrompt)
+        }
+
+    @Test
     fun `delete and re-download removes the file then re-enqueues`() =
         runTest(mainDispatcher.dispatcher) {
             val manager = mockk<LocalModelManager> {

@@ -23,7 +23,6 @@ data class AppearanceUiState(
     val appearance: OmnixAppearance = OmnixAppearance.System,
     val nightDimming: Boolean = false,
     val reduceMotionOverride: String = REDUCE_MOTION_SYSTEM,
-    val voiceFeedback: Boolean = true,
     val haptics: Boolean = true,
     /**
      * True once the stored values have actually been read. Until then the
@@ -55,15 +54,13 @@ class AppearanceViewModel @Inject constructor(
         store.appearance,
         store.nightDimming,
         store.reduceMotionOverride,
-        store.voiceFeedback,
         store.haptics
-    ) { appearance, nightDimming, reduceMotion, voiceFeedback, haptics ->
+    ) { appearance, nightDimming, reduceMotion, haptics ->
         AppearanceUiState(
             haptics = haptics,
             appearance = appearanceOf(appearance),
             nightDimming = nightDimming,
             reduceMotionOverride = reduceMotion,
-            voiceFeedback = voiceFeedback,
             loaded = true
         )
     }
@@ -86,10 +83,6 @@ class AppearanceViewModel @Inject constructor(
 
     fun setReduceMotionOverride(value: String) {
         viewModelScope.launch { store.setReduceMotionOverride(value) }
-    }
-
-    fun setVoiceFeedback(enabled: Boolean) {
-        viewModelScope.launch { store.setVoiceFeedback(enabled) }
     }
 
     fun setHaptics(enabled: Boolean) {
