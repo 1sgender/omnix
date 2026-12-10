@@ -613,8 +613,6 @@
     <string name="omnix_home_greeting_day">Günüňiz haýyrly</string>
     <string name="omnix_home_greeting_evening">Agşamyňyz haýyrly</string>
     <string name="omnix_home_greeting_night">Gijäňiz rahat</string>
-    <string name="omnix_home_example_weather">«Ertir howa nähili?»</string>
-    <string name="omnix_home_example_remind">«18:00-da ýatlat»</string>
     <string name="omnix_profile_title">Profil</string>
     <string name="omnix_profile_edit">Adyny üýtget</string>
     <string name="omnix_profile_save">Ýatda sakla</string>

@@ -614,8 +614,6 @@
     <string name="omnix_home_greeting_day">Добрый день</string>
     <string name="omnix_home_greeting_evening">Добрый вечер</string>
     <string name="omnix_home_greeting_night">Доброй ночи</string>
-    <string name="omnix_home_example_weather">«Какая погода завтра?»</string>
-    <string name="omnix_home_example_remind">«Напомни в 18:00»</string>
     <string name="omnix_profile_title">Профиль</string>
     <string name="omnix_profile_edit">Изменить имя</string>
     <string name="omnix_profile_save">Сохранить</string>
