@@ -158,6 +158,7 @@ fun OmnixNavGraph(
                         Haptics.tick(chatContext)
                         chatViewModel.sendTextMessage()
                     },
+                    onResend = chatViewModel::resend,
                     onConfirm = chatViewModel::confirmPendingAction,
                     onCancel = chatViewModel::cancelPendingAction,
                     onAttachmentPicked = chatViewModel::onAttachmentPicked,
