@@ -64,6 +64,54 @@ object SpeechLanguage {
         sequenceOf(language.locale, AppLanguage.RU.locale, Locale.US).firstOrNull(isAvailable) ?: Locale.US
 
     /**
+     * Каким голосом читать [text]. Ответ приходит на языке, на котором спросили ([answerHint]),
+     * а не обязательно на языке интерфейса: русский ответ при туркменском интерфейсе читал
+     * туркменский голос, туркменский при русском — русский. Язык угадывается по письму и
+     * буквам, которые есть только в одном из языков OMNIX; неясно — язык интерфейса [app].
+     */
+    fun voiceLanguageFor(text: String, app: AppLanguage = AppLanguage.current()): AppLanguage {
+        var cyrillic = 0
+        var latin = 0
+        for (c in text) {
+            if (!c.isLetter()) continue
+            if (c in 'Ѐ'..'ӿ') cyrillic++ else latin++
+        }
+        val letters = cyrillic + latin
+        if (letters == 0) return app
+        val lower = text.lowercase()
+        return when {
+            cyrillic >= letters * SCRIPT_SHARE ->
+                if (lower.any { it in KAZAKH_LETTERS }) AppLanguage.KK else AppLanguage.RU
+            latin >= letters * SCRIPT_SHARE -> latinLanguage(lower)
+                ?: if (app == AppLanguage.RU || app == AppLanguage.KK) AppLanguage.EN else app
+            else -> app
+        }
+    }
+
+    /** Язык латинского текста по особым буквам и частым английским словам; null — не ясно. */
+    private fun latinLanguage(lower: String): AppLanguage? = when {
+        lower.any { it in TURKMEN_LETTERS } -> AppLanguage.TK
+        lower.any { it in TURKISH_LETTERS } -> AppLanguage.TR
+        // Английский раньше узбекского: «who's» содержит «o'», но это не узбекская буква.
+        lower.split(NON_LETTERS).count { it in ENGLISH_WORDS } >= MIN_ENGLISH_WORDS -> AppLanguage.EN
+        UZBEK_MARKS.any { it in lower } -> AppLanguage.UZ
+        else -> null
+    }
+
+    /** Доля букв одного письма, с которой текст считается написанным им. */
+    private const val SCRIPT_SHARE = 0.6
+
+    private const val KAZAKH_LETTERS = "әғқңөұүһі"
+    private const val TURKMEN_LETTERS = "ňýäž"
+    private const val TURKISH_LETTERS = "ğı"
+    private val UZBEK_MARKS = listOf("oʻ", "gʻ", "o‘", "g‘", "o'", "g'")
+    private val ENGLISH_WORDS = setOf(
+        "the", "you", "your", "is", "are", "and", "what", "this", "that", "it's", "i'm", "with", "for", "of", "to"
+    )
+    private const val MIN_ENGLISH_WORDS = 2
+    private val NON_LETTERS = Regex("[^\\p{L}']+")
+
+    /**
      * Строка для системного промпта: на каком языке отвечать. Пользователь
      * может заговорить на другом — тогда отвечаем на его языке.
      */

@@ -51,6 +51,16 @@ class SpokenLanguageDetector @Inject constructor(@ApplicationContext private val
         }
     }
 
+    /**
+     * Загрузить модель заранее, пока человек ещё говорит: иначе после конца фразы (первой после
+     * паузы больше [IDLE_RELEASE_MS]) ещё ждали загрузки ~100 МБ.
+     */
+    @Synchronized
+    fun prewarm() {
+        if (lid == null) open()
+        scheduleRelease()
+    }
+
     private fun open(): SpokenLanguageIdentification? = try {
         SpokenLanguageIdentification(
             assetManager = context.assets,

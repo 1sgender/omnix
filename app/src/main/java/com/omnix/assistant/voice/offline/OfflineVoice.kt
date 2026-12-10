@@ -72,13 +72,20 @@ class OfflineVoice @Inject constructor(
     }
 
     /**
-     * Ставит фразу в очередь. [flush] — сначала оборвать всё, что говорится.
+     * Ставит фразу в очередь. [language] — язык фразы (голос выбирается по нему, а не по
+     * языку интерфейса). [flush] — сначала оборвать всё, что говорится.
      * [speed] 1.0 — обычная скорость (на неё делится length_scale модели).
      * [voiceCall] — вести речь по аудиопотоку звонка (переводчик «вслух»).
      */
-    fun speak(text: String, speed: Float, flush: Boolean, voiceCall: Boolean, listener: Listener) {
+    fun speak(
+        text: String,
+        language: AppLanguage,
+        speed: Float,
+        flush: Boolean,
+        voiceCall: Boolean,
+        listener: Listener
+    ) {
         val gen = if (flush) generation.incrementAndGet() else generation.get()
-        val language = AppLanguage.current()
         if (flush) stopTrack()
         worker.execute {
             if (gen != generation.get()) {
