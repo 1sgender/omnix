@@ -1,0 +1,137 @@
+package com.omnix.assistant.agent.messages
+
+/**
+ * Голосовые команды мессенджеров без облака: «прочитай сообщения», «что написала мама»,
+ * «что в ватсапе», «ответь маме: скоро буду», «ответь: ок».
+ *
+ * Разбирает только форму фразы. Есть ли такой чат и кому уйдёт ответ, решает
+ * [MessengerReplyPlanner] по [IncomingMessageStore].
+ */
+object MessengerVoiceCommand {
+
+    const val READ_TOOL_ID = "communication.messenger_read"
+    const val REPLY_TOOL_ID = "communication.messenger_reply"
+
+    const val ARG_APP = "app"
+    const val ARG_SENDER = "sender"
+    const val ARG_ALL = "include_heard"
+    const val ARG_PHRASE = "phrase"
+    const val ARG_RECIPIENT = "recipient"
+    const val ARG_MESSAGE = "message"
+    const val ARG_APP_LABEL = "app_label"
+    const val ARG_TARGET_KEY = "target_key"
+
+    private const val REPLY_HEAD_WORDS = 4
+
+    sealed interface Command {
+        data class Read(val app: MessengerApp?, val sender: String?, val includeHeard: Boolean) : Command
+        data class Reply(val phrase: String, val app: MessengerApp?) : Command
+    }
+
+    private val READ_VERB = Regex("^(прочитай|прочти|зачитай|читай|прочитать|озвучь|read|oka|okap ber|okaber)\\b")
+    private val READ_OBJECT = Regex("(сообщени|смс|эсэмэс|почт|письм|переписк|message|texts|sms|habar|hat|email|mail)")
+    private val HAS_NEW = Regex("^(есть ли|есть|какие|сколько)\\s+(у меня\\s+)?(ещё\\s+|еще\\s+)?(новые\\s+|новых\\s+)?(сообщени|смс|письм)")
+    private val WHO_WROTE = Regex("^кто\\s+(мне\\s+)?(писал|написал|пишет)(\\s+(мне|в|во)(\\s+\\S+)?)?$")
+    private val WHAT_WROTE_SENDER_FIRST = Regex("^что\\s+(мне\\s+)?(.+?)\\s+(написал|написала|написали|пишет|пишут|прислал|прислала|прислали|ответил|ответила)\\b.*$")
+    private val WHAT_WROTE_SENDER_LAST = Regex("^что\\s+(мне\\s+)?(написал|написала|написали|пишет|пишут|прислал|прислала|прислали|ответил|ответила)\\s*(.*)$")
+    private val WHAT_IN_APP = Regex("^что\\s+(нового\\s+)?(там\\s+)?(в|во)\\s+(\\S+)\\s*$")
+    private val EN_NEW = Regex("^(any|do i have any|are there any)\\s+(new\\s+)?(messages|texts|emails)")
+    private val EN_WHAT = Regex("^what did\\s+(.+?)\\s+(write|say|send)\\b")
+    private val TK_NEW = Regex("^(täze\\s+)?(habar|hat|sms)(lar)?\\s+(barmy|bar mi|geldimi)")
+    private val TK_WHO = Regex("^kim\\s+(ýazdy|yazdy|ýazypdyr)")
+    private val FROM = Regex("\\b(от|from)\\s+(.+)$")
+
+    private val REPLY = Regex("^(ответь|ответить|отпиши|напиши в ответ|ответ|reply|respond|jogap ber|jogap ýaz|jogap yaz)\\b[\\s,:—-]*(.*)$")
+    /** «ответь мне на вопрос», «ответь на вопрос» — это вопрос OMNIX, а не ответ в чат. */
+    private val REPLY_NOT_CHAT = Regex("^(мне|на |пожалуйста на |честно|me |to me|the question|on )")
+
+    private val AGAIN = Regex("(последн|ещё раз|еще раз|повтори|все сообщ|all|again|last)")
+    private val FILLER = setOf("мне", "новые", "новых", "последние", "там", "пожалуйста", "please", "my", "new", "the")
+    private val APP_PREPOSITIONS = setOf("в", "во", "из", "через", "in", "on", "from")
+
+    fun parse(rawText: String): Command? {
+        val original = rawText.trim().trimEnd('?', '.', '!').trim()
+        val q = original.lowercase().replace('ё', 'е')
+        if (q.isEmpty()) return null
+
+        REPLY.find(q)?.let { m ->
+            // Текст ответа — в регистре оригинала: «буду у Ахмеда», а не «у ахмеда».
+            val range = m.groups[2]?.range
+            val rest = (if (range != null && original.length == q.length) original.substring(range.first, range.last + 1) else m.groupValues[2]).trim()
+            if (REPLY_NOT_CHAT.containsMatchIn(rest.lowercase())) return null
+            // Мессенджер ищем только в начале («ответь маме в телеграме …»): в самом
+            // тексте ответа «скинь в телеграм» остаётся как есть.
+            val head = rest.split(' ').filter { it.isNotEmpty() }.take(REPLY_HEAD_WORDS).joinToString(" ")
+            val app = MessengerApp.fromSpoken(head)
+            return Command.Reply(phrase = if (app != null) stripApp(rest, REPLY_HEAD_WORDS) else rest, app = app)
+        }
+
+        val app = MessengerApp.fromSpoken(q)
+        val again = AGAIN.containsMatchIn(q)
+
+        if (READ_VERB.containsMatchIn(q) && (READ_OBJECT.containsMatchIn(q) || app != null)) {
+            val sender = FROM.find(q)?.groupValues?.get(2)?.let { cleanName(it) }
+            return Command.Read(app, sender, includeHeard = again || sender != null)
+        }
+        if (HAS_NEW.containsMatchIn(q) || EN_NEW.containsMatchIn(q) || TK_NEW.containsMatchIn(q)) {
+            return Command.Read(app, null, includeHeard = false)
+        }
+        if (WHO_WROTE.containsMatchIn(q) || TK_WHO.containsMatchIn(q)) return Command.Read(app, null, includeHeard = false)
+
+        WHAT_WROTE_SENDER_LAST.find(q)?.let { m ->
+            val sender = cleanName(m.groupValues[3])
+            return Command.Read(app, sender, includeHeard = sender != null || again || isPronoun(m.groupValues[3]))
+        }
+        WHAT_WROTE_SENDER_FIRST.find(q)?.let { m ->
+            val sender = cleanName(m.groupValues[2])
+            return Command.Read(app, sender, includeHeard = sender != null || again || isPronoun(m.groupValues[2]))
+        }
+        EN_WHAT.find(q)?.let { m ->
+            val sender = cleanName(m.groupValues[1])
+            return Command.Read(app, sender, includeHeard = true)
+        }
+        WHAT_IN_APP.find(q)?.let { m ->
+            val named = MessengerApp.fromSpoken(m.groupValues[4]) ?: return null
+            return Command.Read(named, null, includeHeard = false)
+        }
+        return null
+    }
+
+    /** Убирает название мессенджера с предлогом: «маме в телеграме скоро буду» → «маме скоро буду». */
+    fun stripApp(text: String, headWords: Int = Int.MAX_VALUE): String {
+        val words = text.split(' ').filter { it.isNotEmpty() }
+        val result = ArrayList<String>()
+        var i = 0
+        while (i < words.size) {
+            val word = words[i]
+            if (i >= headWords) {
+                result.add(word)
+                i++
+                continue
+            }
+            val next = words.getOrNull(i + 1)
+            if (word.lowercase() in APP_PREPOSITIONS && next != null && MessengerApp.fromSpoken(next) != null) {
+                i += 2
+                continue
+            }
+            if (MessengerApp.fromSpoken(word) != null) {
+                i += 1
+                continue
+            }
+            result.add(word)
+            i++
+        }
+        return result.joinToString(" ").trim()
+    }
+
+    /** Имя без мессенджера и слов-связок; местоимение («что он написал») — null: последний чат. */
+    private fun cleanName(raw: String): String? {
+        val words = stripApp(raw).split(' ').filter { it.isNotEmpty() && it !in FILLER }
+        if (words.size == 1 && words[0] in PRONOUNS) return null
+        return words.joinToString(" ").trim().takeIf { it.length >= 2 }
+    }
+
+    private fun isPronoun(raw: String): Boolean = raw.trim() in PRONOUNS
+
+    private val PRONOUNS = setOf("он", "она", "они", "ты", "вы", "ей", "ему", "им", "he", "she", "they", "ol")
+}

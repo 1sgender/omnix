@@ -1,5 +1,12 @@
 package com.omnix.assistant.agent.decision
 
+import com.omnix.assistant.agent.messages.IncomingMessageStore
+import com.omnix.assistant.agent.messages.MessengerApp
+import com.omnix.assistant.agent.messages.MessengerVoiceCommand
+import com.omnix.assistant.agent.messages.ParsedMessage
+import com.omnix.assistant.agent.messages.ReplyChannel
+import com.omnix.assistant.agent.messages.ReplyTarget
+import kotlinx.serialization.json.jsonPrimitive
 import com.omnix.assistant.agent.capability.FakeCapabilityRegistry
 import com.omnix.assistant.agent.core.OmniTool
 import com.omnix.assistant.agent.core.ToolCategory
@@ -122,7 +129,8 @@ class ExecutionDecisionEngineTest {
         agent: AgentExecutor = FakeAgent(),
         metrics: ExecutionRouterMetrics = ExecutionRouterMetrics(),
         latency: VoiceLatencyMetrics = VoiceLatencyMetrics(),
-        choice: AiModelChoice = AiModelChoice.AUTO
+        choice: AiModelChoice = AiModelChoice.AUTO,
+        messageStore: IncomingMessageStore = IncomingMessageStore()
     ): ExecutionDecisionEngine {
         val registry = ToolRegistry(tools, ToolDiscoveryEngine(SemanticTextMatcher()))
         val toolExecutor = ToolExecutor(registry, ToolPermissionManager(FakeCapabilityRegistry.create()))
@@ -138,7 +146,8 @@ class ExecutionDecisionEngineTest {
             config = ExecutionDecisionConfig(),
             metrics = metrics,
             latency = latency,
-            modelChoice = AiModelChoiceSource.fixed(choice)
+            modelChoice = AiModelChoiceSource.fixed(choice),
+            messageStore = messageStore
         )
     }
 
@@ -916,5 +925,88 @@ class ExecutionDecisionEngineTest {
         assertEquals(AiModelChoice.AUTO, AiModelChoice.fromStorageKey("gpt-9"))
         assertEquals(AiModelChoice.AUTO, AiModelChoice.fromStorageKey(null))
         assertEquals(AiModelChoice.CLOUD, AiModelChoice.fromStorageKey("cloud"))
+    }
+
+    // ------------------------------------------------------------------ messengers
+
+    private class RecordingTool(override val toolId: String) : OmniTool {
+        val received = mutableListOf<JsonObject>()
+        override val description: String = "Recording $toolId"
+        override val category: ToolCategory = ToolCategory.COMMUNICATION
+        override val riskLevel: ToolRisk = ToolRisk.SAFE
+        override val parametersSchema: JsonObject = buildJsonObject { }
+        override suspend fun execute(arguments: JsonObject): ToolExecutionResult {
+            received.add(arguments)
+            return ToolExecutionResult.success("Готово")
+        }
+    }
+
+    private fun storeWithMom(): IncomingMessageStore = IncomingMessageStore().apply {
+        listening = true
+        onPosted("k1", MessengerApp.TELEGRAM, null, listOf(ParsedMessage("Мама", "Ты где?", 0L)), ReplyChannel { true })
+    }
+
+    @Test
+    fun `read messages goes to the messenger tool without cloud`() = runBlocking {
+        val read = RecordingTool(MessengerVoiceCommand.READ_TOOL_ID)
+        val cloud = FakeCloudAi()
+        val engine = buildEngine(tools = setOf(read), cloudAi = cloud, messageStore = storeWithMom())
+
+        val result = engine.execute(request("прочитай сообщения в телеграме"))
+
+        assertTrue("result=$result", result is ExecutionResult.Success)
+        assertEquals(1, read.received.size)
+        assertEquals("TELEGRAM", read.received.single()["app"]?.jsonPrimitive?.content)
+        assertEquals(0, cloud.calls)
+    }
+
+    @Test
+    fun `reply names the chat found in the store`() = runBlocking {
+        val reply = RecordingTool(MessengerVoiceCommand.REPLY_TOOL_ID)
+        val engine = buildEngine(tools = setOf(reply), messageStore = storeWithMom())
+
+        val result = engine.execute(request("ответь маме что скоро буду"))
+
+        val args = reply.received.singleOrNull()
+        if (args != null) {
+            assertEquals("Мама", args["recipient"]?.jsonPrimitive?.content)
+            assertEquals("Скоро буду", args["message"]?.jsonPrimitive?.content)
+            assertEquals("k1", args["target_key"]?.jsonPrimitive?.content)
+        } else {
+            // Политика спросила подтверждение: в нём видно, куда уйдёт ответ.
+            assertTrue("result=$result", result is ExecutionResult.ConfirmationRequired)
+            val prompt = (result as ExecutionResult.ConfirmationRequired).promptMessage
+            assertTrue(prompt, prompt.contains("«Мама»") && prompt.contains("Скоро буду"))
+        }
+    }
+
+    @Test
+    fun `question that only looks like a messenger command goes to ai`() = runBlocking {
+        val cloud = FakeCloudAi()
+        val engine = buildEngine(cloudAi = cloud, messageStore = storeWithMom())
+
+        engine.execute(request("что Пушкин написал о любви"))
+        engine.execute(request("ответь, кто написал Евгения Онегина"))
+
+        assertEquals(2, cloud.calls)
+    }
+
+    @Test
+    fun `phrase after announcement becomes the reply text`() = runBlocking {
+        val reply = RecordingTool(MessengerVoiceCommand.REPLY_TOOL_ID)
+        val store = storeWithMom()
+        store.armReplyDialog(ReplyTarget("k1", MessengerApp.TELEGRAM, "Мама"))
+        val engine = buildEngine(tools = setOf(reply), messageStore = store)
+
+        val ask = engine.execute(request("да"))
+        assertTrue("ask=$ask", ask is ExecutionResult.ClarificationRequired)
+
+        val result = engine.execute(request("скоро буду"))
+        assertTrue(
+            "result=$result",
+            reply.received.singleOrNull()?.get("message")?.jsonPrimitive?.content == "Скоро буду" ||
+                result is ExecutionResult.ConfirmationRequired
+        )
+        assertEquals(null, store.peekReplyDialog())
     }
 }

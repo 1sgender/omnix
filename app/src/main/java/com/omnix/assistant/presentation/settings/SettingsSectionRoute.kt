@@ -35,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.omnix.assistant.BuildConfig
 import com.omnix.assistant.R
+import com.omnix.assistant.agent.messages.OmnixNotificationListener
 import com.omnix.assistant.core.battery.BatteryOptimizationHelper
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixTextButton
@@ -70,11 +71,15 @@ fun SettingsSectionRoute(
             var backgroundAllowed by remember {
                 mutableStateOf(BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context))
             }
+            var messagesAccess by remember { mutableStateOf(OmnixNotificationListener.isEnabled(context)) }
+            val messengerViewModel: MessengerSettingsViewModel = hiltViewModel()
+            val announceMessages by messengerViewModel.announce.collectAsState()
             val lifecycleOwner = LocalLifecycleOwner.current
             DisposableEffect(lifecycleOwner) {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) {
                         backgroundAllowed = BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context)
+                        messagesAccess = OmnixNotificationListener.isEnabled(context)
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
@@ -107,7 +112,11 @@ fun SettingsSectionRoute(
                         BatteryOptimizationHelper.requestIgnoreBatteryOptimizations(context)
                     }
                 },
-                onOpenAutomations = onOpenAutomations
+                onOpenAutomations = onOpenAutomations,
+                messagesAccess = messagesAccess,
+                announceMessages = announceMessages,
+                onOpenNotificationAccess = { OmnixNotificationListener.openSettings(context) },
+                onAnnounceMessagesChange = messengerViewModel::setAnnounce
             )
         }
 

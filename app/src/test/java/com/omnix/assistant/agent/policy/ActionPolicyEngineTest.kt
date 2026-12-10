@@ -271,4 +271,23 @@ class ActionPolicyEngineTest {
         assertFalse(TrustedContactMatcher.isTrusted(null, contacts))
         assertFalse(TrustedContactMatcher.isTrusted("Мама", emptySet()))
     }
+
+    @Test
+    fun `messenger reply names the chat in the confirmation`() {
+        val e = engine(ActionPolicySettings(messagingPolicy = MessagingConfirmationPolicy.ALWAYS))
+        val decision = e.decide(
+            PolicyTestTool(ActionPolicyEngine.MESSENGER_REPLY_TOOL_ID, ToolRisk.CONFIRMATION_REQUIRED),
+            call(
+                ActionPolicyEngine.MESSENGER_REPLY_TOOL_ID,
+                "recipient" to "Мама", "message" to "Скоро буду", "app_label" to "Telegram"
+            ),
+            ActionOrigin.USER_REQUEST
+        )
+        assertTrue(decision is PolicyDecision.RequireConfirmation)
+        assertEquals(
+            "Ответить в чат «Мама», Telegram: «Скоро буду»? Подтвердите.",
+            (decision as PolicyDecision.RequireConfirmation).prompt
+        )
+        assertEquals(ActionCategory.MESSAGE, ActionPolicyEngine.categoryOf(ActionPolicyEngine.MESSENGER_REPLY_TOOL_ID))
+    }
 }

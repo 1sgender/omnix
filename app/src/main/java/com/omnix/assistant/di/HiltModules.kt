@@ -222,6 +222,10 @@ abstract class SecurityAndNetworkBindingModule {
     @Binds @IntoSet abstract fun bindShareTool(tool: ShareTool): OmniTool
     @Binds @IntoSet abstract fun bindCreateFileTool(tool: com.omnix.assistant.agent.tools.files.CreateFileTool): OmniTool
     @Binds @IntoSet abstract fun bindTelegramTool(tool: TelegramTool): OmniTool
+    // Мессенджеры голосом: чтение уведомлений и ответ через кнопку «Ответить».
+    @Binds @IntoSet abstract fun bindMessengerReadTool(tool: MessengerReadTool): OmniTool
+    @Binds @IntoSet abstract fun bindMessengerReplyTool(tool: MessengerReplyTool): OmniTool
+    @Binds abstract fun bindNotificationAccess(impl: AndroidNotificationAccess): NotificationAccess
 
     // 4. Продуктивность и задачи (Productivity)
     @Binds @IntoSet abstract fun bindAlarmTimerTool(tool: AlarmTimerTool): OmniTool
