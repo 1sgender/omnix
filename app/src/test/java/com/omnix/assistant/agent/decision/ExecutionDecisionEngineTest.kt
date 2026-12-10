@@ -1,5 +1,9 @@
 package com.omnix.assistant.agent.decision
 
+import com.omnix.assistant.agent.journal.JournalStorage
+import com.omnix.assistant.agent.journal.JournalStore
+import com.omnix.assistant.agent.tools.productivity.JournalTool
+import com.omnix.assistant.agent.tools.productivity.ReminderTool
 import com.omnix.assistant.agent.messages.IncomingMessageStore
 import com.omnix.assistant.agent.messages.MessengerApp
 import com.omnix.assistant.agent.messages.MessengerVoiceCommand
@@ -130,7 +134,8 @@ class ExecutionDecisionEngineTest {
         metrics: ExecutionRouterMetrics = ExecutionRouterMetrics(),
         latency: VoiceLatencyMetrics = VoiceLatencyMetrics(),
         choice: AiModelChoice = AiModelChoice.AUTO,
-        messageStore: IncomingMessageStore = IncomingMessageStore()
+        messageStore: IncomingMessageStore = IncomingMessageStore(),
+        journal: JournalStore = JournalStore(JournalStorage.InMemory())
     ): ExecutionDecisionEngine {
         val registry = ToolRegistry(tools, ToolDiscoveryEngine(SemanticTextMatcher()))
         val toolExecutor = ToolExecutor(registry, ToolPermissionManager(FakeCapabilityRegistry.create()))
@@ -147,7 +152,8 @@ class ExecutionDecisionEngineTest {
             metrics = metrics,
             latency = latency,
             modelChoice = AiModelChoiceSource.fixed(choice),
-            messageStore = messageStore
+            messageStore = messageStore,
+            journal = journal
         )
     }
 
@@ -1008,5 +1014,38 @@ class ExecutionDecisionEngineTest {
                 result is ExecutionResult.ConfirmationRequired
         )
         assertEquals(null, store.peekReplyDialog())
+    }
+
+    // ------------------------------------------------------------------ journal
+
+    @Test
+    fun `journal entry with a promise offers a reminder and yes sets it`() = runBlocking {
+        val journal = JournalStore(JournalStorage.InMemory())
+        val reminder = RecordingTool(ReminderTool.TOOL_ID)
+        val engine = buildEngine(tools = setOf(JournalTool(journal), reminder), journal = journal)
+
+        val added = engine.execute(request("запиши в дневник: обещал позвонить Ахмеду в 18:00"))
+        assertTrue("added=$added", added is ExecutionResult.Success)
+        assertTrue((added as ExecutionResult.Success).text, added.text.startsWith("Записал. Напомнить"))
+        assertEquals(1, journal.count())
+
+        engine.execute(request("да"))
+        assertEquals("напомни обещал позвонить Ахмеду в 18:00", reminder.received.single()["phrase"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun `journal without text asks and the next phrase is the entry`() = runBlocking {
+        val journal = JournalStore(JournalStorage.InMemory())
+        val cloud = FakeCloudAi()
+        val engine = buildEngine(tools = setOf(JournalTool(journal)), cloudAi = cloud, journal = journal)
+
+        val ask = engine.execute(request("запиши в дневник"))
+        assertTrue("ask=$ask", ask is ExecutionResult.ClarificationRequired)
+        engine.execute(request("Встретился с Ахмедом"))
+        assertEquals("Встретился с Ахмедом", journal.lastEntryText())
+
+        val summary = engine.execute(request("итог дня"))
+        assertTrue((summary as ExecutionResult.Success).text, summary.text.contains("Встретился с Ахмедом"))
+        assertEquals(0, cloud.calls)
     }
 }
