@@ -18,14 +18,15 @@ import kotlin.math.sqrt
  * Кривая буста: при SNR ≥ [refSnrDb] дБ буст 0; ниже — линейно до [maxBoost]
  * при SNR = 0 дБ (кадр на уровне шумового пола). Кадры ТИШЕ пола буста не
  * дают — детекции в них и так нет. Эффективный порог жмётся в
- * [0f..maxEffective].
+ * [0f..maxEffective]; по умолчанию потолка нет (1f): прежний 0.60 срезал
+ * сам базовый порог 0.8 из настроек до 0.6.
  *
  * Чистый Kotlin, без Android — покрыт JVM-тестами.
  */
 class NoiseAdaptiveThreshold(
     private val refSnrDb: Float = 10f,
     private val maxBoost: Float = 0.10f,
-    private val maxEffective: Float = 0.60f,
+    private val maxEffective: Float = 1f,
     private val minNoiseFloorLsb: Float = 1f,
     private val frameWindow: Int = 25,
 ) {
