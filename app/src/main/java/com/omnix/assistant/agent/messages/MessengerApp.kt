@@ -1,5 +1,8 @@
 package com.omnix.assistant.agent.messages
 
+import androidx.annotation.VisibleForTesting
+import java.util.concurrent.ConcurrentHashMap
+
 /**
  * Мессенджеры, чьи уведомления OMNIX читает вслух и на которые отвечает голосом.
  *
@@ -58,7 +61,11 @@ enum class MessengerApp(
         private val byPackage: Map<String, MessengerApp> =
             entries.flatMap { app -> app.packages.map { it to app } }.toMap()
 
-        fun fromPackage(packageName: String): MessengerApp? = byPackage[packageName]
+        /** Инструментальные тесты: уведомление самого OMNIX считается сообщением мессенджера. */
+        @VisibleForTesting
+        internal val testPackages: MutableMap<String, MessengerApp> = ConcurrentHashMap()
+
+        fun fromPackage(packageName: String): MessengerApp? = byPackage[packageName] ?: testPackages[packageName]
 
         /** Мессенджер, названный во фразе («что в ватсапе?»), или null. */
         fun fromSpoken(text: String): MessengerApp? {
