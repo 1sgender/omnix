@@ -15,4 +15,9 @@
     <string name="omnix_tier_left_pro_month">Pro · this month</string>
     <string name="omnix_tier_left_value">%1$d of %2$d</string>
     <string name="omnix_tier_left_limit">limit %1$d</string>
+    <string name="omnix_tier_left_budget_5h">AI · 5 hours</string>
+    <string name="omnix_tier_left_budget_week">AI · week</string>
+    <string name="omnix_tier_left_budget_value">%1$d%% left</string>
+    <string name="omnix_tier_quota_budget">The AI limit is used up, it renews in %1$d d.</string>
+    <string name="omnix_tier_quota_budget_hours">The AI limit is used up, it renews in %1$d h.</string>
 </resources>

@@ -14,7 +14,13 @@ import kotlin.math.ceil
 @Serializable
 data class PlanAiUsage(
     @SerialName("used_today") val usedToday: UsedToday = UsedToday(),
-    @SerialName("used_month") val usedMonth: UsedMonth = UsedMonth()
+    @SerialName("used_month") val usedMonth: UsedMonth = UsedMonth(),
+    /** Потрачено облачным ИИ за месяц UTC, USD; null — старый сервер. */
+    @SerialName("ai_spent_month_usd") val aiSpentMonthUsd: Double? = null,
+    /** Потрачено за скользящие 5 часов, USD. */
+    @SerialName("ai_spent_5h_usd") val aiSpent5hUsd: Double? = null,
+    /** Потрачено за скользящие 7 дней, USD. */
+    @SerialName("ai_spent_week_usd") val aiSpentWeekUsd: Double? = null
 ) {
     @Serializable
     data class UsedToday(
@@ -33,7 +39,10 @@ data class PlanAiUsage(
 enum class AiQuotaBucket {
     FLASH_VOICE,
     FLASH_TEXT,
-    PRO;
+    PRO,
+
+    /** Бюджет ИИ в деньгах (5 часов, неделя или месяц): кончился — облако закрыто до Retry-After. */
+    BUDGET;
 
     companion object {
         fun of(servedPro: Boolean, voice: Boolean): AiQuotaBucket = when {
@@ -61,6 +70,7 @@ data class QuotaExceeded(
         const val CODE = "QUOTA_EXCEEDED"
         private const val SCOPE_PRO = "pro"
         private const val SCOPE_FLASH = "flash"
+        private const val SCOPE_BUDGET = "budget"
 
         /**
          * Разбор отказа сервера. Корзину называет заголовок X-Quota-Scope; без
@@ -77,6 +87,7 @@ data class QuotaExceeded(
             if (code != CODE) return null
             val scope = scopeHeader?.trim()?.lowercase()
             val bucket = when {
+                scope == SCOPE_BUDGET -> AiQuotaBucket.BUDGET
                 scope == SCOPE_PRO -> AiQuotaBucket.PRO
                 scope == SCOPE_FLASH -> AiQuotaBucket.of(servedPro = false, voice = voice)
                 requestedPro -> AiQuotaBucket.PRO
@@ -96,7 +107,11 @@ data class AiQuotaRemaining(
     val flashVoice: QuotaLine,
     val flashText: QuotaLine,
     val proToday: QuotaLine,
-    val proMonth: QuotaLine
+    val proMonth: QuotaLine,
+    /** Сколько процентов бюджета ИИ на 5 часов осталось; null — бюджета нет или он неизвестен. */
+    val budget5hLeft: Int? = null,
+    /** Сколько процентов бюджета ИИ на неделю осталось; null — бюджета нет или он неизвестен. */
+    val budgetWeekLeft: Int? = null
 ) {
     /** Pro есть в тарифе: строки Pro показываем только тогда. */
     val proInPlan: Boolean get() = proToday.limit > 0
@@ -153,9 +168,42 @@ object AiQuotaCalculator {
             flashText = line(entitlements.dailyBaseAi, usage?.usedToday?.baseAi, AiQuotaBucket.FLASH_TEXT, dayStart, nowMs),
             proToday = line(entitlements.dailyProAi, usage?.usedToday?.proAi, AiQuotaBucket.PRO, dayStart, nowMs),
             // Месяц закрыт, только если отказ держит Pro дольше текущих суток.
-            proMonth = line(entitlements.monthlyProAi, usage?.usedMonth?.proAi, AiQuotaBucket.PRO, monthStart, nextDay)
+            proMonth = line(entitlements.monthlyProAi, usage?.usedMonth?.proAi, AiQuotaBucket.PRO, monthStart, nextDay),
+            budget5hLeft = budgetLeft(
+                entitlements.fiveHourAiBudgetUsd, usage?.aiSpent5hUsd, usageAtMs, FIVE_HOURS_MS, exhausted, nowMs
+            ),
+            budgetWeekLeft = budgetLeft(
+                entitlements.weeklyAiBudgetUsd, usage?.aiSpentWeekUsd, usageAtMs, WEEK_MS, exhausted, nowMs
+            )
         )
     }
+
+    /**
+     * Остаток бюджета ИИ окна [windowMs] (5 часов или неделя) в процентах, округление вниз.
+     * Снимок сервера старше окна — окно уже обновилось (100%). Отказ сервера по бюджету
+     * закрывает окно: на короткое время (≤ 5 ч) — только пятичасовое, на дольше — и недельное.
+     */
+    fun budgetLeft(
+        budgetUsd: Double,
+        spentUsd: Double?,
+        usageAtMs: Long,
+        windowMs: Long,
+        exhausted: List<QuotaExceeded>,
+        nowMs: Long
+    ): Int? {
+        if (budgetUsd <= 0.0) return null
+        val closedFor = exhausted.filter { it.bucket == AiQuotaBucket.BUDGET && it.untilMs() > nowMs }
+            .maxOfOrNull { it.untilMs() - nowMs }
+        if (closedFor != null && (windowMs <= FIVE_HOURS_MS || closedFor > FIVE_HOURS_MS)) return 0
+        val spent = spentUsd ?: return null
+        if (nowMs - usageAtMs >= windowMs) return PERCENT
+        val left = (budgetUsd - spent) / budgetUsd * PERCENT
+        return left.toInt().coerceIn(0, PERCENT)
+    }
+
+    const val FIVE_HOURS_MS = 5L * 60 * 60 * 1_000
+    const val WEEK_MS = 7L * AiQuotaClock.DAY_MS
+    private const val PERCENT = 100
 }
 
 /** Через сколько обновится лимит: часы, а для месячного лимита Pro — дни. */
@@ -168,7 +216,9 @@ data class QuotaNotice(
     /** Кончился Pro: предложить переключиться на Flash одним нажатием. */
     val offerFlash: Boolean,
     /** Тариф без Pro (Free): «Больше ответов в Pro и Max». */
-    val offerUpgrade: Boolean
+    val offerUpgrade: Boolean,
+    /** Кончился месячный бюджет ИИ (а не дневной лимит). */
+    val budget: Boolean = false
 ) {
     companion object {
         private const val SECONDS_PER_HOUR = 3_600.0
@@ -184,7 +234,13 @@ data class QuotaNotice(
                 QuotaResetUnit.HOURS to hours
             }
             val pro = exceeded.bucket == AiQuotaBucket.PRO
-            return QuotaNotice(unit, amount, offerFlash = pro, offerUpgrade = !pro && !proInPlan)
+            return QuotaNotice(
+                unit,
+                amount,
+                offerFlash = pro,
+                offerUpgrade = !pro && !proInPlan,
+                budget = exceeded.bucket == AiQuotaBucket.BUDGET
+            )
         }
     }
 }

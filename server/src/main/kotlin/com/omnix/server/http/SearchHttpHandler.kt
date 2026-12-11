@@ -43,7 +43,11 @@ class SearchHttpHandler(
     private val entitlementChecker: (AuthenticatedClient) -> Boolean,
     private val searchProvider: SearchProvider?,
     private val privacyClassifier: ServerPrivacyClassifier = PromptPrivacyClassifier,
-    private val dailyLimiter: SearchDailyLimiter = SearchDailyLimiter()
+    private val dailyLimiter: SearchDailyLimiter = SearchDailyLimiter(),
+    /** Бюджет ИИ в деньгах (5 часов, неделя, месяц): поиск тоже его тратит. null — без бюджета. */
+    private val aiBudgetGate: com.omnix.server.license.AiBudgetGate? = null,
+    /** Куда записать цену поиска для бюджета; null — не записывать (тесты). */
+    private val usageRepository: com.omnix.server.usage.UsageRepository? = null
 ) {
     suspend fun handle(request: HttpRequestContext): HttpResponseContext {
         val bodySize = request.body.toByteArray(Charsets.UTF_8).size.toLong()
@@ -92,6 +96,27 @@ class SearchHttpHandler(
             }
         }
 
+        // Бюджет ИИ на человека в деньгах: поиск платный, его цена списывается из тех же окон.
+        if (aiBudgetGate != null) {
+            val budget = aiBudgetGate.check(client)
+            if (budget is com.omnix.server.license.AiBudgetGate.Verdict.Exhausted) {
+                logger.warn(
+                    "search blocked by ai budget",
+                    "requestId" to requestId,
+                    "clientId" to client.clientId,
+                    "window" to budget.window.key
+                )
+                return error(
+                    ApiErrorCode.QUOTA_EXCEEDED,
+                    requestId,
+                    headers = mapOf(
+                        "Retry-After" to budget.retryAfterSeconds.toString(),
+                        "X-Quota-Scope" to com.omnix.server.router.QUOTA_SCOPE_BUDGET
+                    )
+                )
+            }
+        }
+
         val searchRequest = parsed ?: return error(ApiErrorCode.INVALID_REQUEST, requestId)
         val query = searchRequest.query.trim()
         if (query.isEmpty() || query.length > MAX_QUERY_CHARS) {
@@ -115,7 +140,9 @@ class SearchHttpHandler(
             "queryChars" to query.length.toString()
         )
         return when (val outcome = provider.search(query, lang)) {
-            is SearchOutcome.Success -> HttpResponseContext(
+            is SearchOutcome.Success -> {
+                recordSearch(client, requestId, query, outcome)
+                HttpResponseContext(
                 status = 200,
                 body = json.encodeToString(
                     SearchResponse.serializer(),
@@ -126,10 +153,40 @@ class SearchHttpHandler(
                     )
                 )
             )
+            }
             is SearchOutcome.Failure -> {
                 logger.warn("search failed", "requestId" to requestId, "kind" to outcome.kind.name)
                 error(ApiErrorCode.SEARCH_UNAVAILABLE, requestId)
             }
+        }
+    }
+
+    /** Цена поиска в учёт бюджета ИИ (без текста запроса: только длины). Сбой учёта поиск не ломает. */
+    private suspend fun recordSearch(client: AuthenticatedClient, requestId: String, query: String, outcome: SearchOutcome.Success) {
+        val repo = usageRepository ?: return
+        try {
+            repo.record(
+                com.omnix.server.usage.AiUsageRecord(
+                    requestId = requestId,
+                    clientId = client.clientId,
+                    provider = com.omnix.server.license.AiPrices.SEARCH_PROVIDER,
+                    model = outcome.servedBy ?: "unknown",
+                    latencyMs = 0,
+                    inputTokens = 0,
+                    outputTokens = 0,
+                    totalTokens = 0,
+                    success = true,
+                    errorCode = null,
+                    promptChars = query.length,
+                    responseChars = outcome.answer?.length ?: 0,
+                    timestamp = java.time.Instant.now(),
+                    feature = SEARCH_FEATURE
+                )
+            )
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            logger.warn("search usage not recorded", "requestId" to requestId, "error" to failure.javaClass.simpleName)
         }
     }
 
@@ -157,5 +214,8 @@ class SearchHttpHandler(
         const val MAX_QUERY_CHARS = 300
         private const val MAX_LANG_CHARS = 8
         private const val MAX_REQUEST_ID = 64
+
+        /** Корзина usage-записи поиска: в счётчики голоса и текста не попадает. */
+        const val SEARCH_FEATURE = "web_search"
     }
 }

@@ -331,6 +331,11 @@ object ServerBootstrap {
         // модели только для этих аккаунтов.
         val adminAccess = com.omnix.server.admin.AdminModelAccess(config.adminAccountIds, config.providers)
 
+        // Бюджет ИИ на человека в деньгах (5 часов, неделя, месяц): общий для ответов ИИ и поиска.
+        val aiBudgetGate = com.omnix.server.license.AiBudgetGate(
+            usageRepository,
+            com.omnix.server.license.AiPrices(config.pro)
+        )
         val router = AiRouter(
             providerManager = providerManager,
             usageRepository = usageRepository,
@@ -343,7 +348,8 @@ object ServerBootstrap {
             // Дневные квоты тарифа поверх Postgres (authoritative подсчёт).
             planQuotaGate = PlanQuotaGate(usageRepository),
             adminAccess = adminAccess,
-            proBudgetGuard = com.omnix.server.license.ProBudgetGuard(usageRepository, config.pro)
+            proBudgetGuard = com.omnix.server.license.ProBudgetGuard(usageRepository, config.pro),
+            aiBudgetGate = aiBudgetGate
         )
 
         val licenseCrypto = LicenseCrypto(licenseConfig.codePepper)
@@ -452,7 +458,8 @@ object ServerBootstrap {
             clipDevices = clipDevices,
             adminAccess = adminAccess,
             clipPairConfig = config.clipPairs,
-            usageRepository = usageRepository
+            usageRepository = usageRepository,
+            aiPrices = com.omnix.server.license.AiPrices(config.pro)
         )
 
         // CR-15: health-лямбда и metrics-лямбда вынесены в явные функции для
@@ -564,6 +571,8 @@ object ServerBootstrap {
             healthProvider = healthProvider,
             speechToText = buildSpeechToText(config, transport, logger),
             searchProvider = buildSearchProvider(config, transport, logger),
+            aiBudgetGate = aiBudgetGate,
+            usageRepository = usageRepository,
             metricsProvider = { renderMetrics(metrics) },
             prometheusMetricsProvider = { metrics.prometheus() },
             // AR-06: выбор реализации чекера — production-по-умолчанию через

@@ -86,7 +86,7 @@ class SerperSearchProvider(
         val answer = listOf("answer", "snippet")
             .firstNotNullOfOrNull { key -> box?.get(key)?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } }
             ?.let { cleanText(it, MAX_ANSWER_CHARS) }
-        return SearchOutcome.Success(items, answer)
+        return SearchOutcome.Success(items, answer, servedBy = "serper")
     }
 
     companion object {

@@ -115,6 +115,60 @@ class JdbcUsageRepository(
             }
         }
 
+    override suspend fun tokenRecordsSince(clientId: String, since: Instant): List<TimedTokens> =
+        dataSource.connection.use { connection ->
+            connection.prepareStatement(
+                """
+                SELECT occurred_at, provider, model, COALESCE(input_tokens, 0) AS input_tokens,
+                       COALESCE(output_tokens, 0) AS output_tokens
+                FROM ai_usage_records
+                WHERE client_id = ? AND occurred_at >= ? AND success = TRUE AND provider IS NOT NULL
+                ORDER BY occurred_at
+                """.trimIndent()
+            ).use { statement ->
+                statement.setString(1, clientId)
+                statement.setInstant(2, since)
+                statement.executeQuery().use { result ->
+                    buildList {
+                        while (result.next()) {
+                            val at = result.getInstant("occurred_at") ?: continue
+                            add(
+                                TimedTokens(
+                                    at,
+                                    result.getString("provider"),
+                                    result.getString("model"),
+                                    result.getLong("input_tokens"),
+                                    result.getLong("output_tokens")
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+    override suspend fun tokenUsageSince(clientId: String, since: Instant): List<ModelTokens> =
+        dataSource.connection.use { connection ->
+            connection.prepareStatement(
+                """
+                SELECT provider, model, COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0)
+                FROM ai_usage_records
+                WHERE client_id = ? AND occurred_at >= ? AND success = TRUE AND provider IS NOT NULL
+                GROUP BY provider, model
+                """.trimIndent()
+            ).use { statement ->
+                statement.setString(1, clientId)
+                statement.setInstant(2, since)
+                statement.executeQuery().use { result ->
+                    buildList {
+                        while (result.next()) {
+                            add(ModelTokens(result.getString(1), result.getString(2), result.getLong(3), result.getLong(4)))
+                        }
+                    }
+                }
+            }
+        }
+
     override suspend fun tokenTotalsSince(provider: String, since: Instant): TokenTotals =
         dataSource.connection.use { connection ->
             connection.prepareStatement(
