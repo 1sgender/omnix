@@ -601,4 +601,5 @@
     <string name="omnix_offline_download_wifi">Yalnızca Wi-Fi</string>
     <string name="omnix_offline_prompt_title">Çevrimdışı mod indirilsin mi?</string>
     <string name="omnix_offline_prompt_body">OMNIX internet olmadan yanıt verecek, konuşacak ve sizi anlayacak. Paket yaklaşık %1$d MB; Wi-Fi daha iyi. İndirilirken çevrimiçi yanıtlar her zamanki gibi çalışır.</string>
+    <string name="omnix_about_weather_source">Hava durumu verileri</string>
 </resources>

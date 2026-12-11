@@ -678,4 +678,5 @@
     <string name="omnix_offline_download_wifi">Только по Wi-Fi</string>
     <string name="omnix_offline_prompt_title">Скачать офлайн-режим?</string>
     <string name="omnix_offline_prompt_body">OMNIX будет отвечать, говорить и понимать вас без интернета. Пакет весит около %1$d МБ, лучше по Wi-Fi. Пока он скачивается, онлайн-ответы работают как обычно.</string>
+    <string name="omnix_about_weather_source">Данные о погоде</string>
 </resources>

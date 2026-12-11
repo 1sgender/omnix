@@ -69,6 +69,14 @@ fun AboutScreen(
                 }
             )
 
+            // MET Norway (CC BY 4.0) требует указать источник прогноза.
+            OmnixGroupDivider()
+            OmnixSettingRow(
+                title = stringResource(R.string.omnix_about_weather_source),
+                value = stringResource(R.string.omnix_about_weather_source_value),
+                inset = true
+            )
+
             deviceCode?.let { code ->
                 OmnixGroupDivider()
                 OmnixSettingRow(
