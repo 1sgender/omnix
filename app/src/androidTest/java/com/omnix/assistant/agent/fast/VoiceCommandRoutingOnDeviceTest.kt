@@ -70,7 +70,7 @@ class VoiceCommandRoutingOnDeviceTest {
         assertEquals(SmsCommandParser.SmsIntent("маме", "опоздаю"), SmsCommandParser.parse("отправь смс маме, что опоздаю"))
         val reminder = ReminderTimeParser.parse("напомни в 18:00 позвонить маме", System.currentTimeMillis())
         assertTrue("$reminder", reminder is ReminderTimeParser.Result.Ok)
-        assertTrue((reminder as ReminderTimeParser.Result.Ok).text.contains("позвонить маме"))
+        assertEquals("Позвонить маме", (reminder as ReminderTimeParser.Result.Ok).text)
     }
 
     @Test
