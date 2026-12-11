@@ -60,7 +60,17 @@ interface UsageRepository {
      * клиентам (учёт расхода Pro). Реализации без хранилища возвращают нули.
      */
     suspend fun tokenTotalsSince(provider: String, since: Instant): TokenTotals = TokenTotals(0, 0)
+
+    /**
+     * Токены успешных ответов клиента [clientId] с момента [since] по провайдеру и
+     * модели: из них [com.omnix.server.license.AiBudgetGate] считает расход в деньгах.
+     * Реализации без хранилища возвращают пустой список.
+     */
+    suspend fun tokenUsageSince(clientId: String, since: Instant): List<ModelTokens> = emptyList()
 }
+
+/** Токены одного провайдера и модели за период. */
+data class ModelTokens(val provider: String, val model: String?, val inputTokens: Long, val outputTokens: Long)
 
 /** Сумма входных и выходных токенов; неизвестные (NULL) считаются нулём. */
 data class TokenTotals(val inputTokens: Long, val outputTokens: Long)
@@ -125,6 +135,16 @@ class InMemoryUsageRepository(
                 inputTokens = matching.sumOf { it.inputTokens ?: 0L },
                 outputTokens = matching.sumOf { it.outputTokens ?: 0L }
             )
+        }
+
+    override suspend fun tokenUsageSince(clientId: String, since: Instant): List<ModelTokens> =
+        synchronized(records) {
+            records.filter { it.success && it.clientId == clientId && !it.timestamp.isBefore(since) }
+                .mapNotNull { row -> row.provider?.let { provider -> (provider to row.model) to row } }
+                .groupBy({ it.first }, { it.second })
+                .map { (key, rows) ->
+                    ModelTokens(key.first, key.second, rows.sumOf { it.inputTokens ?: 0L }, rows.sumOf { it.outputTokens ?: 0L })
+                }
         }
 
     fun size(): Int = recordCount.get()

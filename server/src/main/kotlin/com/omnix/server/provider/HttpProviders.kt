@@ -242,7 +242,7 @@ abstract class BaseHttpProvider(
     private suspend fun tryExecuteOnce(request: ProviderRequest, key: String): ProviderResult {
         return try {
             val response = transport.post(
-                url = endpointUrl(),
+                url = endpointUrl(request),
                 headers = headers(key),
                 body = buildBody(request),
                 connectTimeoutMs = config.connectTimeoutMs,
@@ -258,7 +258,7 @@ abstract class BaseHttpProvider(
                 )
             }
 
-            parseSuccess(response.body)
+            adjustSuccess(parseSuccess(response.body), request)
         } catch (e: TransportException) {
             ProviderResult.Failure(kind = e.kind, detail = e.detail)
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -272,6 +272,12 @@ abstract class BaseHttpProvider(
     }
 
     protected abstract fun endpointUrl(): String
+
+    /** Адрес для конкретного запроса; по умолчанию — общий [endpointUrl]. */
+    protected open fun endpointUrl(request: ProviderRequest): String = endpointUrl()
+
+    /** Поправка успешного ответа под запрос (например, модель из [ProviderRequest.modelOverride]). */
+    protected open fun adjustSuccess(result: ProviderResult, request: ProviderRequest): ProviderResult = result
     protected abstract fun headers(apiKey: String?): Map<String, String>
     protected abstract fun buildBody(request: ProviderRequest): String
     protected abstract fun parseSuccess(body: String): ProviderResult
@@ -439,6 +445,15 @@ class GeminiProvider(
 
     override fun endpointUrl() = "${config.baseUrl}/${config.model}:generateContent"
 
+    override fun endpointUrl(request: ProviderRequest) =
+        "${config.baseUrl}/${modelFor(request)}:generateContent"
+
+    override fun adjustSuccess(result: ProviderResult, request: ProviderRequest): ProviderResult =
+        if (result is ProviderResult.Success) result.copy(model = modelFor(request)) else result
+
+    private fun modelFor(request: ProviderRequest): String =
+        request.modelOverride?.trim()?.takeIf { MODEL_ID.matches(it) } ?: config.model
+
     override fun headers(apiKey: String?) = mapOf(
         "x-goog-api-key" to (apiKey ?: ""),
         "Content-Type" to "application/json"
@@ -566,3 +581,6 @@ class GeminiProvider(
         )
     }
 }
+
+/** Безопасное имя модели для адреса Gemini: без слешей и параметров. */
+private val MODEL_ID = Regex("[A-Za-z0-9._-]{1,64}")

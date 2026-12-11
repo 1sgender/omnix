@@ -293,9 +293,12 @@ class SendPromptUseCase @Inject constructor(
 
     /** «Лимит на сегодня исчерпан, обновится через N ч» (+ подсказка тарифа для Free). */
     private fun quotaText(notice: QuotaNotice): String {
-        val base = when (notice.unit) {
-            QuotaResetUnit.HOURS -> context.getString(R.string.omnix_tier_quota_hours, notice.amount)
-            QuotaResetUnit.DAYS -> context.getString(R.string.omnix_tier_quota_days, notice.amount)
+        val base = when {
+            notice.budget && notice.unit == QuotaResetUnit.DAYS ->
+                context.getString(R.string.omnix_tier_quota_budget, notice.amount)
+            notice.budget -> context.getString(R.string.omnix_tier_quota_budget_hours, notice.amount)
+            notice.unit == QuotaResetUnit.HOURS -> context.getString(R.string.omnix_tier_quota_hours, notice.amount)
+            else -> context.getString(R.string.omnix_tier_quota_days, notice.amount)
         }
         return if (notice.offerUpgrade) base + " " + context.getString(R.string.omnix_tier_quota_upgrade) else base
     }

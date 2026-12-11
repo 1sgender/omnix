@@ -14,4 +14,8 @@
     <string name="omnix_tier_left_pro_month">Pro · в этом месяце</string>
     <string name="omnix_tier_left_value">%1$d из %2$d</string>
     <string name="omnix_tier_left_limit">лимит %1$d</string>
+    <string name="omnix_tier_left_budget">ИИ · в этом месяце</string>
+    <string name="omnix_tier_left_budget_value">осталось %1$d%%</string>
+    <string name="omnix_tier_quota_budget">Бюджет ИИ на месяц исчерпан, обновится через %1$d дн.</string>
+    <string name="omnix_tier_quota_budget_hours">Бюджет ИИ на месяц исчерпан, обновится через %1$d ч.</string>
 </resources>

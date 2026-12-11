@@ -14,4 +14,8 @@
     <string name="omnix_tier_left_pro_month">Pro · şu aý</string>
     <string name="omnix_tier_left_value">%1$d / %2$d</string>
     <string name="omnix_tier_left_limit">çäk %1$d</string>
+    <string name="omnix_tier_left_budget">AI · şu aý</string>
+    <string name="omnix_tier_left_budget_value">%1$d%% galdy</string>
+    <string name="omnix_tier_quota_budget">Aýlyk AI býudjeti gutardy, %1$d günden täzelener.</string>
+    <string name="omnix_tier_quota_budget_hours">Aýlyk AI býudjeti gutardy, %1$d sagatdan täzelener.</string>
 </resources>

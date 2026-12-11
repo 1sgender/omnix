@@ -14,7 +14,9 @@ import kotlin.math.ceil
 @Serializable
 data class PlanAiUsage(
     @SerialName("used_today") val usedToday: UsedToday = UsedToday(),
-    @SerialName("used_month") val usedMonth: UsedMonth = UsedMonth()
+    @SerialName("used_month") val usedMonth: UsedMonth = UsedMonth(),
+    /** Потрачено облачным ИИ за месяц UTC, USD; null — старый сервер. */
+    @SerialName("ai_spent_month_usd") val aiSpentMonthUsd: Double? = null
 ) {
     @Serializable
     data class UsedToday(
@@ -33,7 +35,10 @@ data class PlanAiUsage(
 enum class AiQuotaBucket {
     FLASH_VOICE,
     FLASH_TEXT,
-    PRO;
+    PRO,
+
+    /** Месячный бюджет ИИ в деньгах: кончился — облако закрыто до 1-го числа. */
+    BUDGET;
 
     companion object {
         fun of(servedPro: Boolean, voice: Boolean): AiQuotaBucket = when {
@@ -61,6 +66,7 @@ data class QuotaExceeded(
         const val CODE = "QUOTA_EXCEEDED"
         private const val SCOPE_PRO = "pro"
         private const val SCOPE_FLASH = "flash"
+        private const val SCOPE_BUDGET = "budget"
 
         /**
          * Разбор отказа сервера. Корзину называет заголовок X-Quota-Scope; без
@@ -77,6 +83,7 @@ data class QuotaExceeded(
             if (code != CODE) return null
             val scope = scopeHeader?.trim()?.lowercase()
             val bucket = when {
+                scope == SCOPE_BUDGET -> AiQuotaBucket.BUDGET
                 scope == SCOPE_PRO -> AiQuotaBucket.PRO
                 scope == SCOPE_FLASH -> AiQuotaBucket.of(servedPro = false, voice = voice)
                 requestedPro -> AiQuotaBucket.PRO
@@ -96,7 +103,9 @@ data class AiQuotaRemaining(
     val flashVoice: QuotaLine,
     val flashText: QuotaLine,
     val proToday: QuotaLine,
-    val proMonth: QuotaLine
+    val proMonth: QuotaLine,
+    /** Сколько процентов месячного бюджета ИИ осталось; null — бюджета нет или он неизвестен. */
+    val budgetPercentLeft: Int? = null
 ) {
     /** Pro есть в тарифе: строки Pro показываем только тогда. */
     val proInPlan: Boolean get() = proToday.limit > 0
@@ -153,9 +162,32 @@ object AiQuotaCalculator {
             flashText = line(entitlements.dailyBaseAi, usage?.usedToday?.baseAi, AiQuotaBucket.FLASH_TEXT, dayStart, nowMs),
             proToday = line(entitlements.dailyProAi, usage?.usedToday?.proAi, AiQuotaBucket.PRO, dayStart, nowMs),
             // Месяц закрыт, только если отказ держит Pro дольше текущих суток.
-            proMonth = line(entitlements.monthlyProAi, usage?.usedMonth?.proAi, AiQuotaBucket.PRO, monthStart, nextDay)
+            proMonth = line(entitlements.monthlyProAi, usage?.usedMonth?.proAi, AiQuotaBucket.PRO, monthStart, nextDay),
+            budgetPercentLeft = budgetLeft(entitlements.monthlyAiBudgetUsd, usage, usageAtMs, exhausted, monthStart, nowMs)
         )
     }
+
+    /**
+     * Остаток месячного бюджета ИИ в процентах (округление вниз). Отказ сервера по бюджету —
+     * 0% до обновления; снимок прошлого месяца — бюджет уже обновился (100%).
+     */
+    fun budgetLeft(
+        budgetUsd: Double,
+        usage: PlanAiUsage?,
+        usageAtMs: Long,
+        exhausted: List<QuotaExceeded>,
+        monthStart: Long,
+        nowMs: Long
+    ): Int? {
+        if (budgetUsd <= 0.0) return null
+        if (exhausted.any { it.bucket == AiQuotaBucket.BUDGET && it.untilMs() > nowMs }) return 0
+        val spent = usage?.aiSpentMonthUsd ?: return null
+        if (usageAtMs < monthStart) return PERCENT
+        val left = (budgetUsd - spent) / budgetUsd * PERCENT
+        return left.toInt().coerceIn(0, PERCENT)
+    }
+
+    private const val PERCENT = 100
 }
 
 /** Через сколько обновится лимит: часы, а для месячного лимита Pro — дни. */
@@ -168,7 +200,9 @@ data class QuotaNotice(
     /** Кончился Pro: предложить переключиться на Flash одним нажатием. */
     val offerFlash: Boolean,
     /** Тариф без Pro (Free): «Больше ответов в Pro и Max». */
-    val offerUpgrade: Boolean
+    val offerUpgrade: Boolean,
+    /** Кончился месячный бюджет ИИ (а не дневной лимит). */
+    val budget: Boolean = false
 ) {
     companion object {
         private const val SECONDS_PER_HOUR = 3_600.0
@@ -184,7 +218,13 @@ data class QuotaNotice(
                 QuotaResetUnit.HOURS to hours
             }
             val pro = exceeded.bucket == AiQuotaBucket.PRO
-            return QuotaNotice(unit, amount, offerFlash = pro, offerUpgrade = !pro && !proInPlan)
+            return QuotaNotice(
+                unit,
+                amount,
+                offerFlash = pro,
+                offerUpgrade = !pro && !proInPlan,
+                budget = exceeded.bucket == AiQuotaBucket.BUDGET
+            )
         }
     }
 }

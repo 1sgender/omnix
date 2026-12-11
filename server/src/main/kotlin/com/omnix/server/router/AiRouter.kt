@@ -9,6 +9,7 @@ import com.omnix.server.auth.AuthenticatedClient
 import com.omnix.server.config.AiGenerationConfig
 import com.omnix.server.config.PrivacyPolicyConfig
 import com.omnix.server.config.ValidationConfig
+import com.omnix.server.license.PlanCatalog
 import com.omnix.server.license.PlanFeature
 import com.omnix.server.license.PlanQuotaGate
 import com.omnix.server.license.ProBudgetGuard
@@ -45,6 +46,9 @@ const val QUOTA_SCOPE_PRO = "pro"
 
 /** Кончилась дневная квота Flash (голос или текст). */
 const val QUOTA_SCOPE_FLASH = "flash"
+
+/** Кончился месячный бюджет ИИ в деньгах (AiBudgetGate): обновится 1-го числа. */
+const val QUOTA_SCOPE_BUDGET = "budget"
 
 sealed class RouterResult {
     data class Success(
@@ -97,7 +101,9 @@ class AiRouter(
     /** Тест моделей админом; null = админов нет, поле запроса игнорируется. */
     private val adminAccess: AdminModelAccess? = null,
     /** Предохранитель месячного бюджета Pro; null = без понижения по бюджету. */
-    private val proBudgetGuard: ProBudgetGuard? = null
+    private val proBudgetGuard: ProBudgetGuard? = null,
+    /** Месячный бюджет ИИ на человека в деньгах; null = без бюджета (тесты). */
+    private val aiBudgetGate: com.omnix.server.license.AiBudgetGate? = null
 ) {
     init {
         require(usageRepository != null || usageTracker != null) {
@@ -149,6 +155,30 @@ class AiRouter(
         }
 
         val pinned = pinnedProvider(request, client, requestId)
+
+        // Месячный бюджет ИИ на человека в деньгах — главный лимит тарифа: длинный
+        // разговор стоит дороже короткого вопроса, и списывается именно цена.
+        if (pinned == null && aiBudgetGate != null) {
+            val budget = aiBudgetGate.check(client)
+            if (budget is com.omnix.server.license.AiBudgetGate.Verdict.Exhausted) {
+                logger.warn(
+                    "monthly ai budget exhausted",
+                    "requestId" to requestId,
+                    "clientId" to client.clientId,
+                    "planId" to (client.planId ?: "free"),
+                    "spentUsd" to "%.4f".format(java.util.Locale.US, budget.spentUsd),
+                    "budgetUsd" to budget.budgetUsd.toString(),
+                    "retryAfter" to budget.retryAfterSeconds.toString()
+                )
+                metrics.recordFailure()
+                return RouterResult.Failure(
+                    ApiErrorCode.QUOTA_EXCEEDED,
+                    requestId,
+                    retryAfterSeconds = budget.retryAfterSeconds,
+                    quotaScope = QUOTA_SCOPE_BUDGET
+                )
+            }
+        }
 
         // Дневная квота тарифа (voice_ai / base_ai по source запроса).
         // После AR-05 (fail-fast дешёвых проверок), до privacy: отклонённые
@@ -343,6 +373,9 @@ class AiRouter(
                 com.omnix.server.cost.RequestCostEstimator.outputBudget(costClass, generation.maxTokens)
             },
             temperature = generation.temperature,
+            // Бесплатный тариф отвечает на Gemini Flash-Lite (в 4 раза дешевле Flash).
+            modelOverride = generation.freeTierGeminiModel
+                ?.takeIf { pinned == null && !servePro && PlanCatalog.forPlanId(client.planId ?: PlanCatalog.FREE).monthlyProAi == 0 },
             // CR-06: прокидываем общий deadline до менеджера провайдеров,
             // чтобы он мог делать early-out между fallback'ами и подрезать
             // per-provider timeout оставшимся бюджетом.

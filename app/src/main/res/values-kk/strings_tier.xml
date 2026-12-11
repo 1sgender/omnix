@@ -14,4 +14,8 @@
     <string name="omnix_tier_left_pro_month">Pro · осы айда</string>
     <string name="omnix_tier_left_value">%1$d / %2$d</string>
     <string name="omnix_tier_left_limit">лимит %1$d</string>
+    <string name="omnix_tier_left_budget">ЖИ · осы айда</string>
+    <string name="omnix_tier_left_budget_value">%1$d%% қалды</string>
+    <string name="omnix_tier_quota_budget">Айлық ЖИ бюджеті таусылды, %1$d күннен кейін жаңарады.</string>
+    <string name="omnix_tier_quota_budget_hours">Айлық ЖИ бюджеті таусылды, %1$d сағаттан кейін жаңарады.</string>
 </resources>

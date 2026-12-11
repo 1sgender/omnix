@@ -343,7 +343,11 @@ object ServerBootstrap {
             // Дневные квоты тарифа поверх Postgres (authoritative подсчёт).
             planQuotaGate = PlanQuotaGate(usageRepository),
             adminAccess = adminAccess,
-            proBudgetGuard = com.omnix.server.license.ProBudgetGuard(usageRepository, config.pro)
+            proBudgetGuard = com.omnix.server.license.ProBudgetGuard(usageRepository, config.pro),
+            aiBudgetGate = com.omnix.server.license.AiBudgetGate(
+                usageRepository,
+                com.omnix.server.license.AiPrices(config.pro)
+            )
         )
 
         val licenseCrypto = LicenseCrypto(licenseConfig.codePepper)
@@ -452,7 +456,8 @@ object ServerBootstrap {
             clipDevices = clipDevices,
             adminAccess = adminAccess,
             clipPairConfig = config.clipPairs,
-            usageRepository = usageRepository
+            usageRepository = usageRepository,
+            aiPrices = com.omnix.server.license.AiPrices(config.pro)
         )
 
         // CR-15: health-лямбда и metrics-лямбда вынесены в явные функции для

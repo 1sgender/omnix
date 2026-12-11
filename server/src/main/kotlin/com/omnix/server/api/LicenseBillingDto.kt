@@ -97,7 +97,9 @@ data class LicenseValidateResponse(
 @Serializable
 data class PlanUsageDto(
     @SerialName("used_today") val usedToday: UsedTodayDto,
-    @SerialName("used_month") val usedMonth: UsedMonthDto
+    @SerialName("used_month") val usedMonth: UsedMonthDto,
+    /** Потрачено облачным ИИ за месяц UTC, USD (см. AiBudgetGate); null — не посчитано. */
+    @SerialName("ai_spent_month_usd") val aiSpentMonthUsd: Double? = null
 )
 
 @Serializable
@@ -130,7 +132,9 @@ data class PlanEntitlementsDto(
     /** Pro-ответов (Claude) в день; 0 = Pro на тарифе недоступен. */
     @SerialName("daily_pro_ai") val dailyProAi: Int = 0,
     /** Pro-ответов в месяц; 0 = Pro на тарифе недоступен. */
-    @SerialName("monthly_pro_ai") val monthlyProAi: Int = 0
+    @SerialName("monthly_pro_ai") val monthlyProAi: Int = 0,
+    /** Бюджет облачного ИИ на человека в месяц, USD; 0 = без бюджета. */
+    @SerialName("monthly_ai_budget_usd") val monthlyAiBudgetUsd: Double = 0.0
 )
 
 /** Маппинг PlanLimits → DTO (api зависит от license, не наоборот). */
@@ -148,7 +152,8 @@ fun PlanLimits.toDto(): PlanEntitlementsDto = PlanEntitlementsDto(
     premiumModels = premiumModels,
     maxClips = maxClips,
     dailyProAi = dailyProAi,
-    monthlyProAi = monthlyProAi
+    monthlyProAi = monthlyProAi,
+    monthlyAiBudgetUsd = monthlyAiBudgetUsd
 )
 
 @Serializable

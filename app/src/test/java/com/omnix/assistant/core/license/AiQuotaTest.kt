@@ -202,4 +202,37 @@ class AiQuotaTest {
         assertEquals(AiQuotaBucket.FLASH_VOICE, AiQuotaBucket.of(servedPro = false, voice = true))
         assertEquals(AiQuotaBucket.FLASH_TEXT, AiQuotaBucket.of(servedPro = false, voice = false))
     }
+
+    // ------------------------------------------------------------------ бюджет ИИ в деньгах
+
+    @Test
+    fun `budget scope closes the month and says so`() {
+        val now = Instant.parse("2026-12-11T10:00:00Z").toEpochMilli()
+        val exceeded = QuotaExceeded.parse("QUOTA_EXCEEDED", "budget", "${20L * 86_400}", requestedPro = false, voice = true, nowMs = now)
+        assertEquals(AiQuotaBucket.BUDGET, exceeded!!.bucket)
+        val notice = QuotaNotice.of(exceeded, proInPlan = false)
+        assertTrue(notice.budget)
+        assertEquals(QuotaResetUnit.DAYS, notice.unit)
+        assertEquals(20, notice.amount)
+        assertTrue(notice.offerUpgrade)
+        assertFalse(notice.offerFlash)
+    }
+
+    @Test
+    fun `budget left in percent from the server snapshot`() {
+        val now = Instant.parse("2026-12-11T10:00:00Z").toEpochMilli()
+        val monthStart = AiQuotaClock.monthStartMs(now)
+        val usage = PlanAiUsage(aiSpentMonthUsd = 0.68)
+        assertEquals(72, AiQuotaCalculator.budgetLeft(2.5, usage, now - 60_000, emptyList(), monthStart, now))
+        // Снимок прошлого месяца: бюджет уже обновился.
+        assertEquals(100, AiQuotaCalculator.budgetLeft(2.5, usage, monthStart - 1, emptyList(), monthStart, now))
+        // Перерасход не уходит в минус.
+        assertEquals(0, AiQuotaCalculator.budgetLeft(0.15, PlanAiUsage(aiSpentMonthUsd = 0.2), now, emptyList(), monthStart, now))
+        // Старый сервер без бюджета — строку не показываем.
+        assertNull(AiQuotaCalculator.budgetLeft(0.0, usage, now, emptyList(), monthStart, now))
+        assertNull(AiQuotaCalculator.budgetLeft(2.5, PlanAiUsage(), now, emptyList(), monthStart, now))
+        // Сервер отказал по бюджету — 0% до 1-го числа.
+        val closed = QuotaExceeded(AiQuotaBucket.BUDGET, 86_400, now)
+        assertEquals(0, AiQuotaCalculator.budgetLeft(2.5, usage, now, listOf(closed), monthStart, now))
+    }
 }
