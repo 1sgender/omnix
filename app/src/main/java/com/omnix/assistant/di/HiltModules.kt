@@ -31,7 +31,7 @@ import com.omnix.assistant.agent.location.LocationProvider
 import com.omnix.assistant.agent.location.SystemLocationProvider
 import com.omnix.assistant.agent.translator.LlmTranslationProvider
 import com.omnix.assistant.agent.translator.TranslationProvider
-import com.omnix.assistant.agent.weather.OpenMeteoWeatherProvider
+import com.omnix.assistant.agent.weather.MetNorwayWeatherProvider
 import com.omnix.assistant.agent.weather.WeatherProvider
 import com.omnix.assistant.agent.memory.context.BasicMorphologyResolver
 import com.omnix.assistant.agent.memory.context.MorphologyResolver
@@ -172,7 +172,7 @@ abstract class SecurityAndNetworkBindingModule {
 
     @Binds
     @Singleton
-    abstract fun bindWeatherProvider(impl: OpenMeteoWeatherProvider): WeatherProvider
+    abstract fun bindWeatherProvider(impl: MetNorwayWeatherProvider): WeatherProvider
 
     @Binds
     @Singleton

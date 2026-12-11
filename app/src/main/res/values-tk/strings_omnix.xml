@@ -677,4 +677,5 @@
     <string name="omnix_offline_download_wifi">Diňe Wi-Fi arkaly</string>
     <string name="omnix_offline_prompt_title">Oflaýn tertibi ýükläp alýarsyňyzmy?</string>
     <string name="omnix_offline_prompt_body">OMNIX internetsiz jogap berer, gürlär we sizi düşüner. Bukjanyň göwrümi takmynan %1$d MB, Wi-Fi arkaly gowy. Ýüklenýän wagty onlaýn jogaplar adaty işleýär.</string>
+    <string name="omnix_about_weather_source">Howa maglumatlary</string>
 </resources>

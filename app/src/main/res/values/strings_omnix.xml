@@ -679,4 +679,6 @@
     <string name="omnix_offline_download_wifi">Wi-Fi only</string>
     <string name="omnix_offline_prompt_title">Download offline mode?</string>
     <string name="omnix_offline_prompt_body">OMNIX will answer, speak and understand you without internet. The package is about %1$d MB; Wi-Fi is better. Online answers keep working while it downloads.</string>
+    <string name="omnix_about_weather_source">Weather data</string>
+    <string name="omnix_about_weather_source_value" translatable="false">MET Norway · CC BY 4.0</string>
 </resources>
