@@ -35,7 +35,11 @@ data class PlanEntitlements(
     /** Pro-ответов в календарный месяц UTC; 0 = Pro на тарифе нет. */
     @SerialName("monthly_pro_ai") val monthlyProAi: Int = 0,
     /** Бюджет облачного ИИ на месяц, USD: каждый ответ списывает свою цену. 0 — бюджета нет (старый сервер). */
-    @SerialName("monthly_ai_budget_usd") val monthlyAiBudgetUsd: Double = 0.0
+    @SerialName("monthly_ai_budget_usd") val monthlyAiBudgetUsd: Double = 0.0,
+    /** Бюджет на скользящую неделю, USD (как недельный лимит Claude). */
+    @SerialName("weekly_ai_budget_usd") val weeklyAiBudgetUsd: Double = 0.0,
+    /** Бюджет на скользящие 5 часов, USD. */
+    @SerialName("five_hour_ai_budget_usd") val fiveHourAiBudgetUsd: Double = 0.0
 ) {
     companion object {
         /** Fail-closed дефолт: нет validate-ответа → лимиты FREE. */

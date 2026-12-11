@@ -65,8 +65,10 @@ private fun QuotaCard(remaining: AiQuotaRemaining, modifier: Modifier = Modifier
             style = TextStyle(fontFamily = OmnixSans, fontWeight = FontWeight.Medium, fontSize = 15.sp),
             color = colors.textPrimary
         )
-        // Главный лимит — бюджет ИИ на месяц в деньгах: длинный разговор тратит больше короткого вопроса.
-        remaining.budgetPercentLeft?.let { BudgetRow(it) }
+        // Главный лимит — бюджет ИИ в деньгах, как у Claude: окно 5 часов и неделя.
+        // Длинный разговор тратит больше короткого вопроса.
+        remaining.budget5hLeft?.let { BudgetRow(stringResource(R.string.omnix_tier_left_budget_5h), it) }
+        remaining.budgetWeekLeft?.let { BudgetRow(stringResource(R.string.omnix_tier_left_budget_week), it) }
         QuotaRow(stringResource(R.string.omnix_tier_left_flash_voice), remaining.flashVoice)
         QuotaRow(stringResource(R.string.omnix_tier_left_flash_text), remaining.flashText)
         if (remaining.proInPlan) {
@@ -83,14 +85,14 @@ private fun QuotaCard(remaining: AiQuotaRemaining, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun BudgetRow(percentLeft: Int) {
+private fun BudgetRow(label: String, percentLeft: Int) {
     val colors = OmnixTheme.colors
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = stringResource(R.string.omnix_tier_left_budget),
+            text = label,
             style = TextStyle(fontFamily = OmnixSans, fontSize = 13.sp),
             color = colors.textSecondary,
             modifier = Modifier.weight(1f)

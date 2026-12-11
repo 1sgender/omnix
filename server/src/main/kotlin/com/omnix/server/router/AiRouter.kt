@@ -47,7 +47,7 @@ const val QUOTA_SCOPE_PRO = "pro"
 /** Кончилась дневная квота Flash (голос или текст). */
 const val QUOTA_SCOPE_FLASH = "flash"
 
-/** Кончился месячный бюджет ИИ в деньгах (AiBudgetGate): обновится 1-го числа. */
+/** Кончился бюджет ИИ в деньгах (AiBudgetGate: 5 часов, неделя или месяц); когда откроется — Retry-After. */
 const val QUOTA_SCOPE_BUDGET = "budget"
 
 sealed class RouterResult {
@@ -156,16 +156,17 @@ class AiRouter(
 
         val pinned = pinnedProvider(request, client, requestId)
 
-        // Месячный бюджет ИИ на человека в деньгах — главный лимит тарифа: длинный
-        // разговор стоит дороже короткого вопроса, и списывается именно цена.
+        // Бюджет ИИ на человека в деньгах — главный лимит тарифа (окна 5 часов, неделя,
+        // месяц, как у Claude): длинный разговор стоит дороже короткого вопроса.
         if (pinned == null && aiBudgetGate != null) {
             val budget = aiBudgetGate.check(client)
             if (budget is com.omnix.server.license.AiBudgetGate.Verdict.Exhausted) {
                 logger.warn(
-                    "monthly ai budget exhausted",
+                    "ai budget exhausted",
                     "requestId" to requestId,
                     "clientId" to client.clientId,
                     "planId" to (client.planId ?: "free"),
+                    "window" to budget.window.key,
                     "spentUsd" to "%.4f".format(java.util.Locale.US, budget.spentUsd),
                     "budgetUsd" to budget.budgetUsd.toString(),
                     "retryAfter" to budget.retryAfterSeconds.toString()

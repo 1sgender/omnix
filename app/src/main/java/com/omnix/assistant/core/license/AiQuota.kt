@@ -16,7 +16,11 @@ data class PlanAiUsage(
     @SerialName("used_today") val usedToday: UsedToday = UsedToday(),
     @SerialName("used_month") val usedMonth: UsedMonth = UsedMonth(),
     /** Потрачено облачным ИИ за месяц UTC, USD; null — старый сервер. */
-    @SerialName("ai_spent_month_usd") val aiSpentMonthUsd: Double? = null
+    @SerialName("ai_spent_month_usd") val aiSpentMonthUsd: Double? = null,
+    /** Потрачено за скользящие 5 часов, USD. */
+    @SerialName("ai_spent_5h_usd") val aiSpent5hUsd: Double? = null,
+    /** Потрачено за скользящие 7 дней, USD. */
+    @SerialName("ai_spent_week_usd") val aiSpentWeekUsd: Double? = null
 ) {
     @Serializable
     data class UsedToday(
@@ -37,7 +41,7 @@ enum class AiQuotaBucket {
     FLASH_TEXT,
     PRO,
 
-    /** Месячный бюджет ИИ в деньгах: кончился — облако закрыто до 1-го числа. */
+    /** Бюджет ИИ в деньгах (5 часов, неделя или месяц): кончился — облако закрыто до Retry-After. */
     BUDGET;
 
     companion object {
@@ -104,8 +108,10 @@ data class AiQuotaRemaining(
     val flashText: QuotaLine,
     val proToday: QuotaLine,
     val proMonth: QuotaLine,
-    /** Сколько процентов месячного бюджета ИИ осталось; null — бюджета нет или он неизвестен. */
-    val budgetPercentLeft: Int? = null
+    /** Сколько процентов бюджета ИИ на 5 часов осталось; null — бюджета нет или он неизвестен. */
+    val budget5hLeft: Int? = null,
+    /** Сколько процентов бюджета ИИ на неделю осталось; null — бюджета нет или он неизвестен. */
+    val budgetWeekLeft: Int? = null
 ) {
     /** Pro есть в тарифе: строки Pro показываем только тогда. */
     val proInPlan: Boolean get() = proToday.limit > 0
@@ -163,30 +169,40 @@ object AiQuotaCalculator {
             proToday = line(entitlements.dailyProAi, usage?.usedToday?.proAi, AiQuotaBucket.PRO, dayStart, nowMs),
             // Месяц закрыт, только если отказ держит Pro дольше текущих суток.
             proMonth = line(entitlements.monthlyProAi, usage?.usedMonth?.proAi, AiQuotaBucket.PRO, monthStart, nextDay),
-            budgetPercentLeft = budgetLeft(entitlements.monthlyAiBudgetUsd, usage, usageAtMs, exhausted, monthStart, nowMs)
+            budget5hLeft = budgetLeft(
+                entitlements.fiveHourAiBudgetUsd, usage?.aiSpent5hUsd, usageAtMs, FIVE_HOURS_MS, exhausted, nowMs
+            ),
+            budgetWeekLeft = budgetLeft(
+                entitlements.weeklyAiBudgetUsd, usage?.aiSpentWeekUsd, usageAtMs, WEEK_MS, exhausted, nowMs
+            )
         )
     }
 
     /**
-     * Остаток месячного бюджета ИИ в процентах (округление вниз). Отказ сервера по бюджету —
-     * 0% до обновления; снимок прошлого месяца — бюджет уже обновился (100%).
+     * Остаток бюджета ИИ окна [windowMs] (5 часов или неделя) в процентах, округление вниз.
+     * Снимок сервера старше окна — окно уже обновилось (100%). Отказ сервера по бюджету
+     * закрывает окно: на короткое время (≤ 5 ч) — только пятичасовое, на дольше — и недельное.
      */
     fun budgetLeft(
         budgetUsd: Double,
-        usage: PlanAiUsage?,
+        spentUsd: Double?,
         usageAtMs: Long,
+        windowMs: Long,
         exhausted: List<QuotaExceeded>,
-        monthStart: Long,
         nowMs: Long
     ): Int? {
         if (budgetUsd <= 0.0) return null
-        if (exhausted.any { it.bucket == AiQuotaBucket.BUDGET && it.untilMs() > nowMs }) return 0
-        val spent = usage?.aiSpentMonthUsd ?: return null
-        if (usageAtMs < monthStart) return PERCENT
+        val closedFor = exhausted.filter { it.bucket == AiQuotaBucket.BUDGET && it.untilMs() > nowMs }
+            .maxOfOrNull { it.untilMs() - nowMs }
+        if (closedFor != null && (windowMs <= FIVE_HOURS_MS || closedFor > FIVE_HOURS_MS)) return 0
+        val spent = spentUsd ?: return null
+        if (nowMs - usageAtMs >= windowMs) return PERCENT
         val left = (budgetUsd - spent) / budgetUsd * PERCENT
         return left.toInt().coerceIn(0, PERCENT)
     }
 
+    const val FIVE_HOURS_MS = 5L * 60 * 60 * 1_000
+    const val WEEK_MS = 7L * AiQuotaClock.DAY_MS
     private const val PERCENT = 100
 }
 

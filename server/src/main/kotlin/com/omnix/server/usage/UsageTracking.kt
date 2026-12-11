@@ -67,10 +67,22 @@ interface UsageRepository {
      * Реализации без хранилища возвращают пустой список.
      */
     suspend fun tokenUsageSince(clientId: String, since: Instant): List<ModelTokens> = emptyList()
+
+    /** Успешные ответы клиента с момента [since], по времени (старые первыми). */
+    suspend fun tokenRecordsSince(clientId: String, since: Instant): List<TimedTokens> = emptyList()
 }
 
 /** Токены одного провайдера и модели за период. */
 data class ModelTokens(val provider: String, val model: String?, val inputTokens: Long, val outputTokens: Long)
+
+/** Токены одного успешного ответа со временем: для скользящих окон бюджета (5 часов, неделя). */
+data class TimedTokens(
+    val at: Instant,
+    val provider: String,
+    val model: String?,
+    val inputTokens: Long,
+    val outputTokens: Long
+)
 
 /** Сумма входных и выходных токенов; неизвестные (NULL) считаются нулём. */
 data class TokenTotals(val inputTokens: Long, val outputTokens: Long)
@@ -145,6 +157,17 @@ class InMemoryUsageRepository(
                 .map { (key, rows) ->
                     ModelTokens(key.first, key.second, rows.sumOf { it.inputTokens ?: 0L }, rows.sumOf { it.outputTokens ?: 0L })
                 }
+        }
+
+    override suspend fun tokenRecordsSince(clientId: String, since: Instant): List<TimedTokens> =
+        synchronized(records) {
+            records.filter { it.success && it.clientId == clientId && !it.timestamp.isBefore(since) }
+                .mapNotNull { row ->
+                    row.provider?.let { provider ->
+                        TimedTokens(row.timestamp, provider, row.model, row.inputTokens ?: 0L, row.outputTokens ?: 0L)
+                    }
+                }
+                .sortedBy { it.at }
         }
 
     fun size(): Int = recordCount.get()

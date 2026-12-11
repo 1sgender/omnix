@@ -52,6 +52,12 @@ data class PlanLimits(
      */
     val monthlyAiBudgetUsd: Double = 0.0
 ) {
+    /** Бюджет ИИ на скользящую неделю: месячный × 7/30 ([AiBudgetGate]). */
+    val weeklyAiBudgetUsd: Double get() = monthlyAiBudgetUsd * DAYS_IN_WEEK / DAYS_IN_MONTH
+
+    /** Бюджет ИИ на скользящие 5 часов: четверть недельного — неделю не потратить за вечер. */
+    val fiveHourAiBudgetUsd: Double get() = weeklyAiBudgetUsd / FIVE_HOUR_SHARES_PER_WEEK
+
     /** Дневная квота, которую считает сервер (null = сервером не считается). */
     fun serverQuota(feature: PlanFeature): Int? =
         when (feature) {
@@ -128,3 +134,7 @@ object PlanCatalog {
             else -> free
         }
 }
+
+private const val DAYS_IN_WEEK = 7.0
+private const val DAYS_IN_MONTH = 30.0
+private const val FIVE_HOUR_SHARES_PER_WEEK = 4.0

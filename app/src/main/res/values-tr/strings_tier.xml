@@ -14,8 +14,9 @@
     <string name="omnix_tier_left_pro_month">Pro · bu ay</string>
     <string name="omnix_tier_left_value">%1$d / %2$d</string>
     <string name="omnix_tier_left_limit">limit %1$d</string>
-    <string name="omnix_tier_left_budget">YZ · bu ay</string>
+    <string name="omnix_tier_left_budget_5h">YZ · 5 saat</string>
+    <string name="omnix_tier_left_budget_week">YZ · hafta</string>
     <string name="omnix_tier_left_budget_value">%1$d%% kaldı</string>
-    <string name="omnix_tier_quota_budget">Bu ayın YZ bütçesi bitti, %1$d gün sonra yenilenir.</string>
-    <string name="omnix_tier_quota_budget_hours">Bu ayın YZ bütçesi bitti, %1$d saat sonra yenilenir.</string>
+    <string name="omnix_tier_quota_budget">YZ limiti doldu, %1$d gün sonra yenilenir.</string>
+    <string name="omnix_tier_quota_budget_hours">YZ limiti doldu, %1$d saat sonra yenilenir.</string>
 </resources>

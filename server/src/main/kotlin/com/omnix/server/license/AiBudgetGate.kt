@@ -6,9 +6,11 @@ import com.omnix.server.auth.ClientTier
 import com.omnix.server.config.ProTierConfig
 import com.omnix.server.provider.ProviderId
 import com.omnix.server.usage.ModelTokens
+import com.omnix.server.usage.TimedTokens
 import com.omnix.server.usage.UsageRepository
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
@@ -35,6 +37,11 @@ class AiPrices(private val pro: ProTierConfig = ProTierConfig()) {
         }
     }
 
+    fun costUsd(row: TimedTokens): Double {
+        val price = of(row.provider, row.model)
+        return row.inputTokens * price.inputPerMillion / MILLION + row.outputTokens * price.outputPerMillion / MILLION
+    }
+
     fun costUsd(rows: List<ModelTokens>): Double = rows.sumOf { row ->
         val price = of(row.provider, row.model)
         row.inputTokens * price.inputPerMillion / MILLION + row.outputTokens * price.outputPerMillion / MILLION
@@ -50,16 +57,24 @@ class AiPrices(private val pro: ProTierConfig = ProTierConfig()) {
     }
 }
 
+/** Окно бюджета ИИ: как у Claude — короткое (5 часов) и недельное; месяц — страховка маржи. */
+enum class BudgetWindow(val key: String) { FIVE_HOURS("5h"), WEEK("week"), MONTH("month") }
+
 /**
- * Месячный бюджет ИИ на человека в деньгах ([PlanLimits.monthlyAiBudgetUsd]).
+ * Бюджет ИИ на человека в деньгах ([PlanLimits.monthlyAiBudgetUsd]) по окнам, как у Claude:
  *
- * Считает успешные ответы облака клиента за календарный месяц UTC по их токенам и ценам
- * [AiPrices]. Бюджет кончился — облачные ответы закрыты до 1-го числа; команды, которые
- * выполняет сам телефон, сюда не доходят и бюджет не тратят. Маржа подписки этим
- * гарантирована: на подписчика нельзя потратить больше, чем заложено в тариф.
+ * - **5 часов** (скользящее окно) — четверть недельного: за один вечер нельзя потратить всю неделю,
+ *   а исчерпав лимит, человек ждёт часы, а не месяц;
+ * - **неделя** (скользящие 7 дней) — месячный × 7/30;
+ * - **месяц** (календарный UTC) — внешняя страховка: на подписчика нельзя потратить больше,
+ *   чем заложено в тариф, поэтому маржа подписки гарантирована.
+ *
+ * Каждый успешный облачный ответ списывает свою цену по токенам ([AiPrices]); команды, которые
+ * выполняет сам телефон, сюда не доходят. Окно кончилось — `Retry-After` до момента, когда
+ * старые ответы выйдут из окна и бюджета снова хватит.
  *
  * Как и [PlanQuotaGate]: STATIC ADMIN/INTERNAL — без бюджета; при сбое БД — пропускает
- * (иначе сбой хранилища выключил бы ИИ всем), расход оценит следующий запрос.
+ * (иначе сбой хранилища выключил бы ИИ всем).
  */
 class AiBudgetGate(
     private val usage: UsageRepository,
@@ -68,29 +83,89 @@ class AiBudgetGate(
 ) {
     sealed interface Verdict {
         data object Allowed : Verdict
-        data class Exhausted(val retryAfterSeconds: Long, val budgetUsd: Double, val spentUsd: Double) : Verdict
+        data class Exhausted(
+            val window: BudgetWindow,
+            val retryAfterSeconds: Long,
+            val budgetUsd: Double,
+            val spentUsd: Double
+        ) : Verdict
     }
 
-    /** Расход клиента за текущий месяц UTC, USD. */
-    suspend fun spentUsd(clientId: String): Double =
-        prices.costUsd(usage.tokenUsageSince(clientId, monthStart().atStartOfDay(ZoneOffset.UTC).toInstant()))
+    /** Потрачено по окнам, USD. */
+    data class Spent(val fiveHoursUsd: Double, val weekUsd: Double, val monthUsd: Double)
+
+    suspend fun spent(clientId: String): Spent {
+        val now = clock.instant()
+        val rows = usage.tokenRecordsSince(clientId, earliestStart(now))
+        return Spent(
+            fiveHoursUsd = sumSince(rows, now.minus(FIVE_HOURS)),
+            weekUsd = sumSince(rows, now.minus(WEEK)),
+            monthUsd = sumSince(rows, monthStart(now))
+        )
+    }
 
     suspend fun check(client: AuthenticatedClient): Verdict {
         if (client.authSource == AuthSource.STATIC && client.tier != ClientTier.FREE) return Verdict.Allowed
-        val budget = PlanCatalog.forPlanId(client.planId ?: PlanCatalog.FREE).monthlyAiBudgetUsd
-        if (budget <= 0.0) return Verdict.Allowed
-        val spent = try {
-            spentUsd(client.clientId)
+        val limits = PlanCatalog.forPlanId(client.planId ?: PlanCatalog.FREE)
+        if (limits.monthlyAiBudgetUsd <= 0.0) return Verdict.Allowed
+        val now = clock.instant()
+        val rows = try {
+            usage.tokenRecordsSince(client.clientId, earliestStart(now))
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             return Verdict.Allowed
         }
-        if (spent < budget) return Verdict.Allowed
-        val nextMonth = monthStart().plusMonths(1).atStartOfDay(ZoneOffset.UTC).toInstant()
-        val retryAfter = Duration.between(clock.instant(), nextMonth).seconds.coerceAtLeast(1)
-        return Verdict.Exhausted(retryAfter, budget, spent)
+        val verdicts = listOfNotNull(
+            rolling(rows, now, FIVE_HOURS, limits.fiveHourAiBudgetUsd, BudgetWindow.FIVE_HOURS),
+            rolling(rows, now, WEEK, limits.weeklyAiBudgetUsd, BudgetWindow.WEEK),
+            monthly(rows, now, limits.monthlyAiBudgetUsd)
+        )
+        // Закрыто несколькими окнами — ждать до того, что откроется последним.
+        return verdicts.maxByOrNull { it.retryAfterSeconds } ?: Verdict.Allowed
     }
 
-    private fun monthStart(): LocalDate = LocalDate.now(clock).withDayOfMonth(1)
+    /** Скользящее окно: ждать, пока старые ответы выйдут из окна и потраченное станет меньше бюджета. */
+    private fun rolling(
+        rows: List<TimedTokens>,
+        now: Instant,
+        length: Duration,
+        budget: Double,
+        window: BudgetWindow
+    ): Verdict.Exhausted? {
+        val inWindow = rows.filter { !it.at.isBefore(now.minus(length)) }.sortedBy { it.at }
+        val spent = inWindow.sumOf { prices.costUsd(it) }
+        if (spent < budget) return null
+        var left = spent
+        for (row in inWindow) {
+            left -= prices.costUsd(row)
+            if (left < budget) {
+                val retry = Duration.between(now, row.at.plus(length)).seconds.coerceAtLeast(1)
+                return Verdict.Exhausted(window, retry, budget, spent)
+            }
+        }
+        return Verdict.Exhausted(window, length.seconds, budget, spent)
+    }
+
+    private fun monthly(rows: List<TimedTokens>, now: Instant, budget: Double): Verdict.Exhausted? {
+        val start = monthStart(now)
+        val spent = sumSince(rows, start)
+        if (spent < budget) return null
+        val next = LocalDate.ofInstant(now, ZoneOffset.UTC).withDayOfMonth(1).plusMonths(1)
+            .atStartOfDay(ZoneOffset.UTC).toInstant()
+        return Verdict.Exhausted(BudgetWindow.MONTH, Duration.between(now, next).seconds.coerceAtLeast(1), budget, spent)
+    }
+
+    private fun sumSince(rows: List<TimedTokens>, since: Instant): Double =
+        rows.filter { !it.at.isBefore(since) }.sumOf { prices.costUsd(it) }
+
+    private fun monthStart(now: Instant): Instant =
+        LocalDate.ofInstant(now, ZoneOffset.UTC).withDayOfMonth(1).atStartOfDay(ZoneOffset.UTC).toInstant()
+
+    private fun earliestStart(now: Instant): Instant = minOf(monthStart(now), now.minus(WEEK))
+
+    companion object {
+        val FIVE_HOURS: Duration = Duration.ofHours(5)
+        val WEEK: Duration = Duration.ofDays(7)
+    }
 }

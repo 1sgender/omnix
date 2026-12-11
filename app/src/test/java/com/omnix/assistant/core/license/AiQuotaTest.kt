@@ -219,20 +219,33 @@ class AiQuotaTest {
     }
 
     @Test
-    fun `budget left in percent from the server snapshot`() {
+    fun `budget windows like claude - five hours and a week`() {
         val now = Instant.parse("2026-12-11T10:00:00Z").toEpochMilli()
-        val monthStart = AiQuotaClock.monthStartMs(now)
-        val usage = PlanAiUsage(aiSpentMonthUsd = 0.68)
-        assertEquals(72, AiQuotaCalculator.budgetLeft(2.5, usage, now - 60_000, emptyList(), monthStart, now))
-        // Снимок прошлого месяца: бюджет уже обновился.
-        assertEquals(100, AiQuotaCalculator.budgetLeft(2.5, usage, monthStart - 1, emptyList(), monthStart, now))
-        // Перерасход не уходит в минус.
-        assertEquals(0, AiQuotaCalculator.budgetLeft(0.15, PlanAiUsage(aiSpentMonthUsd = 0.2), now, emptyList(), monthStart, now))
-        // Старый сервер без бюджета — строку не показываем.
-        assertNull(AiQuotaCalculator.budgetLeft(0.0, usage, now, emptyList(), monthStart, now))
-        assertNull(AiQuotaCalculator.budgetLeft(2.5, PlanAiUsage(), now, emptyList(), monthStart, now))
-        // Сервер отказал по бюджету — 0% до 1-го числа.
-        val closed = QuotaExceeded(AiQuotaBucket.BUDGET, 86_400, now)
-        assertEquals(0, AiQuotaCalculator.budgetLeft(2.5, usage, now, listOf(closed), monthStart, now))
+        val h5 = AiQuotaCalculator.FIVE_HOURS_MS
+        val week = AiQuotaCalculator.WEEK_MS
+        // Pro: 5 часов $0.1458, потрачено $0.04 → 72%.
+        assertEquals(72, AiQuotaCalculator.budgetLeft(0.145833, 0.04, now - 60_000, h5, emptyList(), now))
+        // Снимок старше окна: окно уже обновилось.
+        assertEquals(100, AiQuotaCalculator.budgetLeft(0.145833, 0.14, now - h5, h5, emptyList(), now))
+        assertEquals(41, AiQuotaCalculator.budgetLeft(0.5833, 0.34, now - h5, week, emptyList(), now))
+        // Перерасход не уходит в минус; старый сервер — строки нет.
+        assertEquals(0, AiQuotaCalculator.budgetLeft(0.00875, 0.012, now, h5, emptyList(), now))
+        assertNull(AiQuotaCalculator.budgetLeft(0.0, 0.01, now, h5, emptyList(), now))
+        assertNull(AiQuotaCalculator.budgetLeft(0.145833, null, now, h5, emptyList(), now))
+    }
+
+    @Test
+    fun `budget refusal closes the right windows`() {
+        val now = Instant.parse("2026-12-11T10:00:00Z").toEpochMilli()
+        val h5 = AiQuotaCalculator.FIVE_HOURS_MS
+        val week = AiQuotaCalculator.WEEK_MS
+        // Отказ на час: закрыто пятичасовое окно, неделя считается по снимку.
+        val hour = listOf(QuotaExceeded(AiQuotaBucket.BUDGET, 3_600, now))
+        assertEquals(0, AiQuotaCalculator.budgetLeft(0.1458, 0.05, now, h5, hour, now))
+        assertEquals(91, AiQuotaCalculator.budgetLeft(0.5833, 0.05, now, week, hour, now))
+        // Отказ на сутки: кончилась неделя (или месяц) — закрыты оба окна.
+        val day = listOf(QuotaExceeded(AiQuotaBucket.BUDGET, 86_400, now))
+        assertEquals(0, AiQuotaCalculator.budgetLeft(0.5833, 0.05, now, week, day, now))
+        assertEquals(0, AiQuotaCalculator.budgetLeft(0.1458, 0.05, now, h5, day, now))
     }
 }

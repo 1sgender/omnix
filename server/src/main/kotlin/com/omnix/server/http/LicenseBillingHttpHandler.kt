@@ -84,9 +84,11 @@ class LicenseBillingHttpHandler(
      */
     private val usageRepository: UsageRepository? = null,
     private val clock: Clock = Clock.systemUTC(),
-    /** Цены моделей для «потрачено ИИ за месяц» — те же, что у AiBudgetGate. */
+    /** Цены моделей для «потрачено ИИ» по окнам — те же, что у AiBudgetGate. */
     private val aiPrices: com.omnix.server.license.AiPrices = com.omnix.server.license.AiPrices()
 ) {
+    private val aiBudget = usageRepository?.let { com.omnix.server.license.AiBudgetGate(it, aiPrices, clock) }
+
     /**
      * Admin-сессии Control Plane для issue/revoke (см. authenticate).
      * Wire-up в Main ПОСЛЕ сборки admin-инфраструктуры: конструктор
@@ -341,9 +343,15 @@ class LicenseBillingHttpHandler(
                 ),
                 usedMonth = UsedMonthDto(
                     proAi = repo.countSince(clientId, monthStart, PlanFeature.PRO_AI.key)
-                ),
-                aiSpentMonthUsd = aiPrices.costUsd(repo.tokenUsageSince(clientId, monthStart))
-            )
+                )
+            ).let { counts ->
+                val spent = aiBudget?.spent(clientId) ?: return@let counts
+                counts.copy(
+                    aiSpentMonthUsd = spent.monthUsd,
+                    aiSpent5hUsd = spent.fiveHoursUsd,
+                    aiSpentWeekUsd = spent.weekUsd
+                )
+            }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (failure: Exception) {

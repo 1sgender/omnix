@@ -14,8 +14,9 @@
     <string name="omnix_tier_left_pro_month">Pro · shu oyda</string>
     <string name="omnix_tier_left_value">%1$d / %2$d</string>
     <string name="omnix_tier_left_limit">limit %1$d</string>
-    <string name="omnix_tier_left_budget">AI · shu oy</string>
+    <string name="omnix_tier_left_budget_5h">AI · 5 soat</string>
+    <string name="omnix_tier_left_budget_week">AI · hafta</string>
     <string name="omnix_tier_left_budget_value">%1$d%% qoldi</string>
-    <string name="omnix_tier_quota_budget">Oylik AI byudjeti tugadi, %1$d kundan keyin yangilanadi.</string>
-    <string name="omnix_tier_quota_budget_hours">Oylik AI byudjeti tugadi, %1$d soatdan keyin yangilanadi.</string>
+    <string name="omnix_tier_quota_budget">AI limiti tugadi, %1$d kundan keyin yangilanadi.</string>
+    <string name="omnix_tier_quota_budget_hours">AI limiti tugadi, %1$d soatdan keyin yangilanadi.</string>
 </resources>
