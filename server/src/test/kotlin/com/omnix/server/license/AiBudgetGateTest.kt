@@ -6,6 +6,7 @@ import com.omnix.server.auth.ClientTier
 import com.omnix.server.usage.AiUsageRecord
 import com.omnix.server.usage.InMemoryUsageRepository
 import com.omnix.server.usage.ModelTokens
+import com.omnix.server.usage.TimedTokens
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -137,4 +138,56 @@ class AiBudgetGateTest {
         usage.record(record("ANTHROPIC", "claude", 1_000_000, 100_000))
         assertEquals(AiBudgetGate.Verdict.Allowed, gate.check(client(null, AuthSource.STATIC, ClientTier.ADMIN)))
     }
+
+    @Test
+    fun `web search is charged by who answered`() {
+        val prices = AiPrices()
+        fun search(servedBy: String?) = TimedTokens(now, AiPrices.SEARCH_PROVIDER, servedBy, 0, 0)
+        assertEquals(0.001, prices.costUsd(search("serper")), 1e-12)
+        assertEquals(0.0005, prices.costUsd(search("brave")), 1e-12)
+        assertEquals(0.016, prices.costUsd(search("gemini")), 1e-12)
+        // Неизвестно, кто ответил, — считаем как самый дорогой.
+        assertEquals(0.016, prices.costUsd(search(null)), 1e-12)
+    }
+
+    @Test
+    fun `grounded gemini answer pays tokens plus the google search`() {
+        val prices = AiPrices()
+        val plain = TimedTokens(now, "GEMINI", "gemini-3.5-flash-lite", 2_000, 400)
+        val grounded = plain.copy(model = AiPrices.withSearch("gemini-3.5-flash-lite"))
+        // Lite: 2 000 × 0.3 + 400 × 2.5 (за 1 млн) = $0.0016, цена по модели без метки.
+        assertEquals(0.0016, prices.costUsd(plain), 1e-12)
+        assertEquals(0.0016 + AiPrices.GROUNDING_FEE, prices.costUsd(grounded), 1e-12)
+    }
+
+    @Test
+    fun `searches eat the same per-person windows`() = runBlocking {
+        val usage = InMemoryUsageRepository()
+        val gate = gate(usage)
+        // Free: 5 часов = $0.00875. Один поиск Serper ($0.001) окно не закрывает.
+        usage.record(searchRecord("serper", now.minus(Duration.ofHours(2))))
+        assertEquals(AiBudgetGate.Verdict.Allowed, gate.check(client(null)))
+        // Ещё один поиск через Gemini с Google ($0.016) — окно закрыто.
+        usage.record(searchRecord("gemini", now.minus(Duration.ofHours(1))))
+        val verdict = gate.check(client(null)) as AiBudgetGate.Verdict.Exhausted
+        assertEquals(BudgetWindow.FIVE_HOURS, verdict.window)
+        assertEquals(0.017, verdict.spentUsd, 1e-9)
+    }
+
+    private fun searchRecord(servedBy: String, at: Instant) = AiUsageRecord(
+        requestId = UUID.randomUUID().toString(),
+        clientId = "acct-1",
+        provider = AiPrices.SEARCH_PROVIDER,
+        model = servedBy,
+        latencyMs = 0,
+        inputTokens = 0,
+        outputTokens = 0,
+        totalTokens = 0,
+        success = true,
+        errorCode = null,
+        promptChars = 10,
+        responseChars = 0,
+        timestamp = at,
+        feature = "web_search"
+    )
 }

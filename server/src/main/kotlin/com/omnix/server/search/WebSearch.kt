@@ -25,7 +25,12 @@ import java.net.URLEncoder
 data class SearchResultItem(val title: String, val url: String, val snippet: String)
 
 sealed interface SearchOutcome {
-    data class Success(val results: List<SearchResultItem>, val answer: String? = null) : SearchOutcome
+    data class Success(
+        val results: List<SearchResultItem>,
+        val answer: String? = null,
+        /** Кто ответил (serper / brave / gemini): от этого зависит цена поиска в бюджете ИИ. */
+        val servedBy: String? = null
+    ) : SearchOutcome
     data class Failure(val kind: ProviderFailureKind) : SearchOutcome
 }
 
@@ -88,7 +93,7 @@ class BraveSearchProvider(
                     )
                 }
         }.getOrElse { return SearchOutcome.Failure(ProviderFailureKind.UNKNOWN) }
-        return SearchOutcome.Success(items.orEmpty().take(maxResults))
+        return SearchOutcome.Success(items.orEmpty().take(maxResults), servedBy = "brave")
     }
 
     companion object {
@@ -204,7 +209,7 @@ class GeminiGroundedSearchProvider(
                     )
                 }
         }.getOrNull().orEmpty().distinctBy { it.url }.take(MAX_SOURCES)
-        return SearchOutcome.Success(sources, cleanText(answer, MAX_ANSWER_CHARS))
+        return SearchOutcome.Success(sources, cleanText(answer, MAX_ANSWER_CHARS), servedBy = "gemini")
     }
 
     companion object {

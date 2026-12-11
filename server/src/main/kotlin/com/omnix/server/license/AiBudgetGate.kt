@@ -38,8 +38,18 @@ class AiPrices(private val pro: ProTierConfig = ProTierConfig()) {
     }
 
     fun costUsd(row: TimedTokens): Double {
-        val price = of(row.provider, row.model)
-        return row.inputTokens * price.inputPerMillion / MILLION + row.outputTokens * price.outputPerMillion / MILLION
+        if (row.provider == SEARCH_PROVIDER) return searchFeeUsd(row.model)
+        val grounded = row.model?.endsWith(SEARCH_SUFFIX) == true
+        val price = of(row.provider, row.model?.removeSuffix(SEARCH_SUFFIX))
+        val tokens = row.inputTokens * price.inputPerMillion / MILLION + row.outputTokens * price.outputPerMillion / MILLION
+        return if (grounded) tokens + GROUNDING_FEE else tokens
+    }
+
+    /** Цена одного веб-поиска по тому, кто ответил; неизвестный — как самый дорогой (Gemini с Google). */
+    fun searchFeeUsd(servedBy: String?): Double = when (servedBy?.lowercase()) {
+        "serper" -> SERPER_FEE
+        "brave" -> BRAVE_FEE
+        else -> GEMINI_SEARCH_FEE
     }
 
     fun costUsd(rows: List<ModelTokens>): Double = rows.sumOf { row ->
@@ -54,6 +64,21 @@ class AiPrices(private val pro: ProTierConfig = ProTierConfig()) {
         val GROQ = Price(0.15, 0.75)
         val OPENROUTER = Price(0.2, 0.6)
         val UNKNOWN = Price(3.0, 15.0)
+
+        /** Запись в ai_usage_records для веб-поиска (/v1/search): токенов нет, есть цена запроса. */
+        const val SEARCH_PROVIDER = "SEARCH"
+        /** Метка модели у ответа Gemini, который искал в Google (grounding). */
+        const val SEARCH_SUFFIX = "+search"
+        /** Цена одного grounding-запроса: $14 за 1 000 сверх бесплатных 5 000 в месяц. */
+        const val GROUNDING_FEE = 0.014
+
+        fun withSearch(model: String?): String = (model ?: "gemini") + SEARCH_SUFFIX
+        /** Serper: ~$1 за 1 000 запросов. */
+        const val SERPER_FEE = 0.001
+        /** Brave: $5 за 10 000 запросов. */
+        const val BRAVE_FEE = 0.0005
+        /** Gemini с поиском Google: $14 за 1 000 сверх бесплатных + короткий ответ модели. */
+        const val GEMINI_SEARCH_FEE = 0.016
     }
 }
 

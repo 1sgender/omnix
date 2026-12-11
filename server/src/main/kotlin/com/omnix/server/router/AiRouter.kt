@@ -410,7 +410,12 @@ class AiRouter(
                     requestId = requestId,
                     client = client,
                     provider = outcome.providerId.name,
-                    model = outcome.model,
+                    // Gemini с поиском Google платит за сам поиск: метка в модели, бюджет добавит его цену.
+                    model = if (request.requiresWeb && outcome.providerId == com.omnix.server.provider.ProviderId.GEMINI) {
+                        com.omnix.server.license.AiPrices.withSearch(outcome.model)
+                    } else {
+                        outcome.model
+                    },
                     latencyMs = totalLatency,
                     tokens = Triple(outcome.inputTokens, outcome.outputTokens, outcome.totalTokens),
                     request = request,
