@@ -4,6 +4,11 @@ import android.util.Log
 import com.omnix.assistant.agent.executor.ToolExecutor
 import com.omnix.assistant.agent.fast.FastCommandRouter
 import com.omnix.assistant.agent.fast.SmsDialogManager
+import com.omnix.assistant.agent.messages.IncomingMessageStore
+import com.omnix.assistant.agent.messages.MessengerReplyDialog
+import com.omnix.assistant.agent.messages.MessengerReplyPlanner
+import com.omnix.assistant.agent.messages.MessengerVoiceCommand
+import com.omnix.assistant.agent.messages.ReplyTarget
 import com.omnix.assistant.agent.memory.WorkingMemory
 import com.omnix.assistant.agent.metrics.ExecutionRouterMetrics
 import com.omnix.assistant.agent.metrics.VoiceLatencyMetrics
@@ -71,7 +76,9 @@ class ExecutionDecisionEngine @Inject constructor(
     private val modelChoice: AiModelChoiceSource = AiModelChoiceSource.fixed(),
     // Диалог «отправь смс …»: недостающий получатель/текст спрашивает сам OMNIX,
     // а не облачная модель (которая отвечала «не могу отправлять SMS»).
-    private val smsDialog: SmsDialogManager = SmsDialogManager()
+    private val smsDialog: SmsDialogManager = SmsDialogManager(),
+    // Мессенджеры голосом: входящие из уведомлений и чат для «ответь …».
+    private val messageStore: IncomingMessageStore = IncomingMessageStore()
 ) {
 
     private fun recordLaneStage(lane: VoiceLatencyMetrics.VoiceLane, stage: VoiceLatencyMetrics.VoiceStage, fromMs: Long) {
@@ -173,6 +180,7 @@ class ExecutionDecisionEngine @Inject constructor(
         val decidedAt = latency.nowMs()
         // ------------------------------------------------ PRIORITY 1: DEVICE TOOL
         val routing = FastRouteConfidence.from(fastCommandRouter.route(request.text))
+        tryMessenger(request, routing)?.let { return it }
         trySmsDialog(request, routing)?.let { return it }
         val deviceResult = tryDeviceTool(request, routing, decidedAt)
         if (deviceResult != null) return deviceResult
@@ -303,6 +311,112 @@ class ExecutionDecisionEngine @Inject constructor(
         recordLaneStage(VoiceLatencyMetrics.VoiceLane.CLOUD, VoiceLatencyMetrics.VoiceStage.ROUTER_DISPATCH, decidedAt)
         return runCloud(request, routing, trace, localFallbackReason)
     }
+
+    /**
+     * Мессенджеры: «прочитай сообщения», «что написала мама», «ответь маме: скоро буду».
+     * После озвучки «…Ответить?» следующая фраза — текст ответа в тот чат.
+     *
+     * Фраза, похожая на команду, но без такого чата («что Пушкин написал о любви»,
+     * «ответь на вопрос»), идёт дальше обычным путём — к ИИ.
+     */
+    private suspend fun tryMessenger(request: ExecutionRequest, routing: CommandRoutingResult): ExecutionResult? {
+        val command = MessengerVoiceCommand.parse(request.text)
+        // Ответ после озвучки — только голосом: напечатанное в чат туда не уходит.
+        messageStore.peekReplyDialog()?.takeIf { request.source == RequestSource.VOICE }?.let { target ->
+            val dialog = MessengerReplyDialog.classify(request.text, isOtherCommand = command != null || routing is CommandRoutingResult.DeviceCommand)
+            when (dialog) {
+                MessengerReplyDialog.Kind.OTHER_COMMAND -> messageStore.clearReplyDialog()
+                MessengerReplyDialog.Kind.CANCEL -> {
+                    messageStore.clearReplyDialog()
+                    return messengerText(request, "Хорошо, не отвечаю.")
+                }
+                MessengerReplyDialog.Kind.AGREE -> {
+                    messageStore.armReplyDialog(target)
+                    return ExecutionResult.ClarificationRequired("Что ответить в чат «${target.label}»?")
+                }
+                MessengerReplyDialog.Kind.TEXT -> {
+                    messageStore.clearReplyDialog()
+                    return sendMessengerReply(request, target, MessengerReplyPlanner.cleanMessage(request.text))
+                }
+            }
+        }
+        command ?: return null
+        val knownStore = messageStore.listening
+        return when (command) {
+            is MessengerVoiceCommand.Command.Read -> {
+                // «Что Пушкин написал о любви» — не про сообщения: такого отправителя нет.
+                // Без доступа к уведомлениям имя проверить нельзя — такая фраза тоже идёт к ИИ.
+                if (command.sender != null && command.app == null && (!knownStore || !messageStore.knowsSender(command.sender))) return null
+                logRoute(ExecutionType.DEVICE_TOOL, DecisionReason.FAST_ROUTER_CONFIDENT, FastRouteConfidence.TOOL_MATCH, request.requestId)
+                metrics.noteToolExecution()
+                executeSingleToolCall(
+                    request,
+                    com.omnix.assistant.agent.model.ToolCall(
+                        toolId = MessengerVoiceCommand.READ_TOOL_ID,
+                        arguments = buildJsonObject {
+                            command.app?.let { put(MessengerVoiceCommand.ARG_APP, it.name) }
+                            command.sender?.let { put(MessengerVoiceCommand.ARG_SENDER, it) }
+                            put(MessengerVoiceCommand.ARG_ALL, command.includeHeard)
+                        }
+                    ),
+                    FastRouteConfidence.TOOL_MATCH
+                )
+            }
+            is MessengerVoiceCommand.Command.Reply -> {
+                if (!knownStore) {
+                    // Доступа к уведомлениям нет: инструмент объяснит, как его включить.
+                    if (command.app == null) return null
+                    return executeSingleToolCall(
+                        request,
+                        com.omnix.assistant.agent.model.ToolCall(
+                            toolId = MessengerVoiceCommand.REPLY_TOOL_ID,
+                            arguments = buildJsonObject { put(MessengerVoiceCommand.ARG_MESSAGE, command.phrase) }
+                        ),
+                        FastRouteConfidence.TOOL_MATCH
+                    )
+                }
+                when (val plan = MessengerReplyPlanner(messageStore).plan(command.phrase, command.app)) {
+                    // «Ответь, сколько будет 2+2»: чата нет — это вопрос к ИИ.
+                    MessengerReplyPlanner.Plan.NoTarget ->
+                        if (command.app != null) messengerText(request, "Не вижу новых сообщений в ${command.app.label}, на которые можно ответить.") else null
+                    is MessengerReplyPlanner.Plan.AskText -> {
+                        messageStore.armReplyDialog(plan.target)
+                        ExecutionResult.ClarificationRequired("Что ответить в чат «${plan.target.label}»?")
+                    }
+                    is MessengerReplyPlanner.Plan.Send -> sendMessengerReply(request, plan.target, plan.message)
+                }
+            }
+        }
+    }
+
+    private suspend fun sendMessengerReply(request: ExecutionRequest, target: ReplyTarget, message: String): ExecutionResult {
+        if (message.isBlank()) {
+            messageStore.armReplyDialog(target)
+            return ExecutionResult.ClarificationRequired("Что ответить в чат «${target.label}»?")
+        }
+        logRoute(ExecutionType.DEVICE_TOOL, DecisionReason.FAST_ROUTER_CONFIDENT, FastRouteConfidence.TOOL_MATCH, request.requestId)
+        metrics.noteToolExecution()
+        return executeSingleToolCall(
+            request,
+            com.omnix.assistant.agent.model.ToolCall(
+                toolId = MessengerVoiceCommand.REPLY_TOOL_ID,
+                arguments = buildJsonObject {
+                    put(MessengerVoiceCommand.ARG_RECIPIENT, target.label)
+                    put(MessengerVoiceCommand.ARG_MESSAGE, message)
+                    put(MessengerVoiceCommand.ARG_APP, target.app.name)
+                    put(MessengerVoiceCommand.ARG_APP_LABEL, target.app.label)
+                    put(MessengerVoiceCommand.ARG_TARGET_KEY, target.notificationKey)
+                }
+            ),
+            FastRouteConfidence.TOOL_MATCH
+        )
+    }
+
+    private fun messengerText(request: ExecutionRequest, text: String): ExecutionResult = ExecutionResult.Success(
+        text = text,
+        executionType = ExecutionType.DEVICE_TOOL,
+        metadata = mapOf("request_id" to request.requestId)
+    )
 
     /**
      * SMS: «отправь смс Осману привет» → `communication.sms` (с подтверждением);

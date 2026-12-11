@@ -967,6 +967,30 @@ class VoiceInteractionOrchestrator @Inject constructor(
         }
     }
 
+    /**
+     * «Пишет первым»: OMNIX сам произносит [text] (новое сообщение в мессенджере) и
+     * после фразы слушает ответ без «Омни» — как после обычного ответа.
+     *
+     * Только когда OMNIX свободен и ждёт «Омни»: разговор, звонок, переводчик и
+     * подтверждение не перебиваются. @return false — сейчас говорить нельзя.
+     */
+    fun announceProactively(text: String): Boolean {
+        if (!isServiceActive || text.isBlank()) return false
+        if (_currentMode.value != OrchestratorMode.STANDBY_WAKE_WORD) return false
+        if (textToSpeechManager.ttsState.value is TtsState.Speaking) return false
+        Log.i(TAG, "proactive announcement (chars=${text.length})")
+        interactionFocus.hold()
+        _lastAnswer.value = text
+        _currentMode.value = OrchestratorMode.TTS_SPEAKING
+        _assistantState.value = VoiceAssistantState.Speaking(text)
+        falseBargeIns = 0
+        armBargeIn(text)
+        // Мягкий сигнал напоминаний, а не звук «слушаю»: OMNIX заговорил сам.
+        runCatching { SoftChime.play(SoftChime.reminder()) }
+        textToSpeechManager.speak(text, speechRate, speechPitch)
+        return true
+    }
+
     /** Активация без слова «Омни» (тап по ядру, кнопка наушника). */
     private fun activateByUser() {
         wakeLabelPending = false

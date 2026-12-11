@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Messengers by voice: notification access and reading new messages aloud. -->
+<resources>
+    <string name="omnix_messages_title">Сообщения</string>
+    <string name="omnix_messages_access">Доступ к уведомлениям</string>
+    <string name="omnix_messages_access_body">OMNIX читает сообщения из Telegram, WhatsApp, imo и Gmail и отвечает голосом. Текст остаётся на телефоне.</string>
+    <string name="omnix_messages_access_on">Включён</string>
+    <string name="omnix_messages_access_off">Включить</string>
+    <string name="omnix_messages_announce">Читать новые сообщения вслух</string>
+    <string name="omnix_messages_announce_body">Только в наушниках и когда OMNIX свободен. Потом просто скажите ответ.</string>
+</resources>

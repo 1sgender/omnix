@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Messengers by voice: notification access and reading new messages aloud. -->
+<resources>
+    <string name="omnix_messages_title">Xabarlar</string>
+    <string name="omnix_messages_access">Bildirishnomalarga ruxsat</string>
+    <string name="omnix_messages_access_body">OMNIX Telegram, WhatsApp, imo va Gmail xabarlarini o‘qiydi va ovoz bilan javob beradi. Matn telefonda qoladi.</string>
+    <string name="omnix_messages_access_on">Yoqilgan</string>
+    <string name="omnix_messages_access_off">Yoqish</string>
+    <string name="omnix_messages_announce">Yangi xabarlarni ovoz chiqarib o‘qish</string>
+    <string name="omnix_messages_announce_body">Faqat quloqchinda va OMNIX bo‘sh bo‘lganda. Keyin javobingizni ayting.</string>
+</resources>
