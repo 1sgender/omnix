@@ -42,6 +42,7 @@ class MessengerVoiceCommandTest {
         assertNull(MessengerVoiceCommand.parse("ответь на вопрос про погоду"))
         assertNull(MessengerVoiceCommand.parse("отправь смс маме привет"))
         assertNull(MessengerVoiceCommand.parse("почти пришёл"))
+        assertNull(MessengerVoiceCommand.parse("прочитай сообщение на экране"))
     }
 
     @Test

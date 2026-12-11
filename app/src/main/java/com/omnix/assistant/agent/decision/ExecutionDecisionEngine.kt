@@ -345,7 +345,8 @@ class ExecutionDecisionEngine @Inject constructor(
         return when (command) {
             is MessengerVoiceCommand.Command.Read -> {
                 // «Что Пушкин написал о любви» — не про сообщения: такого отправителя нет.
-                if (knownStore && command.sender != null && command.app == null && !messageStore.knowsSender(command.sender)) return null
+                // Без доступа к уведомлениям имя проверить нельзя — такая фраза тоже идёт к ИИ.
+                if (command.sender != null && command.app == null && (!knownStore || !messageStore.knowsSender(command.sender))) return null
                 logRoute(ExecutionType.DEVICE_TOOL, DecisionReason.FAST_ROUTER_CONFIDENT, FastRouteConfidence.TOOL_MATCH, request.requestId)
                 metrics.noteToolExecution()
                 executeSingleToolCall(

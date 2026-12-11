@@ -45,6 +45,7 @@ object MessengerVoiceCommand {
     /** «ответь мне на вопрос», «ответь на вопрос» — это вопрос OMNIX, а не ответ в чат. */
     private val REPLY_NOT_CHAT = Regex("^(мне|на |пожалуйста на |честно|me |to me|the question|on )")
 
+    private val SCREEN = Regex("(экран|screen|ekran)")
     private val AGAIN = Regex("(последн|ещё раз|еще раз|повтори|все сообщ|all|again|last)")
     private val FILLER = setOf("мне", "новые", "новых", "последние", "там", "пожалуйста", "please", "my", "new", "the")
     private val APP_PREPOSITIONS = setOf("в", "во", "из", "через", "in", "on", "from")
@@ -66,6 +67,8 @@ object MessengerVoiceCommand {
             return Command.Reply(phrase = if (app != null) stripApp(rest, REPLY_HEAD_WORDS) else rest, app = app)
         }
 
+        // «Прочитай сообщение на экране» — чтение экрана, не мессенджеры.
+        if (SCREEN.containsMatchIn(q)) return null
         val app = MessengerApp.fromSpoken(q)
         val again = AGAIN.containsMatchIn(q)
 

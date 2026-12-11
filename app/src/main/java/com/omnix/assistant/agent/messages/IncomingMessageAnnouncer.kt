@@ -75,7 +75,8 @@ class IncomingMessageAnnouncer @Inject constructor(
     private fun flush() {
         val batch = synchronized(pending) { pending.toList().also { pending.clear() } }
         if (batch.isEmpty() || !settings.announceEnabled) return
-        if (!bluetooth.isHeadsetConnected()) return
+        // Свежая проверка выходов: флаг роутера мог не обновиться, если служба голоса спала.
+        if (!bluetooth.checkHeadsetConnection()) return
 
         val stillNew = store.unheard().mapTo(HashSet()) { it.id }
         val now = System.currentTimeMillis()
