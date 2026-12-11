@@ -4,6 +4,9 @@ import android.util.Log
 import com.omnix.assistant.agent.executor.ToolExecutor
 import com.omnix.assistant.agent.fast.FastCommandRouter
 import com.omnix.assistant.agent.fast.SmsDialogManager
+import com.omnix.assistant.agent.journal.JournalStorage
+import com.omnix.assistant.agent.journal.JournalStore
+import com.omnix.assistant.agent.journal.JournalVoiceCommand
 import com.omnix.assistant.agent.messages.IncomingMessageStore
 import com.omnix.assistant.agent.messages.MessengerReplyDialog
 import com.omnix.assistant.agent.messages.MessengerReplyPlanner
@@ -13,6 +16,7 @@ import com.omnix.assistant.agent.memory.WorkingMemory
 import com.omnix.assistant.agent.metrics.ExecutionRouterMetrics
 import com.omnix.assistant.agent.metrics.VoiceLatencyMetrics
 import com.omnix.assistant.agent.model.ToolExecutionStatus
+import com.omnix.assistant.agent.tools.productivity.ReminderTool
 import com.omnix.assistant.core.result.Resource
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.buildJsonObject
@@ -78,7 +82,9 @@ class ExecutionDecisionEngine @Inject constructor(
     // а не облачная модель (которая отвечала «не могу отправлять SMS»).
     private val smsDialog: SmsDialogManager = SmsDialogManager(),
     // Мессенджеры голосом: входящие из уведомлений и чат для «ответь …».
-    private val messageStore: IncomingMessageStore = IncomingMessageStore()
+    private val messageStore: IncomingMessageStore = IncomingMessageStore(),
+    // Дневник дня: записи голосом, итог дня, обещания → напоминания.
+    private val journal: JournalStore = JournalStore(JournalStorage.InMemory())
 ) {
 
     private fun recordLaneStage(lane: VoiceLatencyMetrics.VoiceLane, stage: VoiceLatencyMetrics.VoiceStage, fromMs: Long) {
@@ -98,6 +104,8 @@ class ExecutionDecisionEngine @Inject constructor(
         )
 
         private const val TAG = "DecisionEngine"
+
+        private const val JOURNAL_PREVIEW_CHARS = 60
 
         /** Ключ metadata: номер созданного напоминания (см. AgentPipeline). */
         const val REMINDER_ID_KEY = "reminder_id"
@@ -180,6 +188,7 @@ class ExecutionDecisionEngine @Inject constructor(
         val decidedAt = latency.nowMs()
         // ------------------------------------------------ PRIORITY 1: DEVICE TOOL
         val routing = FastRouteConfidence.from(fastCommandRouter.route(request.text))
+        tryJournal(request, routing)?.let { return it }
         tryMessenger(request, routing)?.let { return it }
         trySmsDialog(request, routing)?.let { return it }
         val deviceResult = tryDeviceTool(request, routing, decidedAt)
@@ -310,6 +319,99 @@ class ExecutionDecisionEngine @Inject constructor(
         // ------------------------------------------------ PRIORITY 3: CLOUD AI
         recordLaneStage(VoiceLatencyMetrics.VoiceLane.CLOUD, VoiceLatencyMetrics.VoiceStage.ROUTER_DISPATCH, decidedAt)
         return runCloud(request, routing, trace, localFallbackReason)
+    }
+
+    /**
+     * Дневник дня: «запиши в дневник: …», «итог дня», «удали последнюю запись».
+     * После записи с обещанием и временем OMNIX спрашивает «Напомнить завтра в 10:00?» —
+     * «да» ставит напоминание; после «запиши в дневник» без текста следующая фраза — запись.
+     */
+    private suspend fun tryJournal(request: ExecutionRequest, routing: CommandRoutingResult): ExecutionResult? {
+        val command = JournalVoiceCommand.parse(request.text)
+        val voice = request.source == RequestSource.VOICE
+        val otherCommand = command != null || routing is CommandRoutingResult.DeviceCommand
+
+        journal.peekPromise()?.takeIf { voice }?.let { promise ->
+            journal.clearPromise()
+            when (MessengerReplyDialog.classify(request.text, otherCommand)) {
+                MessengerReplyDialog.Kind.AGREE -> {
+                    logRoute(ExecutionType.DEVICE_TOOL, DecisionReason.FAST_ROUTER_CONFIDENT, FastRouteConfidence.TOOL_MATCH, request.requestId)
+                    metrics.noteToolExecution()
+                    return executeSingleToolCall(
+                        request,
+                        com.omnix.assistant.agent.model.ToolCall(
+                            toolId = ReminderTool.TOOL_ID,
+                            arguments = buildJsonObject { put("phrase", "напомни ${promise.text}") }
+                        ),
+                        FastRouteConfidence.TOOL_MATCH
+                    )
+                }
+                MessengerReplyDialog.Kind.CANCEL -> return messengerText(request, "Хорошо, без напоминания.")
+                // Другая фраза — обычный запрос: напоминание просто не ставим.
+                MessengerReplyDialog.Kind.OTHER_COMMAND, MessengerReplyDialog.Kind.TEXT -> Unit
+            }
+        }
+
+        if (command == null && voice && journal.isAwaitingEntry()) {
+            journal.clearAwaitingEntry()
+            if (MessengerReplyDialog.classify(request.text, otherCommand) == MessengerReplyDialog.Kind.TEXT) {
+                return runJournalTool(request, JournalVoiceCommand.ACTION_ADD, request.text.trim(), null)
+            }
+            if (MessengerReplyDialog.classify(request.text, otherCommand) == MessengerReplyDialog.Kind.CANCEL) {
+                return messengerText(request, "Хорошо, не записываю.")
+            }
+        }
+
+        val cmd = command ?: return null
+        return when (cmd) {
+            is JournalVoiceCommand.Command.Add -> {
+                val text = cmd.text
+                if (text.isBlank()) {
+                    journal.awaitEntry()
+                    ExecutionResult.ClarificationRequired("Что записать в дневник?")
+                } else {
+                    runJournalTool(request, JournalVoiceCommand.ACTION_ADD, text, null)
+                }
+            }
+            is JournalVoiceCommand.Command.Read -> runJournalTool(
+                request,
+                JournalVoiceCommand.ACTION_READ,
+                null,
+                if (cmd.yesterday) JournalVoiceCommand.DAY_YESTERDAY else JournalVoiceCommand.DAY_TODAY
+            )
+            JournalVoiceCommand.Command.DeleteLast -> {
+                logRoute(ExecutionType.DEVICE_TOOL, DecisionReason.FAST_ROUTER_CONFIDENT, FastRouteConfidence.TOOL_MATCH, request.requestId)
+                metrics.noteToolExecution()
+                executeSingleToolCall(
+                    request,
+                    com.omnix.assistant.agent.model.ToolCall(
+                        toolId = JournalVoiceCommand.DELETE_TOOL_ID,
+                        arguments = buildJsonObject {
+                            // Подтверждение называет саму запись.
+                            journal.lastEntryText()?.let { put("target", it.take(JOURNAL_PREVIEW_CHARS)) }
+                        }
+                    ),
+                    FastRouteConfidence.TOOL_MATCH
+                )
+            }
+        }
+    }
+
+    private suspend fun runJournalTool(request: ExecutionRequest, action: String, text: String?, day: String?): ExecutionResult {
+        logRoute(ExecutionType.DEVICE_TOOL, DecisionReason.FAST_ROUTER_CONFIDENT, FastRouteConfidence.TOOL_MATCH, request.requestId)
+        metrics.noteToolExecution()
+        return executeSingleToolCall(
+            request,
+            com.omnix.assistant.agent.model.ToolCall(
+                toolId = JournalVoiceCommand.TOOL_ID,
+                arguments = buildJsonObject {
+                    put(JournalVoiceCommand.ARG_ACTION, action)
+                    text?.let { put(JournalVoiceCommand.ARG_TEXT, it) }
+                    day?.let { put(JournalVoiceCommand.ARG_DAY, it) }
+                }
+            ),
+            FastRouteConfidence.TOOL_MATCH
+        )
     }
 
     /**
