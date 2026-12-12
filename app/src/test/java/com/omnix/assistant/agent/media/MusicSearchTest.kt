@@ -102,4 +102,68 @@ class MusicSearchTest {
         assertEquals("barsam bolýamy", MusicSearchPlan.sanitize("  barsam   bolýamy "))
         assertNull(MusicSearchPlan.sanitize("   "))
     }
+
+    // ------------------------------------------------------- стиль вместо названия
+
+    private fun style(phrase: String): String? {
+        val handled = router.route(phrase) as? FastRouteResult.HandledLocally ?: return null
+        if (handled.toolCall?.toolId != "media.play_search") return null
+        return handled.toolCall?.arguments?.get("style")?.jsonPrimitive?.content
+    }
+
+    @Test
+    fun `style phrases play a style and are not searched as a title`() {
+        assertEquals("ORIENTAL", style("включи восточную музыку"))
+        assertEquals("ORIENTAL", style("Омни, поставь восточную музыку пожалуйста"))
+        assertEquals("ORIENTAL", style("gündogar sazy goý"))
+        assertEquals("CALM", style("включи что-нибудь спокойное"))
+        assertEquals("CALM", style("поставь спокойную музыку"))
+        assertEquals("WORKOUT", style("включи музыку для спорта"))
+        assertEquals("SLEEP", style("включи музыку для сна"))
+        assertEquals("SAD", style("включи грустные песни"))
+        assertEquals("JAZZ", style("включи джаз"))
+        assertEquals("ROCK", style("поставь рок"))
+        assertEquals("CLASSICAL", style("включи классику"))
+        assertEquals("JAZZ", style("play some jazz"))
+        assertEquals("TURKMEN", style("включи туркменскую музыку"))
+        assertEquals("CAUCASIAN", style("включи кавказскую музыку"))
+    }
+
+    @Test
+    fun `style voice answer names the style, not a literal search`() {
+        val handled = router.route("включи восточную музыку") as FastRouteResult.HandledLocally
+        assertEquals("Включаю восточную музыку из Hiňlen.", handled.immediateVoiceResponse)
+    }
+
+    @Test
+    fun `titles and commands are not mistaken for a style`() {
+        assertNull(style("включи Arab Money"))
+        assertEquals("media.play_search" to "arab money", routed("включи Arab Money"))
+        assertEquals("media.play_search" to "ляпис трубецкой", routed("включи музыку ляпис трубецкой"))
+        assertEquals("media.control", routed("включи музыку").first)
+        assertEquals("device.volume", routed("сделай музыку громче").first)
+        assertNull(MusicStyle.fromPhrase("грустно"))
+        assertNull(MusicStyle.fromPhrase("включи режим сна"))
+        assertNull(MusicStyle.fromPhrase("включи тихий режим"))
+    }
+
+    @Test
+    fun `style passed by the planner as a query is recognised, a title equal to a style query is not`() {
+        assertEquals(MusicStyle.ORIENTAL, MusicSearchPlan.styleOf("восточная музыка", null))
+        assertEquals(MusicStyle.CALM, MusicSearchPlan.styleOf("спокойная", null))
+        assertEquals(MusicStyle.WORKOUT, MusicSearchPlan.styleOf("x", "workout"))
+        assertNull(MusicSearchPlan.styleOf("love", null))
+        assertNull(MusicSearchPlan.styleOf("jelil", null))
+    }
+
+    @Test
+    fun `style results are mixed from every query without duplicates`() {
+        fun t(id: Long, title: String) =
+            com.omnix.assistant.agent.media.hinlen.HlTrack(id, title, listOf("A"), null, "/uploads/track/$id/", null)
+        val mixed = MusicSearchPlan.mixStyleResults(
+            listOf(listOf(t(1, "One"), t(2, "Two")), listOf(t(2, "Two"), t(3, "Three")), listOf(t(4, "one"))),
+            kotlin.random.Random(7)
+        )
+        assertEquals(setOf(1L, 2L, 3L), mixed.map { it.id }.toSet())
+    }
 }

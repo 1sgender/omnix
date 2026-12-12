@@ -3,6 +3,7 @@ package com.omnix.assistant.agent.fast
 import com.omnix.assistant.agent.media.MediaIntent
 import com.omnix.assistant.agent.media.MediaIntentParser
 import com.omnix.assistant.agent.media.MusicRequestParser
+import com.omnix.assistant.agent.media.MusicStyle
 import com.omnix.assistant.agent.model.ToolCall
 import com.omnix.assistant.agent.reminder.ReminderTimeParser
 import com.omnix.assistant.agent.reminder.ReminderVoiceCommand
@@ -239,6 +240,10 @@ class FastCommandRouter @Inject constructor() {
         // 2.9 Поиск песни: «найди песню X», «включи песню X», «play song X».
         // Раньше «включи песню X» уходило в media.control PLAY, а «найди песню X»
         // в web_search (скриншот владельца: «точных данных не найдено»).
+        // Стиль вместо названия: «включи восточную музыку», «поставь что-нибудь спокойное», «включи джаз».
+        // Раньше это искалось в Hiňlen дословно («восточную музыку») и OMNIX отвечал «Не нашёл».
+        MusicStyle.fromPhrase(q)?.let { return musicStyleRoute(it) }
+
         MusicRequestParser.parseExplicit(q)?.let { return musicSearchRoute(it) }
 
         // 3. Управление медиа и музыкой (через нормализацию намерения)
@@ -626,6 +631,18 @@ class FastCommandRouter @Inject constructor() {
         val stop = q.contains("пауз") || q.contains("стоп") || q.contains("выключ") || q.contains("останов")
         return if (stop) MediaIntent.PAUSE_MEDIA else MediaIntent.PLAY_MEDIA
     }
+
+    private fun musicStyleRoute(style: MusicStyle): FastRouteResult.HandledLocally =
+        FastRouteResult.HandledLocally(
+            toolCall = ToolCall(
+                toolId = "media.play_search",
+                arguments = buildJsonObject {
+                    put("query", style.spokenRu)
+                    put("style", style.name)
+                }
+            ),
+            immediateVoiceResponse = "Включаю ${style.spokenRu} из Hiňlen."
+        )
 
     private fun musicSearchRoute(query: String): FastRouteResult.HandledLocally =
         FastRouteResult.HandledLocally(
