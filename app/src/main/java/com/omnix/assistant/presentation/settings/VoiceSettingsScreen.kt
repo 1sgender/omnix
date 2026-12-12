@@ -58,7 +58,11 @@ fun VoiceSettingsScreen(
     onListeningChange: (Boolean) -> Unit = {},
     onHapticsChange: (Boolean) -> Unit = {},
     onOpenBackgroundSettings: () -> Unit = {},
-    onOpenAutomations: () -> Unit = {}
+    onOpenAutomations: () -> Unit = {},
+    messagesAccess: Boolean = false,
+    announceMessages: Boolean = true,
+    onOpenNotificationAccess: () -> Unit = {},
+    onAnnounceMessagesChange: (Boolean) -> Unit = {}
 ) {
     SectionScaffold(stringResource(R.string.omnix_voice_title), modifier, onBack) {
         OmnixSettingsSectionHeader(stringResource(R.string.omnix_voice_listening))
@@ -138,6 +142,31 @@ fun VoiceSettingsScreen(
                 onCheckedChange = onHapticsChange,
                 inset = true
             )
+        }
+
+        // Мессенджеры голосом: доступ к уведомлениям и «пишет первым» в наушниках.
+        OmnixSettingsSectionHeader(stringResource(R.string.omnix_messages_title))
+        OmnixSettingsGroup {
+            OmnixSettingRow(
+                title = stringResource(R.string.omnix_messages_access),
+                subtitle = stringResource(R.string.omnix_messages_access_body),
+                value = stringResource(
+                    if (messagesAccess) R.string.omnix_messages_access_on else R.string.omnix_messages_access_off
+                ),
+                inset = true,
+                chevron = true,
+                onClick = onOpenNotificationAccess
+            )
+            if (messagesAccess) {
+                OmnixGroupDivider()
+                OmnixToggleRow(
+                    title = stringResource(R.string.omnix_messages_announce),
+                    subtitle = stringResource(R.string.omnix_messages_announce_body),
+                    checked = announceMessages,
+                    onCheckedChange = onAnnounceMessagesChange,
+                    inset = true
+                )
+            }
         }
 
         OmnixSettingsSectionHeader(stringResource(R.string.omnix_voice_automations))

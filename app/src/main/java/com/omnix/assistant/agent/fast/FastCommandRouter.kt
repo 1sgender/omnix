@@ -282,7 +282,8 @@ class FastCommandRouter @Inject constructor() {
         }
 
         // 4. Фонарик
-        if (q.contains("фонарик") || q.contains("вспышк") || q.contains("посвети") || q.contains("свет")) {
+        // «свет» — только отдельным словом: «включи светлую тему» не про фонарик.
+        if (q.contains("фонарик") || q.contains("вспышк") || q.contains("посвети") || LIGHT_WORD.containsMatchIn(q)) {
             val isOff = q.contains("выключ") || q.contains("погаси") || q.contains("туши") || q.contains("выруби")
             val isToggle = q.contains("включ") || q.contains("зажги") || q.contains("посвети") || q.contains("фонарик") || q.contains("вруби")
             if (isOff || isToggle) {
@@ -298,7 +299,9 @@ class FastCommandRouter @Inject constructor() {
         }
 
         // 5. Громкость
-        if (q.contains("громк") || q.contains("звук") || q.contains("тише") || q.contains("тиш") || q.contains("громче") || q.contains("громч") || q.contains("погромче") || q.contains("прибавь") || q.contains("убавь") || q.contains("прибав") || q.contains("убав")) {
+        // «Прибавь яркость» — это яркость (правило 5.1), а не громкость.
+        val aboutBrightness = q.contains("яркост") || q.contains("ярче")
+        if (!aboutBrightness && (q.contains("громк") || q.contains("звук") || q.contains("тише") || q.contains("тиш") || q.contains("громче") || q.contains("громч") || q.contains("погромче") || q.contains("прибавь") || q.contains("убавь") || q.contains("прибав") || q.contains("убав"))) {
             val percentMatch = Regex("""(\d+)\s*(%|процент)""").find(q)
             if (percentMatch != null) {
                 val percent = percentMatch.groupValues[1].toIntOrNull() ?: 50
@@ -423,7 +426,9 @@ class FastCommandRouter @Inject constructor() {
         }
 
         // 7. Время и дата
-        if (q.contains("время") || q.contains("который час") || q.contains("сколько времени") || q.contains("число") || q.contains("дата") || q.contains("день недели")) {
+        // Только вопрос о текущем времени/дате: «назови случайное число», «дата рождения
+        // Пушкина», «сколько времени ехать до Мары» раньше отвечали часами.
+        if (isCurrentTimeQuestion(q)) {
             return FastRouteResult.HandledLocally(
                 toolCall = ToolCall(toolId = "system.time", arguments = JsonObject(emptyMap())),
                 immediateVoiceResponse = "Проверяю время."
@@ -691,6 +696,30 @@ class FastCommandRouter @Inject constructor() {
 }
 
 private const val SECONDS_PER_MINUTE = 60
+
+/** «свет» отдельным словом («включи свет»), но не «светлая», «светофор», «рассвет». */
+private val LIGHT_WORD = Regex("(?<!\\p{L})свет(?!\\p{L})")
+
+private val TIME_NOW = Regex(
+    "(?<!\\p{L})(?:который\\s+час|сколько\\s+(?:сейчас\\s+)?времени|(?:какое|точное)\\s+(?:сейчас\\s+)?время|" +
+        "время\\s+сейчас|(?:какое|какой)\\s+(?:сегодня\\s+)?(?:число|день\\s+недели)|какая\\s+(?:сегодня\\s+)?дата|" +
+        "сегодняшн\\p{L}*\\s+(?:число|дата)|(?:число|дата)\\s+сегодня|what\\s+time\\s+is\\s+it|what(?:'s|\\s+is)\\s+the\\s+(?:time|date))(?!\\p{L})"
+)
+
+/** Продолжение, после которого это уже не вопрос о «сейчас»: «сколько времени ехать до …». */
+private val TIME_NOT_NOW = Regex(
+    "(?<!\\p{L})(?:займ\\p{L}*|нужно|надо|понадоб\\p{L}*|ехать|идти|лететь|осталось|до|был|была|было|будет)(?!\\p{L})"
+)
+
+/** Вопрос о текущем времени, дате или дне недели (правило 7). */
+internal fun isCurrentTimeQuestion(q: String): Boolean {
+    val t = q.trim().trimEnd('?', '.', '!')
+    if (t == "время" || t == "дата" || t == "который час" || t == "день недели") return true
+    val match = TIME_NOW.find(t) ?: return false
+    // После самого вопроса: «… займёт дорога», «… было в 1990» — не про сейчас.
+    val tail = t.substring(match.range.last + 1)
+    return !TIME_NOT_NOW.containsMatchIn(tail) && !tail.any { it.isDigit() }
+}
 
 /** «пожалуйста», «срочно», «сейчас» в начале или конце имени/адреса. */
 private val TRAILING_POLITE_FILLERS = Regex(

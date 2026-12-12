@@ -127,7 +127,11 @@ class ActionPolicyEngine @Inject constructor(
                 } || amount != null || origin == ActionOrigin.AUTOMATION
                 return if (mustConfirm) {
                     PolicyDecision.RequireConfirmation(
-                        prompt = messagePrompt(recipient, message, amount, origin),
+                        prompt = if (call.toolId == MESSENGER_REPLY_TOOL_ID && amount == null && origin != ActionOrigin.AUTOMATION) {
+                            messengerReplyPrompt(recipient, message, call)
+                        } else {
+                            messagePrompt(recipient, message, amount, origin)
+                        },
                         forced = amount != null || origin == ActionOrigin.AUTOMATION,
                         risk = when {
                             amount != null && amount >= MoneyAmountDetector.LARGE_AMOUNT_THRESHOLD ->
@@ -223,6 +227,18 @@ class ActionPolicyEngine @Inject constructor(
         }
     }
 
+    /** «Ответить в чат «Мама», Telegram: «Скоро буду»? Подтвердите.» — чат виден до отправки. */
+    private fun messengerReplyPrompt(recipient: String, message: String?, call: ToolCall): String {
+        val app = (call.arguments["app_label"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim().orEmpty()
+        val chat = when {
+            recipient.isBlank() -> "в последний чат"
+            app.isNotEmpty() -> "в чат «$recipient», $app"
+            else -> "в чат «$recipient»"
+        }
+        val preview = message?.take(80).orEmpty()
+        return if (preview.isBlank()) "Ответить $chat? Подтвердите." else "Ответить $chat: «$preview»? Подтвердите."
+    }
+
     private fun paymentPrompt(amount: Long?): String = if (amount != null) {
         "Платёжная операция на ${MoneyAmountDetector.formatAmount(amount)} требует обязательного подтверждения. Подтвердить?"
     } else {
@@ -237,6 +253,9 @@ class ActionPolicyEngine @Inject constructor(
     companion object {
         /** Имена полей-сумм: их значение — деньги даже без валютного контекста. */
         private val MONEY_KEYS = setOf("amount", "sum", "total", "price", "cost")
+
+        /** Ответ в мессенджер через уведомление (MessengerReplyTool). */
+        const val MESSENGER_REPLY_TOOL_ID = "communication.messenger_reply"
 
         /**
          * Категория по toolId — единственный вход риск-классификации,
@@ -259,7 +278,8 @@ class ActionPolicyEngine @Inject constructor(
 
             toolId == "communication.call" -> ActionCategory.CALL
 
-            toolId == "communication.sms" || toolId == "communication.telegram" -> ActionCategory.MESSAGE
+            toolId == "communication.sms" || toolId == "communication.telegram" ||
+                toolId == MESSENGER_REPLY_TOOL_ID -> ActionCategory.MESSAGE
 
             toolId.startsWith("communication.") -> ActionCategory.OTHER // contacts, share
 

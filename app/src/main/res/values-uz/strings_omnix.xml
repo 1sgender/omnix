@@ -601,4 +601,5 @@
     <string name="omnix_offline_download_wifi">Faqat Wi-Fi orqali</string>
     <string name="omnix_offline_prompt_title">Oflayn rejim yuklab olinsinmi?</string>
     <string name="omnix_offline_prompt_body">OMNIX internetsiz javob beradi, gapiradi va sizni tushunadi. Paket taxminan %1$d MB, Wi-Fi orqali yaxshiroq. Yuklanayotganda onlayn javoblar odatdagidek ishlaydi.</string>
+    <string name="omnix_about_weather_source">Ob-havo maʼlumotlari</string>
 </resources>

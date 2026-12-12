@@ -253,7 +253,12 @@ data class AiGenerationConfig(
      * на v344: «чат должен быть как ChatGPT»).
      */
     val chatSystemPrompt: String = DEFAULT_CHAT_SYSTEM_PROMPT,
-    val chatMaxTokens: Int = 1_500
+    val chatMaxTokens: Int = 1_500,
+    /**
+     * Модель Gemini для бесплатного тарифа (дешевле в 4 раза: бюджет Free — $0,15 в месяц).
+     * null = как у всех ([ProviderConfig.model]).
+     */
+    val freeTierGeminiModel: String? = DEFAULT_FREE_TIER_GEMINI_MODEL
 ) {
     init {
         require(maxTokens > 0) { "maxTokens must be positive" }
@@ -582,7 +587,9 @@ data class ServerConfig(
                 generation = AiGenerationConfig(
                     maxTokens = int("AI_MAX_TOKENS", 512),
                     chatMaxTokens = int("AI_CHAT_MAX_TOKENS", 1_500),
-                    temperature = str("AI_TEMPERATURE")?.toDoubleOrNull() ?: 0.6
+                    temperature = str("AI_TEMPERATURE")?.toDoubleOrNull() ?: 0.6,
+                    freeTierGeminiModel = (str("GEMINI_FREE_MODEL") ?: DEFAULT_FREE_TIER_GEMINI_MODEL)
+                        .takeIf { it.isNotBlank() && it != "-" }
                 ),
                 deployment = deployment,
                 pro = ProTierConfig(
@@ -609,3 +616,6 @@ data class ServerConfig(
         }
     }
 }
+
+/** Gemini для бесплатного тарифа; переопределяется GEMINI_FREE_MODEL («-» — выключить). */
+const val DEFAULT_FREE_TIER_GEMINI_MODEL = "gemini-3.5-flash-lite"

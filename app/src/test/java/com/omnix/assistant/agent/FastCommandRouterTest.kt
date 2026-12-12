@@ -108,6 +108,35 @@ class FastCommandRouterTest {
         val handled = result as FastRouteResult.HandledLocally
         assertEquals("system.time", handled.toolCall?.toolId)
     }
+
+    private fun toolOf(text: String): String? =
+        (router.route(text) as? FastRouteResult.HandledLocally)?.toolCall?.toolId
+
+    @Test
+    fun `current time and date questions go to the clock`() {
+        listOf("Сколько времени?", "сколько сейчас времени", "какое сегодня число", "какая сегодня дата", "какой сегодня день недели", "время")
+            .forEach { assertEquals(it, "system.time", toolOf(it)) }
+    }
+
+    @Test
+    fun `other questions with time words are not the clock`() {
+        listOf(
+            "назови случайное число",
+            "дата рождения пушкина",
+            "сколько времени ехать до мары",
+            "какой день недели был 9 мая 1945",
+            "сколько времени осталось до нового года"
+        ).forEach { assertTrue(it, toolOf(it) != "system.time") }
+    }
+
+    @Test
+    fun `brightness verbs are not volume and light theme is not the flashlight`() {
+        assertEquals("device.brightness", toolOf("прибавь яркость"))
+        assertEquals("device.brightness", toolOf("убавь яркость"))
+        assertTrue(toolOf("включи светлую тему") != "device.flashlight")
+        assertEquals("device.flashlight", toolOf("включи свет"))
+        assertEquals("device.flashlight", toolOf("выключи свет"))
+    }
     
     // ===========================================
     // Media Commands

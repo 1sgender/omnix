@@ -4,10 +4,19 @@ import android.util.Log
 import com.omnix.assistant.agent.executor.ToolExecutor
 import com.omnix.assistant.agent.fast.FastCommandRouter
 import com.omnix.assistant.agent.fast.SmsDialogManager
+import com.omnix.assistant.agent.journal.JournalStorage
+import com.omnix.assistant.agent.journal.JournalStore
+import com.omnix.assistant.agent.journal.JournalVoiceCommand
+import com.omnix.assistant.agent.messages.IncomingMessageStore
+import com.omnix.assistant.agent.messages.MessengerReplyDialog
+import com.omnix.assistant.agent.messages.MessengerReplyPlanner
+import com.omnix.assistant.agent.messages.MessengerVoiceCommand
+import com.omnix.assistant.agent.messages.ReplyTarget
 import com.omnix.assistant.agent.memory.WorkingMemory
 import com.omnix.assistant.agent.metrics.ExecutionRouterMetrics
 import com.omnix.assistant.agent.metrics.VoiceLatencyMetrics
 import com.omnix.assistant.agent.model.ToolExecutionStatus
+import com.omnix.assistant.agent.tools.productivity.ReminderTool
 import com.omnix.assistant.core.result.Resource
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.buildJsonObject
@@ -71,7 +80,11 @@ class ExecutionDecisionEngine @Inject constructor(
     private val modelChoice: AiModelChoiceSource = AiModelChoiceSource.fixed(),
     // Диалог «отправь смс …»: недостающий получатель/текст спрашивает сам OMNIX,
     // а не облачная модель (которая отвечала «не могу отправлять SMS»).
-    private val smsDialog: SmsDialogManager = SmsDialogManager()
+    private val smsDialog: SmsDialogManager = SmsDialogManager(),
+    // Мессенджеры голосом: входящие из уведомлений и чат для «ответь …».
+    private val messageStore: IncomingMessageStore = IncomingMessageStore(),
+    // Дневник дня: записи голосом, итог дня, обещания → напоминания.
+    private val journal: JournalStore = JournalStore(JournalStorage.InMemory())
 ) {
 
     private fun recordLaneStage(lane: VoiceLatencyMetrics.VoiceLane, stage: VoiceLatencyMetrics.VoiceStage, fromMs: Long) {
@@ -91,6 +104,8 @@ class ExecutionDecisionEngine @Inject constructor(
         )
 
         private const val TAG = "DecisionEngine"
+
+        private const val JOURNAL_PREVIEW_CHARS = 60
 
         /** Ключ metadata: номер созданного напоминания (см. AgentPipeline). */
         const val REMINDER_ID_KEY = "reminder_id"
@@ -173,6 +188,8 @@ class ExecutionDecisionEngine @Inject constructor(
         val decidedAt = latency.nowMs()
         // ------------------------------------------------ PRIORITY 1: DEVICE TOOL
         val routing = FastRouteConfidence.from(fastCommandRouter.route(request.text))
+        tryJournal(request, routing)?.let { return it }
+        tryMessenger(request, routing)?.let { return it }
         trySmsDialog(request, routing)?.let { return it }
         val deviceResult = tryDeviceTool(request, routing, decidedAt)
         if (deviceResult != null) return deviceResult
@@ -303,6 +320,205 @@ class ExecutionDecisionEngine @Inject constructor(
         recordLaneStage(VoiceLatencyMetrics.VoiceLane.CLOUD, VoiceLatencyMetrics.VoiceStage.ROUTER_DISPATCH, decidedAt)
         return runCloud(request, routing, trace, localFallbackReason)
     }
+
+    /**
+     * Дневник дня: «запиши в дневник: …», «итог дня», «удали последнюю запись».
+     * После записи с обещанием и временем OMNIX спрашивает «Напомнить завтра в 10:00?» —
+     * «да» ставит напоминание; после «запиши в дневник» без текста следующая фраза — запись.
+     */
+    private suspend fun tryJournal(request: ExecutionRequest, routing: CommandRoutingResult): ExecutionResult? {
+        val command = JournalVoiceCommand.parse(request.text)
+        val voice = request.source == RequestSource.VOICE
+        val otherCommand = command != null || routing is CommandRoutingResult.DeviceCommand
+
+        journal.peekPromise()?.takeIf { voice }?.let { promise ->
+            journal.clearPromise()
+            when (MessengerReplyDialog.classify(request.text, otherCommand)) {
+                MessengerReplyDialog.Kind.AGREE -> {
+                    logRoute(ExecutionType.DEVICE_TOOL, DecisionReason.FAST_ROUTER_CONFIDENT, FastRouteConfidence.TOOL_MATCH, request.requestId)
+                    metrics.noteToolExecution()
+                    return executeSingleToolCall(
+                        request,
+                        com.omnix.assistant.agent.model.ToolCall(
+                            toolId = ReminderTool.TOOL_ID,
+                            arguments = buildJsonObject { put("phrase", "напомни ${promise.text}") }
+                        ),
+                        FastRouteConfidence.TOOL_MATCH
+                    )
+                }
+                MessengerReplyDialog.Kind.CANCEL -> return messengerText(request, "Хорошо, без напоминания.")
+                // Другая фраза — обычный запрос: напоминание просто не ставим.
+                MessengerReplyDialog.Kind.OTHER_COMMAND, MessengerReplyDialog.Kind.TEXT -> Unit
+            }
+        }
+
+        if (command == null && voice && journal.isAwaitingEntry()) {
+            journal.clearAwaitingEntry()
+            if (MessengerReplyDialog.classify(request.text, otherCommand) == MessengerReplyDialog.Kind.TEXT) {
+                return runJournalTool(request, JournalVoiceCommand.ACTION_ADD, request.text.trim(), null)
+            }
+            if (MessengerReplyDialog.classify(request.text, otherCommand) == MessengerReplyDialog.Kind.CANCEL) {
+                return messengerText(request, "Хорошо, не записываю.")
+            }
+        }
+
+        val cmd = command ?: return null
+        return when (cmd) {
+            is JournalVoiceCommand.Command.Add -> {
+                val text = cmd.text
+                if (text.isBlank()) {
+                    journal.awaitEntry()
+                    ExecutionResult.ClarificationRequired("Что записать в дневник?")
+                } else {
+                    runJournalTool(request, JournalVoiceCommand.ACTION_ADD, text, null)
+                }
+            }
+            is JournalVoiceCommand.Command.Read -> runJournalTool(
+                request,
+                JournalVoiceCommand.ACTION_READ,
+                null,
+                if (cmd.yesterday) JournalVoiceCommand.DAY_YESTERDAY else JournalVoiceCommand.DAY_TODAY
+            )
+            JournalVoiceCommand.Command.DeleteLast -> {
+                logRoute(ExecutionType.DEVICE_TOOL, DecisionReason.FAST_ROUTER_CONFIDENT, FastRouteConfidence.TOOL_MATCH, request.requestId)
+                metrics.noteToolExecution()
+                executeSingleToolCall(
+                    request,
+                    com.omnix.assistant.agent.model.ToolCall(
+                        toolId = JournalVoiceCommand.DELETE_TOOL_ID,
+                        arguments = buildJsonObject {
+                            // Подтверждение называет саму запись.
+                            journal.lastEntryText()?.let { put("target", it.take(JOURNAL_PREVIEW_CHARS)) }
+                        }
+                    ),
+                    FastRouteConfidence.TOOL_MATCH
+                )
+            }
+        }
+    }
+
+    private suspend fun runJournalTool(request: ExecutionRequest, action: String, text: String?, day: String?): ExecutionResult {
+        logRoute(ExecutionType.DEVICE_TOOL, DecisionReason.FAST_ROUTER_CONFIDENT, FastRouteConfidence.TOOL_MATCH, request.requestId)
+        metrics.noteToolExecution()
+        return executeSingleToolCall(
+            request,
+            com.omnix.assistant.agent.model.ToolCall(
+                toolId = JournalVoiceCommand.TOOL_ID,
+                arguments = buildJsonObject {
+                    put(JournalVoiceCommand.ARG_ACTION, action)
+                    text?.let { put(JournalVoiceCommand.ARG_TEXT, it) }
+                    day?.let { put(JournalVoiceCommand.ARG_DAY, it) }
+                }
+            ),
+            FastRouteConfidence.TOOL_MATCH
+        )
+    }
+
+    /**
+     * Мессенджеры: «прочитай сообщения», «что написала мама», «ответь маме: скоро буду».
+     * После озвучки «…Ответить?» следующая фраза — текст ответа в тот чат.
+     *
+     * Фраза, похожая на команду, но без такого чата («что Пушкин написал о любви»,
+     * «ответь на вопрос»), идёт дальше обычным путём — к ИИ.
+     */
+    private suspend fun tryMessenger(request: ExecutionRequest, routing: CommandRoutingResult): ExecutionResult? {
+        val command = MessengerVoiceCommand.parse(request.text)
+        // Ответ после озвучки — только голосом: напечатанное в чат туда не уходит.
+        messageStore.peekReplyDialog()?.takeIf { request.source == RequestSource.VOICE }?.let { target ->
+            val dialog = MessengerReplyDialog.classify(request.text, isOtherCommand = command != null || routing is CommandRoutingResult.DeviceCommand)
+            when (dialog) {
+                MessengerReplyDialog.Kind.OTHER_COMMAND -> messageStore.clearReplyDialog()
+                MessengerReplyDialog.Kind.CANCEL -> {
+                    messageStore.clearReplyDialog()
+                    return messengerText(request, "Хорошо, не отвечаю.")
+                }
+                MessengerReplyDialog.Kind.AGREE -> {
+                    messageStore.armReplyDialog(target)
+                    return ExecutionResult.ClarificationRequired("Что ответить в чат «${target.label}»?")
+                }
+                MessengerReplyDialog.Kind.TEXT -> {
+                    messageStore.clearReplyDialog()
+                    return sendMessengerReply(request, target, MessengerReplyPlanner.cleanMessage(request.text))
+                }
+            }
+        }
+        command ?: return null
+        val knownStore = messageStore.listening
+        return when (command) {
+            is MessengerVoiceCommand.Command.Read -> {
+                // «Что Пушкин написал о любви» — не про сообщения: такого отправителя нет.
+                // Без доступа к уведомлениям имя проверить нельзя — такая фраза тоже идёт к ИИ.
+                if (command.sender != null && command.app == null && (!knownStore || !messageStore.knowsSender(command.sender))) return null
+                logRoute(ExecutionType.DEVICE_TOOL, DecisionReason.FAST_ROUTER_CONFIDENT, FastRouteConfidence.TOOL_MATCH, request.requestId)
+                metrics.noteToolExecution()
+                executeSingleToolCall(
+                    request,
+                    com.omnix.assistant.agent.model.ToolCall(
+                        toolId = MessengerVoiceCommand.READ_TOOL_ID,
+                        arguments = buildJsonObject {
+                            command.app?.let { put(MessengerVoiceCommand.ARG_APP, it.name) }
+                            command.sender?.let { put(MessengerVoiceCommand.ARG_SENDER, it) }
+                            put(MessengerVoiceCommand.ARG_ALL, command.includeHeard)
+                        }
+                    ),
+                    FastRouteConfidence.TOOL_MATCH
+                )
+            }
+            is MessengerVoiceCommand.Command.Reply -> {
+                if (!knownStore) {
+                    // Доступа к уведомлениям нет: инструмент объяснит, как его включить.
+                    if (command.app == null) return null
+                    return executeSingleToolCall(
+                        request,
+                        com.omnix.assistant.agent.model.ToolCall(
+                            toolId = MessengerVoiceCommand.REPLY_TOOL_ID,
+                            arguments = buildJsonObject { put(MessengerVoiceCommand.ARG_MESSAGE, command.phrase) }
+                        ),
+                        FastRouteConfidence.TOOL_MATCH
+                    )
+                }
+                when (val plan = MessengerReplyPlanner(messageStore).plan(command.phrase, command.app)) {
+                    // «Ответь, сколько будет 2+2»: чата нет — это вопрос к ИИ.
+                    MessengerReplyPlanner.Plan.NoTarget ->
+                        if (command.app != null) messengerText(request, "Не вижу новых сообщений в ${command.app.label}, на которые можно ответить.") else null
+                    is MessengerReplyPlanner.Plan.AskText -> {
+                        messageStore.armReplyDialog(plan.target)
+                        ExecutionResult.ClarificationRequired("Что ответить в чат «${plan.target.label}»?")
+                    }
+                    is MessengerReplyPlanner.Plan.Send -> sendMessengerReply(request, plan.target, plan.message)
+                }
+            }
+        }
+    }
+
+    private suspend fun sendMessengerReply(request: ExecutionRequest, target: ReplyTarget, message: String): ExecutionResult {
+        if (message.isBlank()) {
+            messageStore.armReplyDialog(target)
+            return ExecutionResult.ClarificationRequired("Что ответить в чат «${target.label}»?")
+        }
+        logRoute(ExecutionType.DEVICE_TOOL, DecisionReason.FAST_ROUTER_CONFIDENT, FastRouteConfidence.TOOL_MATCH, request.requestId)
+        metrics.noteToolExecution()
+        return executeSingleToolCall(
+            request,
+            com.omnix.assistant.agent.model.ToolCall(
+                toolId = MessengerVoiceCommand.REPLY_TOOL_ID,
+                arguments = buildJsonObject {
+                    put(MessengerVoiceCommand.ARG_RECIPIENT, target.label)
+                    put(MessengerVoiceCommand.ARG_MESSAGE, message)
+                    put(MessengerVoiceCommand.ARG_APP, target.app.name)
+                    put(MessengerVoiceCommand.ARG_APP_LABEL, target.app.label)
+                    put(MessengerVoiceCommand.ARG_TARGET_KEY, target.notificationKey)
+                }
+            ),
+            FastRouteConfidence.TOOL_MATCH
+        )
+    }
+
+    private fun messengerText(request: ExecutionRequest, text: String): ExecutionResult = ExecutionResult.Success(
+        text = text,
+        executionType = ExecutionType.DEVICE_TOOL,
+        metadata = mapOf("request_id" to request.requestId)
+    )
 
     /**
      * SMS: «отправь смс Осману привет» → `communication.sms` (с подтверждением);

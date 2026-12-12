@@ -31,7 +31,7 @@ import com.omnix.assistant.agent.location.LocationProvider
 import com.omnix.assistant.agent.location.SystemLocationProvider
 import com.omnix.assistant.agent.translator.LlmTranslationProvider
 import com.omnix.assistant.agent.translator.TranslationProvider
-import com.omnix.assistant.agent.weather.OpenMeteoWeatherProvider
+import com.omnix.assistant.agent.weather.MetNorwayWeatherProvider
 import com.omnix.assistant.agent.weather.WeatherProvider
 import com.omnix.assistant.agent.memory.context.BasicMorphologyResolver
 import com.omnix.assistant.agent.memory.context.MorphologyResolver
@@ -172,7 +172,7 @@ abstract class SecurityAndNetworkBindingModule {
 
     @Binds
     @Singleton
-    abstract fun bindWeatherProvider(impl: OpenMeteoWeatherProvider): WeatherProvider
+    abstract fun bindWeatherProvider(impl: MetNorwayWeatherProvider): WeatherProvider
 
     @Binds
     @Singleton
@@ -222,6 +222,10 @@ abstract class SecurityAndNetworkBindingModule {
     @Binds @IntoSet abstract fun bindShareTool(tool: ShareTool): OmniTool
     @Binds @IntoSet abstract fun bindCreateFileTool(tool: com.omnix.assistant.agent.tools.files.CreateFileTool): OmniTool
     @Binds @IntoSet abstract fun bindTelegramTool(tool: TelegramTool): OmniTool
+    // Мессенджеры голосом: чтение уведомлений и ответ через кнопку «Ответить».
+    @Binds @IntoSet abstract fun bindMessengerReadTool(tool: MessengerReadTool): OmniTool
+    @Binds @IntoSet abstract fun bindMessengerReplyTool(tool: MessengerReplyTool): OmniTool
+    @Binds abstract fun bindNotificationAccess(impl: AndroidNotificationAccess): NotificationAccess
 
     // 4. Продуктивность и задачи (Productivity)
     @Binds @IntoSet abstract fun bindAlarmTimerTool(tool: AlarmTimerTool): OmniTool
@@ -231,6 +235,10 @@ abstract class SecurityAndNetworkBindingModule {
     @Binds @IntoSet abstract fun bindEarBriefingTool(tool: EarBriefingTool): OmniTool
     @Binds @IntoSet abstract fun bindReminderTool(tool: ReminderTool): OmniTool
     @Binds @IntoSet abstract fun bindReminderVoiceTool(tool: com.omnix.assistant.agent.tools.productivity.ReminderVoiceTool): OmniTool
+    // Дневник дня: записи голосом, итог дня, удаление последней записи.
+    @Binds @IntoSet abstract fun bindJournalTool(tool: com.omnix.assistant.agent.tools.productivity.JournalTool): OmniTool
+    @Binds @IntoSet abstract fun bindJournalDeleteLastTool(tool: com.omnix.assistant.agent.tools.productivity.JournalDeleteLastTool): OmniTool
+    @Binds abstract fun bindJournalStorage(impl: com.omnix.assistant.agent.journal.FileJournalStorage): com.omnix.assistant.agent.journal.JournalStorage
 
     // 5. Локация и навигация (Location)
     @Binds @IntoSet abstract fun bindLocationNavigationTool(tool: LocationNavigationTool): OmniTool

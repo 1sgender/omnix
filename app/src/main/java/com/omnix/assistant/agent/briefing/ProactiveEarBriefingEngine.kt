@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.util.Log
 import com.omnix.assistant.agent.memory.manager.OmniMemoryManager
+import com.omnix.assistant.agent.messages.IncomingMessageStore
+import com.omnix.assistant.agent.reminder.ReminderManager
 import com.omnix.assistant.agent.tools.intelligence.WeatherTool
 import com.omnix.assistant.core.network.NetworkMonitor
 import com.omnix.assistant.domain.repository.SettingsRepository
@@ -35,7 +37,9 @@ class ProactiveEarBriefingEngine @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val memoryManager: OmniMemoryManager,
     private val networkMonitor: NetworkMonitor,
-    private val weatherTool: WeatherTool
+    private val weatherTool: WeatherTool,
+    private val reminders: ReminderManager,
+    private val messages: IncomingMessageStore
 ) {
     private val TAG = "EarBriefing"
 
@@ -71,7 +75,6 @@ class ProactiveEarBriefingEngine @Inject constructor(
         }
 
         if (isOnline) {
-            sb.append("Системы онлайн. ")
             // Погода по ТЕКУЩЕМУ местоположению: город не зашит в код.
             // Если местоположение недоступно, брифинг просто не содержит погоду —
             // выдумывать её нельзя.
@@ -80,18 +83,30 @@ class ProactiveEarBriefingEngine @Inject constructor(
                 sb.append("Погода: ${weatherResult.summary.take(140)}. ")
             }
         } else {
-            sb.append("Работаем в автономном режиме. ")
+            sb.append("Интернета нет — работаю офлайн. ")
         }
 
-        // Добавляем напоминания или факты из памяти
-        try {
-            val memories = memoryManager.recall("сегодня планы важные", limit = 1)
-            if (memories.isNotEmpty()) {
-                sb.append("Напоминание: ${memories.first().content}. ")
-            }
+        // Что ждёт сегодня: настоящие напоминания, а если их нет — важное из памяти.
+        val reminderLine = try {
+            BriefingLines.reminders(reminders.active.first(), System.currentTimeMillis())
         } catch (e: Exception) {
             Log.e(TAG, "buildBriefing: не удалось получить напоминания", e)
+            null
         }
+        if (reminderLine != null) {
+            sb.append(reminderLine).append(' ')
+        } else {
+            try {
+                val memories = memoryManager.recall("сегодня планы важные", limit = 1)
+                if (memories.isNotEmpty()) {
+                    sb.append("Напоминание: ${memories.first().content}. ")
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "buildBriefing: не удалось получить факты из памяти", e)
+            }
+        }
+        // Непрочитанные сообщения мессенджеров (если включён доступ к уведомлениям).
+        BriefingLines.messages(messages.unheard())?.let { sb.append(it).append(' ') }
 
         sb.append("Я готов к работе.")
         return@withContext sb.toString().trim()

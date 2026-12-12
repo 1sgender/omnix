@@ -93,7 +93,11 @@ class OmnixApiHandler(
     /** Распознавание речи для переводчика; null — эндпоинт отвечает 503. */
     private val speechToText: com.omnix.server.stt.SpeechToText? = null,
     /** Веб-поиск; null — эндпоинт отвечает SEARCH_UNAVAILABLE. */
-    private val searchProvider: com.omnix.server.search.SearchProvider? = null
+    private val searchProvider: com.omnix.server.search.SearchProvider? = null,
+    /** Бюджет ИИ в деньгах: поиск тоже его тратит. null — без бюджета (тесты). */
+    private val aiBudgetGate: com.omnix.server.license.AiBudgetGate? = null,
+    /** Учёт цены поиска для бюджета. */
+    private val usageRepository: com.omnix.server.usage.UsageRepository? = null
 ) {
     private val speechHandler = SpeechHttpHandler(
         authenticator = authenticator,
@@ -116,7 +120,9 @@ class OmnixApiHandler(
         metrics = metrics,
         json = json,
         entitlementChecker = entitlementChecker,
-        searchProvider = searchProvider
+        searchProvider = searchProvider,
+        aiBudgetGate = aiBudgetGate,
+        usageRepository = usageRepository
     )
 
     /** Внешний (main-kickoff) вход в health — то же самое, что и PATH_HEALTH. */

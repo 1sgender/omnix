@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Messengers by voice: notification access and reading new messages aloud. -->
+<resources>
+    <string name="omnix_messages_title">Habarlar</string>
+    <string name="omnix_messages_access">Bildirişlere rugsat</string>
+    <string name="omnix_messages_access_body">OMNIX Telegram, WhatsApp, imo we Gmail habarlaryny okaýar we ses bilen jogap berýär. Tekst telefonda galýar.</string>
+    <string name="omnix_messages_access_on">Açyk</string>
+    <string name="omnix_messages_access_off">Aç</string>
+    <string name="omnix_messages_announce">Täze habarlary sesli oka</string>
+    <string name="omnix_messages_announce_body">Diňe gulakçynda we OMNIX boş wagty. Soňra jogabyňy aýt.</string>
+</resources>

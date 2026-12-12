@@ -153,7 +153,13 @@ data class ProviderRequest(
      * ВЕСЬ orchestration (включая retries/fallbacks). Если null — менеджер
      * полагается только на per-provider requestTimeoutMs.
      */
-    val deadlineEpochMs: Long? = null
+    val deadlineEpochMs: Long? = null,
+    /**
+     * Другая модель того же провайдера для этого запроса (бесплатный тариф — Gemini
+     * Flash-Lite). Поддерживают провайдеры, у которых модель — часть адреса (Gemini);
+     * остальные поле игнорируют.
+     */
+    val modelOverride: String? = null
 )
 
 /** Классификация сбоя — определяет, можно ли ретраить и делать ли fallback. */

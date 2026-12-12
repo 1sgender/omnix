@@ -87,15 +87,15 @@ object FollowUpAddressee {
         "постав", "напомн", "найд", "поищ", "покаж", "расскаж", "скаж", "перевед", "переведи", "сделай",
         "запиш", "засек", "удали", "добав", "громче", "тише", "следующ", "предыдущ", "пауз", "продолж",
         "повтор", "отмени", "верни", "прочит", "прочти", "посчит", "запусти", "останов", "вызов", "заведи",
-        "разбуди", "проложи", "маршрут", "погода", "время", "будильник", "таймер",
+        "разбуди", "проложи", "маршрут", "погода", "время", "будильник", "таймер", "ответ", "сообщени", "дневник", "итог",
         // en
         "call", "text", "send", "open", "close", "turn", "switch", "set", "remind", "find", "search",
         "show", "tell", "read", "translate", "play", "pause", "resume", "next", "previous", "louder",
         "quieter", "volume", "cancel", "repeat", "start", "navigate", "add", "delete", "write", "message",
-        "wake", "weather", "timer", "alarm",
+        "wake", "weather", "timer", "alarm", "reply",
         // tk
         "jaň", "ýaz", "iber", "aç", "ýap", "öçür", "ýatlat", "tap", "görkez", "aýt", "terjime", "oýna",
-        "sakla", "dowam", "gaýtala", "indiki", "goýber", "howa", "sagat",
+        "sakla", "dowam", "gaýtala", "indiki", "goýber", "howa", "sagat", "jogap", "habar",
         // tr
         "ara", "yaz", "gönder", "kapat", "kur", "hatırlat", "bul", "göster", "söyle", "çevir", "oynat",
         "durdur", "devam", "tekrar", "sonraki", "hava", "alarm",

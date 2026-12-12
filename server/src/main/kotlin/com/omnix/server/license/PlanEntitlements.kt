@@ -44,8 +44,20 @@ data class PlanLimits(
     /** Pro-ответов в день (Claude); 0 = Pro недоступен на тарифе. */
     val dailyProAi: Int = 0,
     /** Pro-ответов в календарный месяц UTC; 0 = Pro недоступен. */
-    val monthlyProAi: Int = 0
+    val monthlyProAi: Int = 0,
+    /**
+     * Бюджет облачного ИИ на человека в месяц, USD ([AiBudgetGate]): каждый ответ списывает
+     * свою цену по токенам. Главный лимит тарифа; счётчики выше — страховка от злоупотреблений.
+     * 0 = без бюджета.
+     */
+    val monthlyAiBudgetUsd: Double = 0.0
 ) {
+    /** Бюджет ИИ на скользящую неделю: месячный × 7/30 ([AiBudgetGate]). */
+    val weeklyAiBudgetUsd: Double get() = monthlyAiBudgetUsd * DAYS_IN_WEEK / DAYS_IN_MONTH
+
+    /** Бюджет ИИ на скользящие 5 часов: четверть недельного — неделю не потратить за вечер. */
+    val fiveHourAiBudgetUsd: Double get() = weeklyAiBudgetUsd / FIVE_HOUR_SHARES_PER_WEEK
+
     /** Дневная квота, которую считает сервер (null = сервером не считается). */
     fun serverQuota(feature: PlanFeature): Int? =
         when (feature) {
@@ -74,7 +86,8 @@ object PlanCatalog {
         premiumModels = false,
         maxClips = 1,
         dailyProAi = 0,
-        monthlyProAi = 0
+        monthlyProAi = 0,
+        monthlyAiBudgetUsd = 0.15
     )
 
     private val omnix = PlanLimits(
@@ -92,7 +105,8 @@ object PlanCatalog {
         premiumModels = true,
         maxClips = 2,
         dailyProAi = 50,
-        monthlyProAi = 600
+        monthlyProAi = 600,
+        monthlyAiBudgetUsd = 6.0
     )
 
     private val pro = PlanLimits(
@@ -109,7 +123,8 @@ object PlanCatalog {
         premiumModels = false,
         maxClips = 1,
         dailyProAi = 20,
-        monthlyProAi = 250
+        monthlyProAi = 250,
+        monthlyAiBudgetUsd = 2.5
     )
 
     fun forPlanId(planId: String): PlanLimits =
@@ -119,3 +134,7 @@ object PlanCatalog {
             else -> free
         }
 }
+
+private const val DAYS_IN_WEEK = 7.0
+private const val DAYS_IN_MONTH = 30.0
+private const val FIVE_HOUR_SHARES_PER_WEEK = 4.0

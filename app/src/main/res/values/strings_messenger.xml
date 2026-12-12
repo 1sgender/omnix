@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Messengers by voice: notification access and reading new messages aloud. -->
+<resources>
+    <string name="omnix_messages_title">Messages</string>
+    <string name="omnix_messages_access">Notification access</string>
+    <string name="omnix_messages_access_body">OMNIX reads messages from Telegram, WhatsApp, imo and Gmail and replies by voice. The text stays on your phone.</string>
+    <string name="omnix_messages_access_on">On</string>
+    <string name="omnix_messages_access_off">Turn on</string>
+    <string name="omnix_messages_announce">Read new messages aloud</string>
+    <string name="omnix_messages_announce_body">Only in the earbuds and when OMNIX is free. Then just say your reply.</string>
+</resources>
