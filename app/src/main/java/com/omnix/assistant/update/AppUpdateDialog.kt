@@ -107,8 +107,9 @@ fun AppUpdatePrompt(otaMonitor: OtaDownloadMonitor) {
             withContext(Dispatchers.IO) { manager.pendingDownload() }
         val current =
             withContext(Dispatchers.IO) { manager.currentVersionCode() }
+        // Скачанная дельта собирается в полный APK здесь же (IO, несколько секунд).
         val fileExists =
-            withContext(Dispatchers.IO) { manager.updateFile().exists() }
+            withContext(Dispatchers.IO) { manager.prepareInstallFile() }
         return when (decideResume(pending, fileExists, current)) {
             ResumeAction.INSTALL -> {
                 // Загрузка завершена — дугу ядра гасим.

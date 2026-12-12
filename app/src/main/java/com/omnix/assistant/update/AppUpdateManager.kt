@@ -46,7 +46,12 @@ class AppUpdateManager(private val context: Context) {
 
     companion object {
         const val APK_FILE_NAME = "omnix-update.apk"
+        const val DELTA_FILE_NAME = "omnix-update.apkdelta"
         private const val PREFS = "omnix_app_update"
+        private const val DELTA_PREFS = "omnix_app_update_delta"
+        private const val KEY_IS_DELTA = "is_delta"
+        private const val KEY_DELTA_BROKEN_VERSION = "delta_broken_version"
+        private const val PROBE_TIMEOUT_MS = 15_000
         private const val KEY_DOWNLOAD_ID = "download_id"
         private const val KEY_VERSION = "version_code"
         private const val KEY_EXPECTED_BYTES = "expected_bytes"
@@ -77,10 +82,51 @@ class AppUpdateManager(private val context: Context) {
         APK_FILE_NAME
     )
 
-    /** Ставит загрузку в очередь, стирая предыдущую. Возвращает downloadId. */
+    fun deltaFile(): File = File(
+        context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+        DELTA_FILE_NAME
+    )
+
+    /**
+     * Дельта от установленной версии к [info], если она опубликована: (адрес, размер).
+     * Сетевой HEAD-запрос — звать не из главного потока.
+     */
+    private fun findDelta(info: AppLatestInfo): Pair<String, Long>? {
+        if (deltaPrefs().getLong(KEY_DELTA_BROKEN_VERSION, -1) == info.versionCode) return null
+        val url = ApkDelta.deltaUrl(info.url, currentVersionCode(), info.versionCode) ?: return null
+        if (!isTrustedUpdateUrl(url)) return null
+        return try {
+            val connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                requestMethod = "HEAD"
+                instanceFollowRedirects = true
+                connectTimeout = PROBE_TIMEOUT_MS
+                readTimeout = PROBE_TIMEOUT_MS
+            }
+            try {
+                val size = connection.contentLengthLong
+                if (connection.responseCode == 200 && size > 0) url to size else null
+            } finally {
+                connection.disconnect()
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun deltaPrefs() =
+        context.getSharedPreferences(DELTA_PREFS, Context.MODE_PRIVATE)
+
+    /**
+     * Ставит загрузку в очередь, стирая предыдущую. Возвращает downloadId.
+     * Если опубликована дельта от установленной версии, качается она (мегабайты вместо
+     * ~160 МБ); полный APK собирается из неё в [prepareInstallFile].
+     */
     fun enqueueDownload(info: AppLatestInfo): Long {
         clearPending()
-        val request = DownloadManager.Request(Uri.parse(info.url))
+        deltaFile().delete()
+        updateFile().delete()
+        val delta = findDelta(info)
+        val request = DownloadManager.Request(Uri.parse(delta?.first ?: info.url))
             .setTitle(context.getString(R.string.omnix_update_download_title))
             .setDescription(context.getString(R.string.omnix_update_download_desc))
             // VISIBLE скрывал уведомление сразу после завершения: выйдя из
@@ -91,17 +137,45 @@ class AppUpdateManager(private val context: Context) {
             .setDestinationInExternalFilesDir(
                 context,
                 Environment.DIRECTORY_DOWNLOADS,
-                APK_FILE_NAME
+                if (delta != null) DELTA_FILE_NAME else APK_FILE_NAME
             )
             .setAllowedOverMetered(true)
-            .setMimeType("application/vnd.android.package-archive")
+            .setMimeType(if (delta != null) "application/octet-stream" else "application/vnd.android.package-archive")
         val id = downloadManager.enqueue(request)
         prefs().edit()
             .putLong(KEY_DOWNLOAD_ID, id)
             .putLong(KEY_VERSION, info.versionCode)
-            .putLong(KEY_EXPECTED_BYTES, info.sizeBytes)
+            .putLong(KEY_EXPECTED_BYTES, delta?.second ?: info.sizeBytes)
+            .putBoolean(KEY_IS_DELTA, delta != null)
             .apply()
         return id
+    }
+
+    /**
+     * Есть ли готовый к установке APK. Для скачанной дельты собирает его из установленного
+     * APK (несколько секунд, звать из IO). Неудачная дельта помечается, и следующая попытка
+     * качает полный APK.
+     */
+    @Synchronized
+    fun prepareInstallFile(): Boolean {
+        val target = updateFile()
+        if (target.exists()) return true
+        val stored = prefs()
+        if (!stored.getBoolean(KEY_IS_DELTA, false)) return false
+        val id = stored.getLong(KEY_DOWNLOAD_ID, -1)
+        if (queryStatus(id) != DownloadManager.STATUS_SUCCESSFUL) return false
+        val patch = deltaFile()
+        if (!patch.exists()) return false
+        return try {
+            ApkDelta.apply(File(context.applicationInfo.sourceDir), patch, target)
+            patch.delete()
+            true
+        } catch (_: Exception) {
+            deltaPrefs().edit().putLong(KEY_DELTA_BROKEN_VERSION, stored.getLong(KEY_VERSION, -1)).apply()
+            patch.delete()
+            target.delete()
+            false
+        }
     }
 
     /**

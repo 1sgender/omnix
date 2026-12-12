@@ -34,6 +34,11 @@ on:
         type: string
         default: https://omnix.144.31.14.236.sslip.io
         required: false
+      delta_base_runs:
+        description: "Дельты OTA ещё и от этих версий (номера прогонов release через запятую, напр. 681)"
+        type: string
+        default: ""
+        required: false
   workflow_run:
     # Авто-staging: только после зелёного CI (никогда не публикуем
     # непротестированный билд), только push-события в main того же репо.
@@ -100,6 +105,8 @@ jobs:
     # create/upload/edit), workflow в целом остаётся read-only.
     permissions:
       contents: write
+      # Только для дельт от старых версий: APK берутся из артефактов прошлых прогонов.
+      actions: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -220,6 +227,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OTA_CHANNEL: ${{ inputs.environment || 'staging' }}
+          DELTA_BASE_RUNS: ${{ inputs.delta_base_runs || '' }}
         run: |
           set -euo pipefail
           case "$OTA_CHANNEL" in
@@ -237,6 +245,10 @@ jobs:
               --title "OMNIX ${OTA_CHANNEL} (latest)" \
               --notes "Rolling signed build for in-app updates."
           fi
+          # Дельты (мегабайты вместо ~160 МБ) выкладываются ДО новых заметок: сервер узнаёт
+          # о версии из заметок, и к этому моменту дельта уже должна лежать в релизе.
+          bash scripts/ota-deltas.sh "$OTA_CHANNEL" "$ASSET" "${{ github.run_number }}" "${DELTA_BASE_RUNS}" \
+            || echo "::warning::дельты не собраны — обновление будет полным"
           gh release upload "$OTA_CHANNEL" "$ASSET" --clobber
           # printf вместо многострочной строки: YAML-индентация не должна
           # попадать в заметки (парсер сервера ждёт ключи с начала строки).
