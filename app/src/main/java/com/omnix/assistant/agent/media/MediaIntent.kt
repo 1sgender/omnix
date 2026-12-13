@@ -87,7 +87,9 @@ object MediaIntentParser {
 
         // 8. Общее переключение состояния
         // Целыми словами: «плей» внутри «дисплей» или «плейлист» — не команда.
-        if (q.split(Regex("[^\\p{L}_]+")).any { it in TOGGLE_PATTERNS }) return MediaIntent.TOGGLE_PLAY_PAUSE
+        // «открой плей маркет» — магазин приложений, а не кнопка плеера.
+        val words = q.split(Regex("[^\\p{L}_]+"))
+        if (words.any { it in TOGGLE_PATTERNS } && words.none { it in STORE_WORDS }) return MediaIntent.TOGGLE_PLAY_PAUSE
 
         return null
     }
@@ -149,7 +151,7 @@ object MediaIntentParser {
     private val STOP_STANDALONE = setOf("dur", "durdur", "to'xtat", "to‘xtat", "тоқтат")
 
     private val PAUSE_PATTERNS = listOf(
-        "поставь на паузу", "на паузу", "приостанови музыку", "приостанови воспроизведение",
+        "поставь на паузу", "на паузу", "поставь паузу", "приостанови музыку", "приостанови воспроизведение",
         "притормози музыку", "pause music"
     )
     private val PAUSE_STANDALONE = setOf(
@@ -182,6 +184,8 @@ object MediaIntentParser {
     private val PLAY_STANDALONE = setOf(
         "играй", "play", "saz goý", "aýdym goý", "müzik aç", "müzik çal", "musiqa qo'y", "музыка қос"
     )
+
+    private val STORE_WORDS = setOf("маркет", "маркете", "стор", "store", "market", "station", "стейшн")
 
     private val TOGGLE_PATTERNS = listOf("плей", "воспроизведение", "play_pause")
 }

@@ -128,7 +128,7 @@ class FastCommandRouter @Inject constructor() {
         if (KNOWLEDGE_REQUEST.containsMatchIn(q)) return FastRouteResult.ForwardToLlm
         // Разговор о предмете, а не просьба: «скриншот это что», «блютуз наушники какие
         // купить», «громкость у телевизора как настроить», «яркость солнца вредна».
-        if (ABOUT_A_THING.containsMatchIn(q)) return FastRouteResult.ForwardToLlm
+        if (ABOUT_A_THING.containsMatchIn(q) && !WEATHER_ASK.containsMatchIn(q)) return FastRouteResult.ForwardToLlm
 
         // 1. Команды забывания / очистки памяти (Memory 2.0 Governance)
         if (q.startsWith("забудь") || q.startsWith("удали из памяти") || q.startsWith("сотри из памяти")) {
@@ -223,7 +223,8 @@ class FastCommandRouter @Inject constructor() {
         }
 
         // 2.2 Мгновенный голосовой перевод в ухо ("Джарвис, переведи на английский...", "Как переводится...")
-        if (q.startsWith("переведи") || q.startsWith("как переводится") || q == "переводчик" || q.contains("режим переводчика")) {
+        val howToSay = HOW_TO_SAY.find(q)
+        if (q.startsWith("переведи") || q.startsWith("как переводится") || q == "переводчик" || q.contains("режим переводчика") || howToSay != null) {
             val targetLang = when {
                 q.contains("на английск") || q.contains("по-английски") || q.contains("in english") -> "en"
                 q.contains("на туркменск") || q.contains("по-туркменски") || q.contains("türkmen") -> "tk"
@@ -237,10 +238,11 @@ class FastCommandRouter @Inject constructor() {
                 else -> "ru"
             }
 
-            val textToTranslate = q.replace(Regex("^(переведи на [а-яa-z]+|переведи фразу|переведи|как переводится|переводчик)\\s*"), "").trim()
+            val textToTranslate = howToSay?.groupValues?.get(1)?.trim()
+                ?: q.replace(Regex("^(переведи на [а-яa-z]+|переведи фразу|переведи|как переводится|переводчик)\\s*"), "").trim()
             // «Переведи деньги маме», «переведи дух», «переводчик нужен в Турции?» — не перевод:
             // без названного языка переводим только «как переводится …» и чужой текст.
-            val isTranslation = targetLang != "ru" || q.startsWith("как переводится") ||
+            val isTranslation = (targetLang != "ru" && (howToSay != null || !q.startsWith("как "))) || q.startsWith("как переводится") ||
                 q.startsWith("переведи фразу") || textToTranslate.any { it.isLetter() && it !in CYRILLIC }
             if (textToTranslate.isNotEmpty() && isTranslation) {
                 return FastRouteResult.HandledLocally(
@@ -307,10 +309,10 @@ class FastCommandRouter @Inject constructor() {
 
         // 4. Фонарик
         // «свет» — только отдельным словом: «включи светлую тему» не про фонарик.
-        if (q.contains("фонарик") || q.contains("вспышк") || q.contains("посвети") || LIGHT_WORD.containsMatchIn(q)) {
+        if (FLASHLIGHT_WORD.containsMatchIn(q) || q.contains("вспышк") || q.contains("посвети") || LIGHT_WORD.containsMatchIn(q)) {
             val isOff = q.contains("выключ") || q.contains("погаси") || q.contains("туши") || q.contains("выруби")
             // «Фонарик» без глагола — только как вся фраза: «купил новый фонарик» не команда.
-            val isToggle = q.contains("включ") || q.contains("зажги") || q.contains("посвети") || q == "фонарик" || q.contains("вруби")
+            val isToggle = q.contains("включ") || q.contains("зажги") || q.contains("посвети") || q == "фонарик" || q.contains("вруби") || q == "дай свет"
             if (isOff || isToggle) {
                 val enabled = !isOff
                 return FastRouteResult.HandledLocally(
@@ -375,14 +377,15 @@ class FastCommandRouter @Inject constructor() {
         // Здесь определяем намерение: «до N» — абсолютный percent,
         // «на N» — относительный delta, без числа — глаголы ±10 / чтение.
         // «почему темнеет в 5 вечера» ставило яркость 5 %: «ярче/темнее» — только командой.
-        if (q.contains("яркост") || q.contains("brightness") || isScreenShadeCommand(q)) {
+        if (q.contains("яркост") || q.contains("brightness") || isScreenShadeCommand(q) || TOO_BRIGHT.containsMatchIn(q) || TOO_DARK.containsMatchIn(q)) {
             val percentMatch = Regex("""(\d+)\s*(%|процент)""").find(q)
             val numberMatch = Regex("""(\d+)""").find(q)
             val number = percentMatch?.groupValues?.get(1)?.toIntOrNull()
                 ?: numberMatch?.groupValues?.get(1)?.toIntOrNull()
 
-            val isDecrease = q.contains("меньш") || q.contains("пониз") ||
-                q.contains("убав") || q.contains("темне") || q.contains("тускл")
+            val isDecrease = (q.contains("меньш") || q.contains("пониз") ||
+                q.contains("убав") || q.contains("темне") || q.contains("тускл") || TOO_BRIGHT.containsMatchIn(q)) &&
+                !TOO_DARK.containsMatchIn(q)
 
             val arguments = when {
                 // «на максимум / на всю» → 100, «на минимум» → 0
@@ -401,7 +404,7 @@ class FastCommandRouter @Inject constructor() {
 
                 // Глаголы без числа: ярче/темнее ±10
                 isDecrease -> buildJsonObject { put("delta", -10) }
-                q.contains("ярче") || q.contains("увелич") || q.contains("прибав") ->
+                q.contains("ярче") || q.contains("увелич") || q.contains("прибав") || TOO_DARK.containsMatchIn(q) ->
                     buildJsonObject { put("delta", 10) }
 
                 // Просто «какая яркость» — чтение текущего значения.
@@ -420,7 +423,9 @@ class FastCommandRouter @Inject constructor() {
         //   «Погода в Берлине?»      → Geocoder → WeatherProvider
         // Город после «в/во» передаётся параметром location; без города —
         // пустые аргументы, тул сам определит местоположение.
-        if (((q.contains("погод") && !q.contains("погоди")) || q.contains("weather")) && !WEATHER_NOT_A_PLACE.containsMatchIn(q)) {
+        if ((((q.contains("погод") && !q.contains("погоди")) || q.contains("weather")) && !WEATHER_NOT_A_PLACE.containsMatchIn(q)) ||
+            WEATHER_ASK.containsMatchIn(q)
+        ) {
             // \p{L} — любые буквы (кириллица + латиница), \w матчит только ASCII.
             val cityMatch = Regex("""погод\p{L}*\s+(?:в|во)\s+([\p{L}\-]{2,40})""").find(q)
             val city = cityMatch?.groupValues?.get(1)?.trim()
@@ -529,8 +534,9 @@ class FastCommandRouter @Inject constructor() {
         }
 
         // 10. Навигация и карты
-        if (q.startsWith("навигатор в") || q.startsWith("маршрут в") || q.startsWith("поехали в") || q.startsWith("проложи маршрут до")) {
-            val dest = stripPoliteFillers(q.replace(Regex("^(навигатор в|маршрут в|поехали в|проложи маршрут до)\\s*"), ""))
+        val navigation = NAVIGATION_START.find(q)
+        if (navigation != null) {
+            val dest = stripPoliteFillers(q.substring(navigation.range.last + 1).trim())
             if (dest.isNotEmpty()) {
                 return FastRouteResult.HandledLocally(
                     toolCall = ToolCall(toolId = "location.navigation", arguments = buildJsonObject { put("destination", dest) }),
@@ -653,6 +659,9 @@ class FastCommandRouter @Inject constructor() {
     }
 
     private fun isVolumeCommand(q: String): Boolean {
+        // «сделай громче голос в видео», «звук моего голоса красивее» — про запись, не про телефон.
+        if (VOLUME_NOT_DEVICE.containsMatchIn(q)) return false
+        if (q.contains("звук") && q.any { it.isDigit() }) return true
         if (MUTE_WORD.containsMatchIn(q) || q.contains("без звука")) return true
         // «тише едешь — дальше будешь»: одно слово громкости — команда только в короткой фразе.
         if (VOLUME_WORD.containsMatchIn(q) && (q.contains("громкост") || q.split(' ').size <= SHORT_VOLUME_WORDS || SOUND_VERB.containsMatchIn(q))) {
@@ -670,7 +679,7 @@ class FastCommandRouter @Inject constructor() {
     }
 
     private fun isBatteryQuestion(q: String): Boolean {
-        if (q == "сколько процентов" || q == "сколько процентов осталось") return true
+        if (PERCENT_LEFT.matches(q)) return true
         if (!(q.contains("батаре") || q.contains("заряд") || q.contains("аккумулятор"))) return false
         if (BATTERY_NOT_PHONE.any(q::contains)) return false
         return BATTERY_ASK.any(q::contains) || q in BATTERY_BARE
@@ -780,8 +789,8 @@ private const val SECONDS_PER_MINUTE = 60
 private val LIGHT_WORD = Regex("(?<!\\p{L})свет(?!\\p{L})")
 
 private val TIME_NOW = Regex(
-    "(?<!\\p{L})(?:который\\s+(?:сейчас\\s+)?час|сколько\\s+(?:сейчас\\s+)?времени|(?:какое|точное)\\s+(?:сейчас\\s+)?время|" +
-        "время\\s+сейчас|(?:какое|какой)\\s+(?:сегодня\\s+)?(?:число|день\\s+недели)|какая\\s+(?:сегодня\\s+)?дата|" +
+    "(?<!\\p{L})(?:который\\s+(?:сейчас\\s+)?час|сколько\\s+(?:сейчас\\s+)?времени|(?:какое|точное)\\s+(?:сейчас\\s+)?время(?!\\s+(?:года|суток))|" +
+        "время\\s+сейчас|(?:какое|какой)\\s+(?:сегодня\\s+)?(?:число|день\\s+недели)|какой\\s+сегодня\\s+день$|какая\\s+(?:сегодня\\s+)?дата|" +
         "сегодняшн\\p{L}*\\s+(?:число|дата)|(?:число|дата)\\s+сегодня|what\\s+time\\s+is\\s+it|what(?:'s|\\s+is)\\s+the\\s+(?:time|date))(?!\\p{L})"
 )
 
@@ -881,7 +890,8 @@ private val CYRILLIC: Set<Char> = ('а'..'я').toSet() + 'ё'
 /** «погода в доме», «погода сегодня прекрасная!» — не вопрос о погоде. */
 private val WEATHER_NOT_A_PLACE = Regex(
     "погод\\p{L}*\\s+(?:в|во)\\s+(?:доме|семье|мире|душе|голове|отношениях)(?!\\p{L})|" +
-        "(?<!\\p{L})(?:прекрасн|чудесн|отличн|ужасн|замечательн|классн|мерзк|солнечн)\\p{L}*"
+        "(?<!\\p{L})(?:прекрасн|чудесн|отличн|ужасн|замечательн|классн|мерзк|солнечн)\\p{L}*|" +
+        "(?<!\\p{L})(?:was|yesterday|вчера\\s+был\\p{L}*)(?!\\p{L})"
 )
 
 private val DND_VERB = Regex("(?<!\\p{L})(?:включи|выключи|отключи|поставь|активируй|сними|убери)(?!\\p{L})")
@@ -916,3 +926,26 @@ private val BARE_TIME_QUESTIONS = setOf(
     "время", "дата", "который час", "день недели", "скажи время", "подскажи время", "скажи который час",
     "сколько время"
 )
+
+/** «как будет спасибо по-турецки», «как сказать доброе утро на английском». */
+private val HOW_TO_SAY = Regex("^как (?:будет|сказать|говорят|по-\\p{L}+ будет)\\s+(.+?)\\s+(?:по-\\p{L}+|на \\p{L}+ском|на \\p{L}+ий)$")
+
+/** Вопрос о погоде без слова «погода»: «будет ли дождь завтра», «нужен ли зонт». */
+private val WEATHER_ASK = Regex(
+    "(?:будет|пойд[её]т|ожидается|обещают)\\s+ли\\s+(?:сегодня\\s+|завтра\\s+)?(?:дождь|снег|гроза|ветер|жара)|" +
+        "нуж(?:ен|но)\\s+ли\\s+(?:брать\\s+)?зонт|сколько\\s+градусов\\s+(?:на\\s+улице|сейчас|сегодня|завтра)|" +
+        "(?:холодно|жарко|тепло)\\s+ли\\s+(?:на\\s+улице|сегодня|завтра)"
+)
+
+private val FLASHLIGHT_WORD = Regex("(?<!\\p{L})фонар(?:ик|ь)\\p{L}*")
+private val TOO_BRIGHT = Regex("^(?:экран\\s+)?слишком\\s+ярк\\p{L}*(?:\\s+экран)?$")
+private val TOO_DARK = Regex("^(?:экран\\s+)?слишком\\s+т[её]мн\\p{L}*(?:\\s+экран)?$|^(?:экран\\s+)?плохо\\s+видно$")
+
+/** «проложи маршрут до …», «как доехать до …», «отвези меня в …». */
+private val NAVIGATION_START = Regex(
+    "^(?:навигатор\\s+(?:в|до)|маршрут\\s+(?:в|до)|поехали\\s+(?:в|до)|проложи\\s+маршрут\\s+(?:до|в)|" +
+        "как\\s+(?:доехать|добраться|проехать)\\s+(?:до|в)|отвези\\s+меня(?:\\s+(?:в|до|на))?|вези\\s+меня(?:\\s+(?:в|до|на))?)(?=\\s|$)"
+)
+
+private val VOLUME_NOT_DEVICE = Regex("(?<!\\p{L})(?:голос\\p{L}*|видео|запис\\p{L}*|красивее|чище)(?!\\p{L})")
+private val PERCENT_LEFT = Regex("^сколько\\s+(?:у\\s+меня\\s+|у\\s+телефона\\s+)?процентов(?:\\s+осталось)?$")

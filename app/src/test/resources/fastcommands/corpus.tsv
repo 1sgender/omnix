@@ -396,3 +396,120 @@ llm	Удали из головы плохие мысли
 llm	Найди в себе силы
 llm	Включи воображение и придумай сказку
 llm	Поставь себя на место клиента
+# Английский и туркменский уходят к ИИ намеренно: ответы быстрых команд пока только по-русски.
+llm	turn on the flashlight
+llm	turn off flashlight
+llm	volume up
+llm	louder
+llm	turn the volume down
+llm	battery level
+llm	how much battery do I have
+system.time	what time is it
+intelligence.weather	what's the weather
+intelligence.weather	weather in London
+media.control	next song
+llm	pause the music
+media.control	resume music
+llm	call mom
+llm	open youtube
+llm	take a screenshot
+productivity.alarm_timer	set an alarm for 7 am
+productivity.alarm_timer	set a timer for 5 minutes
+llm	what is a flashlight made of
+llm	tell me a joke
+llm	why is the sky blue
+llm	call of duty is a great game
+llm	the weather was nice yesterday
+llm	my battery died in the car
+llm	fonary yak
+llm	fonary öçür
+llm	sesi güýçlendir
+llm	sesi azalt
+llm	sagat näçe
+llm	howa nähili
+llm	ejeme jaň et
+llm	telegramy aç
+media.control	indiki aýdym
+llm	sagat 7-e oýandyryjy goý
+llm	salam nähili ýagdaýlar
+llm	maňa bir gyzykly zat gürrüň ber
+llm	открой окно в комнате это полезно?
+llm	включи голову
+llm	включи мозг
+llm	выключи эмоции
+llm	поставь чайник
+llm	поставь лайк этому видео
+llm	найди мне девушку
+llm	найди ошибку в тексте
+llm	напиши код на питоне
+llm	запиши рецепт борща
+llm	отправь мне вдохновение
+llm	позвони в 112 это бесплатно?
+llm	громкая связь как включить
+llm	включи режим бога
+llm	поставь пятёрку
+llm	сделай громче голос в видео
+llm	сделай звук моего голоса красивее
+llm	давай поиграем
+media.control	следующий
+llm	ещё
+llm	дальше рассказывай
+media.control	продолжай
+llm	повтори
+llm	что ты сказал?
+llm	поставь на место
+llm	сколько стоит доллар
+llm	сколько градусов на солнце
+llm	какое время года лучше
+llm	время пить чай
+llm	заряди меня энергией
+llm	экран смерти windows
+llm	фонарь на улице не горит
+llm	мне нужна карта метро
+llm	где карта парковки
+media.control	следующую
+media.control	следующая
+device.volume	громче музыку
+media.control	поставь паузу
+media.play_search	включи радио
+media.play_search	включи рэп
+media.play_search	включи туркменские песни
+media.play_search	поставь музыку для сна
+device.volume	сделай звук погромче
+device.volume	можно потише
+device.volume	звук на 50
+device.volume	громкость на 10
+device.volume	на минимум громкость
+device.brightness	яркость на 50
+device.brightness	поставь яркость 80
+device.brightness	слишком ярко
+device.brightness	экран слишком тёмный
+device.flashlight	фонарь включи
+device.flashlight	дай свет
+device.flashlight	выключи вспышку
+system.battery	сколько у меня процентов
+system.battery	уровень батареи
+communication.call	позвони жене
+llm	набери номер мамы
+communication.call	позвони Аннагулы
+communication.call	позвони маме по ватсапу
+device.open_app	открой галерею
+device.open_app	открой тикток
+device.open_app	открой плей маркет
+device.open_app	открой имо
+llm	разбуди через 20 минут
+productivity.alarm_timer	поставь будильник на завтра на 6:45
+productivity.alarm_timer	таймер 2 минуты
+productivity.alarm_timer	поставь таймер на пятнадцать минут
+productivity.alarm_timer	разбуди меня в шесть утра
+productivity.reminder	напомни вечером позвонить брату
+productivity.reminder	напомни через полчаса проверить духовку
+intelligence.translate	переведи на туркменский добрый вечер
+intelligence.translate	как будет спасибо по-турецки
+intelligence.weather	будет ли дождь завтра
+intelligence.weather	нужен ли зонт сегодня
+system.time	какой сегодня день
+system.time	какое число
+accessibility.screen_reader	прочитай что написано
+location.navigation	как доехать до вокзала
+location.navigation	отвези меня домой
