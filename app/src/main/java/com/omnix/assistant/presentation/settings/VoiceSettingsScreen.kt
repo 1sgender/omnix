@@ -48,7 +48,7 @@ fun VoiceSettingsScreen(
     haptics: Boolean,
     automationCount: Int,
     modifier: Modifier = Modifier,
-    wakeWordEnabled: Boolean = true,
+    wakeWordEnabled: Boolean = false,
     backgroundAllowed: Boolean = false,
     onBack: (() -> Unit)? = null,
     onSpeechRateChange: (Float) -> Unit = {},
