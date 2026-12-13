@@ -315,7 +315,8 @@ class MainActivity : ComponentActivity() {
                             // «На телефоне»): иначе теряются открытый экран, стек
                             // навигации и ответ в чате. Ожидание показывает сам чат.
                             OmnixNavGraph()
-                            // Полноэкранный плеер — поверх любого экрана (главная, чат, настройки).
+                            // Мини-плеер «остров» и полноэкранный плеер — поверх любого экрана (главная, чат, настройки).
+                            com.omnix.assistant.presentation.home.FloatingMusicIsland()
                             com.omnix.assistant.presentation.home.MusicFullPlayerHost()
                             if (packInstalled == false && !packPromptDismissed &&
                                 !offlinePack.isDownloading(modelState)

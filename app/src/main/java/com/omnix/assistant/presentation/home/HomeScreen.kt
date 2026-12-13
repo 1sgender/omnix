@@ -4,16 +4,12 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -64,7 +60,6 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.decision.AiModelChoice
-import com.omnix.assistant.agent.media.hinlen.HlPlayerState
 import com.omnix.assistant.presentation.chat.ChatModelPickerState
 import com.omnix.assistant.presentation.chat.modelName
 import com.omnix.assistant.presentation.components.OmnixAlarmLineIcon
@@ -125,13 +120,7 @@ fun HomeScreen(
     microphoneSettingsNeeded: Boolean = false,
     backgroundRestricted: Boolean = false,
     onAllowBackground: () -> Unit = {},
-    onDismissBackground: () -> Unit = {},
-    music: HlPlayerState = HlPlayerState(),
-    onMusicToggle: () -> Unit = {},
-    onMusicNext: () -> Unit = {},
-    onMusicPrevious: () -> Unit = {},
-    onMusicExpand: () -> Unit = {},
-    onMusicStop: () -> Unit = {}
+    onDismissBackground: () -> Unit = {}
 ) {
     val on = state.assistantPower == AssistantPower.ON
     // Блоки видны, пока OMNIX выключен или ждёт «Омни» («Готов»). Большой
@@ -234,36 +223,8 @@ fun HomeScreen(
                 }
             }
 
-            // Место под плавающий плеер: панель не закрывает блоки, а висит под ними.
-            AnimatedVisibility(
-                visible = music.active,
-                enter = expandVertically(),
-                exit = shrinkVertically()
-            ) {
-                Spacer(Modifier.height(PANEL_HEIGHT + PLAYER_GAP))
-            }
         }
 
-        // Пока играет музыка — плавающая стеклянная панель всплывает снизу (пружиной).
-        AnimatedVisibility(
-            visible = music.active,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(start = PLAYER_SIDE, end = PLAYER_SIDE, bottom = PLAYER_GAP),
-            enter = slideInVertically(spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)) { it * 2 } +
-                fadeIn(tween(OmnixTheme.motion.contentFadeMs)),
-            exit = slideOutVertically(tween(OmnixTheme.motion.contentFadeMs)) { it * 2 } +
-                fadeOut(tween(OmnixTheme.motion.contentFadeMs))
-        ) {
-            MusicMiniPlayer(
-                state = music,
-                onToggle = onMusicToggle,
-                onNext = onMusicNext,
-                onStop = onMusicStop,
-                onPrevious = onMusicPrevious,
-                onExpand = onMusicExpand
-            )
-        }
     }
 }
 
@@ -786,8 +747,6 @@ fun stateLabel(state: OmnixUiState): String = when (val phase = state.phase) {
 
 private const val CLOCK_TICK_MS = 60_000L
 private val SCREEN_PADDING = 16.dp
-private val PLAYER_SIDE = 12.dp
-private val PLAYER_GAP = 12.dp
 private val LOGO_MIN = 220.dp
 private val LOGO_MAX = 340.dp
 private val LOGO_COMPACT_MIN = 190.dp
