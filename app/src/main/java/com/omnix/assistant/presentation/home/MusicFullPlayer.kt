@@ -1,5 +1,6 @@
 package com.omnix.assistant.presentation.home
 
+import android.util.LruCache
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -52,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -64,6 +66,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -82,6 +85,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.omnix.assistant.R
+import com.omnix.assistant.agent.media.hinlen.HinlenCover
 import com.omnix.assistant.agent.media.hinlen.HlPlayerState
 import com.omnix.assistant.agent.media.hinlen.HlTrack
 import com.omnix.assistant.agent.media.hinlen.MusicScreenRequest
@@ -94,9 +98,11 @@ import com.omnix.assistant.presentation.components.OmnixPreviousFilledIcon
 import com.omnix.assistant.presentation.design.OmnixMono
 import com.omnix.assistant.presentation.design.OmnixSans
 import com.omnix.assistant.presentation.design.OmnixTheme
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
+import kotlinx.coroutines.withContext
 
 /**
  * Полноэкранный плеер поверх всего приложения (владелец 13.12: «нажимаешь на панель —
@@ -183,20 +189,34 @@ fun MusicFullPlayer(
                 .systemBarsPadding()
                 .padding(horizontal = 28.dp)
         ) {
-            // Обложка — самая крупная вещь экрана, но оставляет место очереди на высоких телефонах.
-            val coverSize = minOf(maxWidth, maxHeight * 0.44f)
-            val upNext = state.queue.drop(state.index + 1).take(if (maxHeight > 720.dp) 3 else if (maxHeight > 640.dp) 2 else 0)
+            // Сколько строк очереди влезет, не сжимая обложку меньше ~70 % ширины. Раньше обложка
+            // считалась от высоты экрана отдельно, и на S24 Ultra кнопки «свернуть»/«закрыть»
+            // упирались в обложку, а кнопка паузы — в очередь (владелец 13.12).
+            val fontScale = density.fontScale.coerceAtLeast(1f)
+            val fixed = FIXED_CHROME + TITLE_BLOCK * fontScale
+            val minCover = maxWidth * MIN_COVER_FRACTION
+            val rows = (MAX_QUEUE_ROWS downTo 0).first { n ->
+                n == 0 || maxHeight - fixed - queueHeight(n, fontScale) >= minCover
+            }
+            val upNext = state.queue.drop(state.index + 1).take(rows)
             Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 TopBar(paused = !state.playing && !state.loading, onCollapse = onCollapse, onStop = onStop)
-                Spacer(Modifier.weight(0.6f))
-                BigCover(cover = cover, playing = state.playing && !state.loading, size = coverSize)
-                Spacer(Modifier.height(32.dp))
+                // Обложка занимает ровно то, что осталось после остальных элементов, — квадратом.
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(vertical = COVER_GAP),
+                    contentAlignment = Alignment.Center
+                ) {
+                    BigCover(cover = cover, playing = state.playing && !state.loading, size = minOf(maxWidth, maxHeight))
+                }
                 TrackTitle(state = state)
-                Spacer(Modifier.height(22.dp))
-                SeekBar(state = state, positionMs = positionMs, onSeek = onSeek)
                 Spacer(Modifier.height(18.dp))
+                SeekBar(state = state, positionMs = positionMs, onSeek = onSeek)
+                Spacer(Modifier.height(10.dp))
                 Transport(playing = state.playing, onPrevious = onPrevious, onToggle = onToggle, onNext = onNext)
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(BOTTOM_GAP))
                 // Играет — следующие треки; на паузе — подсказка, как свернуть (макет 13.12).
                 if (upNext.isNotEmpty() && state.playing) {
                     UpNext(tracks = upNext, firstIndex = state.index + 1, onPlayAt = onPlayAt)
@@ -256,7 +276,7 @@ private fun TopBar(paused: Boolean, onCollapse: () -> Unit, onStop: () -> Unit) 
             .padding(top = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        GlassButton(OmnixChevronDownLineIcon, stringResource(R.string.music_collapse), onCollapse, iconSize = 22.dp)
+        GlassButton(OmnixChevronDownLineIcon, stringResource(R.string.music_collapse), onCollapse, iconSize = 20.dp)
         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = stringResource(if (paused) R.string.music_paused_label else R.string.music_now_playing_label).uppercase(),
@@ -273,7 +293,7 @@ private fun TopBar(paused: Boolean, onCollapse: () -> Unit, onStop: () -> Unit) 
                 color = colors.textPrimary
             )
         }
-        GlassButton(OmnixCloseLineIcon, stringResource(R.string.music_action_stop), onStop, iconSize = 16.dp)
+        GlassButton(OmnixCloseLineIcon, stringResource(R.string.music_action_stop), onStop, iconSize = 20.dp)
     }
 }
 
@@ -300,7 +320,13 @@ private fun BigCover(cover: ImageBitmap?, playing: Boolean, size: Dp) {
         contentAlignment = Alignment.Center
     ) {
         if (cover != null) {
-            Image(bitmap = cover, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Image(
+                bitmap = cover,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.High,
+                modifier = Modifier.fillMaxSize()
+            )
         } else {
             Box(
                 Modifier
@@ -550,21 +576,7 @@ private fun UpNext(tracks: List<HlTrack>, firstIndex: Int, onPlayAt: (Int) -> Un
                     .padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(colors.textPrimary.copy(alpha = 0.10f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "${i + 1}",
-                        fontFamily = OmnixMono,
-                        fontSize = 13.sp,
-                        color = colors.textSecondary,
-                        textAlign = TextAlign.Center
-                    )
-                }
+                QueueThumb(url = track.thumbUrl ?: track.coverUrl, number = i + 1)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -590,6 +602,51 @@ private fun UpNext(tracks: List<HlTrack>, firstIndex: Int, onPlayAt: (Int) -> Un
             }
         }
     }
+}
+
+/** Обложка трека в очереди; пока не загрузилась или её нет — номер в очереди. */
+@Composable
+private fun QueueThumb(url: String?, number: Int) {
+    val colors = OmnixTheme.colors
+    val thumb by produceState(initialValue = QueueThumbCache.cached(url), url) {
+        if (value == null && url != null) value = withContext(Dispatchers.IO) { QueueThumbCache.load(url) }
+    }
+    Box(
+        modifier = Modifier
+            .size(QUEUE_THUMB)
+            .clip(RoundedCornerShape(9.dp))
+            .background(colors.textPrimary.copy(alpha = 0.10f)),
+        contentAlignment = Alignment.Center
+    ) {
+        val image = thumb
+        if (image != null) {
+            Image(
+                bitmap = image,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.High,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Text(
+                text = "$number",
+                fontFamily = OmnixMono,
+                fontSize = 13.sp,
+                color = colors.textSecondary,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+/** Миниатюры очереди в памяти: при смене трека строки не мигают и не качаются заново. */
+private object QueueThumbCache {
+    private val cache = LruCache<String, ImageBitmap>(QUEUE_CACHE_SIZE)
+
+    fun cached(url: String?): ImageBitmap? = url?.let { cache.get(it) }
+
+    fun load(url: String): ImageBitmap? =
+        cache.get(url) ?: HinlenCover.load(url)?.asImageBitmap()?.also { cache.put(url, it) }
 }
 
 /** Ручка и подсказка внизу: экран сворачивается свайпом вниз. */
@@ -637,6 +694,22 @@ internal fun formatTime(ms: Long): String {
 private val BigCoverShape = RoundedCornerShape(28.dp)
 private val UpNextShape = RoundedCornerShape(22.dp)
 private val DISMISS_DRAG = 140.dp
+private val COVER_GAP = 16.dp
+private val BOTTOM_GAP = 16.dp
+private val QUEUE_THUMB = 40.dp
+private const val QUEUE_CACHE_SIZE = 48
+private const val MAX_QUEUE_ROWS = 3
+private const val MIN_COVER_FRACTION = 0.7f
+
+/** Всё, кроме обложки, заголовка и очереди: верхняя панель, перемотка, кнопки, отступы. */
+private val FIXED_CHROME = 50.dp + COVER_GAP * 2 + 18.dp + 44.dp + 10.dp + 84.dp + BOTTOM_GAP + 16.dp
+
+/** Название в две строки и исполнитель — растут вместе с крупным шрифтом. */
+private val TITLE_BLOCK = 86.dp
+
+/** Карточка очереди: заголовок, строки по 52 dp и отступ под ней; без строк — подсказка «свайп вниз». */
+private fun queueHeight(rows: Int, fontScale: Float) =
+    if (rows == 0) 44.dp * fontScale else (43.dp + 52.dp * rows) * fontScale + 12.dp
 private const val POSITION_TICK_MS = 500L
 private val BUBBLE_HALF = 26.dp
 private val EQ_PERIODS_MS = listOf(420, 560, 360)

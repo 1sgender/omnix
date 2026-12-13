@@ -25,7 +25,10 @@ data class HlTrack(
     val durationMs: Long?,
     /** Папка трека на сервере, например «/uploads/track/2026/10/10/<uuid>/». */
     val path: String,
-    val coverUrl: String?
+    /** Полная обложка альбома (у Hiňlen 700×700) — для большого плеера и шторки. */
+    val coverUrl: String?,
+    /** Миниатюра 100×100 — для строк очереди. */
+    val thumbUrl: String? = null
 ) {
     val artistLine: String get() = artists.joinToString(", ")
 }
@@ -79,7 +82,10 @@ object HinlenProtocol {
             artists = artists,
             durationMs = (this["duration"] as? JsonPrimitive)?.longOrNull?.let { it * 1000 },
             path = path,
-            coverUrl = album?.str("image_thumbnail") ?: album?.str("image")
+            // Миниатюра 100×100 на весь экран выглядела мылом (владелец 13.12) — большая обложка
+            // берёт полную картинку, миниатюра остаётся для очереди.
+            coverUrl = album?.str("image") ?: album?.str("image_thumbnail"),
+            thumbUrl = album?.str("image_thumbnail") ?: album?.str("image")
         )
     }
 
