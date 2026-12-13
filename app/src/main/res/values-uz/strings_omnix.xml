@@ -600,4 +600,20 @@
     <string name="omnix_offline_prompt_title">Oflayn rejim yuklab olinsinmi?</string>
     <string name="omnix_offline_prompt_body">OMNIX internetsiz javob beradi, gapiradi va sizni tushunadi. Paket taxminan %1$d MB, Wi-Fi orqali yaxshiroq. Yuklanayotganda onlayn javoblar odatdagidek ishlaydi.</string>
     <string name="omnix_about_weather_source">Ob-havo maʼlumotlari</string>
+    <string name="omnix_protocol_notif_channel">Protokollar</string>
+    <string name="omnix_protocol_notif_confirm_title">«%1$s» protokoli</string>
+    <string name="omnix_protocol_notif_confirm">Tasdiqlash</string>
+    <string name="omnix_protocol_notif_failed_title">«%1$s» protokoli bajarilmadi</string>
+    <string name="omnix_protocol_notif_failed_generic">Protokol bajarilmadi</string>
+    <string name="omnix_protocol_notif_failed_unknown">Sababi noma’lum. Protokolni oching va «Tekshirish»ni bosing.</string>
+    <string name="omnix_protocol_notif_expired">Tasdiqlash muddati o‘tdi. Protokol keyingi safar yana so‘raydi.</string>
+    <string name="omnix_protocols_formula">Shunday ayting: «qachon &lt;hodisa&gt; — &lt;nima qilish&gt;». Hodisalar: quloqchin ulanganda yoki uzilganda, Wi‑Fi ulanganda, quvvat kam bo‘lganda, har kuni 7:30 da. Amallar: gap aytish, musiqa, ovoz, yorqinlik, chiroq, ilova ochish, yo‘nalish, ob-havo, brifing, tasdiqlagandan keyin qo‘ng‘iroq yoki SMS.</string>
+    <string name="omnix_protocols_examples_label">Misollar — qo‘yish uchun bosing</string>
+    <string name="omnix_automations_test">Tekshirish</string>
+    <string-array name="omnix_protocols_examples">
+        <item>Quloqchinni ulaganimda «Salom, janob» de</item>
+        <item>Quloqchinni ulaganimda musiqa qo‘y</item>
+        <item>Quloqchinni uzganimda musiqani to‘xtat</item>
+        <item>Har kuni 7:30 da ob-havoni ayt</item>
+    </string-array>
 </resources>

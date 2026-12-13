@@ -187,37 +187,22 @@ class FastCommandRouter @Inject constructor() {
                     else -> buildJsonObject { }
                 }
 
-                val ruleName = when (triggerType) {
-                    "HEADPHONES_CONNECTED" -> "Режим подключения наушников"
-                    "HEADPHONES_DISCONNECTED" -> "Режим отключения наушников"
-                    "BATTERY_LOW" -> "Режим низкого заряда"
-                    "WIFI_CONNECTED" -> "Режим Wi-Fi"
-                    else -> "Пользовательское правило"
-                }
-
                 return FastRouteResult.HandledLocally(
                     toolCall = ToolCall(
                         toolId = "productivity.create_automation",
                         arguments = buildJsonObject {
-                            put("name", ruleName)
+                            // Имя протокола соберёт сам инструмент из события и действия.
                             put("trigger_type", triggerType)
                             put("tool_action", actionTool)
                             put("action_params", actionParams)
-                            put(
-                                "voice_announcement",
-                                if (actionTool == "voice.say") {
-                                    automationPhrase(rawQuery).orEmpty()
-                                } else {
-                                    "Автоматизация '$ruleName' успешно сработала."
-                                }
-                            )
+                            // Фразу «автоматизация сработала» не подставляем: OMNIX озвучит
+                            // сам результат действия (громкость, погоду…).
+                            if (actionTool == "voice.say") {
+                                put("voice_announcement", automationPhrase(rawQuery).orEmpty())
+                            }
                         }
                     ),
-                    immediateVoiceResponse = if (actionTool == "voice.say") {
-                        "Готово: при событии «$ruleName» скажу «${automationPhrase(rawQuery).orEmpty()}»."
-                    } else {
-                        "Создаю автоматизацию: при событии '$ruleName' выполнить $actionTool."
-                    }
+                    immediateVoiceResponse = "Создаю протокол."
                 )
             }
         }

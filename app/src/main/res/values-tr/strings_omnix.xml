@@ -600,4 +600,20 @@
     <string name="omnix_offline_prompt_title">Çevrimdışı mod indirilsin mi?</string>
     <string name="omnix_offline_prompt_body">OMNIX internet olmadan yanıt verecek, konuşacak ve sizi anlayacak. Paket yaklaşık %1$d MB; Wi-Fi daha iyi. İndirilirken çevrimiçi yanıtlar her zamanki gibi çalışır.</string>
     <string name="omnix_about_weather_source">Hava durumu verileri</string>
+    <string name="omnix_protocol_notif_channel">Protokoller</string>
+    <string name="omnix_protocol_notif_confirm_title">“%1$s” protokolü</string>
+    <string name="omnix_protocol_notif_confirm">Onayla</string>
+    <string name="omnix_protocol_notif_failed_title">“%1$s” protokolü çalışmadı</string>
+    <string name="omnix_protocol_notif_failed_generic">Protokol çalışmadı</string>
+    <string name="omnix_protocol_notif_failed_unknown">Neden bilinmiyor. Protokolü açın ve “Dene”ye dokunun.</string>
+    <string name="omnix_protocol_notif_expired">Onayın süresi doldu. Protokol bir dahaki sefere yeniden soracak.</string>
+    <string name="omnix_protocols_formula">Şöyle söyleyin: “&lt;olay&gt; olduğunda — &lt;ne yapılacak&gt;”. Olaylar: kulaklık bağlanınca veya ayrılınca, Wi‑Fi bağlanınca, pil azalınca, her gün 7:30’da. Eylemler: bir söz söylemek, müzik, ses, parlaklık, fener, uygulama açmak, rota, hava durumu, brifing, onayınızdan sonra arama veya SMS.</string>
+    <string name="omnix_protocols_examples_label">Örnekler — kullanmak için dokunun</string>
+    <string name="omnix_automations_test">Dene</string>
+    <string-array name="omnix_protocols_examples">
+        <item>Kulaklığı bağladığımda “Merhaba efendim” de</item>
+        <item>Kulaklığı bağladığımda müzik çal</item>
+        <item>Kulaklığı çıkardığımda müziği duraklat</item>
+        <item>Her gün 7:30’da hava durumunu söyle</item>
+    </string-array>
 </resources>

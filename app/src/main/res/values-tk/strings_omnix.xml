@@ -676,4 +676,20 @@
     <string name="omnix_offline_prompt_title">Oflaýn tertibi ýükläp alýarsyňyzmy?</string>
     <string name="omnix_offline_prompt_body">OMNIX internetsiz jogap berer, gürlär we sizi düşüner. Bukjanyň göwrümi takmynan %1$d MB, Wi-Fi arkaly gowy. Ýüklenýän wagty onlaýn jogaplar adaty işleýär.</string>
     <string name="omnix_about_weather_source">Howa maglumatlary</string>
+    <string name="omnix_protocol_notif_channel">Protokollar</string>
+    <string name="omnix_protocol_notif_confirm_title">«%1$s» protokoly</string>
+    <string name="omnix_protocol_notif_confirm">Tassykla</string>
+    <string name="omnix_protocol_notif_failed_title">«%1$s» protokoly ýerine ýetirilmedi</string>
+    <string name="omnix_protocol_notif_failed_generic">Protokol ýerine ýetirilmedi</string>
+    <string name="omnix_protocol_notif_failed_unknown">Sebäbi belli däl. Protokoly açyň we «Barla» basyň.</string>
+    <string name="omnix_protocol_notif_expired">Tassyklamanyň möhleti geçdi. Protokol indiki gezek ýene sorar.</string>
+    <string name="omnix_protocols_formula">Şeýle aýdyň: «haçan &lt;waka&gt; — &lt;näme etmeli&gt;». Wakalar: nauşnik birikende ýa-da aýrylanda, Wi‑Fi birikende, zarýad az bolanda, her gün 7:30-da. Hereketler: söz aýtmak, aýdym, ses, ýagtylyk, fonar, programma açmak, ýol, howa, brifing, tassyklandan soň jaň ýa-da SMS.</string>
+    <string name="omnix_protocols_examples_label">Mysallar — goýmak üçin basyň</string>
+    <string name="omnix_automations_test">Barla</string>
+    <string-array name="omnix_protocols_examples">
+        <item>Nauşnik birikende «Salam, jenap» diý</item>
+        <item>Nauşnik birikende aýdym goý</item>
+        <item>Nauşnik aýrylanda aýdymy saklat</item>
+        <item>Her gün 7:30-da howany aýt</item>
+    </string-array>
 </resources>

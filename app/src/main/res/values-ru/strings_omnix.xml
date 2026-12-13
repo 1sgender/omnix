@@ -677,4 +677,20 @@
     <string name="omnix_offline_prompt_title">Скачать офлайн-режим?</string>
     <string name="omnix_offline_prompt_body">OMNIX будет отвечать, говорить и понимать вас без интернета. Пакет весит около %1$d МБ, лучше по Wi-Fi. Пока он скачивается, онлайн-ответы работают как обычно.</string>
     <string name="omnix_about_weather_source">Данные о погоде</string>
+    <string name="omnix_protocol_notif_channel">Протоколы</string>
+    <string name="omnix_protocol_notif_confirm_title">Протокол «%1$s»</string>
+    <string name="omnix_protocol_notif_confirm">Подтвердить</string>
+    <string name="omnix_protocol_notif_failed_title">Протокол «%1$s» не выполнен</string>
+    <string name="omnix_protocol_notif_failed_generic">Протокол не выполнен</string>
+    <string name="omnix_protocol_notif_failed_unknown">Причина неизвестна. Откройте протокол и нажмите «Проверить».</string>
+    <string name="omnix_protocol_notif_expired">Подтверждение устарело. Протокол спросит снова при следующем событии.</string>
+    <string name="omnix_protocols_formula">Говорите по формуле: «когда &lt;событие&gt; — &lt;что сделать&gt;». События: подключу или отключу наушники, подключусь к Wi‑Fi, мало заряда, каждый день в 7:30. Действия: сказать фразу, музыка, громкость, яркость, фонарик, открыть приложение, маршрут, погода, брифинг, звонок или SMS после подтверждения.</string>
+    <string name="omnix_protocols_examples_label">Примеры — нажмите, чтобы подставить</string>
+    <string name="omnix_automations_test">Проверить</string>
+    <string-array name="omnix_protocols_examples">
+        <item>Когда подключу наушники, скажи «Сэр, салам»</item>
+        <item>Когда подключу наушники, включи музыку</item>
+        <item>Когда отключу наушники, поставь музыку на паузу</item>
+        <item>Каждый день в 7:30 расскажи погоду</item>
+    </string-array>
 </resources>

@@ -46,6 +46,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -144,6 +147,25 @@ fun AutomationsScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
+                // Подсказка, как сказать протокол, чтобы OMNIX понял правильно, и примеры:
+                // нажатие подставляет пример в поле (владелец 13.12).
+                Text(
+                    text = stringResource(R.string.omnix_protocols_formula),
+                    style = TextStyle(fontFamily = OmnixSans, fontSize = 12.sp, lineHeight = 17.sp),
+                    color = colors.textSecondary
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = stringResource(R.string.omnix_protocols_examples_label).uppercase(Locale.getDefault()),
+                    style = OmnixMonoLabelStyle.copy(fontSize = 10.sp),
+                    color = colors.textTertiary
+                )
+                Spacer(Modifier.height(6.dp))
+                ExampleChips(
+                    examples = stringArrayResource(R.array.omnix_protocols_examples).toList(),
+                    onPick = { described = it }
+                )
+                Spacer(Modifier.height(12.dp))
                 OmnixPrimaryButton(
                     text = stringResource(R.string.omnix_protocols_describe_button),
                     onClick = {
@@ -173,6 +195,7 @@ fun AutomationsScreen(
                 AutomationCard(
                     rule = rule,
                     onToggle = { enabled -> viewModel.toggleRule(rule.ruleId, enabled) },
+                    onTest = { viewModel.testRule(rule.ruleId) },
                     onDelete = { deleteArmedRuleId = rule.ruleId }
                 )
                 Spacer(Modifier.height(spacing.sm))
@@ -260,6 +283,7 @@ fun AutomationsScreen(
 private fun AutomationCard(
     rule: AutomationUiModel,
     onToggle: (Boolean) -> Unit,
+    onTest: () -> Unit,
     onDelete: () -> Unit
 ) {
     val colors = OmnixTheme.colors
@@ -316,10 +340,16 @@ private fun AutomationCard(
             inset = true,
             titleColor = OmnixTheme.colors.textTertiary,
             trailing = {
-                OmnixTextButton(
-                    text = stringResource(R.string.omnix_automations_delete_confirm),
-                    onClick = onDelete
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    OmnixTextButton(
+                        text = stringResource(R.string.omnix_automations_test),
+                        onClick = onTest
+                    )
+                    OmnixTextButton(
+                        text = stringResource(R.string.omnix_automations_delete_confirm),
+                        onClick = onDelete
+                    )
+                }
             }
         )
     }
@@ -352,6 +382,30 @@ private fun triggerText(rule: AutomationUiModel): String = when (rule.trigger) {
         stringResource(R.string.omnix_automations_trigger_voice)
     AutomationTriggerLabel.UNKNOWN ->
         stringResource(R.string.omnix_automations_trigger_unknown)
+}
+
+/** Примеры протоколов: нажатие подставляет текст в поле описания. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ExampleChips(examples: List<String>, onPick: (String) -> Unit) {
+    val colors = OmnixTheme.colors
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        examples.forEach { example ->
+            Text(
+                text = example,
+                style = TextStyle(fontFamily = OmnixSans, fontSize = 13.sp, lineHeight = 18.sp),
+                color = colors.textPrimary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(BorderStroke(1.dp, colors.border), RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button) { onPick(example) }
+                    .padding(horizontal = 10.dp, vertical = 7.dp)
+            )
+        }
+    }
 }
 
 /** Действия чипами в рамке; переносятся на новую строку, если не помещаются. */
