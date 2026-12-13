@@ -80,4 +80,17 @@ class MediaControlToolTest {
         coVerify(exactly = 1) { player.resume() }
         coVerify(exactly = 0) { client.top() }
     }
+
+    @Test
+    fun `next after the music was stopped continues the remembered queue`() {
+        every { player.isActive } returns false
+        every { player.canRestore } returns true
+        coEvery { player.restore(1) } returns HlPlayResult.Started(track)
+
+        val result = control("next")
+
+        assertTrue(result.isSuccess)
+        coVerify(exactly = 1) { player.restore(1) }
+        coVerify(exactly = 0) { audio.dispatchMediaKeyEvent(any()) }
+    }
 }

@@ -14,4 +14,8 @@
     <string name="music_not_found">Couldn’t find «%1$s»</string>
     <string name="music_unavailable">Music isn’t reachable right now, try again later</string>
 
+    <string name="music_now_playing_label">Now playing</string>
+    <string name="music_up_next">Up next</string>
+    <string name="music_collapse">Collapse</string>
+    <string name="music_player_title">Music</string>
 </resources>

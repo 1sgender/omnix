@@ -44,7 +44,12 @@ data class HlPlayerState(
     val playing: Boolean = false,
     val track: HlTrack? = null,
     /** Обложка текущего трека, когда скачалась ([HinlenCover]); до того и без неё — null. */
-    val cover: Bitmap? = null
+    val cover: Bitmap? = null,
+    /** Очередь и номер текущего трека в ней: полноэкранный плеер показывает «дальше в очереди». */
+    val queue: List<HlTrack> = emptyList(),
+    val index: Int = 0,
+    /** Длина текущего трека, мс; 0 — пока неизвестна. */
+    val durationMs: Long = 0L
 )
 
 /**
@@ -71,6 +76,10 @@ class HinlenPlayer @Inject constructor(
 
     private var queue: List<HlTrack> = emptyList()
     private var index = 0
+
+    /** Очередь до последней остановки: «дальше», «назад», «продолжи» после «стоп» играют её, а не тишину. */
+    private var lastQueue: List<HlTrack> = emptyList()
+    private var lastIndex = 0
     private var mp: MediaPlayer? = null
     private var session: MediaSession? = null
     private var focus: AudioFocusRequest? = null
@@ -80,11 +89,41 @@ class HinlenPlayer @Inject constructor(
 
     val sessionToken: MediaSession.Token? get() = session?.sessionToken
 
+    /** Музыку остановили, но очередь помнится — её можно продолжить голосом или кнопкой. */
+    val canRestore: Boolean get() = !isActive && lastQueue.isNotEmpty()
+
+    /** Позиция текущего трека, мс (для полосы перемотки). */
+    fun positionMs(): Long = runCatching { mp?.currentPosition?.toLong() }.getOrNull() ?: 0L
+
+    /** Продолжить запомненную очередь: [offset] 0 — тот же трек, 1 — следующий, -1 — предыдущий. */
+    suspend fun restore(offset: Int): HlPlayResult? = withContext(Dispatchers.Main.immediate) {
+        if (lastQueue.isEmpty()) return@withContext null
+        val target = lastIndex + offset
+        if (target >= lastQueue.size) return@withContext null
+        queue = lastQueue
+        ensureSession().isActive = true
+        _state.value = HlPlayerState(active = true, loading = true, track = queue[target.coerceAtLeast(0)], queue = queue)
+        startService()
+        startAt(target.coerceAtLeast(0))
+    }
+
+    /** Трек из очереди по номеру (нажатие в списке «дальше в очереди»). */
+    suspend fun playAt(position: Int): HlPlayResult? = withContext(Dispatchers.Main.immediate) {
+        if (!isActive || position !in queue.indices) return@withContext null
+        startAt(position)
+    }
+
+    suspend fun seekTo(positionMs: Long) = withContext(Dispatchers.Main.immediate) {
+        val p = mp ?: return@withContext
+        runCatching { p.seekTo(positionMs.coerceAtLeast(0L).toInt()) }
+        publish(playing = _state.value.playing)
+    }
+
     suspend fun play(tracks: List<HlTrack>): HlPlayResult = withContext(Dispatchers.Main.immediate) {
         queue = tracks
         index = 0
         ensureSession().isActive = true
-        _state.value = HlPlayerState(active = true, loading = true, track = tracks.firstOrNull())
+        _state.value = HlPlayerState(active = true, loading = true, track = tracks.firstOrNull(), queue = tracks)
         startService()
         startAt(0)
     }
@@ -116,11 +155,23 @@ class HinlenPlayer @Inject constructor(
 
     suspend fun previous(): HlPlayResult? = withContext(Dispatchers.Main.immediate) {
         if (!isActive) return@withContext null
-        startAt(if (index > 0) index - 1 else 0)
+        val track = _state.value.track
+        // Как в любом плеере: трек играет дольше 3 с — «назад» начинает его сначала;
+        // в начале трека — предыдущий. На первом треке очереди — тоже сначала.
+        if (track != null && (positionMs() > RESTART_THRESHOLD_MS || index == 0) && mp != null) {
+            runCatching { mp?.seekTo(0) }
+            publish(playing = _state.value.playing)
+            return@withContext HlPlayResult.Started(track)
+        }
+        startAt((index - 1).coerceAtLeast(0))
     }
 
     suspend fun stop() = withContext(Dispatchers.Main.immediate) {
         generation++
+        if (queue.isNotEmpty()) {
+            lastQueue = queue
+            lastIndex = index
+        }
         releasePlayer()
         abandonFocus()
         session?.run { isActive = false; release() }
@@ -151,11 +202,16 @@ class HinlenPlayer @Inject constructor(
         while (i < queue.size && attempts < MAX_ATTEMPTS) {
             val track = queue[i]
             index = i
-            _state.value = _state.value.copy(active = true, loading = true, track = track, cover = null)
+            _state.value = _state.value.copy(
+                active = true, loading = true, track = track, cover = null,
+                queue = queue, index = i, durationMs = track.durationMs ?: 0L
+            )
             val url = HinlenProtocol.streamUrl(track.path)
             if (url != null) {
                 if (myGeneration != generation) return HlPlayResult.Failed(MusicFailure.UNAVAILABLE)
                 if (prepareAndStart(url)) {
+                    val duration = runCatching { mp?.duration?.toLong() }.getOrNull()?.takeIf { it > 0 }
+                    if (duration != null) _state.value = _state.value.copy(durationMs = duration)
                     publishMetadata(track)
                     publish(playing = true, loading = false)
                     return HlPlayResult.Started(track)
@@ -221,7 +277,13 @@ class HinlenPlayer @Inject constructor(
                 override fun onSkipToNext() { scope.launch { next() } }
                 override fun onSkipToPrevious() { scope.launch { previous() } }
                 override fun onStop() { scope.launch { stop() } }
+                override fun onSeekTo(pos: Long) { scope.launch { seekTo(pos) } }
+                override fun onCustomAction(action: String, extras: android.os.Bundle?) {
+                    if (action == CUSTOM_ACTION_CLOSE) scope.launch { stop() }
+                }
             })
+            // Нажатие на карточку плеера в шторке и на экране блокировки открывает полноэкранный плеер.
+            MusicScreenRequest.pendingIntent(context)?.let { s.setSessionActivity(it) }
             session = s
         }
     }
@@ -235,7 +297,10 @@ class HinlenPlayer @Inject constructor(
         MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, track.title)
             .putString(MediaMetadata.METADATA_KEY_ARTIST, track.artistLine)
-            .apply { track.durationMs?.let { putLong(MediaMetadata.METADATA_KEY_DURATION, it) } }
+            .apply {
+                val duration = _state.value.durationMs.takeIf { it > 0 } ?: track.durationMs
+                duration?.let { putLong(MediaMetadata.METADATA_KEY_DURATION, it) }
+            }
             .apply { track.coverUrl?.let { putString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, it) } }
             // Картинку по http система сама не качает — отдаём готовую: обложка в шторке и на экране блокировки.
             .apply { cover?.let { putBitmap(MediaMetadata.METADATA_KEY_ART, it) } }
@@ -264,7 +329,15 @@ class HinlenPlayer @Inject constructor(
             PlaybackState.Builder()
                 .setActions(
                     PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
-                        PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_STOP
+                        PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_STOP or
+                        PlaybackState.ACTION_SEEK_TO
+                )
+                // «Закрыть» рядом с кнопками плеера в шторке: остановить музыку и убрать карточку.
+                .addCustomAction(
+                    PlaybackState.CustomAction.Builder(
+                        CUSTOM_ACTION_CLOSE, context.getString(com.omnix.assistant.R.string.music_action_stop),
+                        com.omnix.assistant.R.drawable.ic_notif_close
+                    ).build()
                 )
                 .setState(code, position, if (playing) 1f else 0f)
                 .build()
@@ -316,6 +389,8 @@ class HinlenPlayer @Inject constructor(
 
     private companion object {
         const val MAX_ATTEMPTS = 3
+        const val RESTART_THRESHOLD_MS = 3_000L
+        const val CUSTOM_ACTION_CLOSE = "com.omnix.assistant.music.CLOSE"
         const val PREPARE_TIMEOUT_MS = 10_000L
         const val DUCK_VOLUME = 0.2f
         const val LEGACY_YANDEX_TOKEN_FILE = "omnix_ymusic_token"

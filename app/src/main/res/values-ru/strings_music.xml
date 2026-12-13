@@ -14,4 +14,8 @@
     <string name="music_not_found">Не нашёл «%1$s»</string>
     <string name="music_unavailable">Музыка сейчас недоступна, попробуй позже</string>
 
+    <string name="music_now_playing_label">Сейчас играет</string>
+    <string name="music_up_next">Дальше в очереди</string>
+    <string name="music_collapse">Свернуть</string>
+    <string name="music_player_title">Музыка</string>
 </resources>

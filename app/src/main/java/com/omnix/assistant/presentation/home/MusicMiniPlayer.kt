@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -49,10 +50,12 @@ import androidx.lifecycle.viewModelScope
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.media.hinlen.HinlenPlayer
 import com.omnix.assistant.agent.media.hinlen.HlPlayerState
+import com.omnix.assistant.agent.media.hinlen.MusicScreenRequest
 import com.omnix.assistant.presentation.components.OmnixCloseLineIcon
 import com.omnix.assistant.presentation.components.OmnixNextLineIcon
 import com.omnix.assistant.presentation.components.OmnixPauseLineIcon
 import com.omnix.assistant.presentation.components.OmnixPlayLineIcon
+import com.omnix.assistant.presentation.components.OmnixPreviousLineIcon
 import com.omnix.assistant.presentation.design.OmnixSans
 import com.omnix.assistant.presentation.design.OmnixTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -75,6 +78,23 @@ class MusicMiniPlayerViewModel @Inject constructor(
         viewModelScope.launch { player.next() }
     }
 
+    fun previous() {
+        viewModelScope.launch { player.previous() }
+    }
+
+    fun seekTo(positionMs: Long) {
+        viewModelScope.launch { player.seekTo(positionMs) }
+    }
+
+    fun playAt(index: Int) {
+        viewModelScope.launch { player.playAt(index) }
+    }
+
+    fun positionMs(): Long = player.positionMs()
+
+    /** Нажатие на панель: плеер на весь экран. */
+    fun expand() = MusicScreenRequest.request()
+
     fun stop() {
         viewModelScope.launch { player.stop() }
     }
@@ -85,7 +105,8 @@ class MusicMiniPlayerViewModel @Inject constructor(
  * «всплывающая, полупрозрачная, красивая»). Фон — размытая обложка трека под
  * полупрозрачной вуалью цвета экрана, поэтому панель окрашивается в цвета альбома;
  * без обложки — дымчатое стекло. Слева обложка, под названием — живой эквалайзер,
- * справа крупная «пауза / играть», «дальше» и маленький «стоп».
+ * справа «назад», крупная «пауза / играть», «дальше» и маленький «стоп». Нажатие на панель
+ * открывает плеер на весь экран.
  */
 @Composable
 fun MusicMiniPlayer(
@@ -93,7 +114,9 @@ fun MusicMiniPlayer(
     onToggle: () -> Unit,
     onNext: () -> Unit,
     onStop: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onPrevious: () -> Unit = {},
+    onExpand: () -> Unit = {}
 ) {
     val colors = OmnixTheme.colors
     val track = state.track
@@ -105,6 +128,7 @@ fun MusicMiniPlayer(
             .shadow(elevation = 24.dp, shape = PanelShape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(PanelShape)
             .background(colors.surface.copy(alpha = 0.55f))
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.music_now_playing_label), onClick = onExpand)
     ) {
         if (cover != null) {
             Image(
@@ -136,9 +160,10 @@ fun MusicMiniPlayer(
                 .fillMaxHeight()
                 .padding(start = 10.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             CoverThumb(cover = cover)
+            Spacer(Modifier.width(4.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = track?.title ?: stringResource(R.string.music_notif_loading),
@@ -165,9 +190,10 @@ fun MusicMiniPlayer(
                     )
                 }
             }
+            MiniButton(OmnixPreviousLineIcon, stringResource(R.string.music_action_previous), onPrevious, iconSize = 20.dp)
             PlayButton(playing = state.playing, onClick = onToggle)
-            MiniButton(OmnixNextLineIcon, stringResource(R.string.music_action_next), onNext, iconSize = 22.dp)
-            MiniButton(OmnixCloseLineIcon, stringResource(R.string.music_action_stop), onStop, iconSize = 16.dp, dim = true)
+            MiniButton(OmnixNextLineIcon, stringResource(R.string.music_action_next), onNext, iconSize = 20.dp)
+            MiniButton(OmnixCloseLineIcon, stringResource(R.string.music_action_stop), onStop, iconSize = 14.dp, dim = true, size = 32.dp)
         }
     }
 }
@@ -253,10 +279,10 @@ private fun PlayButton(playing: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MiniButton(icon: ImageVector, label: String, onClick: () -> Unit, iconSize: Dp, dim: Boolean = false) {
+private fun MiniButton(icon: ImageVector, label: String, onClick: () -> Unit, iconSize: Dp, dim: Boolean = false, size: Dp = 38.dp) {
     Box(
         modifier = Modifier
-            .size(40.dp)
+            .size(size)
             .clip(CircleShape)
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center

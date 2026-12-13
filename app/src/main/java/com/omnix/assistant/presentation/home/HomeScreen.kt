@@ -129,6 +129,8 @@ fun HomeScreen(
     music: HlPlayerState = HlPlayerState(),
     onMusicToggle: () -> Unit = {},
     onMusicNext: () -> Unit = {},
+    onMusicPrevious: () -> Unit = {},
+    onMusicExpand: () -> Unit = {},
     onMusicStop: () -> Unit = {}
 ) {
     val on = state.assistantPower == AssistantPower.ON
@@ -257,7 +259,9 @@ fun HomeScreen(
                 state = music,
                 onToggle = onMusicToggle,
                 onNext = onMusicNext,
-                onStop = onMusicStop
+                onStop = onMusicStop,
+                onPrevious = onMusicPrevious,
+                onExpand = onMusicExpand
             )
         }
     }

@@ -14,4 +14,8 @@
     <string name="music_not_found">«%1$s» табылмады</string>
     <string name="music_unavailable">Музыка қазір қолжетімсіз, кейінірек көріңіз</string>
 
+    <string name="music_now_playing_label">Қазір ойнап тұр</string>
+    <string name="music_up_next">Кезекте</string>
+    <string name="music_collapse">Жию</string>
+    <string name="music_player_title">Музыка</string>
 </resources>

@@ -127,6 +127,15 @@ class MediaControlTool @Inject constructor(
 
         if (musicPlayer.isActive) {
             internalPlayerResult(intent)?.let { return it }
+        } else if (musicPlayer.canRestore && intent in RESTORABLE) {
+            // Музыку остановили (кнопка «закрыть», «стоп»), а потом сказали «дальше» / «назад» /
+            // «продолжи»: раньше уходила системная клавиша в пустоту (владелец 13.12, «ничего не произошло»).
+            val offset = when (intent) {
+                MediaIntent.NEXT_TRACK -> 1
+                MediaIntent.PREVIOUS_TRACK -> -1
+                else -> 0
+            }
+            return trackChange(musicPlayer.restore(offset))
         } else if (intent == MediaIntent.PLAY_MEDIA) {
             return playHinlenTop()
         }
@@ -218,6 +227,12 @@ class MediaControlTool @Inject constructor(
         } else {
             ToolExecutionResult.failure("Плеер OMNIX не смог выполнить команду", "MEDIA_PLAYER_ERROR", data = data)
         }
+    }
+
+    private companion object {
+        val RESTORABLE = setOf(
+            MediaIntent.NEXT_TRACK, MediaIntent.PREVIOUS_TRACK, MediaIntent.RESUME_MEDIA, MediaIntent.TOGGLE_PLAY_PAUSE
+        )
     }
 
     private fun trackChange(result: HlPlayResult?): ToolExecutionResult = when (result) {

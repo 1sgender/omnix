@@ -14,4 +14,8 @@
     <string name="music_not_found">«%1$s» tapylmady</string>
     <string name="music_unavailable">Aýdymlar häzir elýeterli däl, soňrak synanyşyň</string>
 
+    <string name="music_now_playing_label">Häzir ýaňlanýar</string>
+    <string name="music_up_next">Nobatda</string>
+    <string name="music_collapse">Kiçelt</string>
+    <string name="music_player_title">Aýdym-saz</string>
 </resources>

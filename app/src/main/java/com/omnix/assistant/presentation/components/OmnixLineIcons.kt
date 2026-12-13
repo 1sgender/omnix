@@ -130,6 +130,42 @@ val OmnixPlayLineIcon: ImageVector = omnixLineIcon("Play", 2.2f, "M8 5v14l11-7z"
 
 val OmnixNextLineIcon: ImageVector = omnixLineIcon("Next", 2.2f, "M6 6v12l9-6z", "M18 6v12")
 
+val OmnixPreviousLineIcon: ImageVector = omnixLineIcon("Previous", 2.2f, "M18 6v12l-9-6z", "M6 6v12")
+
+/** Свернуть полноэкранный плеер: шеврон вниз. */
+val OmnixChevronDownLineIcon: ImageVector = omnixLineIcon("ChevronDown", 2.2f, "M6 9l6 6 6-6")
+
+// ---- Full-screen player: filled transport glyphs (большие кнопки читаются заливкой, не линией) ----
+
+private fun omnixFilledIcon(name: String, vararg paths: String): ImageVector =
+    ImageVector.Builder(
+        name = name,
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        paths.forEach { data -> addPath(pathData = addPathNodes(data), fill = SolidColor(Color.Black)) }
+    }.build()
+
+val OmnixPlayFilledIcon: ImageVector =
+    omnixFilledIcon("PlayFilled", "M8.5 4.9c-.8-.5-1.8.1-1.8 1v12.2c0 .9 1 1.5 1.8 1l9.6-6.1c.7-.5.7-1.5 0-2z")
+val OmnixPauseFilledIcon: ImageVector = omnixFilledIcon(
+    "PauseFilled",
+    "M7.5 5h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z",
+    "M14.5 5h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"
+)
+val OmnixNextFilledIcon: ImageVector = omnixFilledIcon(
+    "NextFilled",
+    "M5.8 6.3c-.7-.4-1.5.1-1.5.9v9.6c0 .8.8 1.3 1.5.9l7.4-4.8c.6-.4.6-1.3 0-1.7z",
+    "M17.2 6h1.6a.9.9 0 0 1 .9.9v10.2a.9.9 0 0 1-.9.9h-1.6a.9.9 0 0 1-.9-.9V6.9a.9.9 0 0 1 .9-.9z"
+)
+val OmnixPreviousFilledIcon: ImageVector = omnixFilledIcon(
+    "PreviousFilled",
+    "M18.2 6.3c.7-.4 1.5.1 1.5.9v9.6c0 .8-.8 1.3-1.5.9l-7.4-4.8c-.6-.4-.6-1.3 0-1.7z",
+    "M5.2 6h1.6a.9.9 0 0 1 .9.9v10.2a.9.9 0 0 1-.9.9H5.2a.9.9 0 0 1-.9-.9V6.9a.9.9 0 0 1 .9-.9z"
+)
+
 val OmnixMicLineIcon: ImageVector = omnixLineIcon(
     "Mic",
     2.2f,

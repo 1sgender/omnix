@@ -74,9 +74,9 @@ class HinlenPlaybackService : Service() {
 
     private fun buildNotification(state: HlPlayerState): Notification {
         val track = state.track
-        val open = PendingIntent.getActivity(
-            this, 0, packageManager.getLaunchIntentForPackage(packageName) ?: Intent(),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        // Нажатие на уведомление открывает полноэкранный плеер OMNIX.
+        val open = MusicScreenRequest.pendingIntent(this) ?: PendingIntent.getActivity(
+            this, 0, Intent(), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val toggleLabel = getString(if (state.playing) R.string.music_action_pause else R.string.music_action_play)
         val toggleIcon = if (state.playing) R.drawable.ic_notif_pause else R.drawable.ic_notif_play
@@ -89,6 +89,7 @@ class HinlenPlaybackService : Service() {
             .setContentText(if (state.loading && track != null) getString(R.string.music_notif_loading) else track?.artistLine)
             .setContentIntent(open)
             .setOngoing(state.playing)
+            .setCategory(Notification.CATEGORY_TRANSPORT)
             .setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .addAction(action(R.drawable.ic_notif_previous, getString(R.string.music_action_previous), ACTION_PREVIOUS))

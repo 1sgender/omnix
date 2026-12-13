@@ -133,6 +133,8 @@ fun HomeRoute(
         music = music,
         onMusicToggle = musicViewModel::toggle,
         onMusicNext = musicViewModel::next,
+        onMusicPrevious = musicViewModel::previous,
+        onMusicExpand = musicViewModel::expand,
         onMusicStop = musicViewModel::stop
     )
 
