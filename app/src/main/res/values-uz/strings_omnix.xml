@@ -12,10 +12,8 @@
     <string name="omnix_state_speaking">Gapiryapti</string>
     <string name="omnix_state_working">Bajarmoqda…</string>
     <string name="omnix_home_off_title">OMNIX oʻchirilgan</string>
-    <string name="omnix_home_off_hint">Yoqish uchun logotipga bosing</string>
     <string name="omnix_home_starting">Yoqilmoqda…</string>
     <string name="omnix_home_stopping">Oʻchirilmoqda…</string>
-    <string name="omnix_home_on_hint">“Omni” deng yoki logotipni bosing</string>
     <string name="omnix_home_power_a11y">OMNIX yordamchisi</string>
     <string name="omnix_home_power_on_state">Yoqilgan</string>
     <string name="omnix_home_power_off_state">Oʻchirilgan</string>
@@ -27,7 +25,6 @@
     <string name="omnix_home_error_retry">Qayta urinish</string>
     <string name="omnix_home_error_dismiss">Yopish</string>
     <string name="omnix_home_background_restricted">Android batareyani tejash uchun OMNIX’ni uxlatib qoʻyishi mumkin — unda ekran oʻchiq boʻlganda u “Omni” soʻzini eshitmaydi.</string>
-    <string name="omnix_home_hint_listening">Gapiring — quloqchiningizdaman</string>
     <string name="omnix_home_offline_pill">OFLAYN · QURILMADA</string>
     <string name="omnix_home_clip_battery">%1$d%%</string>
     <string name="omnix_home_clip_a11y_battery">Quloqchin ulangan, batareya %1$d%%</string>

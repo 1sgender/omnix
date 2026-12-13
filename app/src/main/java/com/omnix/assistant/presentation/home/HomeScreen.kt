@@ -1,5 +1,6 @@
 package com.omnix.assistant.presentation.home
 
+import com.omnix.assistant.agent.decision.AiModelChoice
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -60,13 +61,14 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.media.hinlen.HlPlayerState
-import com.omnix.assistant.presentation.chat.ChatModelChip
 import com.omnix.assistant.presentation.chat.ChatModelPickerState
+import com.omnix.assistant.presentation.chat.modelName
 import com.omnix.assistant.presentation.components.OmnixAlarmLineIcon
 import com.omnix.assistant.presentation.components.OmnixBoltLineIcon
 import com.omnix.assistant.presentation.components.OmnixMicLineIcon
 import com.omnix.assistant.presentation.components.OmnixTranslatorLineIcon
 import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
+import com.omnix.assistant.presentation.components.OmnixSparkLineIcon
 import com.omnix.assistant.presentation.components.SystemStateView
 import com.omnix.assistant.presentation.components.clipDotColor
 import com.omnix.assistant.presentation.components.clipLabel
@@ -138,9 +140,9 @@ fun HomeScreen(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         // The logo gives up size on short screens before anything else.
         val targetLogo = if (compactLogo) {
-            (maxHeight * 0.26f).coerceIn(LOGO_COMPACT_MIN, LOGO_COMPACT_MAX)
+            (maxHeight * 0.36f).coerceIn(LOGO_COMPACT_MIN, LOGO_COMPACT_MAX)
         } else {
-            (maxHeight * 0.40f).coerceIn(LOGO_MIN, LOGO_MAX)
+            (maxHeight * 0.44f).coerceIn(LOGO_MIN, LOGO_MAX)
         }
         val logoSize by animateDpAsState(
             targetValue = targetLogo,
@@ -154,7 +156,13 @@ fun HomeScreen(
                 .padding(horizontal = SCREEN_PADDING),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            HomeHeader(on = on, clip = state.clip, onClipTap = onClipTap)
+            HomeHeader(
+                on = on,
+                clip = state.clip,
+                onClipTap = onClipTap,
+                modelPicker = modelPicker,
+                onOpenModelPicker = onOpenModelPicker
+            )
 
             Spacer(Modifier.weight(1f))
 
@@ -192,15 +200,6 @@ fun HomeScreen(
                 exit = fadeOut(tween(OmnixTheme.motion.contentFadeMs)) + shrinkVertically()
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    // Модель можно сменить и в голосовом режиме (или голосом: «переключи на Flash»).
-                    if (modelPicker != null) {
-                        Spacer(Modifier.height(16.dp))
-                        ChatModelChip(
-                            choice = modelPicker.choice,
-                            checking = modelPicker.applying != null,
-                            onClick = onOpenModelPicker
-                        )
-                    }
                     if (!state.isOnline) {
                         Spacer(Modifier.height(16.dp))
                         OnDevicePill()
@@ -249,9 +248,19 @@ fun HomeScreen(
     }
 }
 
-/** Date in mono and a greeting by the hour; the headphones pill while OMNIX is on. */
+/**
+ * Date in mono and a greeting by the hour; while OMNIX is on, a row of two pills:
+ * headphones on the left, the answering model on the right (владелец 13.12: чип модели
+ * под логотипом выглядел чужим — теперь он в шапке, в том же стиле, что и наушники).
+ */
 @Composable
-private fun HomeHeader(on: Boolean, clip: ClipState, onClipTap: () -> Unit) {
+private fun HomeHeader(
+    on: Boolean,
+    clip: ClipState,
+    onClipTap: () -> Unit,
+    modelPicker: ChatModelPickerState?,
+    onOpenModelPicker: () -> Unit
+) {
     val colors = OmnixTheme.colors
     val locale = LocalConfiguration.current.locales[0]
     // Главный открыт часами: время перечитываем раз в минуту, иначе ночью
@@ -292,7 +301,22 @@ private fun HomeHeader(on: Boolean, clip: ClipState, onClipTap: () -> Unit) {
             enter = fadeIn(tween(OmnixTheme.motion.contentFadeMs)) + expandVertically(),
             exit = fadeOut(tween(OmnixTheme.motion.contentFadeMs)) + shrinkVertically()
         ) {
-            Box(modifier = Modifier.padding(top = 6.dp)) { ClipPill(clip = clip, onClick = onClipTap) }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ClipPill(clip = clip, onClick = onClipTap)
+                if (modelPicker != null) {
+                    ModelPill(
+                        choice = modelPicker.choice,
+                        checking = modelPicker.applying != null,
+                        onClick = onOpenModelPicker
+                    )
+                }
+            }
         }
     }
 }
@@ -370,12 +394,14 @@ private fun markMode(power: AssistantPower, phase: OmnixPhase): MarkMode = when 
 @Composable
 private fun StatusText(state: OmnixUiState) {
     val colors = OmnixTheme.colors
-    val title: String
+    // Владелец 13.12: под логотипом только то, что сейчас важно. В ожидании («Готов»,
+    // «Скажите «Омни»…») — ничего; выключен — одна короткая строка без подсказки.
+    val title: String?
     val hint: String?
     when (state.assistantPower) {
         AssistantPower.OFF -> {
             title = stringResource(R.string.omnix_home_off_title)
-            hint = stringResource(R.string.omnix_home_off_hint)
+            hint = null
         }
         AssistantPower.STARTING -> {
             title = stringResource(R.string.omnix_home_starting)
@@ -386,14 +412,12 @@ private fun StatusText(state: OmnixUiState) {
             hint = null
         }
         AssistantPower.ON -> {
-            title = stateLabel(state)
+            title = if (state.phase is OmnixPhase.Idle) null else stateLabel(state)
             hint = when (val phase = state.phase) {
-                is OmnixPhase.Listening, is OmnixPhase.Recognizing -> stringResource(R.string.omnix_home_hint_listening)
-                is OmnixPhase.Idle -> stringResource(R.string.omnix_home_on_hint)
                 // Что делать дальше; если ту же причину уже объясняет карточка
                 // ниже, не повторяем её.
                 is OmnixPhase.Error -> if (phase.systemState == state.systemState) {
-                    stringResource(R.string.omnix_home_on_hint)
+                    null
                 } else {
                     rememberSystemMessage(phase.systemState).description
                 }
@@ -413,7 +437,7 @@ private fun StatusText(state: OmnixUiState) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
+            if (shownTitle != null) Text(
                 text = shownTitle,
                 style = TextStyle(fontFamily = OmnixSans, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp),
                 color = colors.textPrimary,
@@ -548,6 +572,37 @@ internal fun ClipPill(clip: ClipState, onClick: () -> Unit) {
                 .background(dot, CircleShape)
         )
         Text(text = text, style = OmnixMonoLabelStyle, color = colors.textPrimary, maxLines = 1)
+    }
+}
+
+/** Кто отвечает: плашка в паре с наушниками — искра и название модели, тап открывает выбор. */
+@Composable
+private fun ModelPill(choice: AiModelChoice, checking: Boolean, onClick: () -> Unit) {
+    val colors = OmnixTheme.colors
+    val name = modelName(choice)
+    val description = stringResource(R.string.omnix_model_chip_cd, name)
+    Row(
+        modifier = Modifier
+            .height(36.dp)
+            .clip(PillShape)
+            .background(colors.surface)
+            .border(BorderStroke(1.dp, colors.border), PillShape)
+            .clickable(onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Button
+            }
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(
+            imageVector = OmnixSparkLineIcon,
+            contentDescription = null,
+            tint = if (checking) colors.accentBrand else colors.textSecondary,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(text = name, style = OmnixMonoLabelStyle, color = colors.textPrimary, maxLines = 1)
     }
 }
 
@@ -712,8 +767,8 @@ fun stateLabel(state: OmnixUiState): String = when (val phase = state.phase) {
 
 private const val CLOCK_TICK_MS = 60_000L
 private val SCREEN_PADDING = 16.dp
-private val LOGO_MIN = 200.dp
-private val LOGO_MAX = 320.dp
-private val LOGO_COMPACT_MIN = 150.dp
-private val LOGO_COMPACT_MAX = 220.dp
+private val LOGO_MIN = 220.dp
+private val LOGO_MAX = 340.dp
+private val LOGO_COMPACT_MIN = 190.dp
+private val LOGO_COMPACT_MAX = 300.dp
 private val PillShape = RoundedCornerShape(16.dp)

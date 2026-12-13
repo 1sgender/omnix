@@ -12,10 +12,8 @@
     <string name="omnix_state_speaking">Konuşuyor</string>
     <string name="omnix_state_working">Çalışıyor…</string>
     <string name="omnix_home_off_title">OMNIX kapalı</string>
-    <string name="omnix_home_off_hint">Açmak için logoya dokunun</string>
     <string name="omnix_home_starting">Açılıyor…</string>
     <string name="omnix_home_stopping">Kapanıyor…</string>
-    <string name="omnix_home_on_hint">“Omni” deyin ya da logoya dokunun</string>
     <string name="omnix_home_power_a11y">OMNIX asistanı</string>
     <string name="omnix_home_power_on_state">Açık</string>
     <string name="omnix_home_power_off_state">Kapalı</string>
@@ -27,7 +25,6 @@
     <string name="omnix_home_error_retry">Tekrar dene</string>
     <string name="omnix_home_error_dismiss">Kapat</string>
     <string name="omnix_home_background_restricted">Android pil tasarrufu için OMNIX’i uyutabilir — o zaman ekran kapalıyken “Omni” sözünü duymaz.</string>
-    <string name="omnix_home_hint_listening">Buyurun — kulaklığınızdayım</string>
     <string name="omnix_home_offline_pill">ÇEVRİMDIŞI · CİHAZDA</string>
     <string name="omnix_home_clip_battery">%%%1$d</string>
     <string name="omnix_home_clip_a11y_battery">Kulaklık bağlı, pil %%%1$d</string>

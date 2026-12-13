@@ -27,10 +27,8 @@
 
     <!-- ===== Подсказки на Home ===== -->
     <string name="omnix_home_off_title">OMNIX выключен</string>
-    <string name="omnix_home_off_hint">Нажмите на логотип, чтобы включить</string>
     <string name="omnix_home_starting">Включаю…</string>
     <string name="omnix_home_stopping">Выключаю…</string>
-    <string name="omnix_home_on_hint">Скажите «Омни» или нажмите на логотип</string>
     <string name="omnix_home_power_a11y">Ассистент OMNIX</string>
     <string name="omnix_home_power_on_state">Включён</string>
     <string name="omnix_home_power_off_state">Выключен</string>
@@ -42,7 +40,6 @@
     <string name="omnix_home_error_retry">Повторить</string>
     <string name="omnix_home_error_dismiss">Закрыть</string>
     <string name="omnix_home_background_restricted">Android может усыпить OMNIX ради экономии батареи — тогда при выключенном экране он не услышит «Омни».</string>
-    <string name="omnix_home_hint_listening">Говорите — я в ваших наушниках</string>
     <string name="omnix_home_offline_pill">ОФЛАЙН · НА УСТРОЙСТВЕ</string>
     <string name="omnix_home_clip_battery">%1$d%%</string>
     <string name="omnix_home_clip_a11y_battery">Наушники подключены, заряд %1$d%%</string>
