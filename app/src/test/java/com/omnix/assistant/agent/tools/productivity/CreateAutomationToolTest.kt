@@ -2,7 +2,9 @@ package com.omnix.assistant.agent.tools.productivity
 
 import com.omnix.assistant.agent.automation.model.AutomationTriggerType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CreateAutomationToolTest {
@@ -46,5 +48,14 @@ class CreateAutomationToolTest {
         assertNull(CreateAutomationTool.normalizeTime("24:00"))
         assertNull(CreateAutomationTool.normalizeTime("7:60"))
         assertNull(CreateAutomationTool.normalizeTime("7:"))
+    }
+
+    @Test
+    fun `say action names from the AI all mean voice say`() {
+        assertTrue(CreateAutomationTool.isSayAction("voice.say"))
+        assertTrue(CreateAutomationTool.isSayAction("TTS.speak"))
+        assertTrue(CreateAutomationTool.isSayAction("say"))
+        assertFalse(CreateAutomationTool.isSayAction("media.control"))
+        assertFalse(CreateAutomationTool.isSayAction(""))
     }
 }

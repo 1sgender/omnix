@@ -513,3 +513,6 @@ system.time	какое число
 accessibility.screen_reader	прочитай что написано
 location.navigation	как доехать до вокзала
 location.navigation	отвези меня домой
+productivity.create_automation	когда подключу наушники скажи сэр салам
+productivity.create_automation	когда подключатся наушники говори «Сэр, салам»
+productivity.create_automation	при подключении наушников поздоровайся

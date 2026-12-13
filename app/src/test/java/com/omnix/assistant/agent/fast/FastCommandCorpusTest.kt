@@ -2,6 +2,7 @@ package com.omnix.assistant.agent.fast
 
 import com.omnix.assistant.agent.journal.JournalVoiceCommand
 import com.omnix.assistant.agent.messages.MessengerVoiceCommand
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,6 +38,14 @@ class FastCommandCorpusTest {
             if (got == expected) null else "«$phrase»: ждали $expected, вышло $got"
         }
         assertTrue("Неверный маршрут у ${wrong.size} фраз:\n" + wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    @Test
+    fun `say rule keeps the phrase the owner asked for`() {
+        assertEquals("Сэр салам", automationPhrase("когда подключу наушники скажи сэр салам"))
+        assertEquals("Сэр, салам", automationPhrase("Омни, когда подключатся наушники, говори «Сэр, салам»."))
+        assertEquals("Салам!", automationPhrase("при подключении наушников поздоровайся"))
+        assertEquals(null, automationPhrase("когда подключу наушники включи музыку"))
     }
 
     @Test

@@ -508,6 +508,7 @@
     <string name="omnix_automations_action_media">Media</string>
     <string name="omnix_automations_action_briefing">Brifiň</string>
     <string name="omnix_automations_action_other">Hereket</string>
+    <string name="omnix_automations_action_say">Aýtmak: «%1$s»</string>
     <string name="omnix_automations_never_fired">Hiç wagt çalışmady</string>
     <string name="omnix_automations_new">Täze protokol</string>
     <string name="omnix_protocols_describe_hint">Protokoly sözler bilen düşündiriň, meselem: «gulaklyk birikende sesi 40 goý»</string>

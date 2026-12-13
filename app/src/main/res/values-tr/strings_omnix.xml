@@ -432,6 +432,7 @@
     <string name="omnix_automations_action_media">Medya</string>
     <string name="omnix_automations_action_briefing">Brifing</string>
     <string name="omnix_automations_action_other">İşlem</string>
+    <string name="omnix_automations_action_say">Söyle: “%1$s”</string>
     <string name="omnix_automations_never_fired">Hiç çalışmadı</string>
     <string name="omnix_automations_new">Yeni protokol</string>
     <string name="omnix_protocols_describe_hint">Protokolü kelimelerle anlatın, örneğin: “kulaklığım bağlanınca sesi 40 yap”</string>

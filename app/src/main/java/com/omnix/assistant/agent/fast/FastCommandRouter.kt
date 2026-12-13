@@ -165,6 +165,7 @@ class FastCommandRouter @Inject constructor() {
                 q.contains("фонарик") -> "device.flashlight"
                 q.contains("тише") || q.contains("громче") || q.contains("звук") -> "device.volume"
                 q.contains("телеграм") || q.contains("тг") -> "device.open_app"
+                automationPhrase(rawQuery) != null -> "voice.say"
                 else -> null
             }
 
@@ -182,6 +183,7 @@ class FastCommandRouter @Inject constructor() {
                     "device.flashlight" -> buildJsonObject { put("enabled", !q.contains("выключ")) }
                     "device.volume" -> buildJsonObject { put("action", if (q.contains("тише")) "down" else "up") }
                     "device.open_app" -> buildJsonObject { put("app_name", "telegram") }
+                    "voice.say" -> buildJsonObject { put("text", automationPhrase(rawQuery).orEmpty()) }
                     else -> buildJsonObject { }
                 }
 
@@ -201,10 +203,21 @@ class FastCommandRouter @Inject constructor() {
                             put("trigger_type", triggerType)
                             put("tool_action", actionTool)
                             put("action_params", actionParams)
-                            put("voice_announcement", "Автоматизация '$ruleName' успешно сработала.")
+                            put(
+                                "voice_announcement",
+                                if (actionTool == "voice.say") {
+                                    automationPhrase(rawQuery).orEmpty()
+                                } else {
+                                    "Автоматизация '$ruleName' успешно сработала."
+                                }
+                            )
                         }
                     ),
-                    immediateVoiceResponse = "Создаю автоматизацию: при событии '$ruleName' выполнить $actionTool."
+                    immediateVoiceResponse = if (actionTool == "voice.say") {
+                        "Готово: при событии «$ruleName» скажу «${automationPhrase(rawQuery).orEmpty()}»."
+                    } else {
+                        "Создаю автоматизацию: при событии '$ruleName' выполнить $actionTool."
+                    }
                 )
             }
         }
@@ -818,11 +831,28 @@ private val LEADING_POLITE_FILLERS = Regex("^(?:(?:пожалуйста|сроч
 private fun stripPoliteFillers(text: String): String =
     LEADING_POLITE_FILLERS.replace(TRAILING_POLITE_FILLERS.replace(text.trim(), ""), "").trim(' ', ',', '.', '!')
 
-/** Глагол-приказ в правиле автоматизации: «…включи музыку», «…поставь на паузу». */
+/** Глагол-приказ в правиле автоматизации: «…включи музыку», «…поставь на паузу», «…скажи привет». */
 private val AUTOMATION_ACTION_VERB = Regex(
     "(?<!\\p{L})(?:включи|включай|выключи|выключай|отключи|запусти|открой|поставь|ставь|сделай|" +
-        "убавь|прибавь|вруби|выруби|останови|приостанови|зажги|погаси)(?!\\p{L})"
+        "убавь|прибавь|вруби|выруби|останови|приостанови|зажги|погаси|скажи|говори|произнеси|поздоровайся)(?!\\p{L})"
 )
+
+/** «…скажи "сэр, салам"» → фраза после глагола, с регистром как в запросе. */
+private val AUTOMATION_SAY = Regex(
+    "(?<!\\p{L})(?:скажи|говори|произнеси)(?:\\s+мне)?[\\s:,—-]+(.+)$",
+    RegexOption.IGNORE_CASE
+)
+private val AUTOMATION_GREET = Regex("(?<!\\p{L})поздоровайся(?!\\p{L})", RegexOption.IGNORE_CASE)
+
+/** Фраза для правила «скажи …»; null — в запросе нет такого действия. */
+internal fun automationPhrase(rawQuery: String): String? {
+    val text = CommandText.normalize(rawQuery)
+    AUTOMATION_SAY.find(text)?.let { match ->
+        val phrase = match.groupValues[1].trim().trim('«', '»', '"', '\'', '“', '”', ' ', '.').trim()
+        if (phrase.isNotEmpty()) return phrase.replaceFirstChar { it.uppercase() }
+    }
+    return if (AUTOMATION_GREET.containsMatchIn(text)) "Салам!" else null
+}
 
 /** Признаки вопроса: такую фразу правилом не считаем, её разберёт ИИ. */
 private val AUTOMATION_QUESTION = Regex(

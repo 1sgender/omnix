@@ -510,6 +510,7 @@
     <string name="omnix_automations_action_media">Media</string>
     <string name="omnix_automations_action_briefing">Briefing</string>
     <string name="omnix_automations_action_other">Action</string>
+    <string name="omnix_automations_action_say">Say “%1$s”</string>
     <string name="omnix_automations_never_fired">Never fired</string>
     <string name="omnix_automations_new">New protocol</string>
     <string name="omnix_protocols_describe_hint">Describe the protocol in words, e.g. “when my headphones connect, set volume to 40”</string>

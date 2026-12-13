@@ -432,6 +432,7 @@
     <string name="omnix_automations_action_media">Media</string>
     <string name="omnix_automations_action_briefing">Brifing</string>
     <string name="omnix_automations_action_other">Amal</string>
+    <string name="omnix_automations_action_say">Aytish: «%1$s»</string>
     <string name="omnix_automations_never_fired">Hech qachon ishlamagan</string>
     <string name="omnix_automations_new">Yangi protokol</string>
     <string name="omnix_protocols_describe_hint">Protokolni soʻzlar bilan tasvirlang, masalan: “quloqchin ulanganda ovozni 40 qil”</string>

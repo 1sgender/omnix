@@ -8,6 +8,7 @@ import com.omnix.assistant.agent.automation.model.TimeRangeCondition
 import com.omnix.assistant.agent.automation.scheduler.AutomationScheduleManager
 import com.omnix.assistant.agent.executor.ToolExecutor
 import com.omnix.assistant.agent.model.ToolCall
+import com.omnix.assistant.agent.registry.ToolRegistry
 import com.omnix.assistant.core.license.ClientPlanGate
 import com.omnix.assistant.voice.tts.TextToSpeechManager
 import kotlinx.coroutines.CancellationException
@@ -46,10 +47,15 @@ class PersonalAutomationEngine @Inject constructor(
     private val scheduleManager: AutomationScheduleManager,
     private val json: Json,
     private val planGate: ClientPlanGate,
-    private val deletionStore: AutomationDeletionStore
+    private val deletionStore: AutomationDeletionStore,
+    private val toolRegistry: ToolRegistry
 ) {
     companion object {
         private const val TAG = "AutomationEngine"
+
+        /** Действие правила «произнести фразу»: arguments.text — что сказать. */
+        const val SAY_ACTION = "voice.say"
+        const val SAY_TEXT = "text"
 
         /** Защита от повторных срабатываний при «дребезге» системных событий. */
         private const val DEFAULT_COOLDOWN_MS = 60_000L
@@ -136,9 +142,21 @@ class PersonalAutomationEngine @Inject constructor(
         val voiceMessages = mutableListOf<String>()
 
         for (rule in rules) {
-            val calls = parseActionCalls(rule.actionsJson)
+            val parsed = parseActionCalls(rule.actionsJson)
+            // «Сказать фразу» — не инструмент: правило «подключил наушники — скажи
+            // "сэр, салам"» (владелец 13.12) раньше молча пропускалось или падало на
+            // несуществующем инструменте. Такие действия просто произносятся.
+            val (sayCalls, calls) = parsed.partition { it.toolId == SAY_ACTION || toolRegistry.getTool(it.toolId) == null }
+            val phrases = sayCalls.mapNotNull { it.arguments[SAY_TEXT]?.jsonPrimitive?.contentOrNull?.trim() }
+                .filter { it.isNotEmpty() }
             if (calls.isEmpty()) {
-                Log.w(TAG, "Rule id=${rule.id} has no parsable actions")
+                val phrase = rule.voiceAnnouncement.ifBlank { phrases.joinToString(" ") }
+                if (phrase.isBlank()) {
+                    Log.w(TAG, "Rule id=${rule.id} has no parsable actions")
+                } else {
+                    automationDao.recordTrigger(rule.id, nowMillis)
+                    voiceMessages.add(phrase)
+                }
                 continue
             }
 
@@ -162,6 +180,7 @@ class PersonalAutomationEngine @Inject constructor(
                             .orEmpty()
                     }
                     if (voiceFeedback.isNotBlank()) voiceMessages.add(voiceFeedback)
+                    voiceMessages.addAll(phrases.filter { it != voiceFeedback })
                 } else {
                     // Не записываем cooldown и не произносим ложное «выполнено»:
                     // executeAll мог вернуть FAILURE/PERMISSION_REQUIRED/

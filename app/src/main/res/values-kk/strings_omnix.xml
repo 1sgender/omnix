@@ -432,6 +432,7 @@
     <string name="omnix_automations_action_media">Медиа</string>
     <string name="omnix_automations_action_briefing">Брифинг</string>
     <string name="omnix_automations_action_other">Әрекет</string>
+    <string name="omnix_automations_action_say">Айту: «%1$s»</string>
     <string name="omnix_automations_never_fired">Ешқашан іске қосылмаған</string>
     <string name="omnix_automations_new">Жаңа протокол</string>
     <string name="omnix_protocols_describe_hint">Протоколды сөзбен сипаттаңыз, мысалы: «құлаққап қосылғанда дыбысты 40 қыл»</string>

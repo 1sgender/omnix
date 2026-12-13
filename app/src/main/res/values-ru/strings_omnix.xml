@@ -507,6 +507,7 @@
     <string name="omnix_automations_action_media">Медиа</string>
     <string name="omnix_automations_action_briefing">Брифинг</string>
     <string name="omnix_automations_action_other">Действие</string>
+    <string name="omnix_automations_action_say">Сказать «%1$s»</string>
     <string name="omnix_automations_never_fired">Ни разу не срабатывало</string>
     <string name="omnix_automations_new">Новый протокол</string>
     <string name="omnix_protocols_describe_hint">Опишите протокол словами, например: «когда подключу наушники, поставь громкость 40»</string>

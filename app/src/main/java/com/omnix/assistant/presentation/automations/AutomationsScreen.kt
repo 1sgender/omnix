@@ -397,6 +397,7 @@ private fun actionLabel(label: AutomationActionLabel, param: String?): String = 
     AutomationActionLabel.VOLUME -> stringResource(R.string.omnix_automations_action_volume)
     AutomationActionLabel.MEDIA -> stringResource(R.string.omnix_automations_action_media)
     AutomationActionLabel.BRIEFING -> stringResource(R.string.omnix_automations_action_briefing)
+    AutomationActionLabel.SAY -> stringResource(R.string.omnix_automations_action_say, param.orEmpty())
     AutomationActionLabel.OTHER -> stringResource(R.string.omnix_automations_action_other)
 }
 
