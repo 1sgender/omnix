@@ -21,6 +21,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.atomic.AtomicBoolean
@@ -45,6 +46,10 @@ class SystemEventReceiver : BroadcastReceiver() {
          * полезную работу 8 секундами, оставляя запас на finish().
          */
         private const val DISPATCH_TIMEOUT_MS = 8_000L
+
+        /** Ожидание класса устройства, пока Bluetooth включается: 12 × 500 мс < таймаута. */
+        private const val CLASS_RETRIES = 12
+        private const val CLASS_RETRY_MS = 500L
 
         // S-03: один общий supervisor scope на все dispatch'и receiver'а,
         // с CEH — исключение в одном automation event не гасит остальные.
@@ -85,17 +90,11 @@ class SystemEventReceiver : BroadcastReceiver() {
                 }
             }
 
-            BluetoothDevice.ACTION_ACL_CONNECTED -> {
-                if (isAudioBluetoothDevice(intent)) {
-                    dispatch(automationEngine, AutomationTriggerType.HEADPHONES_CONNECTED)
-                }
-            }
+            BluetoothDevice.ACTION_ACL_CONNECTED ->
+                dispatchIfAudioDevice(automationEngine, intent, AutomationTriggerType.HEADPHONES_CONNECTED)
 
-            BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
-                if (isAudioBluetoothDevice(intent)) {
-                    dispatch(automationEngine, AutomationTriggerType.HEADPHONES_DISCONNECTED)
-                }
-            }
+            BluetoothDevice.ACTION_ACL_DISCONNECTED ->
+                dispatchIfAudioDevice(automationEngine, intent, AutomationTriggerType.HEADPHONES_DISCONNECTED)
 
             Intent.ACTION_BATTERY_LOW ->
                 dispatch(automationEngine, AutomationTriggerType.BATTERY_LOW)
@@ -121,14 +120,15 @@ class SystemEventReceiver : BroadcastReceiver() {
      */
     private fun dispatch(
         automationEngine: PersonalAutomationEngine,
-        trigger: AutomationTriggerType
+        trigger: AutomationTriggerType,
+        precondition: suspend () -> Boolean = { true }
     ) {
         val pendingResult = goAsync()
         val finished = AtomicBoolean(false)
         dispatchScope.launch {
             try {
                 withTimeout(DISPATCH_TIMEOUT_MS) {
-                    automationEngine.onSystemEvent(trigger)
+                    if (precondition()) automationEngine.onSystemEvent(trigger)
                 }
             } catch (ce: CancellationException) {
                 // Timeout / scope shutdown — это ожидаемое завершение.
@@ -152,20 +152,50 @@ class SystemEventReceiver : BroadcastReceiver() {
         return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
     }
 
-    private fun isAudioBluetoothDevice(intent: Intent): Boolean {
-        val device = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    /**
+     * Наушники подключаются, пока Bluetooth ещё включается: класс устройства в этот момент
+     * система не отдаёт («BT not enabled. Cannot get Bluetooth Class»), и протокол «при
+     * подключении наушников» молча пропускал событие (владелец 13.12, лог 15:07:19).
+     * Если класс пока неизвестен — ждём до ~6 с, пока адаптер не включится, и спрашиваем снова.
+     */
+    private fun dispatchIfAudioDevice(
+        automationEngine: PersonalAutomationEngine,
+        intent: Intent,
+        trigger: AutomationTriggerType
+    ) {
+        val device = deviceOf(intent) ?: return
+        when (isAudioDevice(device)) {
+            true -> dispatch(automationEngine, trigger)
+            false -> Unit
+            null -> dispatch(automationEngine, trigger) {
+                var audio: Boolean? = null
+                repeat(CLASS_RETRIES) {
+                    if (audio == null) {
+                        delay(CLASS_RETRY_MS)
+                        audio = isAudioDevice(device)
+                    }
+                }
+                Log.w(TAG, "late bluetooth class for $trigger: audio=$audio")
+                audio == true
+            }
+        }
+    }
+
+    private fun deviceOf(intent: Intent): BluetoothDevice? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
         } else {
             @Suppress("DEPRECATION")
             intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
-        } ?: return false
+        }
 
-        return try {
-            device.bluetoothClass?.majorDeviceClass == BluetoothClass.Device.Major.AUDIO_VIDEO
+    /** true — наушники/колонка, false — другое устройство, null — система ещё не знает. */
+    private fun isAudioDevice(device: BluetoothDevice): Boolean? =
+        try {
+            device.bluetoothClass?.let { it.majorDeviceClass == BluetoothClass.Device.Major.AUDIO_VIDEO }
         } catch (_: SecurityException) {
             // Без BLUETOOTH_CONNECT безопаснее не запускать headphone automation,
             // чем принять клавиатуру/автомобильный датчик за наушники.
             false
         }
-    }
 }
