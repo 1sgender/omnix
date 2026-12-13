@@ -81,7 +81,9 @@ object MediaIntentParser {
         }
 
         // 7. Воспроизведение. «включи музыку» — это именно PLAY_MEDIA.
-        if (PLAY_PATTERNS.any { q.contains(it) } || q in PLAY_STANDALONE) {
+        // «включи музык», «вруби музон», «поставь музычку» — опечатки и разговорное: раньше уходило
+        // в облако и возвращалось «Некорректный запрос» (владелец 13.12).
+        if (PLAY_PATTERNS.any { q.contains(it) } || q in PLAY_STANDALONE || PLAY_LOOSE.matches(q)) {
             return MediaIntent.PLAY_MEDIA
         }
 
@@ -180,6 +182,9 @@ object MediaIntentParser {
         "включи музыку", "включить музыку", "включи песню", "включи трек",
         "поставь музыку", "запусти музыку", "играй музыку",
         "вруби музыку", "play music"
+    )
+    private val PLAY_LOOSE = Regex(
+        "^(?:омни,?\\s+)?(?:включи|включить|поставь|запусти|играй|вруби|врубай)\\s+(?:музык\\p{L}*|музон\\p{L}*|музычк\\p{L}*)[.!]?$"
     )
     private val PLAY_STANDALONE = setOf(
         "играй", "play", "saz goý", "aýdym goý", "müzik aç", "müzik çal", "musiqa qo'y", "музыка қос"

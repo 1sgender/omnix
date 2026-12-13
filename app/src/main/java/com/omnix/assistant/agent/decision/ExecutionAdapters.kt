@@ -53,6 +53,10 @@ class RepositoryCloudAiExecutor @Inject constructor(
         const val FOLLOW_UP_MAX_WORDS = 6
         const val FOLLOW_UP_CONTEXT_MESSAGES = 2
         const val FOLLOW_UP_CONTEXT_CHARS = 300
+
+        /** Предел сервера для systemContext (ValidationConfig.maxTextLength) с запасом. */
+        const val MAX_SYSTEM_CONTEXT_CHARS = 7_800
+        const val SEPARATORS_CHARS = 8
     }
 
     override fun isAvailable(): Boolean = isAvailableFor(RequestSource.VOICE)
@@ -89,27 +93,32 @@ class RepositoryCloudAiExecutor @Inject constructor(
         // Короткий ответ («да», «отправь», «ему») продолжает прошлую реплику: инструменты
         // подбираем и по ней. Иначе на «да» после «Отправить в Telegram?» модель не
         // получала ни одного инструмента и отвечала «не могу отправить» (13.12).
-        val targetedToolsPrompt = toolRegistry.buildTargetedSystemPrompt(discoveryQuery(request))
-
-        val fullSystemPrompt = buildString {
+        val head = buildString {
             append(AppConstants.IDENTITY_PROMPT)
             append("\n")
             append(com.omnix.assistant.core.locale.SpeechLanguage.answerHint())
             append("\n\n")
             append(baseSystemPrompt)
+        }
+        // MEMORY: только retrieval-релевантные воспоминания (≤800 симв.,
+        // уже прошедшие privacy-классификацию вместе с запросом). Никакой
+        // выгрузки всей памяти в промпт.
+        val memoryBlock = request.memoryContext.trim()
+        // Сервер не примет systemContext длиннее 8000 символов: инструменты получают остаток.
+        val toolsBudget = MAX_SYSTEM_CONTEXT_CHARS - head.length - memoryBlock.length - SEPARATORS_CHARS
+        val targetedToolsPrompt = toolRegistry.buildTargetedSystemPrompt(discoveryQuery(request), toolsBudget)
+
+        val fullSystemPrompt = buildString {
+            append(head)
             if (targetedToolsPrompt.isNotBlank()) {
                 append("\n\n")
                 append(targetedToolsPrompt)
             }
-            // MEMORY: только retrieval-релевантные воспоминания (≤800 симв.,
-            // уже прошедшие privacy-классификацию вместе с запросом). Никакой
-            // выгрузки всей памяти в промпт.
-            val memoryBlock = request.memoryContext.trim()
             if (memoryBlock.isNotBlank()) {
                 append("\n\n")
                 append(memoryBlock)
             }
-        }
+        }.take(MAX_SYSTEM_CONTEXT_CHARS)
 
         Log.d(TAG, "cloud request → OMNIX API | source=${request.source} | privacy=${request.effectivePrivacyLevel}")
 

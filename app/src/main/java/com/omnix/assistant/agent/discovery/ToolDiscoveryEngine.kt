@@ -228,7 +228,7 @@ class ToolDiscoveryEngine @Inject constructor(
      * и облако отвечало «не могу отправить», «не знаю погоду»). Со списком модель
      * всегда знает, что умеет телефон, и может вызвать любой инструмент.
      */
-    fun buildToolCatalogPrompt(allTools: List<OmniTool>, detailed: List<OmniTool>): String {
+    fun buildToolCatalogPrompt(allTools: List<OmniTool>, detailed: List<OmniTool>, maxChars: Int = Int.MAX_VALUE): String {
         val detailedIds = detailed.map { it.toolId }.toSet()
         val rest = allTools
             .filter { it.toolId !in detailedIds && !it.description.contains(NOT_READY_MARK) }
@@ -237,14 +237,20 @@ class ToolDiscoveryEngine @Inject constructor(
         val sb = StringBuilder()
         sb.append("Остальные инструменты телефона (ты умеешь всё это; не отвечай «не могу», ")
         sb.append("если подходящий инструмент есть — вызывай его тем же JSON, параметры по смыслу описания):\n")
-        rest.forEach { tool ->
-            sb.append("- \"${tool.toolId}\": ${tool.description.take(CATALOG_DESCRIPTION_CHARS)}\n")
+        val footer = if (detailed.isEmpty()) CATALOG_FOOTER else ""
+        // Сначала все инструменты коротко (только id и начало описания), затем — сколько влезет.
+        for (descriptionChars in listOf(CATALOG_DESCRIPTION_CHARS, SHORT_DESCRIPTION_CHARS, 0)) {
+            val lines = rest.joinToString("") { tool ->
+                val text = tool.description.take(descriptionChars)
+                if (text.isEmpty()) "- \"${tool.toolId}\"\n" else "- \"${tool.toolId}\": $text\n"
+            }
+            if (sb.length + lines.length + footer.length <= maxChars || descriptionChars == 0) {
+                sb.append(lines)
+                break
+            }
         }
-        if (detailed.isEmpty()) {
-            sb.append("\nЕсли требуется действие, верни JSON:\n")
-            sb.append("{\"tool_calls\": [{\"tool\": \"идентификатор_инструмента\", \"arguments\": { ... }}]}\n")
-            sb.append("Если действие не требуется — отвечай обычным текстом, без JSON.\n")
-        }
+        if (sb.length + footer.length > maxChars) return ""
+        sb.append(footer)
         return sb.toString()
     }
 
@@ -269,6 +275,10 @@ class ToolDiscoveryEngine @Inject constructor(
     private companion object {
         const val MIN_QUERY_WORD = 3
         const val CATALOG_DESCRIPTION_CHARS = 120
+        const val SHORT_DESCRIPTION_CHARS = 50
+        const val CATALOG_FOOTER = "\nЕсли требуется действие, верни JSON:\n" +
+            "{\"tool_calls\": [{\"tool\": \"идентификатор_инструмента\", \"arguments\": { ... }}]}\n" +
+            "Если действие не требуется — отвечай обычным текстом, без JSON.\n"
         const val NOT_READY_MARK = "будет в следующих версиях"
 
         val STOP_WORDS = setOf(
