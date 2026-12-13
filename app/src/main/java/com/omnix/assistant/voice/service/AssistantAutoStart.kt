@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.omnix.assistant.R
 import com.omnix.assistant.core.battery.BatteryOptimizationHelper
+import com.omnix.assistant.core.notification.OmnixNotificationStyle.omnix
 import com.omnix.assistant.presentation.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -85,7 +86,7 @@ class AssistantRearmReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .omnix()
             .setContentTitle(context.getString(R.string.omnix_rearm_title))
             .setContentText(context.getString(R.string.omnix_rearm_body))
             .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.omnix_rearm_body)))

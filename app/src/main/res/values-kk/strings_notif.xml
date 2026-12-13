@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Уведомления OMNIX (перерисованы 13.12): коротко, по сути. -->
+<resources>
+    <string name="omnix_notif_turn_off">Өшіру</string>
+    <string name="omnix_notif_ready">Дайын · құлаққапты басыңыз</string>
+    <string name="omnix_notif_listening">Тыңдап тұрмын</string>
+    <string name="omnix_notif_thinking">Ойланып жатырмын</string>
+    <string name="omnix_notif_speaking">Жауап беріп жатырмын</string>
+    <string name="omnix_notif_confirm">«Иә» деген жауабыңызды күтемін</string>
+    <string name="omnix_notif_interpreter">Құлаққаптағы аудармашы</string>
+    <string name="omnix_notif_paused">Кідірісте</string>
+    <string name="omnix_notif_channel_voice">Дауыс көмекшісі</string>
+</resources>

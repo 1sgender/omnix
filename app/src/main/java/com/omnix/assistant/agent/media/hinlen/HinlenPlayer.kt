@@ -2,6 +2,7 @@ package com.omnix.assistant.agent.media.hinlen
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -15,6 +16,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +42,9 @@ data class HlPlayerState(
     val active: Boolean = false,
     val loading: Boolean = false,
     val playing: Boolean = false,
-    val track: HlTrack? = null
+    val track: HlTrack? = null,
+    /** Обложка текущего трека, когда скачалась ([HinlenCover]); до того и без неё — null. */
+    val cover: Bitmap? = null
 )
 
 /**
@@ -72,6 +76,7 @@ class HinlenPlayer @Inject constructor(
     private var focus: AudioFocusRequest? = null
     private var resumeOnGain = false
     private var generation = 0
+    private var coverJob: Job? = null
 
     val sessionToken: MediaSession.Token? get() = session?.sessionToken
 
@@ -146,7 +151,7 @@ class HinlenPlayer @Inject constructor(
         while (i < queue.size && attempts < MAX_ATTEMPTS) {
             val track = queue[i]
             index = i
-            _state.value = _state.value.copy(active = true, loading = true, track = track)
+            _state.value = _state.value.copy(active = true, loading = true, track = track, cover = null)
             val url = HinlenProtocol.streamUrl(track.path)
             if (url != null) {
                 if (myGeneration != generation) return HlPlayResult.Failed(MusicFailure.UNAVAILABLE)
@@ -222,14 +227,29 @@ class HinlenPlayer @Inject constructor(
     }
 
     private fun publishMetadata(track: HlTrack) {
-        session?.setMetadata(
-            MediaMetadata.Builder()
-                .putString(MediaMetadata.METADATA_KEY_TITLE, track.title)
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, track.artistLine)
-                .apply { track.durationMs?.let { putLong(MediaMetadata.METADATA_KEY_DURATION, it) } }
-                .apply { track.coverUrl?.let { putString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, it) } }
-                .build()
-        )
+        session?.setMetadata(metadata(track, null))
+        loadCover(track)
+    }
+
+    private fun metadata(track: HlTrack, cover: Bitmap?): MediaMetadata =
+        MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_TITLE, track.title)
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, track.artistLine)
+            .apply { track.durationMs?.let { putLong(MediaMetadata.METADATA_KEY_DURATION, it) } }
+            .apply { track.coverUrl?.let { putString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, it) } }
+            // Картинку по http система сама не качает — отдаём готовую: обложка в шторке и на экране блокировки.
+            .apply { cover?.let { putBitmap(MediaMetadata.METADATA_KEY_ART, it) } }
+            .build()
+
+    private fun loadCover(track: HlTrack) {
+        coverJob?.cancel()
+        val url = track.coverUrl ?: return
+        coverJob = scope.launch {
+            val bitmap = withContext(Dispatchers.IO) { HinlenCover.load(url) } ?: return@launch
+            if (_state.value.track?.id != track.id) return@launch
+            _state.value = _state.value.copy(cover = bitmap)
+            session?.setMetadata(metadata(track, bitmap))
+        }
     }
 
     private fun publish(playing: Boolean, loading: Boolean = false) {

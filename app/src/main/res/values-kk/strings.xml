@@ -7,8 +7,6 @@
     <string name="oshibka_vypolneniya_zaprosa">Сұрау орындалмады</string>
     <string name="operaciya_otmenena_sir">Әрекет тоқтатылды.</string>
     <string name="pozhaluysta_vvedite_kod">Скретч-карточкадағы белсендіру кодын өріске енгізіңіз.</string>
-    <string name="omnix_na_pauze">OMNIX кідіртілді</string>
-    <string name="omnix_slushaet_v_naushnike">OMNIX тыңдап тұр (құлағыңызда)…</string>
     <string name="omnix_slushaet">OMNIX тыңдап тұр…</string>
     <string name="vremya_ozhidaniya_isteklo">Уақыт бітті. Әрекет тоқтатылды.</string>
     <string name="vy_nichego_ne_skazali">Сіз ештеңе айтпадыңыз.</string>
@@ -18,8 +16,6 @@
     <string name="ne_udalos_otkryt_mikrofon">Микрофон ашылмады</string>
     <string name="net_podklyucheniya_k_internetu">Интернет байланысы жоқ.</string>
     <string name="net_razresheniya_na_mikrofon">Микрофонға рұқсат жоқ.</string>
-    <string name="ozhidanie_podtverzhdeniya">Жауабыңыз күтілуде (иә/жоқ)…</string>
-    <string name="ozvuchivanie_otveta">Жауап оқылуда…</string>
     <string name="oshibka_raspoznavaniya_rechi">Сөйлеуді тану қатесі (%1$d).</string>
     <string name="oshibka_svyazi_s_ai">Жасанды интеллектке қосылу мүмкін болмады</string>
     <string name="podklyuchite_naushniki">Құлаққапты қосыңыз</string>
@@ -29,7 +25,6 @@
     <string name="live_ear_dual_unavailable">Бұл телефон екі микрофонды бірден тыңдай алмайды. Телефон арқылы тыңдап тұрмын.</string>
     <string name="live_ear_earbud_unavailable">Құлаққап микрофоны қолжетімсіз. Телефон арқылы тыңдап тұрмын.</string>
     <string name="live_ear_own_audio_unsupported">Танығыш қолданбаның дыбысын қабылдамады. Телефон микрофонымен тікелей тыңдап тұрмын.</string>
-    <string name="slushayu_prodolzhenie_dialoga">Жалғасын тыңдап тұрмын…</string>
     <string name="fonovoe_raspoznavanie_klyuchevogo_slova">Фонда шақыру сөзін тану және дауыстық жауаптар</string>
     <string name="ya_ne_rasslyshal_zapros">Сұрауды естімедім.</string>
     <string name="bluetooth_garnitura">Bluetooth гарнитура</string>

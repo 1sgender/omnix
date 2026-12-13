@@ -1,6 +1,5 @@
 package com.omnix.assistant.voice.service
 
-import com.omnix.assistant.R
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
@@ -25,9 +24,10 @@ import android.telephony.TelephonyManager
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
+import com.omnix.assistant.R
 import com.omnix.assistant.agent.memory.WorkingMemory
 import com.omnix.assistant.core.crash.CrashCapture
-import java.io.File
+import com.omnix.assistant.core.notification.OmnixNotificationStyle.omnix
 import com.omnix.assistant.presentation.MainActivity
 import com.omnix.assistant.voice.orchestrator.OrchestratorMode
 import com.omnix.assistant.voice.orchestrator.VoiceInteractionOrchestrator
@@ -40,6 +40,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -82,7 +83,7 @@ class OmnixVoiceService : Service() {
 
     companion object {
         const val CHANNEL_ID = "omnix_voice"
-        const val CHANNEL_NAME = "OMNIX Voice Service"
+        private const val NOTIFICATION_TITLE = "OMNIX"
         const val NOTIFICATION_ID = 1001
 
         private const val TAG = "OmnixVoiceService"
@@ -236,7 +237,7 @@ class OmnixVoiceService : Service() {
             }
             ACTION_PAUSE -> {
                 orchestrator.stopServicePipeline()
-                updateNotification(getString(R.string.omnix_na_pauze))
+                updateNotification(getString(R.string.omnix_notif_paused))
             }
             ACTION_STOP -> {
                 // «Остановить» в уведомлении — осознанное выключение пользователем.
@@ -385,16 +386,16 @@ class OmnixVoiceService : Service() {
         serviceScope.launch {
             orchestrator.currentMode.collectLatest { mode ->
                 val statusText = when (mode) {
-                    OrchestratorMode.STANDBY_WAKE_WORD -> getString(R.string.omnix_slushaet_v_naushnike)
-                    OrchestratorMode.LISTENING_USER_QUERY -> "Слушаю ваш запрос..."
-                    OrchestratorMode.CONTINUOUS_CONVERSATION -> getString(R.string.slushayu_prodolzhenie_dialoga)
-                    OrchestratorMode.AI_THINKING -> "Выполнение команды..."
-                    OrchestratorMode.TTS_SPEAKING -> getString(R.string.ozvuchivanie_otveta)
-                    OrchestratorMode.AWAITING_CONFIRMATION -> getString(R.string.ozhidanie_podtverzhdeniya)
-                    // C-02: ждём голосовое/экранное «да» на cloud-consent.
-                    OrchestratorMode.AWAITING_PRIVACY_CONSENT -> "Ожидаю подтверждения отправки в облако..."
-                    OrchestratorMode.LIVE_EAR_INTERPRETER -> "🎧 Синхронный переводчик в ухе активен..."
-                    OrchestratorMode.PAUSED_CALL_OR_SLEEP -> "Наушники отключены / Пауза"
+                    OrchestratorMode.STANDBY_WAKE_WORD -> getString(R.string.omnix_notif_ready)
+                    OrchestratorMode.LISTENING_USER_QUERY,
+                    OrchestratorMode.CONTINUOUS_CONVERSATION -> getString(R.string.omnix_notif_listening)
+                    OrchestratorMode.AI_THINKING -> getString(R.string.omnix_notif_thinking)
+                    OrchestratorMode.TTS_SPEAKING -> getString(R.string.omnix_notif_speaking)
+                    // C-02: ждём голосовое/экранное «да» (в том числе на отправку в облако).
+                    OrchestratorMode.AWAITING_CONFIRMATION,
+                    OrchestratorMode.AWAITING_PRIVACY_CONSENT -> getString(R.string.omnix_notif_confirm)
+                    OrchestratorMode.LIVE_EAR_INTERPRETER -> getString(R.string.omnix_notif_interpreter)
+                    OrchestratorMode.PAUSED_CALL_OR_SLEEP -> getString(R.string.omnix_notif_paused)
                 }
                 if (started.get()) {
                     updateNotification(statusText)
@@ -428,7 +429,7 @@ class OmnixVoiceService : Service() {
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
-                CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW
+                CHANNEL_ID, getString(R.string.omnix_notif_channel_voice), NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description = getString(R.string.fonovoe_raspoznavanie_klyuchevogo_slova)
                 setShowBadge(false)
@@ -454,15 +455,20 @@ class OmnixVoiceService : Service() {
             this, 2, stopIntent, PendingIntent.FLAG_IMMUTABLE
         )
 
+        // Тихая строка в шторке: знак OMNIX, «OMNIX» и одно слово о том, что он делает.
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("OMNIX Voice Service")
+            .omnix()
+            .setContentTitle(NOTIFICATION_TITLE)
             .setContentText(statusText)
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentIntent(pendingMain)
             .setOngoing(true)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Остановить", pendingStop)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .addAction(R.drawable.ic_notif_power, getString(R.string.omnix_notif_turn_off), pendingStop)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }
 

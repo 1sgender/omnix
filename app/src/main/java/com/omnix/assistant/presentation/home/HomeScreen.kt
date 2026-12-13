@@ -1,16 +1,19 @@
 package com.omnix.assistant.presentation.home
 
-import com.omnix.assistant.agent.decision.AiModelChoice
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -34,8 +37,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -60,15 +63,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.omnix.assistant.R
+import com.omnix.assistant.agent.decision.AiModelChoice
 import com.omnix.assistant.agent.media.hinlen.HlPlayerState
 import com.omnix.assistant.presentation.chat.ChatModelPickerState
 import com.omnix.assistant.presentation.chat.modelName
 import com.omnix.assistant.presentation.components.OmnixAlarmLineIcon
 import com.omnix.assistant.presentation.components.OmnixBoltLineIcon
 import com.omnix.assistant.presentation.components.OmnixMicLineIcon
-import com.omnix.assistant.presentation.components.OmnixTranslatorLineIcon
 import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
 import com.omnix.assistant.presentation.components.OmnixSparkLineIcon
+import com.omnix.assistant.presentation.components.OmnixTranslatorLineIcon
 import com.omnix.assistant.presentation.components.SystemStateView
 import com.omnix.assistant.presentation.components.clipDotColor
 import com.omnix.assistant.presentation.components.clipLabel
@@ -84,9 +88,9 @@ import com.omnix.assistant.presentation.state.ClipCapability
 import com.omnix.assistant.presentation.state.ClipState
 import com.omnix.assistant.presentation.state.OmnixPhase
 import com.omnix.assistant.presentation.state.OmnixUiState
+import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
-import kotlinx.coroutines.delay
 
 /**
  * Home — the OMNIX logo is the assistant's power switch.
@@ -213,23 +217,6 @@ fun HomeScreen(
 
             Spacer(Modifier.weight(0.8f))
 
-            // Пока играет музыка Hiňlen — мини-плеер (название, пауза, дальше, стоп).
-            AnimatedVisibility(
-                visible = music.active,
-                enter = fadeIn(tween(OmnixTheme.motion.contentFadeMs)) + expandVertically(),
-                exit = fadeOut(tween(OmnixTheme.motion.contentFadeMs)) + shrinkVertically()
-            ) {
-                Column {
-                    MusicMiniPlayer(
-                        state = music,
-                        onToggle = onMusicToggle,
-                        onNext = onMusicNext,
-                        onStop = onMusicStop
-                    )
-                    Spacer(Modifier.height(12.dp))
-                }
-            }
-
             AnimatedVisibility(
                 visible = showCards,
                 enter = fadeIn(tween(OmnixTheme.motion.contentFadeMs)) + expandVertically(),
@@ -244,6 +231,34 @@ fun HomeScreen(
                     Spacer(Modifier.height(SCREEN_PADDING))
                 }
             }
+
+            // Место под плавающий плеер: панель не закрывает блоки, а висит под ними.
+            AnimatedVisibility(
+                visible = music.active,
+                enter = expandVertically(),
+                exit = shrinkVertically()
+            ) {
+                Spacer(Modifier.height(PANEL_HEIGHT + PLAYER_GAP))
+            }
+        }
+
+        // Пока играет музыка — плавающая стеклянная панель всплывает снизу (пружиной).
+        AnimatedVisibility(
+            visible = music.active,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(start = PLAYER_SIDE, end = PLAYER_SIDE, bottom = PLAYER_GAP),
+            enter = slideInVertically(spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)) { it * 2 } +
+                fadeIn(tween(OmnixTheme.motion.contentFadeMs)),
+            exit = slideOutVertically(tween(OmnixTheme.motion.contentFadeMs)) { it * 2 } +
+                fadeOut(tween(OmnixTheme.motion.contentFadeMs))
+        ) {
+            MusicMiniPlayer(
+                state = music,
+                onToggle = onMusicToggle,
+                onNext = onMusicNext,
+                onStop = onMusicStop
+            )
         }
     }
 }
@@ -767,6 +782,8 @@ fun stateLabel(state: OmnixUiState): String = when (val phase = state.phase) {
 
 private const val CLOCK_TICK_MS = 60_000L
 private val SCREEN_PADDING = 16.dp
+private val PLAYER_SIDE = 12.dp
+private val PLAYER_GAP = 12.dp
 private val LOGO_MIN = 220.dp
 private val LOGO_MAX = 340.dp
 private val LOGO_COMPACT_MIN = 190.dp

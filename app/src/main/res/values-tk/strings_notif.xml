@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Уведомления OMNIX (перерисованы 13.12): коротко, по сути. -->
+<resources>
+    <string name="omnix_notif_turn_off">Öçür</string>
+    <string name="omnix_notif_ready">Taýýar · gulaklyga basyň</string>
+    <string name="omnix_notif_listening">Diňleýärin</string>
+    <string name="omnix_notif_thinking">Pikirlenýärin</string>
+    <string name="omnix_notif_speaking">Jogap berýärin</string>
+    <string name="omnix_notif_confirm">«Hawa» jogabyňyza garaşýaryn</string>
+    <string name="omnix_notif_interpreter">Gulaklykdaky terjimeçi</string>
+    <string name="omnix_notif_paused">Säginmede</string>
+    <string name="omnix_notif_channel_voice">Ses kömekçisi</string>
+</resources>

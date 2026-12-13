@@ -7,8 +7,6 @@
     <string name="oshibka_vypolneniya_zaprosa">Soʻrov bajarilmadi</string>
     <string name="operaciya_otmenena_sir">Amal bekor qilindi.</string>
     <string name="pozhaluysta_vvedite_kod">Iltimos, skretch-kartadagi faollashtirish kodini maydonga kiriting.</string>
-    <string name="omnix_na_pauze">OMNIX pauzada</string>
-    <string name="omnix_slushaet_v_naushnike">OMNIX tinglayapti (qulogʻingizda)…</string>
     <string name="omnix_slushaet">OMNIX tinglayapti…</string>
     <string name="vremya_ozhidaniya_isteklo">Vaqt tugadi. Amal bekor qilindi.</string>
     <string name="vy_nichego_ne_skazali">Siz hech narsa demadingiz.</string>
@@ -18,8 +16,6 @@
     <string name="ne_udalos_otkryt_mikrofon">Mikrofonni ochib boʻlmadi</string>
     <string name="net_podklyucheniya_k_internetu">Internet aloqasi yoʻq.</string>
     <string name="net_razresheniya_na_mikrofon">Mikrofonga ruxsat yoʻq.</string>
-    <string name="ozhidanie_podtverzhdeniya">Javobingiz kutilmoqda (ha/yoʻq)…</string>
-    <string name="ozvuchivanie_otveta">Javob oʻqilmoqda…</string>
     <string name="oshibka_raspoznavaniya_rechi">Nutqni tanish xatosi (%1$d).</string>
     <string name="oshibka_svyazi_s_ai">Sunʼiy intellektga ulanib boʻlmadi</string>
     <string name="podklyuchite_naushniki">Quloqchinni ulang</string>
@@ -29,7 +25,6 @@
     <string name="live_ear_dual_unavailable">Bu telefon ikki mikrofonni bir vaqtda tinglay olmaydi. Telefon orqali tinglayapman.</string>
     <string name="live_ear_earbud_unavailable">Quloqchin mikrofoni mavjud emas. Telefon orqali tinglayapman.</string>
     <string name="live_ear_own_audio_unsupported">Taniydigan dastur ilova ovozini qabul qilmadi. To‘g‘ridan-to‘g‘ri telefon mikrofoni bilan tinglayapman.</string>
-    <string name="slushayu_prodolzhenie_dialoga">Davomini tinglayapman…</string>
     <string name="fonovoe_raspoznavanie_klyuchevogo_slova">Fonda chaqiruv soʻzini tanish va ovozli javoblar</string>
     <string name="ya_ne_rasslyshal_zapros">Soʻrovni eshitmadim.</string>
     <string name="bluetooth_garnitura">Bluetooth garnitura</string>

@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.omnix.assistant.R
+import com.omnix.assistant.core.notification.OmnixNotificationStyle.omnix
 import com.omnix.assistant.presentation.reminders.ReminderAlertActivity
 import com.omnix.assistant.voice.audio.SoftChime
 import com.omnix.assistant.voice.tts.TextToSpeechManager
@@ -128,16 +129,20 @@ class ReminderNotifier @Inject constructor(
         if (!manager.areNotificationsEnabled()) return
         val alert = alertIntent(reminder.id)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle(context.getString(R.string.omnix_reminder_label))
-            .setContentText(reminder.text)
+            // Крупно — само дело, мелко — «Напоминание»; кнопки со значками.
+            .omnix(icon = R.drawable.ic_notif_alarm, showWhen = true)
+            .setContentTitle(reminder.text)
+            .setContentText(context.getString(R.string.omnix_reminder_label))
+            .setSubText(context.getString(R.string.omnix_reminder_label))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(reminder.text))
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(alert)
             .setFullScreenIntent(alert, true)
-            .addAction(0, context.getString(R.string.omnix_reminder_done), actionIntent(ReminderReceiver.ACTION_DONE, reminder.id))
-            .addAction(0, context.getString(R.string.omnix_reminder_snooze), actionIntent(ReminderReceiver.ACTION_SNOOZE, reminder.id))
+            .addAction(R.drawable.ic_notif_check, context.getString(R.string.omnix_reminder_done), actionIntent(ReminderReceiver.ACTION_DONE, reminder.id))
+            .addAction(R.drawable.ic_notif_snooze, context.getString(R.string.omnix_reminder_snooze), actionIntent(ReminderReceiver.ACTION_SNOOZE, reminder.id))
             .build()
         manager.notify(reminder.id.toInt(), notification)
     }

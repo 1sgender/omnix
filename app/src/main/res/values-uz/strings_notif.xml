@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Уведомления OMNIX (перерисованы 13.12): коротко, по сути. -->
+<resources>
+    <string name="omnix_notif_turn_off">O‘chirish</string>
+    <string name="omnix_notif_ready">Tayyor · quloqchinni bosing</string>
+    <string name="omnix_notif_listening">Tinglayapman</string>
+    <string name="omnix_notif_thinking">O‘ylayapman</string>
+    <string name="omnix_notif_speaking">Javob beryapman</string>
+    <string name="omnix_notif_confirm">“Ha” javobingizni kutyapman</string>
+    <string name="omnix_notif_interpreter">Quloqchindagi tarjimon</string>
+    <string name="omnix_notif_paused">Pauzada</string>
+    <string name="omnix_notif_channel_voice">Ovozli yordamchi</string>
+</resources>
