@@ -616,7 +616,6 @@
     <string name="omnix_profile_edit">Изменить имя</string>
     <string name="omnix_profile_save">Сохранить</string>
     <string name="omnix_profile_name_hint">Так Omni будет к вам обращаться</string>
-    <string name="omnix_profile_subscription">ПОДПИСКА</string>
     <string name="omnix_profile_active">Активна</string>
     <string name="omnix_profile_active_until">Активна до %1$s</string>
     <string name="omnix_profile_inactive">Не активирована</string>

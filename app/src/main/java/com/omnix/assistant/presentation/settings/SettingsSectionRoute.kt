@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +56,7 @@ fun SettingsSectionRoute(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     onOpenAutomations: () -> Unit = {},
+    onOpenSection: (String) -> Unit = {},
     listeningActive: Boolean = false,
     onListeningChange: (Boolean) -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -127,14 +129,13 @@ fun SettingsSectionRoute(
             val aiModelViewModel: AiModelViewModel = hiltViewModel()
             val adminModels by aiModelViewModel.admin.collectAsState()
             val wakeListening by aiModelViewModel.wakeListening.collectAsState()
-            val aiRemaining by aiModelViewModel.remaining.collectAsState()
             AiSettingsScreen(
                 modifier = modifier,
                 onBack = onBack,
                 modelChoice = {
                     // Модель выбирается в чате (чип у поля ввода) и голосом;
                     // здесь — только сведения тарифа.
-                    AiModelInfoSection(remaining = aiRemaining)
+                    AiModelInfoSection()
                     if (adminModels.isAdmin) {
                         AdminModelSection(
                             state = adminModels,
@@ -193,11 +194,19 @@ fun SettingsSectionRoute(
 
         SECTION_PROFILE -> {
             val info = state.licenseInfo
+            val planViewModel: MePlanViewModel = hiltViewModel()
+            val planState by planViewModel.state.collectAsState()
+            val quotaViewModel: AiModelViewModel = hiltViewModel()
+            val aiRemaining by quotaViewModel.remaining.collectAsState()
+            // Остатки лимитов лежат в prefs без событий: перечитываем при каждом показе.
+            LaunchedEffect(Unit) { planViewModel.refresh() }
             ProfileScreen(
+                planState = planState,
+                aiRemaining = aiRemaining,
+                onOpenTariffs = { onOpenSection(SECTION_TARIFFS) },
                 modifier = modifier,
                 onBack = onBack,
                 userName = state.userName,
-                plan = info?.planId.orEmpty().replaceFirstChar { it.titlecase(Locale.getDefault()) },
                 license = when {
                     info?.isExpired == true -> ProfileLicense.EXPIRED
                     info?.isActivated == true -> ProfileLicense.ACTIVE

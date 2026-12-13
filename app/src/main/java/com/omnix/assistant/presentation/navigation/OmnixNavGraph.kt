@@ -349,6 +349,9 @@ fun OmnixNavGraph(
                     onOpenAutomations = {
                         navController.navigateSingleTop(OmnixDestination.Automations)
                     },
+                    onOpenSection = { next ->
+                        navController.navigateSingleTop(OmnixDestination.SettingsSection(next))
+                    },
                     listeningActive = listeningToggleOn(uiState.assistantPower),
                     onListeningChange = omnixViewModel::setAssistantEnabled
                 )
