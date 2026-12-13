@@ -1,0 +1,398 @@
+# Корпус быстрых команд (аудит 13.12.2026). Формат: ожидаемый_инструмент<TAB>фраза.
+# llm = фраза должна уйти к ИИ, а не выполниться командой.
+llm	включи мозги
+llm	включи логику пожалуйста
+llm	поставь себя на моё место
+llm	поставь мне задачу на день
+llm	он мне позвонил вчера вечером
+llm	набери воды в чайник
+llm	вызови такси до аэропорта
+llm	переведи деньги маме
+llm	переведи дух
+llm	найди смысл в этом
+llm	открой мне секрет
+llm	открой душу
+llm	запусти ракету в космос это реально
+llm	у меня села батарея в машине
+llm	мой телефон быстро разряжается что делать
+llm	сколько стоит новый телефон
+llm	какая модель айфона лучше
+llm	какая модель у самсунга самая новая
+llm	расскажи про модель Тесла
+llm	экран разбился что делать
+llm	как почистить экран
+llm	музыка Моцарта успокаивает?
+llm	какая музыка тебе нравится
+llm	кто написал эту песню
+llm	я слушаю музыку каждый день
+llm	звук у кошки мяу
+llm	в комнате очень тихо
+llm	сегодня было громко на улице
+llm	карта мира большая
+llm	у меня есть банковская карта
+llm	заблокировали карту что делать
+llm	свет мой зеркальце скажи
+llm	в доме нет света
+llm	свет отключили в городе
+llm	сделай мне комплимент
+llm	сделай вывод из этого
+llm	сделай короче этот текст
+llm	сделай план тренировок
+llm	сделай что-нибудь необычное
+llm	сделай фото ярче как в фотошопе
+llm	время лечит
+llm	время деньги
+llm	сколько времени нужно чтобы выучить английский
+llm	сколько времени занимает дорога до Мары
+llm	дата рождения Пушкина
+llm	какой сегодня праздник
+llm	погода в доме главное
+llm	следующий раз будь вежливее
+llm	следующий шаг какой
+llm	дальше что делать с этим
+llm	давай дальше рассказывай
+llm	продолжай рассказ
+llm	продолжи мысль
+llm	стоп это неправда
+llm	пауза в отношениях это нормально
+llm	хватит шутить
+llm	забудь, это неважно
+llm	забудь про это
+llm	напомни мне как тебя зовут
+llm	напомни что я тебе говорил
+llm	напомни правила игры
+llm	будильник звенит слишком громко что делать
+llm	таймер на духовке сломался
+llm	как пользоваться таймером
+llm	переводчик нужен в Турции?
+llm	переведи
+llm	скриншот это что
+llm	как сделать скриншот на компьютере
+llm	фонарик купить где
+llm	фонарик сел
+llm	громкость у телевизора как настроить
+llm	яркость солнца вредна для глаз
+llm	заряд электрона
+llm	заряд бодрости на весь день
+llm	батарея отопления холодная
+llm	блютуз наушники какие купить
+llm	вайфай роутер лучший
+llm	что такое вайфай
+llm	интернет вещей это что
+llm	модель поведения
+llm	характеристики хорошего лидера
+llm	не беспокоить меня этим
+llm	маршрут Шёлкового пути
+llm	позвонить в банк это бесплатно?
+llm	как позвонить в другую страну
+llm	запомни это правило для себя
+llm	ты помнишь меня?
+llm	привет как дела
+llm	спасибо большое
+llm	ок
+llm	понятно
+llm	да
+llm	нет
+llm	объясни квантовую физику
+llm	почему небо голубое
+llm	напиши стих про осень
+llm	напиши письмо директору
+llm	придумай имя для кота
+llm	расскажи анекдот
+llm	что нового в мире технологий
+llm	какие новости в Туркменистане
+llm	сводка погоды за неделю это что
+llm	брифинг перед полётом что это
+llm	мне грустно
+llm	я устал
+llm	как дела у тебя
+llm	ты умеешь звонить?
+llm	ты можешь включать музыку?
+llm	открытие года
+llm	включение режима это сложно?
+llm	следующая неделя будет тяжёлой
+llm	предыдущий президент
+llm	назад в будущее фильм
+llm	верни мне мою молодость
+llm	тише едешь дальше будешь
+llm	громкое дело о коррупции
+llm	звуковая волна это что
+llm	музыкальная школа где находится
+llm	песня года 2026
+llm	плейлист для свадьбы составь
+llm	экранизация книги
+llm	экран блокировки как поменять
+llm	как сделать скриншот
+llm	что такое режим не беспокоить
+llm	чем заряжать телефон лучше
+llm	сколько процентов составляет НДС
+llm	какой процент по кредиту
+device.volume	сделай громче
+device.volume	сделай погромче
+device.volume	погромче
+device.volume	потише
+device.volume	сделай тише пожалуйста
+device.volume	убавь звук
+device.volume	прибавь звук
+device.volume	громкость на максимум
+device.volume	громкость 30 процентов
+device.volume	поставь громкость на 50%
+device.volume	выключи звук
+device.volume	без звука
+device.volume	включи звук
+device.volume	звук на полную
+device.volume	тише
+device.volume	громче
+device.brightness	сделай ярче
+device.brightness	сделай экран темнее
+device.brightness	яркость на максимум
+device.brightness	яркость 40 процентов
+device.brightness	убавь яркость
+device.brightness	какая яркость
+device.brightness	поярче
+device.flashlight	включи фонарик
+device.flashlight	выключи фонарик
+device.flashlight	фонарик
+device.flashlight	посвети
+device.flashlight	включи свет
+device.flashlight	выключи свет
+device.flashlight	зажги фонарик
+system.battery	сколько заряда
+system.battery	сколько процентов батареи
+system.battery	какой заряд
+system.battery	заряд
+system.battery	батарея
+system.battery	проверь батарею
+system.battery	сколько осталось заряда
+system.time	который час
+system.time	сколько времени
+system.time	сколько сейчас времени
+system.time	какое сегодня число
+system.time	какой сегодня день недели
+system.time	время
+intelligence.weather	какая погода
+intelligence.weather	погода
+intelligence.weather	погода в Ашхабаде
+intelligence.weather	какая погода в Мары
+intelligence.weather	погода на завтра
+intelligence.weather	что с погодой
+device.screenshot	сделай скриншот
+device.screenshot	скриншот
+device.screenshot	сделай снимок экрана
+accessibility.screen_reader	что на экране
+accessibility.screen_reader	прочитай экран
+accessibility.screen_reader	что тут написано
+accessibility.ui_click	нажми на отправить
+accessibility.ui_click	нажми кнопку войти
+device.dnd	включи не беспокоить
+device.dnd	выключи режим не беспокоить
+location.navigation	проложи маршрут до аэропорта
+location.navigation	маршрут в Мары
+location.navigation	навигатор в центр
+communication.call	позвони маме
+communication.call	позвони Азату
+communication.call	набери папу
+communication.call	позвони брату пожалуйста
+device.open_app	открой телеграм
+device.open_app	открой ютуб
+device.open_app	открой камеру
+device.open_app	запусти ватсап
+device.open_app	открой настройки
+device.open_app	открой калькулятор
+device.open_app	открой карты
+device.bluetooth	включи блютуз
+device.bluetooth	выключи bluetooth
+device.bluetooth	блютуз
+device.wifi	включи вайфай
+device.wifi	выключи wi-fi
+device.wifi	есть ли интернет
+system.device_info	какая модель телефона
+system.device_info	что за телефон у меня
+system.device_info	версия андроид
+media.control	следующий трек
+media.control	следующая песня
+media.control	дальше
+media.control	предыдущий трек
+media.control	пауза
+media.control	поставь на паузу
+media.control	продолжи
+media.control	продолжи музыку
+media.control	останови музыку
+media.control	выключи музыку
+media.control	стоп музыка
+media.control	включи музыку
+media.control	другую песню
+media.play_search	включи восточную музыку
+media.play_search	поставь что-нибудь спокойное
+media.play_search	включи джаз
+media.play_search	включи песню Ummy
+media.play_search	найди песню глаза не врут
+media.play_search	включи Байрам Тайлыев
+productivity.ear_briefing	брифинг
+productivity.ear_briefing	утренний брифинг
+productivity.ear_briefing	что нового
+intelligence.translate	переведи на английский я тебя люблю
+intelligence.translate	переведи на турецкий спасибо
+memory.forget	забудь мой адрес
+memory.forget	удали из памяти мою машину
+productivity.alarm_timer	поставь будильник на 7 утра
+productivity.alarm_timer	разбуди в 6:30
+productivity.alarm_timer	таймер на 5 минут
+productivity.alarm_timer	засеки 10 минут
+productivity.alarm_timer	будильник на 8
+productivity.reminder	напомни через 20 минут выключить плиту
+productivity.reminder	напомни в 18:00 позвонить маме
+productivity.reminder	напомни завтра в 10 купить хлеб
+assistant.ai_model	переключись на pro
+assistant.ai_model	какая сейчас модель
+productivity.reminder_reply	готово
+productivity.reminder_reply	отложи на 10 минут
+productivity.create_automation	когда подключатся наушники включи музыку
+sms	отправь смс маме буду в 8
+sms	напиши маме что я опоздаю
+messenger	прочитай сообщения
+messenger	что мне написали
+messenger	ответь маме скоро буду
+journal	запиши в дневник ходил в спортзал
+device.flashlight	Омни, включи фонарик.
+device.flashlight	Омни включи фонарик
+device.flashlight	OMNIX, выключи фонарик
+device.flashlight	Включи фонарик, пожалуйста.
+device.flashlight	фонарик включи
+device.flashlight	выруби фонарик
+device.flashlight	погаси фонарик
+device.volume	Омни, сделай погромче.
+device.volume	Сделай звук тише.
+device.volume	можешь сделать погромче
+device.volume	сделай громче музыку
+device.volume	убавь громкость до 20 процентов
+device.volume	поставь звук на 70
+device.volume	звук потише
+device.volume	Громче!
+device.brightness	Сделай экран поярче.
+device.brightness	экран ярче
+device.brightness	уменьши яркость экрана
+device.brightness	поставь яркость на минимум
+system.battery	Омни, сколько заряда осталось?
+system.battery	Сколько у меня батареи?
+system.battery	какой уровень заряда
+system.battery	батарея сколько процентов
+system.time	Омни, который час?
+system.time	Который сейчас час?
+system.time	Какое сегодня число?
+system.time	скажи время
+intelligence.weather	Омни, какая погода?
+intelligence.weather	Какая погода сегодня?
+intelligence.weather	Какая погода в Туркменабате?
+intelligence.weather	скажи погоду
+intelligence.weather	погода завтра
+device.screenshot	Сделай скриншот.
+device.screenshot	сделай скрин
+device.screenshot	заскриньщь экран
+communication.call	Омни, позвони маме.
+communication.call	Позвони маме.
+communication.call	позвони Мерджен
+communication.call	набери Азата
+communication.call	позвони на 8 65 123456
+communication.call	позвони папе срочно
+device.open_app	Открой Телеграм.
+device.open_app	открой инстаграм
+device.open_app	открой YouTube
+device.open_app	запусти камеру
+device.open_app	открой гугл карты
+device.open_app	открой хром
+media.control	Следующий трек.
+media.control	Включи следующую песню.
+media.control	Пауза.
+media.control	Поставь музыку на паузу.
+media.control	Продолжи.
+llm	Останови.
+llm	Стоп.
+media.control	Включи музыку.
+media.control	верни предыдущую песню
+media.play_search	Включи песню Мой Ашхабад.
+media.play_search	Поставь Ummy Bulbul.
+media.play_search	включи что-нибудь весёлое
+media.play_search	включи музыку для спорта
+media.play_search	найди песню Ашхабад
+productivity.alarm_timer	Омни, поставь будильник на 6 утра.
+productivity.alarm_timer	Разбуди меня в семь.
+productivity.alarm_timer	поставь таймер на 3 минуты
+productivity.alarm_timer	таймер на полчаса
+productivity.reminder	Напомни через час выпить таблетку.
+productivity.reminder	напомни завтра утром позвонить в банк
+device.bluetooth	Включи блютуз.
+device.bluetooth	выключи блютус
+device.wifi	Включи вайфай.
+device.wifi	проверь интернет
+device.dnd	Включи режим не беспокоить.
+device.dnd	не беспокоить
+location.navigation	Проложи маршрут до вокзала.
+location.navigation	поехали в Мары
+intelligence.translate	Переведи на английский: доброе утро.
+intelligence.translate	как переводится hello
+intelligence.translate	переведи thank you
+memory.forget	Забудь мой номер машины.
+accessibility.screen_reader	Прочитай что на экране.
+accessibility.screen_reader	Что на экране?
+system.device_info	какая у меня модель телефона
+llm	Омни, как дела?
+llm	Омни, расскажи анекдот.
+llm	Мне скучно, включи что-то в голове
+llm	Включи режим философа и ответь
+llm	Поставь оценку моему тексту
+llm	Поставь диагноз по симптомам
+llm	Открой для себя новое хобби
+llm	Позвони мне когда-нибудь, шучу
+llm	Набери текст про лето
+llm	Переведи меня на другую работу, шучу
+llm	Переведи 100 долларов в манаты
+llm	Сколько будет 100 долларов в манатах?
+llm	Сколько процентов людей левши?
+llm	Сколько стоит заряд для электромобиля?
+llm	Музыка играет громко у соседей, что делать?
+llm	У соседей громкая музыка
+llm	Включается ли свет автоматически?
+llm	Как включить фонарик на айфоне?
+llm	Где в настройках яркость?
+llm	Почему батарея быстро садится?
+llm	Батарейки AA какие лучше?
+llm	Экран телефона мерцает
+llm	Звонок не проходит, почему?
+llm	Мама звонила, что ей ответить?
+llm	Следующий вопрос: что такое ДНК?
+llm	Дальше будет интереснее?
+llm	Пауза между словами длинная
+llm	Стоп-слово в машинном обучении
+llm	Продолжи историю про дракона
+llm	Таймер обратного отсчёта на сайте как сделать
+llm	Будильник это изобретение какого века
+llm	Напомни, сколько будет дважды два
+llm	Время пошло
+llm	Время собирать камни
+llm	Погода сегодня прекрасная!
+llm	Какая чудесная погода
+llm	Скриншоты не сохраняются, почему?
+llm	Блютуз не видит наушники
+llm	Вайфай медленный, что делать?
+llm	Интернет пропал
+llm	Карта не проходит при оплате
+llm	Маршрут построен неправильно
+llm	Модель машины Toyota Camry
+llm	Не беспокоить в выходные это нормально?
+llm	Переводчик Google хороший?
+llm	Камера телефона плохо снимает ночью
+llm	Телеграм не работает
+llm	YouTube медленно грузит
+llm	Открой глаза на правду
+llm	Свет в конце тоннеля
+llm	Тише, мыши, кот на крыше
+llm	Громче всех кричит тот, кто неправ
+llm	Звук дождя помогает уснуть
+llm	Ярче солнца только ты
+llm	Заряд позитива тебе
+llm	Забудь всё, что я говорил про отпуск, мы не едем
+llm	Удали из головы плохие мысли
+llm	Найди в себе силы
+llm	Включи воображение и придумай сказку
+llm	Поставь себя на место клиента

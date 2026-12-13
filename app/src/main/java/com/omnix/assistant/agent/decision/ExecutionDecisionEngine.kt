@@ -3,6 +3,7 @@ package com.omnix.assistant.agent.decision
 import android.util.Log
 import com.omnix.assistant.agent.executor.ToolExecutor
 import com.omnix.assistant.agent.fast.FastCommandRouter
+import com.omnix.assistant.agent.fast.CommandText
 import com.omnix.assistant.agent.fast.SmsDialogManager
 import com.omnix.assistant.agent.journal.JournalStorage
 import com.omnix.assistant.agent.journal.JournalStore
@@ -187,11 +188,14 @@ class ExecutionDecisionEngine @Inject constructor(
         val trace = RouterTrace()
         val decidedAt = latency.nowMs()
         // ------------------------------------------------ PRIORITY 1: DEVICE TOOL
-        val routing = FastRouteConfidence.from(fastCommandRouter.route(request.text))
-        tryJournal(request, routing)?.let { return it }
-        tryMessenger(request, routing)?.let { return it }
-        trySmsDialog(request, routing)?.let { return it }
-        val deviceResult = tryDeviceTool(request, routing, decidedAt)
+        // Быстрые команды разбирают подготовленную фразу: без «Омни,» в начале, точки
+        // в конце и с числами цифрами («разбуди в семь»). ИИ получает фразу как есть.
+        val command = request.copy(text = CommandText.normalize(request.text))
+        val routing = FastRouteConfidence.from(fastCommandRouter.route(command.text))
+        tryJournal(command, routing)?.let { return it }
+        tryMessenger(command, routing)?.let { return it }
+        trySmsDialog(command, routing)?.let { return it }
+        val deviceResult = tryDeviceTool(command, routing, decidedAt)
         if (deviceResult != null) return deviceResult
 
         // ------------------------------------------------ PRIORITY 4*: AGENT

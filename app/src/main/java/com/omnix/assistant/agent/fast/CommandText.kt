@@ -1,0 +1,81 @@
+package com.omnix.assistant.agent.fast
+
+/**
+ * Подготовка фразы к разбору быстрыми командами (роутер, SMS, мессенджеры, дневник).
+ *
+ *  - Обращение в начале: «Омни, позвони маме» — владелец зовёт ассистента «Омни»,
+ *    и раньше такая фраза не узнавалась ни одной командой (аудит 13.12).
+ *  - Точка и «!» в конце от распознавания речи: «Стоп.», «Громче!». «?» остаётся —
+ *    по нему видно вопрос.
+ *  - Числа словами в просьбах о времени: «разбуди в семь» → «разбуди в 7»,
+ *    «таймер на двадцать пять минут» → «таймер на 25 минут».
+ *  - «напомни завтра утром …» без часа → «завтра в 9 утра»: напоминание без времени
+ *    иначе уходило в облако, где его не ставили.
+ *
+ * Регистр сохраняется: текст SMS и ответа в чат берётся из этой же строки.
+ */
+object CommandText {
+
+    fun normalize(raw: String): String {
+        var t = raw.trim().replace(SPACES, " ")
+        t = WAKE_PREFIX.replace(t, "").trim()
+        t = t.trimEnd('.', '!', '…', ' ')
+        if (TIME_CONTEXT.containsMatchIn(t)) {
+            t = numbersToDigits(t)
+            if (REMIND.containsMatchIn(t) && !t.any { it.isDigit() }) {
+                PART_OF_DAY.forEach { (word, time) -> t = t.replace(Regex("(?<!\\p{L})$word(?!\\p{L})", RegexOption.IGNORE_CASE), time) }
+            }
+        }
+        return t
+    }
+
+    private fun numbersToDigits(text: String): String {
+        var t = COMPOUND.replace(text) { m ->
+            ((TENS[m.groupValues[1].lowercase()] ?: 0) + (UNITS[m.groupValues[2].lowercase()] ?: 0)).toString()
+        }
+        t = SINGLE.replace(t) { m ->
+            val w = m.value.lowercase()
+            (TENS[w] ?: UNITS[w] ?: TEENS[w])?.toString() ?: m.value
+        }
+        return t
+    }
+
+    private val SPACES = Regex("\\s+")
+
+    private val WAKE_PREFIX = Regex(
+        "^(?:эй\\s+|hey\\s+)?(?:омни|омникс|омнекс|omni|omnix|джарвис|жарвис)(?!\\p{L})[\\s,.!:—-]*",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val TIME_CONTEXT = Regex(
+        "(?<!\\p{L})(?:будильник\\p{L}*|разбуди\\p{L}*|таймер\\p{L}*|засеки|напомни\\p{L}*)",
+        RegexOption.IGNORE_CASE
+    )
+    private val REMIND = Regex("(?<!\\p{L})напомни", RegexOption.IGNORE_CASE)
+
+    private val UNITS = mapOf(
+        "один" to 1, "одну" to 1, "одна" to 1, "два" to 2, "две" to 2, "три" to 3, "четыре" to 4,
+        "пять" to 5, "шесть" to 6, "семь" to 7, "восемь" to 8, "девять" to 9
+    )
+    private val TEENS = mapOf(
+        "десять" to 10, "одиннадцать" to 11, "двенадцать" to 12, "тринадцать" to 13, "четырнадцать" to 14,
+        "пятнадцать" to 15, "шестнадцать" to 16, "семнадцать" to 17, "восемнадцать" to 18, "девятнадцать" to 19
+    )
+    private val TENS = mapOf("двадцать" to 20, "тридцать" to 30, "сорок" to 40, "пятьдесят" to 50)
+
+    private val COMPOUND = Regex(
+        "(?<!\\p{L})(${TENS.keys.joinToString("|")})\\s+(${UNITS.keys.joinToString("|")})(?!\\p{L})",
+        RegexOption.IGNORE_CASE
+    )
+    private val SINGLE = Regex(
+        "(?<!\\p{L})(?:${(TENS.keys + TEENS.keys + UNITS.keys).joinToString("|")})(?!\\p{L})",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val PART_OF_DAY = listOf(
+        "утром" to "в 9 утра",
+        "днём" to "в 13:00",
+        "днем" to "в 13:00",
+        "вечером" to "в 19:00"
+    )
+}

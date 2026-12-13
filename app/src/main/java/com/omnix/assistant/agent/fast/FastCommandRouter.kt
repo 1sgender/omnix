@@ -39,8 +39,8 @@ class FastCommandRouter @Inject constructor() {
         SPLIT_VERBS.fold(text) { acc, (parts, whole) -> acc.replace(parts, whole) }
 
     fun route(rawQuery: String): FastRouteResult {
-        val q = rawQuery.lowercase().trim()
-            .replace(Regex("^(джарвис|omnix|жарвис|джей|диджей)[,\\s]*"), "")
+        val q = CommandText.normalize(rawQuery).lowercase()
+            .replace(Regex("^(джей|диджей)[,\\s]*"), "")
             .trim()
             .let { joinSplitCommandVerb(it) }
 
@@ -126,13 +126,18 @@ class FastCommandRouter @Inject constructor() {
         //      телефону: «как сделать скриншот», «что такое bluetooth», «почему темнеет»
         //      раньше выполняли действие вместо ответа. Такое решает ИИ.
         if (KNOWLEDGE_REQUEST.containsMatchIn(q)) return FastRouteResult.ForwardToLlm
+        // Разговор о предмете, а не просьба: «скриншот это что», «блютуз наушники какие
+        // купить», «громкость у телевизора как настроить», «яркость солнца вредна».
+        if (ABOUT_A_THING.containsMatchIn(q)) return FastRouteResult.ForwardToLlm
 
         // 1. Команды забывания / очистки памяти (Memory 2.0 Governance)
         if (q.startsWith("забудь") || q.startsWith("удали из памяти") || q.startsWith("сотри из памяти")) {
             val target = q.replace(Regex("^(забудь|удали из памяти|сотри из памяти)\\s*"), "")
                 .replace(Regex("^(что я|что у меня|обо мне|про|мою|мой)\\s*"), "").trim()
             // «забудь об этом», «забудь, неважно» — реплика в разговоре, а не что стереть.
-            if (target.isNotEmpty() && target.trim(',', '.', '!', ' ') !in FORGET_NOT_A_TARGET) {
+            val cleanTarget = target.trim(',', '.', '!', ' ', '-', '—')
+            // «забудь всё, что я говорил про отпуск, мы не едем» — реплика, а не что стереть.
+            if (cleanTarget.isNotEmpty() && cleanTarget !in FORGET_NOT_A_TARGET && !cleanTarget.startsWith("это") && !cleanTarget.contains(',')) {
                 return FastRouteResult.HandledLocally(
                     toolCall = ToolCall(
                         toolId = "memory.forget",
@@ -218,7 +223,7 @@ class FastCommandRouter @Inject constructor() {
         }
 
         // 2.2 Мгновенный голосовой перевод в ухо ("Джарвис, переведи на английский...", "Как переводится...")
-        if (q.startsWith("переведи") || q.startsWith("как переводится") || q.startsWith("переводчик") || q.contains("режим переводчика")) {
+        if (q.startsWith("переведи") || q.startsWith("как переводится") || q == "переводчик" || q.contains("режим переводчика")) {
             val targetLang = when {
                 q.contains("на английск") || q.contains("по-английски") || q.contains("in english") -> "en"
                 q.contains("на туркменск") || q.contains("по-туркменски") || q.contains("türkmen") -> "tk"
@@ -233,7 +238,11 @@ class FastCommandRouter @Inject constructor() {
             }
 
             val textToTranslate = q.replace(Regex("^(переведи на [а-яa-z]+|переведи фразу|переведи|как переводится|переводчик)\\s*"), "").trim()
-            if (textToTranslate.isNotEmpty()) {
+            // «Переведи деньги маме», «переведи дух», «переводчик нужен в Турции?» — не перевод:
+            // без названного языка переводим только «как переводится …» и чужой текст.
+            val isTranslation = targetLang != "ru" || q.startsWith("как переводится") ||
+                q.startsWith("переведи фразу") || textToTranslate.any { it.isLetter() && it !in CYRILLIC }
+            if (textToTranslate.isNotEmpty() && isTranslation) {
                 return FastRouteResult.HandledLocally(
                     toolCall = ToolCall(
                         toolId = "intelligence.translate",
@@ -411,7 +420,7 @@ class FastCommandRouter @Inject constructor() {
         //   «Погода в Берлине?»      → Geocoder → WeatherProvider
         // Город после «в/во» передаётся параметром location; без города —
         // пустые аргументы, тул сам определит местоположение.
-        if ((q.contains("погод") && !q.contains("погоди")) || q.contains("weather")) {
+        if (((q.contains("погод") && !q.contains("погоди")) || q.contains("weather")) && !WEATHER_NOT_A_PLACE.containsMatchIn(q)) {
             // \p{L} — любые буквы (кириллица + латиница), \w матчит только ASCII.
             val cityMatch = Regex("""погод\p{L}*\s+(?:в|во)\s+([\p{L}\-]{2,40})""").find(q)
             val city = cityMatch?.groupValues?.get(1)?.trim()
@@ -457,7 +466,7 @@ class FastCommandRouter @Inject constructor() {
         }
 
         // 8. Скриншот
-        if (q.contains("скриншот") || q.contains("снимок экрана")) {
+        if (SCREENSHOT_WORD.containsMatchIn(q)) {
             return FastRouteResult.HandledLocally(
                 toolCall = ToolCall(toolId = "device.screenshot", arguments = JsonObject(emptyMap())),
                 immediateVoiceResponse = "Делаю скриншот экрана."
@@ -508,7 +517,10 @@ class FastCommandRouter @Inject constructor() {
         }
 
         // 9. Режим «Не беспокоить» (DND)
-        if (q.contains("не беспокоить") || q.contains("режим тишины") || q.contains("без уведомлений")) {
+        // Только как режим: «не беспокоить меня этим» — просьба в разговоре.
+        if ((q.contains("не беспокоить") && (q.contains("режим") || DND_VERB.containsMatchIn(q) || q == "не беспокоить")) ||
+            q.contains("режим тишины") || q.contains("без уведомлений")
+        ) {
             val isOff = q.contains("выключ") || q.contains("отключ")
             return FastRouteResult.HandledLocally(
                 toolCall = ToolCall(toolId = "device.dnd", arguments = buildJsonObject { put("enabled", !isOff) }),
@@ -528,11 +540,13 @@ class FastCommandRouter @Inject constructor() {
         }
 
         // 11. Телефонный звонок
-        if (q.startsWith("позвони") || q.startsWith("набери") || q.startsWith("вызови")) {
+        if (CALL_VERB.containsMatchIn(q)) {
             // «позвони маме, пожалуйста»: вежливость не часть имени контакта,
             // иначе поиск «маме пожалуйста» не находит никого.
-            val contact = stripPoliteFillers(q.replace(Regex("^(позвони|набери|вызови)\\s*"), ""))
-            if (contact.isNotEmpty()) {
+            val contact = stripPoliteFillers(q.replace(Regex("^(позвони|набери|вызови)\\s*(?:на номер\\s+|по номеру\\s+|на\\s+(?=[+\\d]))?"), ""))
+            val isNumber = contact.isNotEmpty() && contact.all { it.isDigit() || it in "+-() " }
+            // «набери воды», «вызови такси до аэропорта» — не звонок контакту.
+            if (isNumber || (contact.isNotEmpty() && !NOT_A_CONTACT.containsMatchIn(contact) && contact.split(' ').size <= MAX_CONTACT_WORDS)) {
                 return FastRouteResult.HandledLocally(
                     toolCall = ToolCall(toolId = "communication.call", arguments = buildJsonObject { put("recipient", contact) }),
                     immediateVoiceResponse = "Набираю $contact."
@@ -544,7 +558,7 @@ class FastCommandRouter @Inject constructor() {
         // Фразы про Bluetooth/Wi-Fi сюда не попадают: «открой настройки
         // блютуз» должно открыть системный экран Bluetooth (секция 13),
         // а не приложение «Настройки».
-        if (!q.contains("блютуз") && !q.contains("bluetooth") &&
+        if (!BLUETOOTH_WORD.containsMatchIn(q) &&
             !q.contains("вайфай") && !q.contains("wifi") && !q.contains("wi-fi") &&
             (q.startsWith("открой") || q.startsWith("запусти") || q.startsWith("включи") ||
                 q.startsWith("перейди в") || q.startsWith("вруби") ||
@@ -560,7 +574,7 @@ class FastCommandRouter @Inject constructor() {
                 q.contains("настройк") -> "settings"
                 q.contains("калькулятор") -> "calculator"
                 MAPS_WORD.containsMatchIn(q) || q.contains("maps") || q.contains("навигатор") -> "maps"
-                else -> ""
+                else -> EXTRA_APPS.entries.firstOrNull { (_, word) -> word.containsMatchIn(q) }?.key.orEmpty()
             }
 
             if (app.isNotEmpty()) {
@@ -600,7 +614,7 @@ class FastCommandRouter @Inject constructor() {
         // и открывает системный экран, где переключение выполняет пользователь.
         // Роутер передаёт тулу намерение (enable/disable/toggle/status) —
         // итоговую фразу формирует тул по реальному результату.
-        if (q.contains("блютуз") || q.contains("bluetooth")) {
+        if (BLUETOOTH_WORD.containsMatchIn(q)) {
             return FastRouteResult.HandledLocally(
                 toolCall = ToolCall(
                     toolId = "device.bluetooth",
@@ -639,7 +653,12 @@ class FastCommandRouter @Inject constructor() {
     }
 
     private fun isVolumeCommand(q: String): Boolean {
-        if (VOLUME_WORD.containsMatchIn(q) || MUTE_WORD.containsMatchIn(q) || q.contains("без звука")) return true
+        if (MUTE_WORD.containsMatchIn(q) || q.contains("без звука")) return true
+        // «тише едешь — дальше будешь»: одно слово громкости — команда только в короткой фразе.
+        if (VOLUME_WORD.containsMatchIn(q) && (q.contains("громкост") || q.split(' ').size <= SHORT_VOLUME_WORDS || SOUND_VERB.containsMatchIn(q))) {
+            return true
+        }
+        if (q.contains("звук") && (q.contains("на полную") || q.contains("на максимум") || q.contains("до максимума"))) return true
         if (q.startsWith("прибавь") || q.startsWith("убавь")) return true
         return q.contains("звук") && SOUND_VERB.containsMatchIn(q)
     }
@@ -651,10 +670,10 @@ class FastCommandRouter @Inject constructor() {
     }
 
     private fun isBatteryQuestion(q: String): Boolean {
-        if (q.contains("сколько процентов")) return true
+        if (q == "сколько процентов" || q == "сколько процентов осталось") return true
         if (!(q.contains("батаре") || q.contains("заряд") || q.contains("аккумулятор"))) return false
         if (BATTERY_NOT_PHONE.any(q::contains)) return false
-        return BATTERY_ASK.any(q::contains) || q.split(' ').size <= 2
+        return BATTERY_ASK.any(q::contains) || q in BATTERY_BARE
     }
 
     private fun isOwnDeviceQuestion(q: String): Boolean {
@@ -761,7 +780,7 @@ private const val SECONDS_PER_MINUTE = 60
 private val LIGHT_WORD = Regex("(?<!\\p{L})свет(?!\\p{L})")
 
 private val TIME_NOW = Regex(
-    "(?<!\\p{L})(?:который\\s+час|сколько\\s+(?:сейчас\\s+)?времени|(?:какое|точное)\\s+(?:сейчас\\s+)?время|" +
+    "(?<!\\p{L})(?:который\\s+(?:сейчас\\s+)?час|сколько\\s+(?:сейчас\\s+)?времени|(?:какое|точное)\\s+(?:сейчас\\s+)?время|" +
         "время\\s+сейчас|(?:какое|какой)\\s+(?:сегодня\\s+)?(?:число|день\\s+недели)|какая\\s+(?:сегодня\\s+)?дата|" +
         "сегодняшн\\p{L}*\\s+(?:число|дата)|(?:число|дата)\\s+сегодня|what\\s+time\\s+is\\s+it|what(?:'s|\\s+is)\\s+the\\s+(?:time|date))(?!\\p{L})"
 )
@@ -774,7 +793,7 @@ private val TIME_NOT_NOW = Regex(
 /** Вопрос о текущем времени, дате или дне недели (правило 7). */
 internal fun isCurrentTimeQuestion(q: String): Boolean {
     val t = q.trim().trimEnd('?', '.', '!')
-    if (t == "время" || t == "дата" || t == "который час" || t == "день недели") return true
+    if (t in BARE_TIME_QUESTIONS) return true
     val match = TIME_NOW.find(t) ?: return false
     // После самого вопроса: «… займёт дорога», «… было в 1990» — не про сейчас.
     val tail = t.substring(match.range.last + 1)
@@ -848,3 +867,52 @@ private val SCREEN_TEXT_QUESTION = Regex("что (?:тут |здесь |там )
 
 private val TG_WORD = Regex("(?<!\\p{L})(?:тг|tg)(?!\\p{L})")
 private val MAPS_WORD = Regex("(?<!\\p{L})карт(?:ы|у|ах|ам)?(?!\\p{L})")
+
+/** Разговор о предмете: вопрос «что это», совет о покупке, оценка. */
+private val ABOUT_A_THING = Regex(
+    "(?<!\\p{L})(?:это что|что это|что делать|как настроить|какие|какой лучше|лучший|лучшая|лучшие|хороший|купить|куплю|" +
+        "бесплатно|вредн\\p{L}*|полезн\\p{L}*|нужен ли|нужна ли|нужно ли|где|почему|не работает|не видит|" +
+        "не сохраня\\p{L}*|не проходит|не включа\\p{L}*|не грузит|сломал\\p{L}*|медленн\\p{L}*|пропал\\p{L}*|" +
+        "глючит|тормозит|мерцает)(?!\\p{L})|(?<!\\p{L})(?<!есть )ли(?!\\p{L})"
+)
+
+private val CYRILLIC: Set<Char> = ('а'..'я').toSet() + 'ё'
+
+/** «погода в доме», «погода сегодня прекрасная!» — не вопрос о погоде. */
+private val WEATHER_NOT_A_PLACE = Regex(
+    "погод\\p{L}*\\s+(?:в|во)\\s+(?:доме|семье|мире|душе|голове|отношениях)(?!\\p{L})|" +
+        "(?<!\\p{L})(?:прекрасн|чудесн|отличн|ужасн|замечательн|классн|мерзк|солнечн)\\p{L}*"
+)
+
+private val DND_VERB = Regex("(?<!\\p{L})(?:включи|выключи|отключи|поставь|активируй|сними|убери)(?!\\p{L})")
+
+private val CALL_VERB = Regex("^(?:позвони|набери|вызови)(?!\\p{L})")
+private val NOT_A_CONTACT = Regex(
+    "(?<!\\p{L})(?:воды|воду|ванну|такси|скорую|полицию|лифт|мастера|врача на дом|текст|номер|вес|скорость|очки|баллы|" +
+        "до|в|на|мне|меня|нам|себе|когда-нибудь|шучу)(?!\\p{L})"
+)
+private const val MAX_CONTACT_WORDS = 3
+private const val SHORT_VOLUME_WORDS = 3
+
+private val BATTERY_BARE = setOf("заряд", "батарея", "заряд батареи", "батарея телефона", "мой заряд", "аккумулятор")
+
+private val SCREENSHOT_WORD = Regex("(?<!\\p{L})(?:скриншот\\p{L}*|скрин|заскрин\\p{L}*)(?!\\p{L})|снимок экрана")
+private val BLUETOOTH_WORD = Regex("блютуз|блютус|bluetooth")
+
+/** Приложения сверх основного списка — те же слова, что в AppMatchCascade. */
+private val EXTRA_APPS: Map<String, Regex> = mapOf(
+    "instagram" to "instagram|инстаграмм?|инсту|инста",
+    "tiktok" to "tiktok|тикток|тик ток",
+    "imo" to "imo|имо",
+    "viber" to "viber|вайбер",
+    "gallery" to "галерею|галерея|gallery",
+    "playstore" to "плей ?маркет|play ?store|плей стор",
+    "notes" to "заметки",
+    "calendar" to "календарь",
+    "contacts" to "контакты"
+).mapValues { (_, words) -> Regex("(?<!\\p{L})(?:$words)(?!\\p{L})") }
+
+private val BARE_TIME_QUESTIONS = setOf(
+    "время", "дата", "который час", "день недели", "скажи время", "подскажи время", "скажи который час",
+    "сколько время"
+)
