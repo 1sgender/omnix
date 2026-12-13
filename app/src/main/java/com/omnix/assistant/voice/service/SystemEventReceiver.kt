@@ -10,6 +10,7 @@ import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.util.Log
+import com.omnix.assistant.agent.automation.engine.AutomationRunner
 import com.omnix.assistant.agent.automation.engine.PersonalAutomationEngine
 import com.omnix.assistant.agent.automation.model.AutomationTriggerType
 import dagger.hilt.EntryPoint
@@ -30,9 +31,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 @InstallIn(SingletonComponent::class)
 interface SystemEventReceiverEntryPoint {
     fun automationEngine(): PersonalAutomationEngine
+    fun automationRunner(): AutomationRunner
 }
 
 class SystemEventReceiver : BroadcastReceiver() {
+
+    private var runner: AutomationRunner? = null
 
     companion object {
         private const val TAG = "SystemEventReceiver"
@@ -69,17 +73,27 @@ class SystemEventReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
         if (context == null || intent == null) return
         val action = intent.action ?: return
+        // HEADSET_PLUG и NETWORK_STATE_CHANGED — «липкие» рассылки: при регистрации ресивера
+        // в OmnixVoiceService система сразу отдаёт последнее событие из кэша. Без этой проверки
+        // каждое включение прослушивания запускало «при подключении к Wi-Fi», а старая
+        // проводная гарнитура — «наушники отключены» с паузой музыки (аудит 13.12).
+        if (isInitialStickyBroadcast) {
+            Log.d(TAG, "skip sticky $action")
+            return
+        }
         Log.d(TAG, "onReceive action: $action")
 
-        val automationEngine = try {
+        val entryPoint = try {
             EntryPointAccessors.fromApplication(
                 context.applicationContext,
                 SystemEventReceiverEntryPoint::class.java
-            ).automationEngine()
+            )
         } catch (e: Exception) {
             Log.e(TAG, "Cannot obtain automation engine", e)
             return
         }
+        val automationEngine = entryPoint.automationEngine()
+        runner = entryPoint.automationRunner()
 
         when (action) {
             Intent.ACTION_HEADSET_PLUG -> {
@@ -127,9 +141,10 @@ class SystemEventReceiver : BroadcastReceiver() {
         val finished = AtomicBoolean(false)
         dispatchScope.launch {
             try {
-                withTimeout(DISPATCH_TIMEOUT_MS) {
-                    if (precondition()) automationEngine.onSystemEvent(trigger)
-                }
+                // Под лимитом ресивера — только быстрая проверка; само действие протокола
+                // выполняет AutomationRunner без 8-секундного обрыва.
+                val run = withTimeout(DISPATCH_TIMEOUT_MS) { precondition() }
+                if (run) runner?.launch("event $trigger") { automationEngine.onSystemEvent(trigger) }
             } catch (ce: CancellationException) {
                 // Timeout / scope shutdown — это ожидаемое завершение.
                 Log.w(TAG, "system event dispatch cancelled: $trigger")

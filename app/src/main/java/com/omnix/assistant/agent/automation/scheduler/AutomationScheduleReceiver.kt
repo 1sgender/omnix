@@ -25,6 +25,7 @@ interface AutomationScheduleEntryPoint {
     fun automationEngine(): PersonalAutomationEngine
     fun automationScheduleManager(): AutomationScheduleManager
     fun automationDao(): AutomationDao
+    fun automationRunner(): com.omnix.assistant.agent.automation.engine.AutomationRunner
 }
 
 /**
@@ -102,12 +103,13 @@ class AutomationScheduleReceiver : BroadcastReceiver() {
                 withTimeout(DISPATCH_TIMEOUT_MS) {
                     val engine = entryPoint.automationEngine()
                     val scheduler = entryPoint.automationScheduleManager()
+                    val runner = entryPoint.automationRunner()
                     when (action) {
-                        ACTION_TRIGGER -> executeScheduled(intent, engine, scheduler)
+                        ACTION_TRIGGER -> executeScheduled(intent, engine, scheduler, runner)
                         ACTION_RECONCILE,
                         Intent.ACTION_TIME_CHANGED,
                         Intent.ACTION_TIMEZONE_CHANGED,
-                        Intent.ACTION_MY_PACKAGE_REPLACED -> reconcile(engine, scheduler)
+                        Intent.ACTION_MY_PACKAGE_REPLACED -> reconcile(engine, scheduler, runner)
                     }
                 }
             } catch (ce: CancellationException) {
@@ -127,7 +129,8 @@ class AutomationScheduleReceiver : BroadcastReceiver() {
     private suspend fun executeScheduled(
         intent: Intent,
         engine: PersonalAutomationEngine,
-        scheduler: AutomationScheduleManager
+        scheduler: AutomationScheduleManager,
+        runner: com.omnix.assistant.agent.automation.engine.AutomationRunner
     ) {
         val scheduledAt = intent.getLongExtra(EXTRA_SCHEDULED_AT, 0)
         val hour = intent.getIntExtra(EXTRA_HOUR, -1)
@@ -137,22 +140,26 @@ class AutomationScheduleReceiver : BroadcastReceiver() {
             scheduler.reconcile()
             return
         }
-        engine.onTimeSchedule(hour, minute)
+        // Сначала будильник на следующий слот (сейчас уже после этого слота), потом действие:
+        // медленное действие больше не может оставить протоколы по времени без будильника.
         scheduler.reconcile()
+        runner.launch("time $hour:$minute") { engine.onTimeSchedule(hour, minute) }
     }
 
     private suspend fun reconcile(
         engine: PersonalAutomationEngine,
-        scheduler: AutomationScheduleManager
+        scheduler: AutomationScheduleManager,
+        runner: com.omnix.assistant.agent.automation.engine.AutomationRunner
     ) {
         // Also creates default rules before querying the scheduler source of truth.
         engine.getActiveRules()
         val result = scheduler.reconcile(includeMissed = true)
-        for (missed in result.missed) {
-            if (scheduler.claimDelivery(missed.scheduledAtMillis)) {
+        val claimed = result.missed.filter { scheduler.claimDelivery(it.scheduledAtMillis) }
+        if (result.missed.isNotEmpty()) scheduler.reconcile()
+        for (missed in claimed) {
+            runner.launch("missed ${missed.slot.hour}:${missed.slot.minute}") {
                 engine.onTimeSchedule(missed.slot.hour, missed.slot.minute)
             }
         }
-        if (result.missed.isNotEmpty()) scheduler.reconcile()
     }
 }

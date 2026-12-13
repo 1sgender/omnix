@@ -57,6 +57,10 @@ class TelegramTool @Inject constructor(
     override val mayDiscloseUserContentExternally: Boolean = true
     override val requiresForeground: Boolean = true
 
+    // Поиск контакта + запуск Telegram + ожидание кнопки «Отправить» (SEND_WAIT_MS) не влезали
+    // в общие 4 с: вместо «Открыл чат, нажмите Отправить» звучал технический таймаут (аудит 13.12).
+    override val executionTimeoutMs: Long = 12_000L
+
     override val capabilityContract = ToolCapabilityContract(
         capabilities = emptySet(),
         dangerLevel = DangerLevel.LOW

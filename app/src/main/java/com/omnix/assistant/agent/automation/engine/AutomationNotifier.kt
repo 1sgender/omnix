@@ -10,7 +10,13 @@ import com.omnix.assistant.R
 import com.omnix.assistant.agent.model.ToolCall
 import com.omnix.assistant.core.notification.OmnixNotificationStyle.omnix
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.concurrent.ConcurrentHashMap
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import kotlinx.serialization.json.put
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -29,12 +35,23 @@ class AutomationNotifier @Inject constructor(
 
     data class Pending(val call: ToolCall, val ruleName: String, val createdAt: Long)
 
-    private val pending = ConcurrentHashMap<String, Pending>()
+    /**
+     * Ожидающие подтверждения лежат на диске, а не в памяти: протокол срабатывает в фоне, процесс
+     * после этого часто выгружается, и нажатие «Подтвердить» через пару минут поднимало новый
+     * процесс с пустой памятью — вместо звонка приходило «срок истёк» (аудит 13.12).
+     */
+    private val store by lazy { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
 
     fun askConfirmation(ruleName: String, call: ToolCall, prompt: String) {
         val now = System.currentTimeMillis()
-        pending.entries.removeIf { now - it.value.createdAt > CONFIRM_TTL_MS }
-        pending[call.callId] = Pending(call, ruleName, now)
+        synchronized(this) {
+            val editor = store.edit()
+            store.all.forEach { (key, value) ->
+                val createdAt = (value as? String)?.let { decode(key, it)?.createdAt } ?: 0L
+                if (now - createdAt > CONFIRM_TTL_MS) editor.remove(key)
+            }
+            editor.putString(call.callId, encode(Pending(call, ruleName, now))).commit()
+        }
         val id = notificationId(call.callId)
         val builder = base(
             title = context.getString(R.string.omnix_protocol_notif_confirm_title, ruleName),
@@ -48,9 +65,37 @@ class AutomationNotifier @Inject constructor(
 
     /** Ожидающий вызов по callId; забирается один раз (повторное нажатие — null). */
     fun take(callId: String): Pending? {
-        val found = pending.remove(callId) ?: return null
+        val found = synchronized(this) {
+            val raw = store.getString(callId, null) ?: return null
+            store.edit().remove(callId).commit()
+            decode(callId, raw)
+        } ?: return null
         return found.takeIf { System.currentTimeMillis() - it.createdAt <= CONFIRM_TTL_MS }
     }
+
+    private fun encode(p: Pending): String = buildJsonObject {
+        put(KEY_TOOL, p.call.toolId)
+        put(KEY_ARGS, p.call.arguments)
+        put(KEY_RULE, p.ruleName)
+        put(KEY_CREATED, p.createdAt)
+    }.toString()
+
+    private fun decode(callId: String, raw: String): Pending? = runCatching {
+        val o = Json.parseToJsonElement(raw).jsonObject
+        Pending(
+            call = ToolCall(
+                toolId = o.getValue(KEY_TOOL).jsonPrimitive.content,
+                arguments = o[KEY_ARGS]?.jsonObject ?: JsonObject(emptyMap()),
+                callId = callId
+            ),
+            ruleName = o[KEY_RULE]?.jsonPrimitive?.content.orEmpty(),
+            createdAt = o.getValue(KEY_CREATED).jsonPrimitive.long
+        )
+    }.getOrNull()
+
+    /** Уведомления OMNIX разрешены: без них протокол не сможет спросить «Подтвердить». */
+    fun canNotify(): Boolean =
+        context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
 
     fun reportFailure(ruleName: String, reason: String) {
         notify(
@@ -112,6 +157,11 @@ class AutomationNotifier @Inject constructor(
 
     private companion object {
         const val CHANNEL_ID = "omnix_protocols"
+        const val PREFS = "omnix_protocol_confirmations"
+        const val KEY_TOOL = "tool"
+        const val KEY_ARGS = "args"
+        const val KEY_RULE = "rule"
+        const val KEY_CREATED = "created"
         const val CONFIRM_TTL_MS = 10L * 60 * 1000
         const val NOTIFICATION_BASE = 0x4A0000
         const val NOTIFICATION_MASK = 0xFFFE

@@ -34,7 +34,8 @@ import javax.inject.Singleton
 class AgentCognitiveLoop @Inject constructor(
     private val cognitivePlanner: CognitivePlanner,
     private val toolExecutor: ToolExecutor,
-    private val observationEngine: AgentObservationEngine
+    private val observationEngine: AgentObservationEngine,
+    private val continuation: PlanContinuation = PlanContinuation()
 ) {
     companion object {
         private const val TAG = "CognitiveLoop"
@@ -49,12 +50,12 @@ class AgentCognitiveLoop @Inject constructor(
          * AR-03 Part A: жёсткий upper-bound на весь cognitive loop
          * (PLAN → EXECUTE → OBSERVE → REPLAN).
          *
-         * 8 секунд выбраны с запасом до 10-секундного ANR-порога и с учётом того,
-         * что отдельные tool-вызовы уже имеют собственный [OmniTool.executionTimeoutMs]
-         * (по умолчанию 4 с). При истечении бюджет корутины отменяются
-         * structured-concurrency'ом; новые tool calls не запускаются.
+         * Цикл идёт на Dispatchers.IO, не на главном потоке, поэтому ANR-порог к нему не относится.
+         * Раньше бюджет был 8 с — меньше таймаутов самих инструментов (поиск до 20 с, музыка
+         * до 50 с), и план «найди X и включи музыку» обрывался целиком (аудит 13.12). Каждый
+         * шаг и так ограничен своим [OmniTool.executionTimeoutMs], здесь — страховка от зацикливания.
          */
-        const val LOOP_BUDGET_MS = 8_000L
+        const val LOOP_BUDGET_MS = 90_000L
     }
 
     /**
@@ -67,16 +68,25 @@ class AgentCognitiveLoop @Inject constructor(
      * Concurrency и не маскируется как "успех".
      */
     suspend fun runPlan(initialPlan: ExecutionPlan): PlanExecutionSummary = withContext(Dispatchers.IO) {
+        // Наблюдения и итоги снаружи таймаута: при обрыве говорим, что уже сделано,
+        // а не «не удалось» поверх выполненных шагов (музыка играет, а ответ — сбой).
+        val stepObservations = mutableListOf<StepObservation>()
+        val summaries = mutableListOf<String>()
         try {
             withTimeout(LOOP_BUDGET_MS) {
-                runPlanInternal(initialPlan)
+                runPlanInternal(initialPlan, stepObservations, summaries)
             }
         } catch (e: TimeoutCancellationException) {
             Log.w(TAG, "Cognitive loop budget exceeded (${LOOP_BUDGET_MS}ms); returning partial result.")
+            val done = summaries.joinToString(". ").trim()
             PlanExecutionSummary(
                 plan = initialPlan,
-                observations = emptyList(),
-                finalVoiceSummary = "Не удалось закончить план вовремя.",
+                observations = stepObservations.toList(),
+                finalVoiceSummary = if (done.isEmpty()) {
+                    "Не удалось закончить план вовремя."
+                } else {
+                    "Сделал: $done. Остальное не успел — повторите, если нужно."
+                },
                 isAllSuccessful = false,
                 pendingConfirmation = null,
                 timedOut = true
@@ -84,9 +94,11 @@ class AgentCognitiveLoop @Inject constructor(
         }
     }
 
-    private suspend fun runPlanInternal(initialPlan: ExecutionPlan): PlanExecutionSummary {
-        val stepObservations = mutableListOf<StepObservation>()
-        val summaries = mutableListOf<String>()
+    private suspend fun runPlanInternal(
+        initialPlan: ExecutionPlan,
+        stepObservations: MutableList<StepObservation>,
+        summaries: MutableList<String>
+    ): PlanExecutionSummary {
         val blockedNotices = mutableListOf<String>()
 
         var currentPlan = initialPlan
@@ -133,12 +145,23 @@ class AgentCognitiveLoop @Inject constructor(
 
             // Подтверждение прерывает цикл: решение за пользователем.
             if (observation.nextActionHint == NextActionHint.AWAIT_CONFIRMATION) {
+                // Остаток плана выполнится после «да»; без этого шаги после подтверждения терялись.
+                val rest = currentPlan.steps.drop(currentStepIdx + 1)
+                if (rest.isNotEmpty()) {
+                    val remaining = currentPlan.copy(steps = rest)
+                    continuation.put(step.toolCall.callId) {
+                        val next = runPlan(remaining)
+                        // Если и в остатке есть шаг с подтверждением, его спросит очередь подтверждений.
+                        if (next.pendingConfirmation != null) next.doneSummary else next.finalVoiceSummary
+                    }
+                }
                 return PlanExecutionSummary(
                     plan = currentPlan,
                     observations = stepObservations,
                     finalVoiceSummary = observation.summary,
                     isAllSuccessful = false,
-                    pendingConfirmation = step.toolCall to observation.summary
+                    pendingConfirmation = step.toolCall to observation.summary,
+                    doneSummary = summaries.joinToString(". ").trim()
                 )
             }
 

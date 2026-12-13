@@ -7,7 +7,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -306,8 +305,9 @@ class OmnixVoiceService : Service() {
         try {
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_HEADSET_PLUG)
-                addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
-                addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+                // ACL_CONNECTED/DISCONNECTED сюда не добавляем: их и так доставляет ресивер из
+                // манифеста (исключение из запрета неявных рассылок). Двойная регистрация давала
+                // два срабатывания и два уведомления «Подтвердить» на одно подключение (аудит 13.12).
                 addAction(Intent.ACTION_BATTERY_LOW)
                 addAction(WifiManager.NETWORK_STATE_CHANGED_ACTION)
             }

@@ -88,12 +88,13 @@ class AgentCognitiveLoopTest {
 
     private fun buildLoop(
         tools: Set<OmniTool>,
-        planner: CognitivePlanner
+        planner: CognitivePlanner,
+        continuation: PlanContinuation = PlanContinuation()
     ): AgentCognitiveLoop {
         val registry = ToolRegistry(tools, ToolDiscoveryEngine(SemanticTextMatcher()))
         val executor = ToolExecutor(registry, ToolPermissionManager(FakeCapabilityRegistry.create()))
         val workingMemory = WorkingMemory(AnaphoraContextEngine(), ReferenceResolver())
-        return AgentCognitiveLoop(planner, executor, AgentObservationEngine(workingMemory))
+        return AgentCognitiveLoop(planner, executor, AgentObservationEngine(workingMemory), continuation)
     }
 
     private fun planOf(vararg toolIds: String, critical: Boolean = true) = ExecutionPlan(
@@ -240,6 +241,33 @@ class AgentCognitiveLoopTest {
         assertNotNull(summary.pendingConfirmation)
         assertFalse(summary.isAllSuccessful)
         assertEquals(0, planner.replanCalls)
+    }
+
+    @Test
+    fun `steps after a confirmation run once it is confirmed`() = runBlocking {
+        val parser = ToolCallParser(Json { ignoreUnknownKeys = true })
+        val planner = AlwaysReplanPlanner("device.backup", parser)
+        val smsCall = ToolCall("communication.sms", buildJsonObject { })
+        val sms = ScriptedTool(
+            "communication.sms",
+            listOf(ToolExecutionResult.requiresConfirmation("Подтвердите отправку", smsCall))
+        )
+        val volume = ScriptedTool("device.volume", listOf(ToolExecutionResult.success("Громкость 70%")))
+        val continuation = PlanContinuation()
+        val loop = buildLoop(setOf(sms, volume), planner, continuation)
+        val plan = planOf("communication.sms", "device.volume")
+
+        val summary = loop.runPlan(plan)
+
+        assertNotNull(summary.pendingConfirmation)
+        assertEquals(0, volume.calls)
+        val rest = continuation.take(plan.steps.first().toolCall.callId)
+        assertNotNull(rest)
+        val restText = rest!!.invoke()
+        assertEquals(1, volume.calls)
+        assertTrue(restText.contains("Громкость 70%"))
+        // Второй раз остаток не выполняется.
+        assertNull(continuation.take(plan.steps.first().toolCall.callId))
     }
 
     @Test

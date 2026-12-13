@@ -3,6 +3,7 @@ package com.omnix.assistant.agent.tools.productivity
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.automation.engine.AutomationLimitReachedException
@@ -154,6 +155,19 @@ class CreateAutomationTool @Inject constructor(
             val notes = buildList {
                 if (toolAction in AutomationReadback.CONFIRMED_ACTIONS) {
                     add("Перед этим пришлю уведомление — нажмите «Подтвердить».")
+                    // Без уведомлений подтверждение некуда прислать: протокол молча не сработал бы.
+                    if (!notificationsAllowed()) {
+                        add("Сейчас уведомления OMNIX выключены — разрешите их, иначе я не смогу спросить.")
+                        requestPermission(PERMISSION_POST_NOTIFICATIONS, Build.VERSION_CODES.TIRAMISU)
+                    }
+                }
+                // Без «Устройств поблизости» Android не сообщает о подключении Bluetooth-наушников.
+                if ((triggerType == AutomationTriggerType.HEADPHONES_CONNECTED ||
+                        triggerType == AutomationTriggerType.HEADPHONES_DISCONNECTED) &&
+                    !bluetoothEventsAllowed()
+                ) {
+                    add("Чтобы замечать Bluetooth-наушники, разрешите OMNIX доступ к устройствам поблизости.")
+                    requestPermission(PERMISSION_BLUETOOTH_CONNECT, Build.VERSION_CODES.S)
                 }
                 if (toolAction == "device.dnd" && !dndAccessGranted()) {
                     add("Чтобы менять «Не беспокоить», дайте OMNIX доступ — я прислал уведомление со ссылкой.")
@@ -185,6 +199,22 @@ class CreateAutomationTool @Inject constructor(
         }
     }
 
+    private fun notificationsAllowed(): Boolean =
+        androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+    private fun bluetoothEventsAllowed(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                PERMISSION_BLUETOOTH_CONNECT
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    private fun requestPermission(permission: String, sinceSdk: Int) {
+        if (Build.VERSION.SDK_INT >= sinceSdk) {
+            com.omnix.assistant.core.permission.PermissionPrompts.request(listOf(permission), key = "protocol:$permission")
+        }
+    }
+
     private fun dndAccessGranted(): Boolean =
         context.getSystemService(NotificationManager::class.java)?.isNotificationPolicyAccessGranted == true
 
@@ -202,6 +232,10 @@ class CreateAutomationTool @Inject constructor(
 
     companion object {
         private const val DND_NOTIFICATION_ID = 0x4A1D
+
+        // Строками, а не Manifest.permission.*: константы новее minSdk 29 (lint InlinedApi).
+        private const val PERMISSION_POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
+        private const val PERMISSION_BLUETOOTH_CONNECT = "android.permission.BLUETOOTH_CONNECT"
 
         /** Действия, которые в протоколе невозможны, — с честной причиной. */
         private val NOT_FOR_PROTOCOLS = mapOf(

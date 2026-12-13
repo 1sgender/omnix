@@ -86,7 +86,9 @@ class VoiceInteractionOrchestrator @Inject constructor(
     private val getSettingsUseCase: GetSettingsUseCase,
     private val toolExecutor: ToolExecutor,
     private val translatorEngine: LiveTranslatorEngine,
-    private val latencyMetrics: VoiceLatencyMetrics
+    private val latencyMetrics: VoiceLatencyMetrics,
+    private val planContinuation: com.omnix.assistant.agent.engine.PlanContinuation =
+        com.omnix.assistant.agent.engine.PlanContinuation()
 ) {
     companion object {
         private const val TAG = "VoiceOrchestrator"
@@ -1571,8 +1573,23 @@ class VoiceInteractionOrchestrator @Inject constructor(
                         null
                     }
                     _lastToolResult.value = result
+                    // Остаток многошагового плана после подтверждённого шага.
+                    val rest = planContinuation.take(callToExecute.callId)
+                    val restText = if (result?.isSuccess == true && rest != null) {
+                        try {
+                            rest()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Log.e(TAG, "plan continuation failed", e)
+                            ""
+                        }
+                    } else {
+                        ""
+                    }
                     val voiceResponse = when {
                         result == null -> context.getString(R.string.oshibka_vypolneniya_zaprosa)
+                        result.isSuccess && restText.isNotBlank() -> "${result.summary}. $restText"
                         result.isSuccess -> "${result.summary}."
                         // Разрешение/системный UI/неподдерживаемая возможность —
                         // это не «ошибка выполнения», а понятное объяснение.
