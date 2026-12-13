@@ -3,9 +3,13 @@ package com.omnix.assistant.presentation.home
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -28,6 +32,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -182,7 +187,7 @@ fun MusicFullPlayer(
             val coverSize = minOf(maxWidth, maxHeight * 0.44f)
             val upNext = state.queue.drop(state.index + 1).take(if (maxHeight > 720.dp) 3 else if (maxHeight > 640.dp) 2 else 0)
             Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                TopBar(onCollapse = onCollapse, onStop = onStop)
+                TopBar(paused = !state.playing && !state.loading, onCollapse = onCollapse, onStop = onStop)
                 Spacer(Modifier.weight(0.6f))
                 BigCover(cover = cover, playing = state.playing && !state.loading, size = coverSize)
                 Spacer(Modifier.height(32.dp))
@@ -192,9 +197,13 @@ fun MusicFullPlayer(
                 Spacer(Modifier.height(18.dp))
                 Transport(playing = state.playing, onPrevious = onPrevious, onToggle = onToggle, onNext = onNext)
                 Spacer(Modifier.weight(1f))
-                if (upNext.isNotEmpty()) {
+                // Играет — следующие треки; на паузе — подсказка, как свернуть (макет 13.12).
+                if (upNext.isNotEmpty() && state.playing) {
                     UpNext(tracks = upNext, firstIndex = state.index + 1, onPlayAt = onPlayAt)
                     Spacer(Modifier.height(12.dp))
+                } else {
+                    SwipeHint()
+                    Spacer(Modifier.height(16.dp))
                 }
             }
         }
@@ -239,7 +248,7 @@ private fun PlayerBackdrop(cover: ImageBitmap?) {
 }
 
 @Composable
-private fun TopBar(onCollapse: () -> Unit, onStop: () -> Unit) {
+private fun TopBar(paused: Boolean, onCollapse: () -> Unit, onStop: () -> Unit) {
     val colors = OmnixTheme.colors
     Row(
         modifier = Modifier
@@ -250,7 +259,7 @@ private fun TopBar(onCollapse: () -> Unit, onStop: () -> Unit) {
         GlassButton(OmnixChevronDownLineIcon, stringResource(R.string.music_collapse), onCollapse, iconSize = 22.dp)
         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = stringResource(R.string.music_now_playing_label).uppercase(),
+                text = stringResource(if (paused) R.string.music_paused_label else R.string.music_now_playing_label).uppercase(),
                 fontFamily = OmnixMono,
                 fontSize = 11.sp,
                 letterSpacing = 1.6.sp,
@@ -278,10 +287,12 @@ private fun BigCover(cover: ImageBitmap?, playing: Boolean, size: Dp) {
         label = "coverScale"
     )
     val elevation by animateDpAsState(if (playing) 36.dp else 14.dp, label = "coverShadow")
+    val dim by animateFloatAsState(if (playing) 1f else 0.85f, label = "coverDim")
     Box(
         modifier = Modifier
             .size(size)
             .scale(scale)
+            .alpha(dim)
             .shadow(elevation, BigCoverShape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(BigCoverShape)
             .background(colors.surfaceElevated)
@@ -305,7 +316,8 @@ private fun BigCover(cover: ImageBitmap?, playing: Boolean, size: Dp) {
 private fun TrackTitle(state: HlPlayerState) {
     val colors = OmnixTheme.colors
     val track = state.track
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+    Column(modifier = Modifier.weight(1f)) {
         Text(
             text = track?.title ?: stringResource(R.string.music_notif_loading),
             fontFamily = OmnixSans,
@@ -325,6 +337,35 @@ private fun TrackTitle(state: HlPlayerState) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
+    if (state.playing && !state.loading && !OmnixTheme.reducedMotion) {
+        Spacer(Modifier.width(12.dp))
+        Equalizer(modifier = Modifier.padding(bottom = 4.dp))
+    }
+    }
+}
+
+/** Три столбика «эквалайзера» прыгают, пока играет музыка. */
+@Composable
+private fun Equalizer(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "eq")
+    val color = OmnixTheme.colors.textPrimary
+    Row(modifier = modifier.height(18.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+        EQ_PERIODS_MS.forEach { period ->
+            val h by transition.animateFloat(
+                initialValue = 0.3f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(period), RepeatMode.Reverse),
+                label = "eqBar"
+            )
+            Box(
+                Modifier
+                    .width(3.dp)
+                    .fillMaxHeight(h)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(color)
+            )
+        }
     }
 }
 
@@ -347,10 +388,11 @@ private fun SeekBar(state: HlPlayerState, positionMs: () -> Long, onSeek: (Long)
         duration > 0 -> (position.toFloat() / duration).coerceIn(0f, 1f)
         else -> 0f
     }
-    val barHeight by animateDpAsState(if (dragging) 7.dp else 4.dp, label = "seekBar")
+    val barHeight by animateDpAsState(if (dragging) 8.dp else 4.dp, label = "seekBar")
+    val thumb by animateDpAsState(if (dragging) 20.dp else 0.dp, label = "seekThumb")
     val enabled = duration > 0 && !state.loading
     Column(modifier = Modifier.fillMaxWidth()) {
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(28.dp)
@@ -394,6 +436,30 @@ private fun SeekBar(state: HlPlayerState, positionMs: () -> Long, onSeek: (Long)
                     .clip(CircleShape)
                     .background(colors.textPrimary)
             )
+            if (thumb > 0.dp) {
+                // Бегунок и пузырёк со временем над пальцем — видно, куда перематываешь.
+                val trackWidth = maxWidth
+                Box(
+                    Modifier
+                        .offset(x = trackWidth * fraction - thumb / 2)
+                        .size(thumb)
+                        .shadow(4.dp, CircleShape)
+                        .clip(CircleShape)
+                        .background(colors.textPrimary)
+                )
+                Text(
+                    text = formatTime((dragFraction * duration).toLong()),
+                    fontFamily = OmnixMono,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
+                    color = colors.background,
+                    modifier = Modifier
+                        .offset(x = (trackWidth * fraction - BUBBLE_HALF).coerceIn(0.dp, trackWidth - BUBBLE_HALF * 2), y = (-34).dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.textPrimary)
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
         }
         Row(modifier = Modifier.fillMaxWidth()) {
             TimeLabel(if (dragging) (dragFraction * duration).toLong() else position)
@@ -481,18 +547,25 @@ private fun UpNext(tracks: List<HlTrack>, firstIndex: Int, onPlayAt: (Int) -> Un
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(role = Role.Button) { onPlayAt(firstIndex + i) }
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "${i + 1}",
-                    fontFamily = OmnixMono,
-                    fontSize = 12.sp,
-                    color = colors.textTertiary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.width(20.dp)
-                )
-                Spacer(Modifier.width(10.dp))
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(colors.textPrimary.copy(alpha = 0.10f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "${i + 1}",
+                        fontFamily = OmnixMono,
+                        fontSize = 13.sp,
+                        color = colors.textSecondary,
+                        textAlign = TextAlign.Center
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = track.title,
@@ -516,6 +589,27 @@ private fun UpNext(tracks: List<HlTrack>, firstIndex: Int, onPlayAt: (Int) -> Un
                 }
             }
         }
+    }
+}
+
+/** Ручка и подсказка внизу: экран сворачивается свайпом вниз. */
+@Composable
+private fun SwipeHint() {
+    val colors = OmnixTheme.colors
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier
+                .size(width = 40.dp, height = 4.dp)
+                .clip(CircleShape)
+                .background(colors.textPrimary.copy(alpha = 0.35f))
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(R.string.music_swipe_to_collapse),
+            fontFamily = OmnixSans,
+            fontSize = 12.sp,
+            color = colors.textSecondary
+        )
     }
 }
 
@@ -544,3 +638,5 @@ private val BigCoverShape = RoundedCornerShape(28.dp)
 private val UpNextShape = RoundedCornerShape(22.dp)
 private val DISMISS_DRAG = 140.dp
 private const val POSITION_TICK_MS = 500L
+private val BUBBLE_HALF = 26.dp
+private val EQ_PERIODS_MS = listOf(420, 560, 360)

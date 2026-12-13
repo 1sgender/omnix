@@ -18,4 +18,6 @@
     <string name="music_up_next">Дальше в очереди</string>
     <string name="music_collapse">Свернуть</string>
     <string name="music_player_title">Музыка</string>
+    <string name="music_paused_label">На паузе</string>
+    <string name="music_swipe_to_collapse">Смахните вниз, чтобы свернуть</string>
 </resources>

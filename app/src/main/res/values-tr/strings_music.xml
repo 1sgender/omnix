@@ -18,4 +18,6 @@
     <string name="music_up_next">Sıradaki</string>
     <string name="music_collapse">Küçült</string>
     <string name="music_player_title">Müzik</string>
+    <string name="music_paused_label">Duraklatıldı</string>
+    <string name="music_swipe_to_collapse">Küçültmek için aşağı kaydırın</string>
 </resources>

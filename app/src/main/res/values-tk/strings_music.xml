@@ -18,4 +18,6 @@
     <string name="music_up_next">Nobatda</string>
     <string name="music_collapse">Kiçelt</string>
     <string name="music_player_title">Aýdym-saz</string>
+    <string name="music_paused_label">Säginme</string>
+    <string name="music_swipe_to_collapse">Ýygnamak üçin aşak süýşüriň</string>
 </resources>
