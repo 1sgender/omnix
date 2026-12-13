@@ -11,7 +11,7 @@
     <string name="music_action_previous">Алдыңғы</string>
     <string name="music_action_next">Келесі</string>
     <string name="music_action_stop">Тоқтату</string>
-    <string name="music_not_found">Hiňlen-нан «%1$s» табылмады</string>
-    <string name="music_unavailable">Hiňlen қазір қолжетімсіз, кейінірек көріңіз</string>
+    <string name="music_not_found">«%1$s» табылмады</string>
+    <string name="music_unavailable">Музыка қазір қолжетімсіз, кейінірек көріңіз</string>
 
 </resources>

@@ -641,7 +641,7 @@ class FastCommandRouter @Inject constructor() {
                     put("style", style.name)
                 }
             ),
-            immediateVoiceResponse = "Включаю ${style.spokenRu} из Hiňlen."
+            immediateVoiceResponse = "Включаю ${style.spokenRu}."
         )
 
     private fun musicSearchRoute(query: String): FastRouteResult.HandledLocally =
@@ -650,7 +650,7 @@ class FastCommandRouter @Inject constructor() {
                 toolId = "media.play_search",
                 arguments = buildJsonObject { put("query", query) }
             ),
-            immediateVoiceResponse = "Ищу «$query» в Hiňlen."
+            immediateVoiceResponse = "Ищу «$query»."
         )
 
     /**

@@ -11,7 +11,7 @@
     <string name="music_action_previous">Yzyna</string>
     <string name="music_action_next">Indiki</string>
     <string name="music_action_stop">Bes et</string>
-    <string name="music_not_found">Hiňlen-de «%1$s» tapylmady</string>
-    <string name="music_unavailable">Hiňlen häzir elýeterli däl, soňrak synanyşyň</string>
+    <string name="music_not_found">«%1$s» tapylmady</string>
+    <string name="music_unavailable">Aýdymlar häzir elýeterli däl, soňrak synanyşyň</string>
 
 </resources>

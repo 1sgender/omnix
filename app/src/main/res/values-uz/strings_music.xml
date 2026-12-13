@@ -11,7 +11,7 @@
     <string name="music_action_previous">Oldingi</string>
     <string name="music_action_next">Keyingi</string>
     <string name="music_action_stop">Toʻxtatish</string>
-    <string name="music_not_found">Hiňlen’da «%1$s» topilmadi</string>
-    <string name="music_unavailable">Hiňlen hozir mavjud emas, keyinroq urinib ko‘ring</string>
+    <string name="music_not_found">«%1$s» topilmadi</string>
+    <string name="music_unavailable">Musiqa hozir mavjud emas, keyinroq urinib ko‘ring</string>
 
 </resources>

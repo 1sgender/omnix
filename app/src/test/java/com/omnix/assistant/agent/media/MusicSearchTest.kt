@@ -72,9 +72,9 @@ class MusicSearchTest {
     }
 
     @Test
-    fun `song search voice answer names Hinlen`() {
+    fun `song search voice answer does not name the music source`() {
         val handled = router.route("найди песню глаза не врут") as FastRouteResult.HandledLocally
-        assertEquals("Ищу «глаза не врут» в Hiňlen.", handled.immediateVoiceResponse)
+        assertEquals("Ищу «глаза не врут».", handled.immediateVoiceResponse)
     }
 
     @Test
@@ -132,7 +132,7 @@ class MusicSearchTest {
     @Test
     fun `style voice answer names the style, not a literal search`() {
         val handled = router.route("включи восточную музыку") as FastRouteResult.HandledLocally
-        assertEquals("Включаю восточную музыку из Hiňlen.", handled.immediateVoiceResponse)
+        assertEquals("Включаю восточную музыку.", handled.immediateVoiceResponse)
     }
 
     @Test

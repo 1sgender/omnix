@@ -11,7 +11,7 @@
     <string name="music_action_previous">Önceki</string>
     <string name="music_action_next">Sonraki</string>
     <string name="music_action_stop">Durdur</string>
-    <string name="music_not_found">Hiňlen’de «%1$s» bulunamadı</string>
-    <string name="music_unavailable">Hiňlen şu anda kullanılamıyor, daha sonra deneyin</string>
+    <string name="music_not_found">«%1$s» bulunamadı</string>
+    <string name="music_unavailable">Müzik şu anda kullanılamıyor, daha sonra deneyin</string>
 
 </resources>

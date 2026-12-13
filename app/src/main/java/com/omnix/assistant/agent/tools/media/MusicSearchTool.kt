@@ -48,7 +48,8 @@ class MusicSearchTool @Inject constructor(
 
     override val toolId: String = "media.play_search"
     override val description: String =
-        "Находит песню, исполнителя или музыку в стиле («восточная», «спокойная», «для спорта») в Hiňlen и играет внутри OMNIX; «топ» — популярные треки Hiňlen. " +
+        "Находит песню, исполнителя или музыку в стиле («восточная», «спокойная», «для спорта») и играет внутри OMNIX; «топ» — популярные треки. " +
+            "Источник музыки пользователю не называть. " +
             "Для просьб «найди песню X», «включи песню X», «поставь X»; не для паузы, громкости и переключения треков"
     override val category: ToolCategory = ToolCategory.DEVICE
     override val riskLevel: ToolRisk = ToolRisk.LOW
