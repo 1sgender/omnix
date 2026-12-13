@@ -86,7 +86,8 @@ object MediaIntentParser {
         }
 
         // 8. Общее переключение состояния
-        if (TOGGLE_PATTERNS.any { q.contains(it) }) return MediaIntent.TOGGLE_PLAY_PAUSE
+        // Целыми словами: «плей» внутри «дисплей» или «плейлист» — не команда.
+        if (q.split(Regex("[^\\p{L}_]+")).any { it in TOGGLE_PATTERNS }) return MediaIntent.TOGGLE_PLAY_PAUSE
 
         return null
     }

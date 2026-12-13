@@ -45,6 +45,9 @@ class FastCommandRouter @Inject constructor() {
             .let { joinSplitCommandVerb(it) }
 
         if (q.isEmpty()) return FastRouteResult.ForwardToLlm
+        // Длинный текст или несколько строк — не команда, а сообщение (владелец 13.12 вставил
+        // заметку о себе — «плей» внутри «дисплей» включило плеер). Такое решает ИИ.
+        if (rawQuery.contains('\n') || q.split(Regex("\\s+")).size > MAX_COMMAND_WORDS) return FastRouteResult.ForwardToLlm
 
         // 0. Смена модели ИИ голосом («переключись на Pro», «ответь умнее»).
         //    Раньше остальных правил: «модель» ниже — это вопрос о телефоне.
@@ -765,3 +768,6 @@ private val SPLIT_VERBS: List<Pair<Regex, String>> = listOf(
     Regex("^на[\\s-]+пиши(?=\\s|$)") to "напиши",
     Regex("^от[\\s-]+крой(?=\\s|$)") to "открой"
 )
+
+/** Самая длинная фраза, которую ещё имеет смысл разбирать как быструю команду. */
+private const val MAX_COMMAND_WORDS = 18
