@@ -44,7 +44,9 @@ class ToolRegistry @Inject constructor(
      */
     fun buildTargetedSystemPrompt(userQuery: String): String {
         val discovered = discoverRelevantTools(userQuery)
-        return discoveryEngine.buildTargetedToolsPrompt(discovered)
+        val detailed = discoveryEngine.buildTargetedToolsPrompt(discovered)
+        val catalog = discoveryEngine.buildToolCatalogPrompt(getAllTools(), discovered)
+        return listOf(detailed, catalog).filter { it.isNotBlank() }.joinToString("\n")
     }
 
 }

@@ -37,7 +37,9 @@ class ToolDiscoveryEngine @Inject constructor(
 
         // 2. Векторный семантический поиск
         val queryVector = featureEngine.featurize(q)
-        val queryWords = q.split(Regex("[\\s,?.!]+")).filter { it.length >= 2 }
+        // Служебные слова («да», «на», «мне», «можешь») совпадали с кусками описаний
+        // чужих инструментов и вытесняли нужный: на «да» облако получало календарь.
+        val queryWords = q.split(Regex("[\\s,?.!]+")).filter { it.length >= MIN_QUERY_WORD && it !in STOP_WORDS }
 
         // 3. Подготовка корпуса документов для BM25
         val toolCorpus = allTools.map { tool ->
@@ -220,6 +222,32 @@ class ToolDiscoveryEngine @Inject constructor(
      * (голос — коротко, чат — развёрнуто). Клиентское «1-2 предложения»
      * добавлялось после серверного промпта и делало чат куцым.
      */
+    /**
+     * Короткий список ВСЕХ инструментов, кроме уже описанных подробно. Подбор по словам
+     * ошибается (аудит 13.12: ~треть реальных просьб не получала нужный инструмент,
+     * и облако отвечало «не могу отправить», «не знаю погоду»). Со списком модель
+     * всегда знает, что умеет телефон, и может вызвать любой инструмент.
+     */
+    fun buildToolCatalogPrompt(allTools: List<OmniTool>, detailed: List<OmniTool>): String {
+        val detailedIds = detailed.map { it.toolId }.toSet()
+        val rest = allTools
+            .filter { it.toolId !in detailedIds && !it.description.contains(NOT_READY_MARK) }
+            .sortedBy { it.toolId }
+        if (rest.isEmpty()) return ""
+        val sb = StringBuilder()
+        sb.append("Остальные инструменты телефона (ты умеешь всё это; не отвечай «не могу», ")
+        sb.append("если подходящий инструмент есть — вызывай его тем же JSON, параметры по смыслу описания):\n")
+        rest.forEach { tool ->
+            sb.append("- \"${tool.toolId}\": ${tool.description.take(CATALOG_DESCRIPTION_CHARS)}\n")
+        }
+        if (detailed.isEmpty()) {
+            sb.append("\nЕсли требуется действие, верни JSON:\n")
+            sb.append("{\"tool_calls\": [{\"tool\": \"идентификатор_инструмента\", \"arguments\": { ... }}]}\n")
+            sb.append("Если действие не требуется — отвечай обычным текстом, без JSON.\n")
+        }
+        return sb.toString()
+    }
+
     fun buildTargetedToolsPrompt(discoveredTools: List<OmniTool>): String {
         if (discoveredTools.isEmpty()) return ""
 
@@ -236,5 +264,17 @@ class ToolDiscoveryEngine @Inject constructor(
         sb.append("Если действие не требуется — отвечай обычным текстом, без JSON.\n")
 
         return sb.toString()
+    }
+
+    private companion object {
+        const val MIN_QUERY_WORD = 3
+        const val CATALOG_DESCRIPTION_CHARS = 120
+        const val NOT_READY_MARK = "будет в следующих версиях"
+
+        val STOP_WORDS = setOf(
+            "нет", "что", "как", "так", "там", "тут", "уже", "ещё", "еще", "это", "мне", "меня", "мой", "моя",
+            "моё", "мои", "его", "её", "ему", "для", "про", "без", "под", "над", "очень", "пожалуйста",
+            "можешь", "можно", "надо", "нужно", "будет", "есть", "был", "была", "сейчас", "тебя", "тебе"
+        )
     }
 }
