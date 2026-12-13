@@ -151,13 +151,13 @@ class MediaControlTool @Inject constructor(
             // dispatchMediaKeyEvent не сообщает, применил ли плеер команду:
             // формулировка фиксирует действие, а не неподтверждаемый результат.
             val actionLabel = when (intent) {
-                MediaIntent.PAUSE_MEDIA -> "Команда паузы отправлена медиаплееру"
-                MediaIntent.PLAY_MEDIA -> "Команда воспроизведения отправлена медиаплееру"
-                MediaIntent.RESUME_MEDIA -> "Команда продолжения отправлена медиаплееру"
-                MediaIntent.NEXT_TRACK -> "Команда следующего трека отправлена медиаплееру"
-                MediaIntent.PREVIOUS_TRACK -> "Команда предыдущего трека отправлена медиаплееру"
-                MediaIntent.STOP_MEDIA -> "Команда остановки отправлена медиаплееру"
-                MediaIntent.TOGGLE_PLAY_PAUSE -> "Команда play/pause отправлена медиаплееру"
+                MediaIntent.PAUSE_MEDIA -> "Ставлю на паузу"
+                MediaIntent.PLAY_MEDIA -> "Включаю"
+                MediaIntent.RESUME_MEDIA -> "Продолжаю"
+                MediaIntent.NEXT_TRACK -> "Следующий трек"
+                MediaIntent.PREVIOUS_TRACK -> "Предыдущий трек"
+                MediaIntent.STOP_MEDIA -> "Останавливаю"
+                MediaIntent.TOGGLE_PLAY_PAUSE -> "Переключаю паузу"
                 MediaIntent.VOLUME_UP, MediaIntent.VOLUME_DOWN -> "Громкость изменена"
             }
 
