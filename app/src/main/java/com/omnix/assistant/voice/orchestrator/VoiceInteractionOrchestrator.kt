@@ -424,11 +424,16 @@ class VoiceInteractionOrchestrator @Inject constructor(
         scope.launch {
             _currentMode.collectLatest { mode ->
                 if (mode != OrchestratorMode.TTS_SPEAKING) return@collectLatest
-                val text = (_assistantState.value as? VoiceAssistantState.Speaking)?.answerText.orEmpty()
+                // Текст ответа перечитываем каждый тик и держим самый длинный: в момент смены
+                // режима он бывал ещё пустым, лимит выходил 8 с, и страж обрывал длинный ответ
+                // на полуслове и включал слушание (владелец 13.12).
+                var text = ""
                 var elapsed = 0L
                 while (_currentMode.value == OrchestratorMode.TTS_SPEAKING) {
                     delay(SubtitleLifecycle.WATCHDOG_POLL_MS)
                     elapsed += SubtitleLifecycle.WATCHDOG_POLL_MS
+                    val now = (_assistantState.value as? VoiceAssistantState.Speaking)?.answerText.orEmpty()
+                    if (now.length > text.length) text = now
                     val ttsState = textToSpeechManager.ttsState.value
                     val engaged = SubtitleLifecycle.isTtsEngaged(
                         stateSpeaking = ttsState is TtsState.Speaking || ttsState is TtsState.Initializing,
