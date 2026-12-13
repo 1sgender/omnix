@@ -79,6 +79,24 @@ class ReminderManager @Inject constructor(
         dao.delete(id)
     }
 
+    /**
+     * Правка из календаря: новый текст и время. Будущее напоминание снова ждёт и получает будильник;
+     * перенесённое в прошлое считается выполненным: звонить о прошедшем сразу после сохранения незачем.
+     */
+    suspend fun update(id: Long, text: String, triggerAt: Long, now: Long = System.currentTimeMillis()): Boolean {
+        val current = dao.get(id) ?: return false
+        val future = triggerAt > now
+        dao.update(
+            current.copy(
+                text = text,
+                triggerAt = triggerAt,
+                status = if (future) ReminderStatus.PENDING else ReminderStatus.DONE
+            )
+        )
+        if (future) alarms.schedule(id, triggerAt) else alarms.cancel(id)
+        return future
+    }
+
     /** «Изменить»: новое время, напоминание снова ждёт. */
     override suspend fun reschedule(id: Long, triggerAt: Long) {
         val current = dao.get(id) ?: return

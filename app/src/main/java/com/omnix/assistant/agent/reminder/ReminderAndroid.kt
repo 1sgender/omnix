@@ -48,11 +48,26 @@ class ReminderAccess @Inject constructor(
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getBoolean(KEY_EXACT_PROMPTED, false)) return
         prefs.edit().putBoolean(KEY_EXACT_PROMPTED, true).apply()
+        openExactAlarmSettings()
+    }
+
+    /** Кнопка «Разрешить» в календаре: человек сам попросил, открываем каждый раз. */
+    fun openExactAlarmSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
             .setData(Uri.fromParts("package", context.packageName, null))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { context.startActivity(intent) }
             .onFailure { Log.w(TAG, "exact alarm settings not opened: ${it.javaClass.simpleName}") }
+    }
+
+    /** Уведомления OMNIX выключены: открываем их настройки, иначе напоминание не покажется. */
+    fun openNotificationSettings() {
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }
+            .onFailure { Log.w(TAG, "notification settings not opened: ${it.javaClass.simpleName}") }
     }
 
     private companion object {
