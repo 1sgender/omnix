@@ -88,6 +88,12 @@ class AppUpdateManager(private val context: Context) {
     )
 
     /**
+     * Сколько на самом деле скачается: размер дельты, если она есть, иначе полный APK.
+     * Сетевой HEAD-запрос — звать не из главного потока.
+     */
+    fun downloadSize(info: AppLatestInfo): Long = findDelta(info)?.second ?: info.sizeBytes
+
+    /**
      * Дельта от установленной версии к [info], если она опубликована: (адрес, размер).
      * Сетевой HEAD-запрос — звать не из главного потока.
      */

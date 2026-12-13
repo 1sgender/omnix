@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -181,6 +182,10 @@ fun AppUpdatePrompt(otaMonitor: OtaDownloadMonitor) {
         is UpdateUiState.Idle -> Unit
         is UpdateUiState.Available -> AvailableDialog(
             info = current.info,
+            // Владелец 13.12: окно писало «164 МБ», хотя качается дельта ~3 МБ.
+            downloadBytes = produceState(initialValue = -1L, current.info) {
+                value = withContext(Dispatchers.IO) { manager.downloadSize(current.info) }
+            }.value,
             canInstall = remember { manager.canInstallUnknownApps() },
             onUpdate = {
                 if (!manager.canInstallUnknownApps()) {
@@ -279,13 +284,15 @@ private fun watchDownload(
 @Composable
 private fun AvailableDialog(
     info: AppLatestInfo,
+    downloadBytes: Long,
     canInstall: Boolean,
     onUpdate: () -> Unit,
     onLater: () -> Unit
 ) {
     val context = LocalContext.current
-    val size = remember(info.sizeBytes) {
-        info.sizeBytes.takeIf { it > 0 }?.let { Formatter.formatShortFileSize(context, it) }
+    // Пока размер дельты уточняется (HEAD-запрос), только номер версии — не пугаем полным размером.
+    val size = remember(downloadBytes) {
+        downloadBytes.takeIf { it > 0 }?.let { Formatter.formatShortFileSize(context, it) }
     }
     UpdateScreen(
         stage = UpdateStage.AVAILABLE,
