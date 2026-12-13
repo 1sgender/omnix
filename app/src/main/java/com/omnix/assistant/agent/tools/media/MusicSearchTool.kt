@@ -8,6 +8,7 @@ import com.omnix.assistant.agent.capability.OmniCapability
 import com.omnix.assistant.agent.capability.ToolCapabilityContract
 import com.omnix.assistant.agent.core.CapabilityAwareTool
 import com.omnix.assistant.agent.core.ToolCategory
+import com.omnix.assistant.agent.media.ArtistMatch
 import com.omnix.assistant.agent.media.MusicSearchPlan
 import com.omnix.assistant.agent.media.MusicStyle
 import com.omnix.assistant.agent.media.hinlen.HinlenClient
@@ -63,7 +64,7 @@ class MusicSearchTool @Inject constructor(
      * Запрос в Hiňlen и подготовка HLS-потока (до трёх треков подряд) по мобильной сети не укладываются
      * в общие 4 с: раньше вызов обрывался «Превышен таймаут…», хотя песня вот-вот бы заиграла.
      */
-    override val executionTimeoutMs: Long = 40_000L
+    override val executionTimeoutMs: Long = 50_000L
 
     override val capabilityContract = ToolCapabilityContract(
         capabilities = setOf(DeviceCapability.CONTROL_MEDIA),
@@ -98,7 +99,7 @@ class MusicSearchTool @Inject constructor(
         val found = when {
             style != null -> searchStyle(style)
             MusicSearchPlan.isTopRequest(query) -> client.top()
-            else -> client.search(query)
+            else -> searchSongOrArtist(query)
         }
         val failure = when (found) {
             is HlResult.Ok -> when (val played = player.play(found.value)) {
@@ -133,6 +134,28 @@ class MusicSearchTool @Inject constructor(
                 context.getString(R.string.music_unavailable), "MUSIC_UNAVAILABLE"
             )
         }
+    }
+
+    /**
+     * Песня или исполнитель: оба поиска сразу. Назвали исполнителя из каталога («мэдкид» → madk1d,
+     * «джелил» → Jelil) — играем его треки; иначе — поиск по названию песни, как раньше.
+     */
+    private suspend fun searchSongOrArtist(query: String): HlResult<List<HlTrack>> = coroutineScope {
+        val songs = async { client.search(query) }
+        val latin = ArtistMatch.latin(query)
+        val artists = listOf(query, latin).distinct()
+            .map { q -> async { client.searchArtists(q) } }
+            .awaitAll().flatten().distinctBy { it.id }
+        val artist = ArtistMatch.best(query, artists)
+        val songResult = songs.await()
+        val exactSong = (songResult as? HlResult.Ok)?.value?.take(3)
+            ?.any { ArtistMatch.canonical(it.title) == ArtistMatch.canonical(query) } == true
+        val exactArtist = artist != null && ArtistMatch.canonical(artist.name) == ArtistMatch.canonical(query)
+        if (artist != null && (exactArtist || !exactSong)) {
+            val byArtist = client.artistTracks(artist.id)
+            if (byArtist is HlResult.Ok) return@coroutineScope byArtist
+        }
+        songResult
     }
 
     /**

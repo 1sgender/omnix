@@ -53,7 +53,7 @@ class MediaControlTool @Inject constructor(
     override val supportsParallel: Boolean = true
 
     /** «Дальше» / «назад» во встроенном плеере заново готовят HLS-поток по сети: 4 с не хватает. */
-    override val executionTimeoutMs: Long = 40_000L
+    override val executionTimeoutMs: Long = 50_000L
 
     override val capabilityContract = ToolCapabilityContract(
         capabilities = setOf(DeviceCapability.CONTROL_MEDIA),

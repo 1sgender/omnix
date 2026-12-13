@@ -33,6 +33,9 @@ data class HlTrack(
     val artistLine: String get() = artists.joinToString(", ")
 }
 
+/** Исполнитель каталога: по id берутся его треки (`track/?artist_id=`). */
+data class HlArtist(val id: Long, val name: String)
+
 /** Страница поиска: треки и номер последней страницы. */
 data class HlPage(val tracks: List<HlTrack>, val lastPage: Int)
 
@@ -57,6 +60,17 @@ object HinlenProtocol {
         val last = (data["last_page"] as? JsonPrimitive)?.intOrNull ?: 0
         return HlPage(tracks, last)
     }
+
+    /** Поиск исполнителей: GET /api/v1/artist/?search=<имя> → data.data[] {id, name}. */
+    fun parseArtists(body: String): List<HlArtist> =
+        parseObject(body)?.obj("data")?.arr("data")
+            ?.mapNotNull { item ->
+                val o = item as? JsonObject ?: return@mapNotNull null
+                val id = (o["id"] as? JsonPrimitive)?.longOrNull ?: return@mapNotNull null
+                val name = o.str("name")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                HlArtist(id, name)
+            }
+            .orEmpty()
 
     fun parseTop(body: String): List<HlTrack> =
         parseObject(body)?.arr("data")

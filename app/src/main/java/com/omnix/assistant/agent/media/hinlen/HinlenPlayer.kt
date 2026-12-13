@@ -388,10 +388,12 @@ class HinlenPlayer @Inject constructor(
     }
 
     private companion object {
-        const val MAX_ATTEMPTS = 3
+        // На медленной сети кусок песни грузится 1,5–6 с: за 10 с плеер не успевал подготовиться,
+        // и «включи музыку» отвечало «недоступна» (владелец 13.12). Две попытки по 15 с — в бюджете инструмента 50 с.
+        const val MAX_ATTEMPTS = 2
         const val RESTART_THRESHOLD_MS = 3_000L
         const val CUSTOM_ACTION_CLOSE = "com.omnix.assistant.music.CLOSE"
-        const val PREPARE_TIMEOUT_MS = 10_000L
+        const val PREPARE_TIMEOUT_MS = 15_000L
         const val DUCK_VOLUME = 0.2f
         const val LEGACY_YANDEX_TOKEN_FILE = "omnix_ymusic_token"
     }
