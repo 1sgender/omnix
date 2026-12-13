@@ -252,6 +252,38 @@ class OmnixAccessibilityService : AccessibilityService() {
         /**
          * Прокрутка экрана (Scroll Down/Up) с учётом privacy-границы.
          */
+        /**
+         * Нажимает кнопку, у которой подпись (contentDescription) совпадает с одной из
+         * [descriptions] целиком, и только в окне одного из [packages]. Точное совпадение,
+         * а не «содержит»: кнопка «Отправить» в мессенджере не должна спутаться с
+         * пунктом «Отправить контакт».
+         */
+        fun clickExactDescription(packages: Set<String>, descriptions: Set<String>): AccessibilityActionResult {
+            val (decision, rootNode) = activeWindowPolicyDecision()
+            if (decision is PolicyDecision.Blocked) {
+                auditLog("send_click", decision)
+                return AccessibilityActionResult.PrivacyBlocked(decision)
+            }
+            rootNode ?: return AccessibilityActionResult.Unavailable
+            val pkg = runCatching { rootNode.packageName?.toString() }.getOrNull()
+            if (pkg == null || pkg !in packages) return AccessibilityActionResult.NotFound
+            val wanted = descriptions.map { it.lowercase() }.toSet()
+            val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(rootNode) }
+            var visited = 0
+            while (queue.isNotEmpty() && visited < MAX_SCREEN_NODES) {
+                val node = queue.removeFirst()
+                visited++
+                val desc = node.contentDescription?.toString()?.lowercase()?.trim()
+                if (desc != null && desc in wanted && node.isVisibleToUser) {
+                    val clicked = node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    Log.d(TAG, "clickExactDescription result=$clicked")
+                    return if (clicked) AccessibilityActionResult.Performed else AccessibilityActionResult.Failed
+                }
+                for (i in 0 until node.childCount) node.getChild(i)?.let(queue::addLast)
+            }
+            return AccessibilityActionResult.NotFound
+        }
+
         fun scrollDown(): AccessibilityActionResult = scrollWith(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
 
         fun scrollUp(): AccessibilityActionResult = scrollWith(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
