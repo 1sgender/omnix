@@ -93,7 +93,6 @@ fun SettingsSectionRoute(
                 speechRate = state.speechRate,
                 wakeSensitivity = state.wakeWordSensitivity,
                 wakeWordEnabled = state.wakeWordEnabled,
-                headsetOnly = state.isHeadsetOnlyMode,
                 // Прослушивание — это фактическое состояние службы (OmnixViewModel).
                 listeningActive = listeningActive,
                 backgroundAllowed = backgroundAllowed,
@@ -102,7 +101,6 @@ fun SettingsSectionRoute(
                 onSpeechRateChange = viewModel::onSpeechRateChanged,
                 onWakeSensitivityChange = viewModel::onWakeWordSensitivityChanged,
                 onWakeWordEnabledChange = viewModel::onWakeWordEnabledChanged,
-                onHeadsetOnlyChange = viewModel::onHeadsetOnlyModeChanged,
                 onListeningChange = onListeningChange,
                 onHapticsChange = appearanceViewModel::setHaptics,
                 // Нет исключения — системный запрос; уже есть — экран

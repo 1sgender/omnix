@@ -128,9 +128,7 @@
 
 
     <string name="omnix_activation_title">Активация OMNIX</string>
-    <string name="omnix_activation_body">Введите код с карточки из коробки Clip.</string>
-    <string name="omnix_activation_field">Код активации</string>
-    <string name="omnix_activation_cta">Активировать</string>
+    <string name="omnix_activation_body">Подключите наушники OMNIX по Bluetooth и нажмите кнопку ниже.</string>
 
     <!-- ===== Навигация ===== -->
     <string name="omnix_nav_home">Главная</string>
@@ -274,8 +272,6 @@
     <string name="omnix_voice_haptics_body">Лёгкий «тик» на «Омни» и при отправке</string>
     <string name="omnix_voice_listening">Прослушивание</string>
     <string name="omnix_voice_listening_body">OMNIX ждёт слово «Омни» в фоне.</string>
-    <string name="omnix_voice_headset_only">Только с наушниками</string>
-    <string name="omnix_voice_headset_only_body">Экономит батарею: слушает только через наушники.</string>
     <string name="omnix_voice_sensitivity">Чувствительность</string>
     <string name="omnix_voice_background">Работа в фоне</string>
     <string name="omnix_voice_background_body">Разрешите OMNIX работать при выключенном экране.</string>
@@ -344,13 +340,12 @@
     <string name="omnix_local_model_loading_screen">Локальная модель загружается в память…</string>
     <string name="omnix_launch_checking">Проверяю лицензию…</string>
     <string name="omnix_launch_unreachable_title">Нет связи с сервером OMNIX</string>
-    <string name="omnix_launch_unreachable_body">Не получилось проверить лицензию. Проверьте интернет и попробуйте снова — или введите код активации.</string>
+    <string name="omnix_launch_unreachable_body">Не получилось проверить лицензию. Проверьте интернет и попробуйте снова.</string>
     <string name="omnix_launch_retry">Повторить</string>
-    <string name="omnix_launch_enter_code">Ввести код</string>
     <string name="omnix_setup_welcome_title">Голос в ваших наушниках</string>
     <string name="omnix_setup_welcome_body">OMNIX слышит вас через наушники, отвечает голосом и управляет телефоном.</string>
     <string name="omnix_setup_start">Начать</string>
-    <string name="omnix_setup_have_code">У меня есть код активации</string>
+    <string name="omnix_setup_have_code">У меня уже есть наушники OMNIX</string>
     <string name="omnix_setup_access_title">Нужен микрофон</string>
     <string name="omnix_setup_access_granted">Микрофон включён</string>
     <string name="omnix_setup_access_body">OMNIX слышит вас, только пока он включён. Уведомление покажет, что он работает, — оттуда же его можно выключить.</string>

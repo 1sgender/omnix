@@ -89,10 +89,17 @@ class VoiceInteractionOrchestrator @Inject constructor(
     private val translatorEngine: LiveTranslatorEngine,
     private val latencyMetrics: VoiceLatencyMetrics,
     private val planContinuation: com.omnix.assistant.agent.engine.PlanContinuation =
-        com.omnix.assistant.agent.engine.PlanContinuation()
+        com.omnix.assistant.agent.engine.PlanContinuation(),
+    /** Голос только с наушниками OMNIX (14.12); в проде — ClipVoiceHeadsetGate. */
+    private val voiceHeadsetGate: com.omnix.assistant.agent.decision.VoiceHeadsetGate =
+        com.omnix.assistant.agent.decision.VoiceHeadsetGate.OPEN
 ) {
     companion object {
         private const val TAG = "VoiceOrchestrator"
+
+        /** Пока голос закрыт без наушников OMNIX: как часто перепроверять (привязка пары идёт с сервера). */
+        private const val HEADSET_RECHECK_MS = 3_000L
+        private const val HEADSET_RECHECK_ATTEMPTS = 40
         
         /**
          * Сколько ждать новых слов после последнего промежуточного результата, прежде чем
@@ -335,7 +342,6 @@ class VoiceInteractionOrchestrator @Inject constructor(
     private var speechRate = 1.05f
     private var speechPitch = 0.90f
     private var systemPrompt = ""
-    private var isHeadsetOnlyMode = false
 
     private val wakeKeywords = WakeWordExtractor.DEFAULT_WAKE_WORDS
 
@@ -485,9 +491,8 @@ class VoiceInteractionOrchestrator @Inject constructor(
     private fun enterActivePipeline() {
         bluetoothAudioRouter.checkHeadsetConnection()
 
-        if (isHeadsetOnlyMode && !bluetoothAudioRouter.isHeadsetConnected()) {
-            _currentMode.value = OrchestratorMode.PAUSED_CALL_OR_SLEEP
-            _assistantState.value = VoiceAssistantState.Error(context.getString(R.string.podklyuchite_naushniki_dlya_raboty), kind = VoiceErrorKind.HEADSET)
+        if (!voiceHeadsetGate.isReady()) {
+            blockVoiceUntilHeadset(R.string.podklyuchite_naushniki_dlya_raboty)
             return
         }
 
@@ -510,20 +515,47 @@ class VoiceInteractionOrchestrator @Inject constructor(
         _assistantState.value = VoiceAssistantState.Idle
     }
 
+    private var headsetRecheckJob: Job? = null
+
+    /**
+     * Голос закрыт: нет подключённых наушников OMNIX (решение владельца 14.12).
+     * Пока какие-то наушники подключены, перепроверяем: адрес профиля HEADSET и
+     * привязка пары на сервере появляются через секунды после подключения.
+     * Новое подключение придёт событием [observeHeadsetPlugging].
+     */
+    private fun blockVoiceUntilHeadset(messageRes: Int) {
+        wakeWordEngine.stop()
+        _currentMode.value = OrchestratorMode.PAUSED_CALL_OR_SLEEP
+        _assistantState.value = VoiceAssistantState.Error(context.getString(messageRes), kind = VoiceErrorKind.HEADSET)
+        headsetRecheckJob?.cancel()
+        headsetRecheckJob = scope.launch {
+            repeat(HEADSET_RECHECK_ATTEMPTS) {
+                delay(HEADSET_RECHECK_MS)
+                val stillBlocked = (_assistantState.value as? VoiceAssistantState.Error)?.kind == VoiceErrorKind.HEADSET
+                if (!isServiceActive || !stillBlocked || !bluetoothAudioRouter.isHeadsetConnected()) return@launch
+                if (voiceHeadsetGate.isReady()) {
+                    Log.i(TAG, "OMNIX earbuds recognised — voice unlocked")
+                    enterActivePipeline()
+                    return@launch
+                }
+            }
+        }
+    }
+
     private fun observeHeadsetPlugging() {
         scope.launch {
             bluetoothAudioRouter.isHeadsetPlugged.collectLatest { isPlugged ->
                 if (isServiceActive) {
                     if (isPlugged) {
                         bluetoothAudioRouter.routeAudioToEarbud()
-                        playWakeChime()
+                        // Чужие наушники: звук «слушаю» не играем — голос всё равно закрыт.
+                        if (voiceHeadsetGate.isReady()) playWakeChime()
                         startStandbyMode()
                     } else {
                         bluetoothAudioRouter.routeAudioToSpeaker()
-                        if (isHeadsetOnlyMode) {
+                        if (!voiceHeadsetGate.isReady()) {
                             stopAll()
-                            _currentMode.value = OrchestratorMode.PAUSED_CALL_OR_SLEEP
-                            _assistantState.value = VoiceAssistantState.Error(context.getString(R.string.naushniki_otklyucheny_ozhidanie), kind = VoiceErrorKind.HEADSET)
+                            blockVoiceUntilHeadset(R.string.naushniki_otklyucheny_ozhidanie)
                         } else {
                             // Потеря аудиопути: недетектированную до этого
                             // patience-серию сбрасываем явно (owner review
@@ -544,7 +576,6 @@ class VoiceInteractionOrchestrator @Inject constructor(
                 speechRate = settings.speechRate
                 // Голос OMNIX зафиксирован: тембр из настроек больше не применяется.
                 systemPrompt = settings.systemPrompt
-                isHeadsetOnlyMode = settings.isHeadsetOnlyMode
             }
         }
     }
@@ -557,7 +588,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
                 // JVM-тест): STANDBY — обычное слушание; AI_THINKING — барридж-ин.
                 when (resolveWakeDetectionAction(_currentMode.value)) {
                     WakeDetectionAction.START_LISTENING -> {
-                        if (!isHeadsetOnlyMode || bluetoothAudioRouter.isHeadsetConnected()) {
+                        if (voiceHeadsetGate.isReady()) {
                             onWakeWordDetected(detection)
                         }
                     }
@@ -609,9 +640,8 @@ class VoiceInteractionOrchestrator @Inject constructor(
         interactionFocus.release()
         if (!isServiceActive) return
 
-        if (isHeadsetOnlyMode && !bluetoothAudioRouter.isHeadsetConnected()) {
-            _currentMode.value = OrchestratorMode.PAUSED_CALL_OR_SLEEP
-            _assistantState.value = VoiceAssistantState.Error(context.getString(R.string.podklyuchite_naushniki), kind = VoiceErrorKind.HEADSET)
+        if (!voiceHeadsetGate.isReady()) {
+            blockVoiceUntilHeadset(R.string.podklyuchite_naushniki)
             return
         }
 

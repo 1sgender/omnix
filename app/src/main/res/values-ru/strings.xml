@@ -6,7 +6,7 @@
     <string name="app_name">OMNIX</string>
 
     <!-- ===== Presentation layer (audit #17: полный вынос строк) ===== -->
-    <string name="podklyuchite_naushniki_dlya_raboty">● Подключите наушники для работы</string>
+    <string name="podklyuchite_naushniki_dlya_raboty">● Подключите наушники OMNIX для голоса</string>
 
     <!-- ===== Format-строки (audit #17) ===== -->
     <string name="s_sir">%1$s.</string>
@@ -14,7 +14,6 @@
 
     <string name="oshibka_vypolneniya_zaprosa">Ошибка выполнения запроса</string>
     <string name="operaciya_otmenena_sir">Операция отменена.</string>
-    <string name="pozhaluysta_vvedite_kod">Пожалуйста, введите код активации со скретч-карты из коробки.</string>
 
     <!-- ===== Voice layer (audit #17) ===== -->
     <string name="omnix_slushaet">OMNIX слушает…</string>
@@ -28,7 +27,7 @@
     <string name="net_razresheniya_na_mikrofon">Нет разрешения на микрофон.</string>
     <string name="oshibka_raspoznavaniya_rechi">Ошибка распознавания речи (%1$d).</string>
     <string name="oshibka_svyazi_s_ai">Ошибка связи с AI</string>
-    <string name="podklyuchite_naushniki">Подключите наушники</string>
+    <string name="podklyuchite_naushniki">Подключите наушники OMNIX</string>
     <string name="provodnye_naushniki">Проводные наушники</string>
     <string name="live_ear_started">Слушаю собеседника (%1$s) и перевожу в наушник. Чтобы выйти, скажите «стоп».</string>
     <string name="live_ear_started_no_headset">Наушник не подключён: перевод речи (%1$s) только на экране.</string>

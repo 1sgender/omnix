@@ -130,9 +130,7 @@
 
 
     <string name="omnix_activation_title">Activate OMNIX</string>
-    <string name="omnix_activation_body">Enter the code from the card in your Clip box.</string>
-    <string name="omnix_activation_field">Activation code</string>
-    <string name="omnix_activation_cta">Activate</string>
+    <string name="omnix_activation_body">Connect your OMNIX earbuds over Bluetooth and tap the button below.</string>
 
     <!-- ===== Navigation (§27, §78) ===== -->
     <string name="omnix_nav_home">Home</string>
@@ -276,8 +274,6 @@
     <string name="omnix_voice_haptics_body">A light tap on “Omni” and when sending</string>
     <string name="omnix_voice_listening">Listening</string>
     <string name="omnix_voice_listening_body">Keep OMNIX listening for “Omni” in the background.</string>
-    <string name="omnix_voice_headset_only">Only with headphones</string>
-    <string name="omnix_voice_headset_only_body">Saves battery: listens only through your headphones.</string>
     <string name="omnix_voice_sensitivity">Wake sensitivity</string>
     <string name="omnix_voice_background">Background</string>
     <string name="omnix_voice_background_body">Allow OMNIX to keep working when the screen is off.</string>
@@ -346,13 +342,12 @@
     <string name="omnix_local_model_loading_screen">Loading local model…</string>
     <string name="omnix_launch_checking">Checking the licence…</string>
     <string name="omnix_launch_unreachable_title">No connection to the OMNIX server</string>
-    <string name="omnix_launch_unreachable_body">The licence could not be checked. Check the internet and try again — or enter an activation code.</string>
+    <string name="omnix_launch_unreachable_body">The licence could not be checked. Check the internet and try again.</string>
     <string name="omnix_launch_retry">Try again</string>
-    <string name="omnix_launch_enter_code">Enter a code</string>
     <string name="omnix_setup_welcome_title">A voice in your headphones</string>
     <string name="omnix_setup_welcome_body">OMNIX hears you through your headphones, answers aloud and runs your phone.</string>
     <string name="omnix_setup_start">Start</string>
-    <string name="omnix_setup_have_code">I have an activation code</string>
+    <string name="omnix_setup_have_code">I already have OMNIX earbuds</string>
     <string name="omnix_setup_access_title">OMNIX needs the microphone</string>
     <string name="omnix_setup_access_granted">The microphone is on</string>
     <string name="omnix_setup_access_body">OMNIX hears you only while it is on. A notification shows that it is running — and turns it off.</string>

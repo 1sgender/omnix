@@ -62,6 +62,10 @@ class ClientPlanGate @Inject constructor(
     fun isCloudVoiceUnlocked(connectedAddresses: Collection<String>): Boolean =
         com.omnix.assistant.core.clip.ClipPairGate.isCloudVoiceUnlocked(clipState(), connectedAddresses)
 
+    /** Голосовой режим: только с наушниками OMNIX (см. ClipPairGate.isVoiceHeadsetReady). */
+    fun isVoiceHeadsetReady(connectedAddresses: Collection<String>, anyHeadsetConnected: Boolean): Boolean =
+        com.omnix.assistant.core.clip.ClipPairGate.isVoiceHeadsetReady(clipState(), connectedAddresses, anyHeadsetConnected)
+
     /** Boolean-гейт тарифа для tool. true = разрешён. */
     fun isToolAllowed(toolId: String): Boolean {
         val gate = BOOLEAN_GATES[toolId] ?: return true

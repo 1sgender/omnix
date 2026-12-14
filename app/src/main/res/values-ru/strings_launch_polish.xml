@@ -2,6 +2,6 @@
 <!-- Launch and licence gate: expired subscription on the activation screen. -->
 <resources>
     <string name="omnix_activation_expired_title">Подписка закончилась</string>
-    <string name="omnix_activation_expired_body">Продлите тариф или введите новый код с карточки Clip.</string>
+    <string name="omnix_activation_expired_body">Продлите тариф, чтобы продолжить.</string>
     <string name="omnix_activation_renew">Продлить подписку</string>
 </resources>

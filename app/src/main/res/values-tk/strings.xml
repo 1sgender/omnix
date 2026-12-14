@@ -11,7 +11,7 @@
     <string name="app_name">OMNIX</string>
 
     <!-- ===== presentations gatlagy (audit #17) ===== -->
-    <string name="podklyuchite_naushniki_dlya_raboty">● Işlemek üçin nauşniki birikdiriň</string>
+    <string name="podklyuchite_naushniki_dlya_raboty">● Ses üçin OMNIX gulaklyklaryny birikdiriň</string>
 
     <!-- ===== Format-setirleri (audit #17) ===== -->
     <string name="s_sir">%1$s, beg.</string>
@@ -19,7 +19,6 @@
 
     <string name="oshibka_vypolneniya_zaprosa">Haýyş ýerine ýetirilmedi</string>
     <string name="operaciya_otmenena_sir">Amal ýatyryldy, beg.</string>
-    <string name="pozhaluysta_vvedite_kod">Gutudaky skretç kartasyndaky aktiwasiýa kodyny giriziň.</string>
 
     <!-- ===== Ses gatlagy (audit #17) ===== -->
     <string name="omnix_slushaet">OMNIX diňleýär…</string>
@@ -33,7 +32,7 @@
     <string name="net_razresheniya_na_mikrofon">Mikrofona rugsat ýok.</string>
     <string name="oshibka_raspoznavaniya_rechi">Sözi tanamak ýalňyşlygy (%1$d).</string>
     <string name="oshibka_svyazi_s_ai">AI bilen birikip bolmady</string>
-    <string name="podklyuchite_naushniki">Nauşniki birikdiriň</string>
+    <string name="podklyuchite_naushniki">OMNIX gulaklyklaryny birikdiriň</string>
     <string name="provodnye_naushniki">Simli nauşnik</string>
     <string name="live_ear_started">Söhbetdeşi (%1$s) diňleýärin we gulakçyna terjime edýärin. Çykmak üçin «stop» diýiň.</string>
     <string name="live_ear_started_no_headset">Gulakçyn birikdirilmedi: %1$s sözüň terjimesi diňe ekranda.</string>

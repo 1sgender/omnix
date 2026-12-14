@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">OMNIX</string>
-    <string name="podklyuchite_naushniki_dlya_raboty">● Başlamak için kulaklık bağlayın</string>
+    <string name="podklyuchite_naushniki_dlya_raboty">● Ses için OMNIX kulaklığını bağlayın</string>
     <string name="s_sir">%1$s.</string>
     <string name="ne_udalos_vypolnit">Yapılamadı: %1$s</string>
     <string name="oshibka_vypolneniya_zaprosa">İstek başarısız oldu</string>
     <string name="operaciya_otmenena_sir">İşlem iptal edildi.</string>
-    <string name="pozhaluysta_vvedite_kod">Lütfen kazıma kartındaki etkinleştirme kodunu kutuya girin.</string>
     <string name="omnix_slushaet">OMNIX dinliyor…</string>
     <string name="vremya_ozhidaniya_isteklo">Süre doldu. İşlem iptal edildi.</string>
     <string name="vy_nichego_ne_skazali">Hiçbir şey söylemediniz.</string>
@@ -18,7 +17,7 @@
     <string name="net_razresheniya_na_mikrofon">Mikrofon izni yok.</string>
     <string name="oshibka_raspoznavaniya_rechi">Konuşma tanıma hatası (%1$d).</string>
     <string name="oshibka_svyazi_s_ai">Yapay zekâya ulaşılamadı</string>
-    <string name="podklyuchite_naushniki">Kulaklık bağlayın</string>
+    <string name="podklyuchite_naushniki">OMNIX kulaklığını bağlayın</string>
     <string name="provodnye_naushniki">Kablolu kulaklık</string>
     <string name="live_ear_started">Karşı tarafı (%1$s) dinliyorum ve kulaklığa çeviriyorum. Çıkmak için «stop» deyin.</string>
     <string name="live_ear_started_no_headset">Kulaklık bağlı değil: %1$s konuşmanın çevirisi yalnızca ekranda.</string>
