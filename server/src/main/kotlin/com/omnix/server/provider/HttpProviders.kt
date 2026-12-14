@@ -157,8 +157,18 @@ private data class GemCandidate(@SerialName("content") val content: GemContent? 
 private data class GemUsageMetadata(
     @SerialName("promptTokenCount") val promptTokenCount: Long? = null,
     @SerialName("candidatesTokenCount") val candidatesTokenCount: Long? = null,
+    /** Токены «размышлений» 2.5/3.x: не входят в candidates, но оплачиваются как выходные. */
+    @SerialName("thoughtsTokenCount") val thoughtsTokenCount: Long? = null,
     @SerialName("totalTokenCount") val totalTokenCount: Long? = null
-)
+) {
+    /** Выходные токены для учёта стоимости: ответ + размышления (аудит 13.12). */
+    val billedOutputTokens: Long?
+        get() = if (candidatesTokenCount == null && thoughtsTokenCount == null) {
+            null
+        } else {
+            (candidatesTokenCount ?: 0L) + (thoughtsTokenCount ?: 0L)
+        }
+}
 
 @Serializable
 private data class GemResponse(
@@ -576,7 +586,7 @@ class GeminiProvider(
             text = text,
             model = config.model,
             inputTokens = parsed.usageMetadata?.promptTokenCount,
-            outputTokens = parsed.usageMetadata?.candidatesTokenCount,
+            outputTokens = parsed.usageMetadata?.billedOutputTokens,
             totalTokens = parsed.usageMetadata?.totalTokenCount
         )
     }
