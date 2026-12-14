@@ -1,6 +1,7 @@
 package com.omnix.assistant.presentation.gate
 
 import android.content.Context
+import android.content.IntentSender
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.omnix.assistant.core.admin.AdminModelStore
@@ -8,6 +9,7 @@ import com.omnix.assistant.core.clip.ClipPairGate
 import com.omnix.assistant.core.clip.ClipPairOutcome
 import com.omnix.assistant.core.clip.ClipPairService
 import com.omnix.assistant.core.clip.ConnectedPair
+import com.omnix.assistant.core.clip.EarbudNaming
 import com.omnix.assistant.core.license.LicenseManager
 import com.omnix.assistant.voice.audio.BluetoothAudioRouter
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -45,7 +47,9 @@ data class EarbudsGateUiState(
     val step: EarbudsGateStep = EarbudsGateStep.CHECKING,
     val isBinding: Boolean = false,
     val messageRes: Int? = null,
-    val isOperator: Boolean = false
+    val isOperator: Boolean = false,
+    /** Системный диалог «OMNIX управляет этими наушниками» — показать один раз. */
+    val nameConfirm: IntentSender? = null
 )
 
 /**
@@ -62,7 +66,8 @@ class EarbudsGateViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val licenseManager: LicenseManager,
     private val bluetoothAudioRouter: BluetoothAudioRouter,
-    private val clipPairs: ClipPairService
+    private val clipPairs: ClipPairService,
+    private val naming: EarbudNaming
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(EarbudsGateUiState(isOperator = AdminModelStore.isAdmin(context)))
@@ -76,6 +81,11 @@ class EarbudsGateViewModel @Inject constructor(
 
     /** Оператор упаковки открыл приложение без своей пары — до конца процесса. */
     private var operatorBypass = false
+
+    /** Адреса, для которых в этом процессе уже пробовали назвать пару «OMNIX». */
+    private val namingTried = mutableSetOf<String>()
+
+    private val namingPrefs by lazy { context.getSharedPreferences(NAMING_PREFS, Context.MODE_PRIVATE) }
 
     init {
         viewModelScope.launch { licenseManager.licenseFlow.collect { wake.tryEmit(Unit) } }
@@ -91,8 +101,12 @@ class EarbudsGateViewModel @Inject constructor(
 
     private suspend fun recompute() {
         val binding = licenseManager.getLicenseInfo().clipBinding
-        if (operatorBypass || ClipPairGate.isAppUnlocked(binding, bluetoothAudioRouter.connectedAudioAddresses())) {
+        val connected = bluetoothAudioRouter.connectedAudioAddresses()
+        if (operatorBypass || ClipPairGate.isAppUnlocked(binding, connected)) {
             setStep(EarbudsGateStep.OPEN)
+            ClipPairGate.connectedOwnPair(binding, connected)?.btAddress
+                ?.let(ClipPairGate::normalize)
+                ?.let(::nameOwnPair)
             return
         }
         val address = clipPairs.connectedAddress()
@@ -142,6 +156,35 @@ class EarbudsGateViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Своя пара подключена, но в Bluetooth-списке ещё «TWS» — называем её «OMNIX»
+     * сами (владелец 14.12: от человека только разрешение). Разрешение уже есть —
+     * молча; нет — один раз на пару показываем системный диалог. Отказался —
+     * больше не спрашиваем, остаётся кнопка в «Я → Наушники».
+     */
+    private fun nameOwnPair(address: String) {
+        if (!naming.supported || !namingTried.add(address) || naming.isNamed(address)) return
+        if (naming.isAuthorized(address)) {
+            naming.applyName(address)
+            return
+        }
+        if (namingPrefs.getBoolean(address, false)) return
+        naming.requestAccess(address) { request ->
+            when (request) {
+                is EarbudNaming.Request.Confirm -> {
+                    namingPrefs.edit().putBoolean(address, true).apply()
+                    _uiState.update { it.copy(nameConfirm = request.sender) }
+                }
+                // Человек нажал «Разрешить» — система сама пришлёт Ready.
+                EarbudNaming.Request.Ready -> naming.applyName(address)
+                EarbudNaming.Request.Unavailable -> Unit
+            }
+        }
+    }
+
+    /** Системный диалог показан (или не открылся) — второй раз не запускаем. */
+    fun onNameConfirmShown() = _uiState.update { it.copy(nameConfirm = null) }
+
     /** Оператор регистрирует наушники покупателей со своего телефона — ему заглушка не мешает. */
     fun operatorContinue() {
         if (!_uiState.value.isOperator) return
@@ -152,5 +195,6 @@ class EarbudsGateViewModel @Inject constructor(
     private companion object {
         const val OPEN_POLL_MS = 5_000L
         const val BLOCKED_POLL_MS = 2_000L
+        const val NAMING_PREFS = "omnix_earbud_naming_asked"
     }
 }

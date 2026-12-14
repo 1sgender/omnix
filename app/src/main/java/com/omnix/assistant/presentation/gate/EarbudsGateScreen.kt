@@ -2,6 +2,9 @@ package com.omnix.assistant.presentation.gate
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -44,6 +48,16 @@ import com.omnix.assistant.presentation.firstrun.OmnixRingMark
 @Composable
 fun EarbudsGate(viewModel: EarbudsGateViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // Назвать свою пару «OMNIX»: системное разрешение всплывает само, без кнопок.
+    val nameLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        viewModel.onNameConfirmShown()
+    }
+    LaunchedEffect(state.nameConfirm) {
+        state.nameConfirm?.let { sender ->
+            runCatching { nameLauncher.launch(IntentSenderRequest.Builder(sender).build()) }
+                .onFailure { viewModel.onNameConfirmShown() }
+        }
+    }
     if (state.step == EarbudsGateStep.OPEN) return
     EarbudsGateScreen(
         state = state,
