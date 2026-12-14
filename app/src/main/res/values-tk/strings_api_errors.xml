@@ -32,4 +32,6 @@
     <string name="api_err_on_device_declined">Telefondaky model bu haýyşa jogap berip bilmeýär. «Men» → «AI modeli» bölüminde «Awto» ýa-da «Bulut» saýlaň.</string>
     <string name="api_err_on_device_unavailable">Telefondaky model häzir elýeterli däl</string>
     <string name="api_err_empty_request">Haýyş boş bolup bilmez.</string>
+    <string name="api_err_local_calm_reply">Gödek sözsiz gürleşeliň. Size näme kömek edip bilerin?</string>
+    <string name="api_err_local_not_understood">Doly düşünmedim. Başgaça aýdyp bilersiňizmi?</string>
 </resources>

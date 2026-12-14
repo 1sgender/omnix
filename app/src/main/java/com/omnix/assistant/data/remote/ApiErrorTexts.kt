@@ -30,7 +30,13 @@ interface ApiErrorTexts {
 
     enum class Local {
         RESPONSE_TOO_LARGE, REQUEST_FAILED, STT_FAILED, EMPTY_RESPONSE, CANCELLED,
-        OFFLINE, PRIVACY_BLOCKED, ON_DEVICE_DECLINED, ON_DEVICE_UNAVAILABLE, EMPTY_REQUEST
+        OFFLINE, PRIVACY_BLOCKED, ON_DEVICE_DECLINED, ON_DEVICE_UNAVAILABLE, EMPTY_REQUEST,
+
+        /** Офлайн-модель ответила грубостью — вместо её ответа спокойная фраза. */
+        LOCAL_CALM_REPLY,
+
+        /** Офлайн-модель повторила реплику пользователя вместо ответа. */
+        LOCAL_NOT_UNDERSTOOD
     }
 
     /** Русские тексты без Android-ресурсов (JVM-тесты). */
@@ -73,6 +79,8 @@ interface ApiErrorTexts {
                 "Модель на телефоне не может ответить на этот запрос. Выберите «Авто» или «Облако» в разделе «Я» → «ИИ-модель»."
             Local.ON_DEVICE_UNAVAILABLE -> "Модель на телефоне сейчас недоступна"
             Local.EMPTY_REQUEST -> "Запрос не может быть пустым."
+            Local.LOCAL_CALM_REPLY -> "Давайте без грубостей. Чем могу помочь?"
+            Local.LOCAL_NOT_UNDERSTOOD -> "Не совсем понял. Скажите, пожалуйста, по-другому."
         }
     }
 }
@@ -124,6 +132,8 @@ class AndroidApiErrorTexts @Inject constructor(
             ApiErrorTexts.Local.ON_DEVICE_DECLINED -> R.string.api_err_on_device_declined
             ApiErrorTexts.Local.ON_DEVICE_UNAVAILABLE -> R.string.api_err_on_device_unavailable
             ApiErrorTexts.Local.EMPTY_REQUEST -> R.string.api_err_empty_request
+            ApiErrorTexts.Local.LOCAL_CALM_REPLY -> R.string.api_err_local_calm_reply
+            ApiErrorTexts.Local.LOCAL_NOT_UNDERSTOOD -> R.string.api_err_local_not_understood
         }
     )
 }
