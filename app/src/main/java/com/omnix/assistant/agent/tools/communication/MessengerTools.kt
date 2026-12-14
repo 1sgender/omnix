@@ -75,7 +75,7 @@ class MessengerReadTool @Inject constructor(
 
     override val toolId: String = MessengerVoiceCommand.READ_TOOL_ID
     override val description: String =
-        "Читает новые сообщения из Telegram, WhatsApp, imo, Instagram, Viber, SMS и Gmail (по уведомлениям)"
+        "Читает новые сообщения и письма: Telegram, WhatsApp, imo, Instagram, Viber, SMS и почта Gmail (по уведомлениям)"
     override val category: ToolCategory = ToolCategory.COMMUNICATION
     override val riskLevel: ToolRisk = ToolRisk.SAFE
     override val isOffline: Boolean = true

@@ -50,4 +50,23 @@ object ClipPairGate {
      */
     fun isCloudVoiceUnlocked(binding: ClipBindingState, connectedAddresses: Collection<String>): Boolean =
         !binding.pairRequired || connectedOwnPair(binding, connectedAddresses) != null
+
+    /**
+     * Приложение и голос — только с подключённой своей парой OMNIX (решение
+     * владельца 14.12): без неё вместо приложения заглушка. Сервер пару не
+     * требует (флаг выключен, старый сервер) — ничего не закрыто.
+     */
+    fun isAppUnlocked(binding: ClipBindingState, connectedAddresses: Collection<String>): Boolean =
+        !binding.pairRequired || connectedOwnPair(binding, connectedAddresses) != null
+
+    /**
+     * Голосовой режим: те же условия, что у [isAppUnlocked], но старый сервер без
+     * флага — тогда нужны хотя бы какие-то подключённые наушники.
+     */
+    fun isVoiceHeadsetReady(
+        binding: ClipBindingState,
+        connectedAddresses: Collection<String>,
+        anyHeadsetConnected: Boolean
+    ): Boolean =
+        if (binding.pairRequired) connectedOwnPair(binding, connectedAddresses) != null else anyHeadsetConnected
 }

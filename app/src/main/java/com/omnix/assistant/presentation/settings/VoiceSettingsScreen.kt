@@ -28,12 +28,12 @@ import kotlin.math.abs
  * Voice settings (§25, §42).
  *
  * Everything the old app scattered across a 774-line preferences screen —
- * speech rate, pitch, wake sensitivity, headset-only mode, background
- * execution, automations — lives here, phrased as things a person wants
- * rather than as parameters:
+ * speech rate, pitch, wake sensitivity, background execution, automations —
+ * lives here, phrased as things a person wants rather than as parameters.
+ * Voice works only with OMNIX earbuds connected (14.12), so there is no
+ * headset-only switch any more:
  *
  *  - "Speaking speed", not `speechRate = 1.0f`
- *  - "Only when the Clip is connected", not `isHeadsetOnlyMode`
  *  - "Keep OMNIX listening in the background", not "foreground service"
  *
  * Stage 5: each concept cluster is an [OmnixSettingsGroup] — the same
@@ -43,7 +43,6 @@ import kotlin.math.abs
 fun VoiceSettingsScreen(
     speechRate: Float,
     wakeSensitivity: Float,
-    headsetOnly: Boolean,
     listeningActive: Boolean,
     haptics: Boolean,
     automationCount: Int,
@@ -54,7 +53,6 @@ fun VoiceSettingsScreen(
     onSpeechRateChange: (Float) -> Unit = {},
     onWakeSensitivityChange: (Float) -> Unit = {},
     onWakeWordEnabledChange: (Boolean) -> Unit = {},
-    onHeadsetOnlyChange: (Boolean) -> Unit = {},
     onListeningChange: (Boolean) -> Unit = {},
     onHapticsChange: (Boolean) -> Unit = {},
     onOpenBackgroundSettings: () -> Unit = {},
@@ -86,14 +84,8 @@ fun VoiceSettingsScreen(
                 onCheckedChange = onWakeWordEnabledChange,
                 inset = true
             )
-            OmnixGroupDivider()
-            OmnixToggleRow(
-                title = stringResource(R.string.omnix_voice_headset_only),
-                subtitle = stringResource(R.string.omnix_voice_headset_only_body),
-                checked = headsetOnly,
-                onCheckedChange = onHeadsetOnlyChange,
-                inset = true
-            )
+            // «Только с наушниками» больше не тумблер: голос всегда работает лишь
+            // с подключёнными наушниками OMNIX (решение владельца 14.12).
             OmnixGroupDivider()
             OmnixSliderRow(
                 title = stringResource(R.string.omnix_voice_sensitivity),

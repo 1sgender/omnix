@@ -1,6 +1,7 @@
 package com.omnix.assistant.presentation.devices
 
 import android.content.Context
+import com.omnix.assistant.core.clip.ClipOperatorRegisterResult
 import com.omnix.assistant.core.clip.ClipPairBindResult
 import com.omnix.assistant.core.clip.ClipPairOutcome
 import com.omnix.assistant.core.clip.ClipPairService
@@ -134,9 +135,9 @@ class ClipPairsViewModelTest {
     }
 
     @Test
-    fun `release needs confirmation and operator registers by serial`() = runTest(mainDispatcher.dispatcher) {
+    fun `release needs confirmation and operator registers without typing a serial`() = runTest(mainDispatcher.dispatcher) {
         coEvery { service.release("OMX-1") } returns ClipPairOutcome.RELEASED
-        coEvery { service.operatorRegister("OMX-7", null) } returns ClipPairOutcome.REGISTERED
+        coEvery { service.operatorRegister(null) } returns ClipOperatorRegisterResult(ClipPairOutcome.REGISTERED, "OMX-000007")
         val vm = viewModel()
         advanceUntilIdle()
         vm.confirmRelease() // без вопроса — ничего
@@ -150,14 +151,11 @@ class ClipPairsViewModelTest {
         advanceUntilIdle()
         assertEquals(ClipPairOutcome.RELEASED, vm.uiState.value.message)
 
-        vm.registerConnected() // пустой серийник — ничего
-        coVerify(exactly = 0) { service.operatorRegister(any(), any()) }
-        vm.onOperatorSerialChanged(" OMX-7!? ")
-        assertEquals("OMX-7", vm.uiState.value.operatorSerial)
         vm.registerConnected()
         advanceUntilIdle()
         assertEquals(ClipPairOutcome.REGISTERED, vm.uiState.value.message)
-        assertEquals("", vm.uiState.value.operatorSerial)
+        // Номер выдал сервер — его показывают оператору.
+        assertEquals("OMX-000007", vm.uiState.value.registeredSerial)
         vm.dismissOffer()
         assertNull(vm.uiState.value.offer)
     }

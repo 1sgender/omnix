@@ -21,6 +21,9 @@ import com.omnix.assistant.agent.tools.productivity.ReminderTool
 import com.omnix.assistant.core.result.Resource
 import com.omnix.assistant.data.remote.ApiErrorTexts
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import javax.inject.Inject
@@ -772,7 +775,26 @@ class ExecutionDecisionEngine @Inject constructor(
         // (skip по requiresWeb эскалацией не считается).
         metrics.noteCloudExecution(escalated = trace.localTried)
         val cloudStartedAt = latency.nowMs()
-        val cloudOutcome = cloudAi.complete(request)
+        val cloudOutcome = when (val answer = cloudOrLocalOnSilence(request)) {
+            is SilenceOutcome.Cloud -> answer.result
+            is SilenceOutcome.Local -> {
+                latency.record(
+                    VoiceLatencyMetrics.VoiceStage.AI,
+                    latency.nowMs() - cloudStartedAt,
+                    VoiceLatencyMetrics.VoiceLane.LOCAL
+                )
+                metrics.noteLocalHandled()
+                return ExecutionResult.Success(
+                    text = "${texts.local(ApiErrorTexts.Local.CLOUD_SILENT_LOCAL_ANSWER)} ${answer.text}",
+                    executionType = ExecutionType.LOCAL_AI,
+                    metadata = mapOf(
+                        "reason" to DecisionReason.LOCAL_AI_HANDLED.name,
+                        "request_id" to request.requestId,
+                        "cloud_silent" to "true"
+                    )
+                )
+            }
+        }
         latency.record(
             VoiceLatencyMetrics.VoiceStage.AI,
             latency.nowMs() - cloudStartedAt,
@@ -873,6 +895,36 @@ class ExecutionDecisionEngine @Inject constructor(
             // это ответственность уровня use case / UI; здесь честно
             // останавливаемся как privacy-blocked.
             is Resource.NeedsConsent -> privacyBlocked(DecisionReason.CLOUD_BLOCKED_BY_PRIVACY)
+        }
+    }
+
+    private sealed interface SilenceOutcome {
+        data class Cloud(val result: Resource<String>) : SilenceOutcome
+        data class Local(val text: String) : SilenceOutcome
+    }
+
+    /**
+     * Облако молчит дольше [ExecutionDecisionConfig.cloudSilenceFallbackMs] —
+     * спрашиваем модель на телефоне. Ответила — облачный запрос отменяем; не
+     * смогла (модели нет, не уверена) — ждём облако дальше, как раньше.
+     * Веб-запросы (погода, новости) не подменяем: локальная модель их выдумает.
+     */
+    private suspend fun cloudOrLocalOnSilence(request: ExecutionRequest): SilenceOutcome = coroutineScope {
+        val silenceMs = config.cloudSilenceFallbackMs
+        if (silenceMs <= 0 || request.requiresWeb) {
+            return@coroutineScope SilenceOutcome.Cloud(cloudAi.complete(request))
+        }
+        val cloud = async { cloudAi.complete(request) }
+        val early = withTimeoutOrNull(silenceMs) { cloud.await() }
+        if (early != null) return@coroutineScope SilenceOutcome.Cloud(early)
+        Log.w(TAG, "route=CLOUD_AI silent > ${silenceMs}ms — пробую модель на телефоне")
+        val local = runCatching { localAi.tryHandle(request.copy(localOnly = true)) }.getOrNull()
+        if (local is LocalAiOutcome.Handled && local.text.isNotBlank()) {
+            cloud.cancel()
+            Log.i(TAG, "route=LOCAL_AI reason=CLOUD_SILENT")
+            SilenceOutcome.Local(local.text)
+        } else {
+            SilenceOutcome.Cloud(cloud.await())
         }
     }
 

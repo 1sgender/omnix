@@ -221,7 +221,7 @@ class MainActivity : ComponentActivity() {
                     // процесса проверка снова обязательна.
                     var serverCheckComplete by remember { mutableStateOf(licenseManager.isActivatedAndValid()) }
                     // Сервер не ответил, а свежей успешной проверки на телефоне нет:
-                    // показываем это прямо (повторить / ввести код), а не молча
+                    // показываем это прямо (повторить), а не молча
                     // отправляем человека с действующей лицензией на активацию.
                     var serverUnreachable by remember { mutableStateOf(false) }
                     var licenceRetry by remember { mutableIntStateOf(0) }
@@ -252,11 +252,7 @@ class MainActivity : ComponentActivity() {
                         serverUnreachable -> {
                             OmnixLaunchScreen(
                                 status = LaunchStatus.ServerUnreachable,
-                                onRetry = { licenceRetry += 1 },
-                                onEnterCode = {
-                                    serverUnreachable = false
-                                    serverCheckComplete = true
-                                }
+                                onRetry = { licenceRetry += 1 }
                             )
                         }
                         !serverCheckComplete -> {
@@ -334,6 +330,9 @@ class MainActivity : ComponentActivity() {
                                     onLater = { packPromptDismissed = true }
                                 )
                             }
+                            // Только с наушниками OMNIX (решение владельца 14.12): без
+                            // подключённой своей пары — заглушка поверх приложения.
+                            com.omnix.assistant.presentation.gate.EarbudsGate()
                         }
                     }
                     // Самообновление staging-сборок: проверка раз за холодный

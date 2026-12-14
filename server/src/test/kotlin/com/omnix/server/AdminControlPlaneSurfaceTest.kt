@@ -190,6 +190,12 @@ class AdminControlPlaneSurfaceTest : PostgresTestSupport() {
         assertEquals(200, index.status)
         assertTrue("index is html", index.headers["Content-Type"]!!.startsWith("text/html"))
         assertEquals("no-store", index.headers["Cache-Control"])
+        // Ассеты, на которые ссылается index, реально отдаются (иначе панель — чёрный экран).
+        val assets = Regex("""(?:src|href)="(/[^"]+\.(?:js|css))"""").findAll(index.body).map { it.groupValues[1] }.toList()
+        assertTrue("index references assets", assets.isNotEmpty())
+        assets.forEach { asset ->
+            assertEquals(asset, 200, spa.handle(HttpRequestContext("GET", asset, null, "", 0))!!.status)
+        }
 
         // Клиентский роут без расширения → тоже index.
         assertEquals(200, spa.handle(HttpRequestContext("GET", "/admin/licenses", null, "", 0))!!.status)

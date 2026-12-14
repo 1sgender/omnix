@@ -7,6 +7,8 @@ import react from '@vitejs/plugin-react'
  */
 export default defineConfig({
   plugins: [react()],
+  // Сервер отдаёт SPA под /admin (AdminSpaHandler): ассеты — /admin/assets/…
+  base: '/admin/',
   build: {
     outDir: '../../server/src/main/resources/web/admin',
     emptyOutDir: true,

@@ -32,7 +32,8 @@ data class ClipPairsUiState(
     val offer: ConnectedPair.Available? = null,
     val confirmRelease: ClipPairInfo? = null,
     val isOperator: Boolean = false,
-    val operatorSerial: String = "",
+    /** Номер, который сервер выдал последней зарегистрированной паре (написать на коробке). */
+    val registeredSerial: String? = null,
     val busy: Boolean = false,
     val message: ClipPairOutcome? = null,
     /** «Pro на 7 дней — до …»: только что выданный пробный период. */
@@ -118,17 +119,12 @@ class ClipPairsViewModel @Inject constructor(
         }
     }
 
-    fun onOperatorSerialChanged(value: String) =
-        _uiState.update { it.copy(operatorSerial = value.filter { c -> c.isLetterOrDigit() || c in "-_." }.take(64)) }
-
     fun registerConnected() {
-        val serial = _uiState.value.operatorSerial.trim()
-        if (serial.isEmpty()) return
         val name = (bluetoothAudioRouter.audioState.value as? BluetoothAudioState.Connected)?.deviceName
-        runAction({ it }) {
-            service.operatorRegister(serial, name).also { outcome ->
-                if (outcome == ClipPairOutcome.REGISTERED) _uiState.update { it.copy(operatorSerial = "") }
-            }
+        runAction({ it.copy(registeredSerial = null) }) {
+            val result = service.operatorRegister(name)
+            _uiState.update { it.copy(registeredSerial = result.clipSerial) }
+            result.outcome
         }
     }
 

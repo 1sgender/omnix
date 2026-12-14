@@ -60,4 +60,30 @@ class ClipPairGateTest {
         assertFalse(ClipPairGate.isCloudChatUnlocked(noPairs))
         assertFalse(ClipPairGate.isCloudVoiceUnlocked(noPairs, listOf("AA:BB:CC:DD:EE:01")))
     }
+
+    /** 14.12: голосовой режим целиком — только с подключённой своей парой OMNIX. */
+    @Test
+    fun `voice mode needs a connected own pair, foreign headphones do not count`() {
+        assertTrue(ClipPairGate.isVoiceHeadsetReady(required, listOf("aa-bb-cc-dd-ee-02"), anyHeadsetConnected = true))
+        assertFalse(ClipPairGate.isVoiceHeadsetReady(required, listOf("11:22:33:44:55:66"), anyHeadsetConnected = true))
+        assertFalse(ClipPairGate.isVoiceHeadsetReady(required, emptyList(), anyHeadsetConnected = false))
+        assertFalse(ClipPairGate.isVoiceHeadsetReady(noPairs, listOf("AA:BB:CC:DD:EE:01"), anyHeadsetConnected = true))
+    }
+
+    /** 14.12: приложение открыто только с подключённой своей парой; без флага сервера — всегда. */
+    @Test
+    fun `app opens only with a connected own pair when the server requires it`() {
+        assertTrue(ClipPairGate.isAppUnlocked(required, listOf("AA:BB:CC:DD:EE:01")))
+        assertFalse(ClipPairGate.isAppUnlocked(required, emptyList()))
+        assertFalse(ClipPairGate.isAppUnlocked(required, listOf("11:22:33:44:55:66")))
+        assertFalse(ClipPairGate.isAppUnlocked(noPairs, listOf("AA:BB:CC:DD:EE:01")))
+        assertTrue(ClipPairGate.isAppUnlocked(ClipBindingState.UNKNOWN, emptyList()))
+    }
+
+    /** Старый сервер без флага пары: голос с любыми наушниками, без наушников — нет. */
+    @Test
+    fun `without pair requirement voice still needs some headphones`() {
+        assertTrue(ClipPairGate.isVoiceHeadsetReady(ClipBindingState.UNKNOWN, emptyList(), anyHeadsetConnected = true))
+        assertFalse(ClipPairGate.isVoiceHeadsetReady(ClipBindingState.UNKNOWN, emptyList(), anyHeadsetConnected = false))
+    }
 }

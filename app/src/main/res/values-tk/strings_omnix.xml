@@ -129,9 +129,7 @@
 
 
     <string name="omnix_activation_title">OMNIX-i aktiwlediriň</string>
-    <string name="omnix_activation_body">Clip gutusyndaky kartadaky kody giriziň.</string>
-    <string name="omnix_activation_field">Aktiwasiýa kody</string>
-    <string name="omnix_activation_cta">Aktiwle</string>
+    <string name="omnix_activation_body">OMNIX gulaklyklaryny Bluetooth arkaly birikdiriň we aşakdaky düwmä basyň.</string>
 
     <!-- ===== Navigasiýa (§27, §78) ===== -->
     <string name="omnix_nav_home">Baş sahypa</string>
@@ -275,8 +273,6 @@
     <string name="omnix_voice_haptics_body">«Omni» aýdylanda we iberilende ýeňil titreme</string>
     <string name="omnix_voice_listening">Diňleme</string>
     <string name="omnix_voice_listening_body">OMNIX fonda «Omni» sözüni diňläp durşun.</string>
-    <string name="omnix_voice_headset_only">Diňe gulaklyklar bilen</string>
-    <string name="omnix_voice_headset_only_body">Batareýany tygşytlaýar: diňe gulaklyklar arkaly diňleýär.</string>
     <string name="omnix_voice_sensitivity">Oýandyryş duýgurlygy</string>
     <string name="omnix_voice_background">Fon</string>
     <string name="omnix_voice_background_body">OMNIX-e ekran öçüli wagtynda-da işlemäge rugsat beriň.</string>
@@ -345,13 +341,12 @@
     <string name="omnix_local_model_loading_screen">Enjamdaky model ýada ýüklenýär…</string>
     <string name="omnix_launch_checking">Ygtyýarnamany barlaýaryn…</string>
     <string name="omnix_launch_unreachable_title">OMNIX serweri bilen aragatnaşyk ýok</string>
-    <string name="omnix_launch_unreachable_body">Ygtyýarnamany barlap bolmady. Interneti barlaň we täzeden synanyşyň — ýa-da işjeňleşdiriş koduny giriziň.</string>
+    <string name="omnix_launch_unreachable_body">Ygtyýarnamany barlap bolmady. Interneti barlaň we täzeden synanyşyň.</string>
     <string name="omnix_launch_retry">Gaýtala</string>
-    <string name="omnix_launch_enter_code">Kody girizmek</string>
     <string name="omnix_setup_welcome_title">Gulaklyklaryňyzda ses</string>
     <string name="omnix_setup_welcome_body">OMNIX sizi gulaklyk arkaly eşidýär, sesli jogap berýär we telefony dolandyrýar.</string>
     <string name="omnix_setup_start">Başla</string>
-    <string name="omnix_setup_have_code">Mende işjeňleşdiriş kody bar</string>
+    <string name="omnix_setup_have_code">Mende OMNIX gulaklyklary eýýäm bar</string>
     <string name="omnix_setup_access_title">Mikrofon gerek</string>
     <string name="omnix_setup_access_granted">Mikrofon açyk</string>
     <string name="omnix_setup_access_body">OMNIX diňe açyk wagty sizi eşidýär. Bildiriş onuň işleýändigini görkezer — şol ýerden öçürip hem bolýar.</string>

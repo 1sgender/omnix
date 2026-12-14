@@ -392,6 +392,13 @@ abstract class ExecutionDecisionModule {
         impl: com.omnix.assistant.agent.decision.ClipPairCloudAccess
     ): com.omnix.assistant.agent.decision.CloudPairAccess
 
+    /** Голосовой режим только с наушниками OMNIX (14.12). */
+    @Binds
+    @Singleton
+    abstract fun bindVoiceHeadsetGate(
+        impl: com.omnix.assistant.agent.decision.ClipVoiceHeadsetGate
+    ): com.omnix.assistant.agent.decision.VoiceHeadsetGate
+
     /** Выбор ИИ-модели пользователем (Я → ИИ-модель), читается движком решений. */
     @Binds
     @Singleton

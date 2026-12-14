@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Заглушка «только с наушниками OMNIX» (14.12). -->
+<resources>
+    <string name="omnix_gate_connect_title">OMNIX құлаққабын қосыңыз</string>
+    <string name="omnix_gate_connect_body">OMNIX тек OMNIX құлаққабымен жұмыс істейді. Оны тағып, Bluetooth арқылы қосыңыз.</string>
+    <string name="omnix_gate_checking">Құлаққап тексерілуде…</string>
+    <string name="omnix_gate_bind_title">OMNIX құлаққабы табылды</string>
+    <string name="omnix_gate_bind_body">Оларды аккаунтқа байлаңыз — содан кейін қосылғанда OMNIX ашылады.</string>
+    <string name="omnix_gate_bind_cta">Құлаққапты байлау</string>
+    <string name="omnix_gate_not_omnix_title">Бұл сіздің OMNIX құлаққабыңыз емес</string>
+    <string name="omnix_gate_not_omnix_body">OMNIX тек аккаунтыңызға байланған OMNIX құлаққабымен жұмыс істейді. Өзіңіздікін қосыңыз.</string>
+    <string name="omnix_gate_operator_continue">Оператор ретінде жалғастыру</string>
+</resources>

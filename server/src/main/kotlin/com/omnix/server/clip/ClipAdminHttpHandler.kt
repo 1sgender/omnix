@@ -140,7 +140,9 @@ class ClipAdminHttpHandler(
         val planId = body.string("planId")
         var registered = 0
         val results = lines.mapIndexed { index, line ->
-            val fields = line.split(';', ',', '\t').map(String::trim)
+            val split = line.split(';', ',', '\t').map(String::trim)
+            // Строка из одного адреса — серийник выдаст сервер (OMX-NNNNNN).
+            val fields = if (split.size == 1 && BtAddress.normalize(split[0]) != null) listOf("") + split else split
             val outcome = if (fields.size < 2) {
                 ClipRegisterOutcome.Invalid("line")
             } else {
@@ -159,6 +161,7 @@ class ClipAdminHttpHandler(
                 put("clipSerial", fields.firstOrNull().orEmpty().take(64))
                 if (outcome is ClipRegisterOutcome.Registered) {
                     registered++
+                    put("clipSerial", outcome.entry.clipSerial)
                     auditRegistered(principal, request, outcome.entry, "bulk")
                     put("ok", true)
                     put("btAddress", BtAddress.mask(outcome.entry.btAddress))

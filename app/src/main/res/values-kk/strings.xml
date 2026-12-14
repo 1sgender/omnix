@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">OMNIX</string>
-    <string name="podklyuchite_naushniki_dlya_raboty">● Бастау үшін құлаққапты қосыңыз</string>
+    <string name="podklyuchite_naushniki_dlya_raboty">● Дауыс үшін OMNIX құлаққабын қосыңыз</string>
     <string name="s_sir">%1$s.</string>
     <string name="ne_udalos_vypolnit">Орындалмады: %1$s</string>
     <string name="oshibka_vypolneniya_zaprosa">Сұрау орындалмады</string>
     <string name="operaciya_otmenena_sir">Әрекет тоқтатылды.</string>
-    <string name="pozhaluysta_vvedite_kod">Скретч-карточкадағы белсендіру кодын өріске енгізіңіз.</string>
     <string name="omnix_slushaet">OMNIX тыңдап тұр…</string>
     <string name="vremya_ozhidaniya_isteklo">Уақыт бітті. Әрекет тоқтатылды.</string>
     <string name="vy_nichego_ne_skazali">Сіз ештеңе айтпадыңыз.</string>
@@ -18,7 +17,7 @@
     <string name="net_razresheniya_na_mikrofon">Микрофонға рұқсат жоқ.</string>
     <string name="oshibka_raspoznavaniya_rechi">Сөйлеуді тану қатесі (%1$d).</string>
     <string name="oshibka_svyazi_s_ai">Жасанды интеллектке қосылу мүмкін болмады</string>
-    <string name="podklyuchite_naushniki">Құлаққапты қосыңыз</string>
+    <string name="podklyuchite_naushniki">OMNIX құлаққабын қосыңыз</string>
     <string name="provodnye_naushniki">Сымды құлаққап</string>
     <string name="live_ear_started">Әңгімелесушіні (%1$s) тыңдап, құлаққапқа аударып тұрмын. Шығу үшін «stop» деңіз.</string>
     <string name="live_ear_started_no_headset">Құлаққап қосылмаған: %1$s сөзінің аудармасы тек экранда.</string>

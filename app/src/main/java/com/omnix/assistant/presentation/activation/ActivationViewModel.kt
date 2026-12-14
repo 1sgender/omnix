@@ -8,7 +8,6 @@ import androidx.lifecycle.viewModelScope
 import com.omnix.assistant.R
 import com.omnix.assistant.core.clip.ClipPairOutcome
 import com.omnix.assistant.core.clip.ClipPairService
-import com.omnix.assistant.core.license.ActivationResult
 import com.omnix.assistant.core.license.LicenseInfo
 import com.omnix.assistant.core.license.LicenseManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -18,20 +17,21 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class ActivationUiState(
-    val inputCode: String = "",
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
-    val successMessage: String? = null,
     val licenseInfo: LicenseInfo? = null,
     val isActivated: Boolean = false
 )
 
+/**
+ * Активация только наушниками OMNIX: вход по коду убран 14.12 (решение владельца).
+ * Код активации остался лишь на сервере — для поддержки и старых установок.
+ */
 @HiltViewModel
 class ActivationViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val licenseManager: LicenseManager,
-    /** null — только в юнит-тестах экрана кода (без Bluetooth-стека). */
-    private val clipPairs: ClipPairService? = null
+    private val clipPairs: ClipPairService
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ActivationUiState(
@@ -57,22 +57,15 @@ class ActivationViewModel @Inject constructor(
         }
     }
 
-    fun onCodeChanged(newCode: String) {
-        // Код — десять символов в ячейках (шесть у ранее выпущенных кодов); всё
-        // остальное ввод отсеивает, здесь — защита от вставки.
-        _uiState.update { it.copy(inputCode = sanitizeActivationInput(newCode), errorMessage = null) }
-    }
-
     /**
-     * Активация без кода: подключённые наушники OMNIX, зарегистрированные
-     * при упаковке, сами дают доступ (сервер создаёт аккаунт и лицензию).
+     * Подключённые наушники OMNIX, зарегистрированные при упаковке, сами дают
+     * доступ (сервер создаёт аккаунт и лицензию).
      */
     fun activateWithPair() {
-        val service = clipPairs ?: return
         if (_uiState.value.isLoading) return
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         viewModelScope.launch {
-            val result = service.bindConnected(withAccount = false)
+            val result = clipPairs.bindConnected(withAccount = false)
             val outcome = result.outcome
             result.trialUntil?.let { until ->
                 // Экран сразу уходит дальше — пробный показываем тостом.
@@ -87,55 +80,6 @@ class ActivationViewModel @Inject constructor(
                     )
                 } else {
                     it.copy(isLoading = false, errorMessage = context.getString(outcome.messageRes))
-                }
-            }
-        }
-    }
-
-    fun activate() {
-        val code = _uiState.value.inputCode.trim()
-        if (code.isBlank()) {
-            _uiState.update { it.copy(errorMessage = context.getString(R.string.pozhaluysta_vvedite_kod)) }
-            return
-        }
-
-        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-
-        viewModelScope.launch {
-            when (val result = licenseManager.activateWithCode(code)) {
-                is ActivationResult.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            successMessage = result.message,
-                            isActivated = true,
-                            licenseInfo = result.licenseInfo
-                        )
-                    }
-                }
-                is ActivationResult.InvalidCode -> {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            errorMessage = result.reason
-                        )
-                    }
-                }
-                is ActivationResult.ServiceUnavailable -> {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            errorMessage = result.message
-                        )
-                    }
-                }
-                is ActivationResult.AlreadyExpired -> {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            errorMessage = result.message
-                        )
-                    }
                 }
             }
         }

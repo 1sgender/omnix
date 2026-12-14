@@ -89,9 +89,7 @@
     <string name="omnix_error_unavailable_body">Бұл әзірге құрылғыңызда қолдау көрсетілмейді.</string>
     <string name="omnix_onboarding_step_a11y">%2$d қадамның %1$d-қадамы</string>
     <string name="omnix_activation_title">OMNIX-ті белсендіру</string>
-    <string name="omnix_activation_body">Clip қорабындағы карточкадағы кодты енгізіңіз.</string>
-    <string name="omnix_activation_field">Белсендіру коды</string>
-    <string name="omnix_activation_cta">Белсендіру</string>
+    <string name="omnix_activation_body">OMNIX құлаққабын Bluetooth арқылы қосып, төмендегі түймені басыңыз.</string>
     <string name="omnix_nav_home">Басты бет</string>
     <string name="omnix_nav_me">Мен</string>
     <string name="omnix_nav_chat">Чат</string>
@@ -222,8 +220,6 @@
     <string name="omnix_voice_haptics_body">«Омни» дегенде және жібергенде жеңіл діріл</string>
     <string name="omnix_voice_listening">Тыңдау</string>
     <string name="omnix_voice_listening_body">OMNIX фонда «Омни» сөзін тыңдай берсін.</string>
-    <string name="omnix_voice_headset_only">Тек құлаққаппен</string>
-    <string name="omnix_voice_headset_only_body">Батареяны үнемдейді: тек құлаққап арқылы тыңдайды.</string>
     <string name="omnix_voice_sensitivity">Шақыру сезімталдығы</string>
     <string name="omnix_voice_background">Фондық режим</string>
     <string name="omnix_voice_background_body">Экран өшірулі кезде OMNIX-тің жұмысын жалғастыруына рұқсат беріңіз.</string>
@@ -289,13 +285,12 @@
     <string name="omnix_local_model_loading_screen">Жергілікті модель жүктелуде…</string>
     <string name="omnix_launch_checking">Лицензия тексерілуде…</string>
     <string name="omnix_launch_unreachable_title">OMNIX серверіне байланыс жоқ</string>
-    <string name="omnix_launch_unreachable_body">Лицензияны тексеру мүмкін болмады. Интернетті тексеріп, қайталап көріңіз — немесе белсендіру кодын енгізіңіз.</string>
+    <string name="omnix_launch_unreachable_body">Лицензияны тексеру мүмкін болмады. Интернетті тексеріп, қайталап көріңіз.</string>
     <string name="omnix_launch_retry">Қайталау</string>
-    <string name="omnix_launch_enter_code">Кодты енгізу</string>
     <string name="omnix_setup_welcome_title">Құлаққабыңыздағы дауыс</string>
     <string name="omnix_setup_welcome_body">OMNIX сізді құлаққап арқылы естиді, дауыстап жауап береді және телефоныңызды басқарады.</string>
     <string name="omnix_setup_start">Бастау</string>
-    <string name="omnix_setup_have_code">Менде белсендіру коды бар</string>
+    <string name="omnix_setup_have_code">Менде OMNIX құлаққабы бар</string>
     <string name="omnix_setup_access_title">OMNIX-ке микрофон қажет</string>
     <string name="omnix_setup_access_granted">Микрофон қосулы</string>
     <string name="omnix_setup_access_body">OMNIX сізді тек қосулы кезде естиді. Хабарландыру оның жұмыс істеп тұрғанын көрсетеді — және оны өшіреді.</string>

@@ -98,8 +98,11 @@ class ClipPairRegistry(
     /* ----------------------------------------------------------- registry */
 
     fun register(registration: ClipPairRegistration): ClipRegisterOutcome {
-        val serial = registration.clipSerial.trim()
-        if (!SERIAL.matches(serial)) return ClipRegisterOutcome.Invalid("serial")
+        // Пустой серийник — сервер выдаёт следующий OMX-000001 сам (оператору не
+        // нужно ничего вводить, решение владельца 14.12).
+        val requestedSerial = registration.clipSerial.trim()
+        val autoSerial = requestedSerial.isEmpty()
+        if (!autoSerial && !SERIAL.matches(requestedSerial)) return ClipRegisterOutcome.Invalid("serial")
         val address = BtAddress.normalize(registration.btAddress)
             ?: return ClipRegisterOutcome.Invalid("bt_address")
         val btName = registration.btName?.trim()?.takeIf { it.isNotEmpty() }
@@ -116,6 +119,7 @@ class ClipPairRegistry(
             if (planId != null && planProduct(connection, planId) == null) {
                 return@transaction ClipRegisterOutcome.UnknownPlan
             }
+            val serial = if (autoSerial) nextAutoSerial(connection) else requestedSerial
             if (exists(connection, "SELECT 1 FROM clip_devices WHERE clip_serial = ?", serial)) {
                 return@transaction ClipRegisterOutcome.DuplicateSerial
             }
@@ -779,6 +783,24 @@ class ClipPairRegistry(
             it.executeQuery().use { result -> if (result.next()) result.toEntry() else null }
         }
 
+    /**
+     * Следующий автономер OMX-NNNNNN. Транзакционная блокировка сериализует
+     * параллельные автономера (два оператора одновременно не получат один номер).
+     */
+    private fun nextAutoSerial(connection: Connection): String {
+        connection.prepareStatement("SELECT pg_advisory_xact_lock(?)").use {
+            it.setLong(1, AUTO_SERIAL_LOCK)
+            it.executeQuery().close()
+        }
+        val last = connection.prepareStatement(
+            "SELECT MAX(CAST(SUBSTRING(clip_serial FROM 5) AS BIGINT)) FROM clip_devices WHERE clip_serial ~ ?"
+        ).use {
+            it.setString(1, AUTO_SERIAL_PATTERN)
+            it.executeQuery().use { result -> if (result.next()) result.getLong(1) else 0L }
+        }
+        return AUTO_SERIAL_PREFIX + (last + 1).toString().padStart(AUTO_SERIAL_DIGITS, '0')
+    }
+
     private fun exists(connection: Connection, sql: String, value: String): Boolean =
         connection.prepareStatement(sql).use {
             it.setString(1, value)
@@ -883,6 +905,10 @@ class ClipPairRegistry(
         private val MODEL_ID = Regex("[a-z0-9][a-z0-9_-]{0,63}")
         private val COLOR_HEX = Regex("#[0-9A-F]{6}")
         private const val UNIQUE_VIOLATION = "23505"
+        const val AUTO_SERIAL_PREFIX = "OMX-"
+        private const val AUTO_SERIAL_DIGITS = 6
+        private const val AUTO_SERIAL_PATTERN = "^OMX-[0-9]{6,12}$"
+        private const val AUTO_SERIAL_LOCK = 0x4F4D5853L
         const val MODEL_INVALID_REASON = "model fields are invalid"
 
         private val ENTRY_SELECT = """

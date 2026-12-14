@@ -22,7 +22,7 @@
     <string name="omnix_pair_cancel">Şimdi değil</string>
     <string name="omnix_pair_added">Kulaklık eklendi</string>
     <string name="omnix_pair_operator_title">Operatör modu: kulaklık kaydı</string>
-    <string name="omnix_pair_operator_serial">Seri numarası</string>
+    <string name="omnix_pair_operator_serial_issued">Çift numarası: %1$s — kutunun üzerine yazın</string>
     <string name="omnix_pair_operator_register">Bağlı kulaklığı kaydet</string>
     <string name="omnix_pair_operator_done">Kulaklık kaydedildi</string>
     <string name="omnix_pair_operator_exists">Bu kulaklık zaten kayıtlı</string>

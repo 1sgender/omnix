@@ -36,7 +36,10 @@ interface ApiErrorTexts {
         LOCAL_CALM_REPLY,
 
         /** Офлайн-модель повторила реплику пользователя вместо ответа. */
-        LOCAL_NOT_UNDERSTOOD
+        LOCAL_NOT_UNDERSTOOD,
+
+        /** Облако молчит — ответ дала модель на телефоне (решение владельца 14.12). */
+        CLOUD_SILENT_LOCAL_ANSWER
     }
 
     /** Русские тексты без Android-ресурсов (JVM-тесты). */
@@ -81,6 +84,7 @@ interface ApiErrorTexts {
             Local.EMPTY_REQUEST -> "Запрос не может быть пустым."
             Local.LOCAL_CALM_REPLY -> "Давайте без грубостей. Чем могу помочь?"
             Local.LOCAL_NOT_UNDERSTOOD -> "Не совсем понял. Скажите, пожалуйста, по-другому."
+            Local.CLOUD_SILENT_LOCAL_ANSWER -> "Сеть не отвечает, отвечаю сам."
         }
     }
 }
@@ -134,6 +138,7 @@ class AndroidApiErrorTexts @Inject constructor(
             ApiErrorTexts.Local.EMPTY_REQUEST -> R.string.api_err_empty_request
             ApiErrorTexts.Local.LOCAL_CALM_REPLY -> R.string.api_err_local_calm_reply
             ApiErrorTexts.Local.LOCAL_NOT_UNDERSTOOD -> R.string.api_err_local_not_understood
+            ApiErrorTexts.Local.CLOUD_SILENT_LOCAL_ANSWER -> R.string.api_err_cloud_silent_local_answer
         }
     )
 }
