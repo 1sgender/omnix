@@ -125,6 +125,8 @@ class VoiceInteractionOrchestrator @Inject constructor(
         private const val CONFIRMATION_TIMEOUT_MS = 10000L
         /** Сколько сообщение о сбое видно на экране, прежде чем ядро вернётся в покой. */
         private const val FAILURE_SHOWN_MS = 5_000L
+        /** Сколько держать на экране ответ, который не удалось озвучить. */
+        private const val UNSPOKEN_ANSWER_SHOWN_MS = 20_000L
         /**
          * Сколько ждать ответа ИИ, пока ничего не прозвучало (сетевой вызов сам
          * обрывается за 30 с). Дольше — говорим, что не успели, а не висим в «Думаю».
@@ -1859,10 +1861,19 @@ class VoiceInteractionOrchestrator @Inject constructor(
                     }
                     // Речь прервана (stop) — тоже конец фразы.
                     is TtsState.Ready -> resumeWakeWordAfterSpeech()
-                    is TtsState.Error -> {
-                        if (_currentMode.value != OrchestratorMode.LIVE_EAR_INTERPRETER) {
-                            startStandbyMode()
+                    // Озвучка не удалась (нет движка или голоса). Раньше любой режим уходил в
+                    // standby: ответ исчезал с экрана, а вопрос «Отправить SMS маме?» молча
+                    // сбрасывался (аудит 13.12).
+                    is TtsState.Error -> when (_currentMode.value) {
+                        OrchestratorMode.LIVE_EAR_INTERPRETER -> Unit
+                        // Вопрос виден на экране — слушаем ответ, как после озвучки.
+                        OrchestratorMode.AWAITING_CONFIRMATION,
+                        OrchestratorMode.AWAITING_PRIVACY_CONSENT -> {
+                            wakeWordEngine.stop()
+                            speechRecognizerManager.startListening()
                         }
+                        OrchestratorMode.TTS_SPEAKING -> keepAnswerOnScreen(_lastAnswer.value)
+                        else -> startStandbyMode()
                     }
                     else -> Unit
                 }
@@ -2135,6 +2146,21 @@ class VoiceInteractionOrchestrator @Inject constructor(
                 announceFailure(context.getString(R.string.voice_answer_timeout))
             }
         }
+
+    /** Ответ не озвучен: ждём «Омни», а текст ответа оставляем на экране, чтобы его прочитать. */
+    private fun keepAnswerOnScreen(answer: String) {
+        startStandbyMode()
+        if (answer.isBlank() || _currentMode.value != OrchestratorMode.STANDBY_WAKE_WORD) return
+        val shown = VoiceAssistantState.Speaking(answer)
+        _assistantState.value = shown
+        failureClearJob?.cancel()
+        failureClearJob = scope.launch {
+            delay(UNSPOKEN_ANSWER_SHOWN_MS)
+            if (_currentMode.value == OrchestratorMode.STANDBY_WAKE_WORD && _assistantState.value == shown) {
+                _assistantState.value = VoiceAssistantState.Idle
+            }
+        }
+    }
 
     /**
      * Сбой, о котором человек должен узнать (нет интернета, микрофона, ответа ИИ): возврат
