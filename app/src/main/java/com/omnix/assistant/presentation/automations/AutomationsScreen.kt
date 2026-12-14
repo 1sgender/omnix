@@ -536,6 +536,21 @@ private fun NewAutomationSheet(
                     )
                 }
             }
+            // Wi-Fi, заряд и проводные наушники Android сообщает только работающей службе
+            // прослушивания — форма предупреждает так же, как голосовой путь (аудит 13.12).
+            val listeningHint = when (draft.trigger) {
+                DraftTrigger.WIFI, DraftTrigger.BATTERY_LOW -> R.string.omnix_automations_hint_needs_listening
+                DraftTrigger.HEADPHONES_ON, DraftTrigger.HEADPHONES_OFF -> R.string.omnix_automations_hint_wired
+                DraftTrigger.TIME -> null
+            }
+            if (listeningHint != null) {
+                Text(
+                    text = stringResource(listeningHint),
+                    style = OmnixTheme.typography.caption,
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+            }
 
             OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_automations_new_do))
             OmnixSettingsGroup {
