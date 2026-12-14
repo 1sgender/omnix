@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Заглушка «только с наушниками OMNIX» (14.12). -->
+<resources>
+    <string name="omnix_gate_connect_title">Connect your OMNIX earbuds</string>
+    <string name="omnix_gate_connect_body">OMNIX works only with OMNIX earbuds. Put them on and connect them over Bluetooth.</string>
+    <string name="omnix_gate_checking">Checking the earbuds…</string>
+    <string name="omnix_gate_bind_title">OMNIX earbuds found</string>
+    <string name="omnix_gate_bind_body">Link them to your account — after that OMNIX opens whenever they are connected.</string>
+    <string name="omnix_gate_bind_cta">Link earbuds</string>
+    <string name="omnix_gate_not_omnix_title">These are not your OMNIX earbuds</string>
+    <string name="omnix_gate_not_omnix_body">OMNIX works only with OMNIX earbuds linked to your account. Connect yours.</string>
+    <string name="omnix_gate_operator_continue">Continue as operator</string>
+</resources>

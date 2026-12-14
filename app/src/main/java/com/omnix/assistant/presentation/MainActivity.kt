@@ -330,6 +330,9 @@ class MainActivity : ComponentActivity() {
                                     onLater = { packPromptDismissed = true }
                                 )
                             }
+                            // Только с наушниками OMNIX (решение владельца 14.12): без
+                            // подключённой своей пары — заглушка поверх приложения.
+                            com.omnix.assistant.presentation.gate.EarbudsGate()
                         }
                     }
                     // Самообновление staging-сборок: проверка раз за холодный
