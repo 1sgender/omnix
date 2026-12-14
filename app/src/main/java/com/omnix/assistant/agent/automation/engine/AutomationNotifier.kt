@@ -67,7 +67,9 @@ class AutomationNotifier @Inject constructor(
     fun take(callId: String): Pending? {
         val found = synchronized(this) {
             val raw = store.getString(callId, null) ?: return null
-            store.edit().remove(callId).commit()
+            // Синхронно: повторное нажатие из другого процесса не должно забрать вызов второй раз.
+            // Не удалось записать — не выполняем: лучше переспросить, чем выполнить дважды.
+            if (!store.edit().remove(callId).commit()) return null
             decode(callId, raw)
         } ?: return null
         return found.takeIf { System.currentTimeMillis() - it.createdAt <= CONFIRM_TTL_MS }
