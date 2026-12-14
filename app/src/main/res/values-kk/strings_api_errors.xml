@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ошибки облака и сети: показываются в чате и озвучиваются (ApiErrorTexts). -->
+<resources>
+    <string name="api_err_unauthorized">Белсендіру қажет. Баптаулардағы кодты тексеріңіз.</string>
+    <string name="api_err_forbidden">Бұл әрекет тарифіңізде қолжетімсіз.</string>
+    <string name="api_err_payment_required">Тариф белсенді емес. Оны «Тарифтер» бөлімінде ұзартыңыз.</string>
+    <string name="api_err_license_expired">Тариф мерзімі аяқталды. Оны «Тарифтер» бөлімінде ұзартыңыз.</string>
+    <string name="api_err_license_revoked">Қолжетімділік өшірілді. OMNIX қолдау қызметіне жазыңыз.</string>
+    <string name="api_err_rate_limited">Сұраулар тым көп. Сәл күтіңіз.</string>
+    <string name="api_err_quota">Тарифтің күндік лимиті таусылды. Ертең жалғастырамыз.</string>
+    <string name="api_err_privacy">Бұл сұрау жеке деп белгіленген, оны бұлтта өңдеуге болмайды.</string>
+    <string name="api_err_provider_timeout">AI сервері уақытында жауап бермеді. Қайталап көріңіз.</string>
+    <string name="api_err_server_busy">Қазір сұраушылар көп. Бірнеше секундтан кейін көріңіз.</string>
+    <string name="api_err_provider_unavailable">AI қазір жүктелген, бір минуттан кейін көріңіз.</string>
+    <string name="api_err_provider_error">AI қызметінде қате.</string>
+    <string name="api_err_invalid_request">Сервер сұрауды қабылдамады: мәтін мен тіркемелерді тексеріңіз.</string>
+    <string name="api_err_payload_too_large">Сұрау тым ұзын.</string>
+    <string name="api_err_unknown">OMNIX серверіне қосылу мүмкін болмады (код %1$s).</string>
+    <string name="api_err_network">OMNIX серверіне жүгінгенде желі қатесі: %1$s.</string>
+    <string name="api_err_net_timeout">сервер жауап бермейді (уақыт бітті)</string>
+    <string name="api_err_net_no_host">сервер табылмады — интернет жоқ немесе бұл желінің DNS-і сервер атауын таба алмайды</string>
+    <string name="api_err_net_no_connection">сервермен байланыс жоқ — интернетті тексеріңіз</string>
+    <string name="api_err_net_ssl">қорғалған байланыс мәселесі (SSL)</string>
+    <string name="api_err_net_other">желі қатесі (%1$s)</string>
+    <string name="api_err_response_too_large">OMNIX сервері тым үлкен жауап жіберді.</string>
+    <string name="api_err_request_failed">Сұрауды орындау мүмкін болмады.</string>
+    <string name="api_err_stt_failed">Сөзді тану мүмкін болмады.</string>
+    <string name="api_err_empty_response">Сервер бос жауап жіберді.</string>
+    <string name="api_err_cancelled">Сұрау тоқтатылды.</string>
+    <string name="api_err_offline">Интернет байланысы жоқ. Жергілікті командалар (шам, дыбыс, батарея, қолданбалар, жад) офлайн жұмыс істейді.</string>
+    <string name="api_err_privacy_blocked">Сұрауда жеке деректер бар немесе ол құпиялылық тексеруінен өтпеді. Сыртқы қызметке жіберілмеді.</string>
+    <string name="api_err_on_device_declined">Телефондағы модель бұл сұрауға жауап бере алмайды. «Мен» → «AI моделі» бөлімінде «Авто» немесе «Бұлт» таңдаңыз.</string>
+    <string name="api_err_on_device_unavailable">Телефондағы модель қазір қолжетімсіз</string>
+    <string name="api_err_empty_request">Сұрау бос болмауы керек.</string>
+    <string name="api_err_local_calm_reply">Дөрекі сөзсіз сөйлесейік. Қалай көмектесе аламын?</string>
+    <string name="api_err_local_not_understood">Толық түсінбедім. Басқаша айтып бере аласыз ба?</string>
+</resources>

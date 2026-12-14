@@ -285,6 +285,19 @@ class HttpProvidersTest {
     }
 
     @Test
+    fun `gemini thinking tokens are billed as output`() = runBlocking {
+        val transport = FakeTransport(
+            HttpTransportResponse(
+                200,
+                """{"candidates":[{"content":{"parts":[{"text":"ok"}]}}],"usageMetadata":{"promptTokenCount":40,"candidatesTokenCount":300,"thoughtsTokenCount":2000,"totalTokenCount":2340}}"""
+            )
+        )
+        val success = GeminiProvider(config(ProviderId.GEMINI), transport, json).execute(request()) as ProviderResult.Success
+        assertEquals(2300L, success.outputTokens)
+        assertEquals(2340L, success.totalTokens)
+    }
+
+    @Test
     fun `gemini uses provider format endpoint and joins response parts`() = runBlocking {
         val transport = FakeTransport(
             HttpTransportResponse(

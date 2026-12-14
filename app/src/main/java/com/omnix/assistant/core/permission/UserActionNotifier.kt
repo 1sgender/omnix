@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
+import com.omnix.assistant.core.notification.OmnixNotificationStyle.omnix
 
 /**
  * Уведомление «нужно ваше действие»: тап по нему запускает Activity законно
@@ -36,7 +37,7 @@ object UserActionNotifier {
         )
         if (!manager.areNotificationsEnabled()) return false
         val builder = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .omnix()
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))

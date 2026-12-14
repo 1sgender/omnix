@@ -53,7 +53,7 @@ class MediaControlTool @Inject constructor(
     override val supportsParallel: Boolean = true
 
     /** «Дальше» / «назад» во встроенном плеере заново готовят HLS-поток по сети: 4 с не хватает. */
-    override val executionTimeoutMs: Long = 40_000L
+    override val executionTimeoutMs: Long = 50_000L
 
     override val capabilityContract = ToolCapabilityContract(
         capabilities = setOf(DeviceCapability.CONTROL_MEDIA),
@@ -127,6 +127,15 @@ class MediaControlTool @Inject constructor(
 
         if (musicPlayer.isActive) {
             internalPlayerResult(intent)?.let { return it }
+        } else if (musicPlayer.canRestore && intent in RESTORABLE) {
+            // Музыку остановили (кнопка «закрыть», «стоп»), а потом сказали «дальше» / «назад» /
+            // «продолжи»: раньше уходила системная клавиша в пустоту (владелец 13.12, «ничего не произошло»).
+            val offset = when (intent) {
+                MediaIntent.NEXT_TRACK -> 1
+                MediaIntent.PREVIOUS_TRACK -> -1
+                else -> 0
+            }
+            return trackChange(musicPlayer.restore(offset))
         } else if (intent == MediaIntent.PLAY_MEDIA) {
             return playHinlenTop()
         }
@@ -151,13 +160,13 @@ class MediaControlTool @Inject constructor(
             // dispatchMediaKeyEvent не сообщает, применил ли плеер команду:
             // формулировка фиксирует действие, а не неподтверждаемый результат.
             val actionLabel = when (intent) {
-                MediaIntent.PAUSE_MEDIA -> "Команда паузы отправлена медиаплееру"
-                MediaIntent.PLAY_MEDIA -> "Команда воспроизведения отправлена медиаплееру"
-                MediaIntent.RESUME_MEDIA -> "Команда продолжения отправлена медиаплееру"
-                MediaIntent.NEXT_TRACK -> "Команда следующего трека отправлена медиаплееру"
-                MediaIntent.PREVIOUS_TRACK -> "Команда предыдущего трека отправлена медиаплееру"
-                MediaIntent.STOP_MEDIA -> "Команда остановки отправлена медиаплееру"
-                MediaIntent.TOGGLE_PLAY_PAUSE -> "Команда play/pause отправлена медиаплееру"
+                MediaIntent.PAUSE_MEDIA -> "Ставлю на паузу"
+                MediaIntent.PLAY_MEDIA -> "Включаю"
+                MediaIntent.RESUME_MEDIA -> "Продолжаю"
+                MediaIntent.NEXT_TRACK -> "Следующий трек"
+                MediaIntent.PREVIOUS_TRACK -> "Предыдущий трек"
+                MediaIntent.STOP_MEDIA -> "Останавливаю"
+                MediaIntent.TOGGLE_PLAY_PAUSE -> "Переключаю паузу"
                 MediaIntent.VOLUME_UP, MediaIntent.VOLUME_DOWN -> "Громкость изменена"
             }
 
@@ -218,6 +227,12 @@ class MediaControlTool @Inject constructor(
         } else {
             ToolExecutionResult.failure("Плеер OMNIX не смог выполнить команду", "MEDIA_PLAYER_ERROR", data = data)
         }
+    }
+
+    private companion object {
+        val RESTORABLE = setOf(
+            MediaIntent.NEXT_TRACK, MediaIntent.PREVIOUS_TRACK, MediaIntent.RESUME_MEDIA, MediaIntent.TOGGLE_PLAY_PAUSE
+        )
     }
 
     private fun trackChange(result: HlPlayResult?): ToolExecutionResult = when (result) {

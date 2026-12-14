@@ -3,6 +3,7 @@ package com.omnix.assistant.agent.localai
 import android.util.Log
 import com.omnix.assistant.agent.decision.ExecutionRequest
 import com.omnix.assistant.core.dispatcher.CoroutineDispatchers
+import com.omnix.assistant.data.remote.ApiErrorTexts
 import com.omnix.assistant.voice.tts.SentenceBuffer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
@@ -28,7 +29,8 @@ import javax.inject.Singleton
 class OnDeviceLocalAi @Inject constructor(
     private val modelManager: LocalModelManager,
     private val promptBuilder: LocalPromptBuilder,
-    private val dispatchers: CoroutineDispatchers
+    private val dispatchers: CoroutineDispatchers,
+    private val texts: ApiErrorTexts = ApiErrorTexts.Russian
 ) : LocalAi {
 
     private companion object {
@@ -174,6 +176,8 @@ class OnDeviceLocalAi @Inject constructor(
                 "privacy=${request.effectivePrivacyLevel} | maxTokens=${config.maxTokens}"
         )
 
+        // Что уже ушло в голос (стриминг): если позже ответ окажется негодным, показываем ровно это.
+        val spoken = mutableListOf<String>()
         return try {
             // Инференс — на Default (CPU-bound), не на Main.
             val generation = withContext(dispatchers.default) {
@@ -185,7 +189,13 @@ class OnDeviceLocalAi @Inject constructor(
                     // по мере генерации, не дожидаясь полного ответа.
                     // Рантайм шлёт дельты в onToken (см. MediaPipeLlmRuntime),
                     // отмена корутины останавливает генерацию там же.
-                    val buffer = SentenceBuffer(onSentence = sentenceCb)
+                    // Повтор реплики или мат не озвучиваем — фраза отбрасывается до TTS.
+                    val buffer = SentenceBuffer(onSentence = { sentence ->
+                        if (LocalReplyGuard.check(request.text, sentence) == LocalReplyGuard.Verdict.OK) {
+                            spoken += sentence
+                            sentenceCb(sentence)
+                        }
+                    })
                     val gen = try {
                         runtime.generate(
                             prompt = prompt,
@@ -210,7 +220,10 @@ class OnDeviceLocalAi @Inject constructor(
             }
 
             Log.d(TAG, "inference completed | ${generation.metrics.toLogString()}")
-            LocalAiResult.Success(text = text, metrics = generation.metrics)
+            when (val verdict = LocalReplyGuard.check(request.text, text)) {
+                LocalReplyGuard.Verdict.OK -> LocalAiResult.Success(text = text, metrics = generation.metrics)
+                else -> unusableReply(request, verdict, spoken, generation.metrics)
+            }
         } catch (e: CancellationException) {
             // Отмена — не ошибка: пробрасываем, чтобы корутина свернулась штатно.
             Log.d(TAG, "inference cancelled")
@@ -219,5 +232,28 @@ class OnDeviceLocalAi @Inject constructor(
             Log.e(TAG, "inference failed | type=${e.javaClass.simpleName}")
             LocalAiResult.Error("Local inference failed")
         }
+    }
+
+    /**
+     * Офлайн-модель повторила реплику или ответила грубо (скриншот владельца 14.12).
+     *  - часть ответа уже прозвучала — оставляем ровно её, без негодного хвоста;
+     *  - облако разрешено — отдаём запрос ему, оно отвечает нормально;
+     *  - «только на телефоне» — спокойная фраза вместо ответа модели.
+     */
+    private fun unusableReply(
+        request: ExecutionRequest,
+        verdict: LocalReplyGuard.Verdict,
+        spoken: List<String>,
+        metrics: InferenceMetrics
+    ): LocalAiResult {
+        Log.w(TAG, "local reply rejected | verdict=$verdict | spoken=${spoken.size}")
+        if (spoken.isNotEmpty()) return LocalAiResult.Success(text = spoken.joinToString(" "), metrics = metrics)
+        if (!request.localOnly) return LocalAiResult.Unsupported("Local reply rejected: $verdict")
+        val rude = verdict == LocalReplyGuard.Verdict.PROFANITY || LocalReplyGuard.containsProfanity(request.text)
+        val reply = texts.local(
+            if (rude) ApiErrorTexts.Local.LOCAL_CALM_REPLY else ApiErrorTexts.Local.LOCAL_NOT_UNDERSTOOD
+        )
+        request.onSentence?.invoke(reply)
+        return LocalAiResult.Success(text = reply, metrics = metrics)
     }
 }

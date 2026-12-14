@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Подсказки формы протокола: какие события замечаются только при фоновом прослушивании. -->
+<resources>
+    <string name="omnix_automations_hint_needs_listening">Это событие OMNIX замечает, пока включено фоновое прослушивание.</string>
+    <string name="omnix_automations_hint_wired">Без фонового прослушивания замечаются только Bluetooth-наушники.</string>
+</resources>

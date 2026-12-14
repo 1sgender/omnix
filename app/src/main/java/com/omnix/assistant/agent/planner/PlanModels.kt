@@ -61,5 +61,7 @@ data class PlanExecutionSummary(
      * В этом случае наблюдения могут быть пустыми / частичными, а
      * finalVoiceSummary содержит пользовательское сообщение о таймауте.
      */
-    val timedOut: Boolean = false
+    val timedOut: Boolean = false,
+    /** Что уже сделано до шага с подтверждением: остаток плана говорит это после «да». */
+    val doneSummary: String = ""
 )

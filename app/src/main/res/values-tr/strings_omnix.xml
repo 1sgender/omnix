@@ -12,10 +12,8 @@
     <string name="omnix_state_speaking">Konuşuyor</string>
     <string name="omnix_state_working">Çalışıyor…</string>
     <string name="omnix_home_off_title">OMNIX kapalı</string>
-    <string name="omnix_home_off_hint">Açmak için logoya dokunun</string>
     <string name="omnix_home_starting">Açılıyor…</string>
     <string name="omnix_home_stopping">Kapanıyor…</string>
-    <string name="omnix_home_on_hint">“Omni” deyin ya da logoya dokunun</string>
     <string name="omnix_home_power_a11y">OMNIX asistanı</string>
     <string name="omnix_home_power_on_state">Açık</string>
     <string name="omnix_home_power_off_state">Kapalı</string>
@@ -27,7 +25,6 @@
     <string name="omnix_home_error_retry">Tekrar dene</string>
     <string name="omnix_home_error_dismiss">Kapat</string>
     <string name="omnix_home_background_restricted">Android pil tasarrufu için OMNIX’i uyutabilir — o zaman ekran kapalıyken “Omni” sözünü duymaz.</string>
-    <string name="omnix_home_hint_listening">Buyurun — kulaklığınızdayım</string>
     <string name="omnix_home_offline_pill">ÇEVRİMDIŞI · CİHAZDA</string>
     <string name="omnix_home_clip_battery">%%%1$d</string>
     <string name="omnix_home_clip_a11y_battery">Kulaklık bağlı, pil %%%1$d</string>
@@ -342,7 +339,6 @@
     <string name="omnix_about_access_expired">Süresi doldu</string>
     <string name="omnix_about_access_not_configured">Ayarlanmadı</string>
     <string name="omnix_about_renewal">Yenileme</string>
-    <string name="omnix_about_renewal_unavailable">Henüz mevcut değil</string>
     <string name="omnix_about_version">Sürüm</string>
     <string name="omnix_about_device_code">Cihaz kodu</string>
     <string name="omnix_advanced_title">Gelişmiş</string>
@@ -435,6 +431,7 @@
     <string name="omnix_automations_action_media">Medya</string>
     <string name="omnix_automations_action_briefing">Brifing</string>
     <string name="omnix_automations_action_other">İşlem</string>
+    <string name="omnix_automations_action_say">Söyle: “%1$s”</string>
     <string name="omnix_automations_never_fired">Hiç çalışmadı</string>
     <string name="omnix_automations_new">Yeni protokol</string>
     <string name="omnix_protocols_describe_hint">Protokolü kelimelerle anlatın, örneğin: “kulaklığım bağlanınca sesi 40 yap”</string>
@@ -541,7 +538,6 @@
     <string name="omnix_profile_edit">Adı düzenle</string>
     <string name="omnix_profile_save">Kaydet</string>
     <string name="omnix_profile_name_hint">Omni size böyle hitap edecek</string>
-    <string name="omnix_profile_subscription">ABONELİK</string>
     <string name="omnix_profile_active">Etkin</string>
     <string name="omnix_profile_active_until">%1$s tarihine kadar etkin</string>
     <string name="omnix_profile_inactive">Etkinleştirilmedi</string>
@@ -602,4 +598,20 @@
     <string name="omnix_offline_prompt_title">Çevrimdışı mod indirilsin mi?</string>
     <string name="omnix_offline_prompt_body">OMNIX internet olmadan yanıt verecek, konuşacak ve sizi anlayacak. Paket yaklaşık %1$d MB; Wi-Fi daha iyi. İndirilirken çevrimiçi yanıtlar her zamanki gibi çalışır.</string>
     <string name="omnix_about_weather_source">Hava durumu verileri</string>
+    <string name="omnix_protocol_notif_channel">Protokoller</string>
+    <string name="omnix_protocol_notif_confirm_title">“%1$s” protokolü</string>
+    <string name="omnix_protocol_notif_confirm">Onayla</string>
+    <string name="omnix_protocol_notif_failed_title">“%1$s” protokolü çalışmadı</string>
+    <string name="omnix_protocol_notif_failed_generic">Protokol çalışmadı</string>
+    <string name="omnix_protocol_notif_failed_unknown">Neden bilinmiyor. Protokolü açın ve “Dene”ye dokunun.</string>
+    <string name="omnix_protocol_notif_expired">Onayın süresi doldu. Protokol bir dahaki sefere yeniden soracak.</string>
+    <string name="omnix_protocols_formula">Şöyle söyleyin: “&lt;olay&gt; olduğunda — &lt;ne yapılacak&gt;”. Olaylar: kulaklık bağlanınca veya ayrılınca, Wi‑Fi bağlanınca, pil azalınca, her gün 7:30’da. Eylemler: bir söz söylemek, müzik, ses, parlaklık, fener, uygulama açmak, rota, hava durumu, brifing, onayınızdan sonra arama veya SMS.</string>
+    <string name="omnix_protocols_examples_label">Örnekler — kullanmak için dokunun</string>
+    <string name="omnix_automations_test">Dene</string>
+    <string-array name="omnix_protocols_examples">
+        <item>Kulaklığı bağladığımda “Merhaba efendim” de</item>
+        <item>Kulaklığı bağladığımda müzik çal</item>
+        <item>Kulaklığı çıkardığımda müziği duraklat</item>
+        <item>Her gün 7:30’da hava durumunu söyle</item>
+    </string-array>
 </resources>

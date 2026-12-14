@@ -27,10 +27,8 @@
 
     <!-- ===== Baş sahypa görkezmeleri (§9, §24–§26) ===== -->
     <string name="omnix_home_off_title">OMNIX öçük</string>
-    <string name="omnix_home_off_hint">Açmak üçin logotipe basyň</string>
     <string name="omnix_home_starting">Açylýar…</string>
     <string name="omnix_home_stopping">Öçürilýär…</string>
-    <string name="omnix_home_on_hint">«Omni» diýiň ýa-da logotipe basyň</string>
     <string name="omnix_home_power_a11y">OMNIX kömekçisi</string>
     <string name="omnix_home_power_on_state">Açyk</string>
     <string name="omnix_home_power_off_state">Öçük</string>
@@ -42,7 +40,6 @@
     <string name="omnix_home_error_retry">Gaýtala</string>
     <string name="omnix_home_error_dismiss">Ýap</string>
     <string name="omnix_home_background_restricted">Android batareýany tygşytlamak üçin OMNIX-i uklatyp biler — onda ekran öçüli wagtynda ol «Omni» sözüni eşitmez.</string>
-    <string name="omnix_home_hint_listening">Gürläň — men gulaklyklaryňyzda</string>
     <string name="omnix_home_offline_pill">OFLAÝN · ENJAMDA</string>
     <string name="omnix_home_clip_battery">%1$d%%</string>
     <string name="omnix_home_clip_a11y_battery">Gulaklyklar birikdirildi, zarýad %1$d%%</string>
@@ -402,7 +399,6 @@
     <string name="omnix_about_access_expired">Gutardy</string>
     <string name="omnix_about_access_not_configured">Düzülmedik</string>
     <string name="omnix_about_renewal">Uzaldym</string>
-    <string name="omnix_about_renewal_unavailable">Entäk elýeterli däl</string>
     <string name="omnix_about_version">Wersiýa</string>
     <string name="omnix_about_device_code">Enjam kody</string>
 
@@ -511,6 +507,7 @@
     <string name="omnix_automations_action_media">Media</string>
     <string name="omnix_automations_action_briefing">Brifiň</string>
     <string name="omnix_automations_action_other">Hereket</string>
+    <string name="omnix_automations_action_say">Aýtmak: «%1$s»</string>
     <string name="omnix_automations_never_fired">Hiç wagt çalışmady</string>
     <string name="omnix_automations_new">Täze protokol</string>
     <string name="omnix_protocols_describe_hint">Protokoly sözler bilen düşündiriň, meselem: «gulaklyk birikende sesi 40 goý»</string>
@@ -617,7 +614,6 @@
     <string name="omnix_profile_edit">Adyny üýtget</string>
     <string name="omnix_profile_save">Ýatda sakla</string>
     <string name="omnix_profile_name_hint">Omni size şeýle ýüzlener</string>
-    <string name="omnix_profile_subscription">ABUNA</string>
     <string name="omnix_profile_active">Işjeň</string>
     <string name="omnix_profile_active_until">%1$s çenli işjeň</string>
     <string name="omnix_profile_inactive">Işjeňleşdirilmedi</string>
@@ -678,4 +674,20 @@
     <string name="omnix_offline_prompt_title">Oflaýn tertibi ýükläp alýarsyňyzmy?</string>
     <string name="omnix_offline_prompt_body">OMNIX internetsiz jogap berer, gürlär we sizi düşüner. Bukjanyň göwrümi takmynan %1$d MB, Wi-Fi arkaly gowy. Ýüklenýän wagty onlaýn jogaplar adaty işleýär.</string>
     <string name="omnix_about_weather_source">Howa maglumatlary</string>
+    <string name="omnix_protocol_notif_channel">Protokollar</string>
+    <string name="omnix_protocol_notif_confirm_title">«%1$s» protokoly</string>
+    <string name="omnix_protocol_notif_confirm">Tassykla</string>
+    <string name="omnix_protocol_notif_failed_title">«%1$s» protokoly ýerine ýetirilmedi</string>
+    <string name="omnix_protocol_notif_failed_generic">Protokol ýerine ýetirilmedi</string>
+    <string name="omnix_protocol_notif_failed_unknown">Sebäbi belli däl. Protokoly açyň we «Barla» basyň.</string>
+    <string name="omnix_protocol_notif_expired">Tassyklamanyň möhleti geçdi. Protokol indiki gezek ýene sorar.</string>
+    <string name="omnix_protocols_formula">Şeýle aýdyň: «haçan &lt;waka&gt; — &lt;näme etmeli&gt;». Wakalar: nauşnik birikende ýa-da aýrylanda, Wi‑Fi birikende, zarýad az bolanda, her gün 7:30-da. Hereketler: söz aýtmak, aýdym, ses, ýagtylyk, fonar, programma açmak, ýol, howa, brifing, tassyklandan soň jaň ýa-da SMS.</string>
+    <string name="omnix_protocols_examples_label">Mysallar — goýmak üçin basyň</string>
+    <string name="omnix_automations_test">Barla</string>
+    <string-array name="omnix_protocols_examples">
+        <item>Nauşnik birikende «Salam, jenap» diý</item>
+        <item>Nauşnik birikende aýdym goý</item>
+        <item>Nauşnik aýrylanda aýdymy saklat</item>
+        <item>Her gün 7:30-da howany aýt</item>
+    </string-array>
 </resources>

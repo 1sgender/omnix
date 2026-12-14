@@ -150,7 +150,8 @@ sealed interface OmniCapability {
  * чтобы поведение слоя в тестах совпадало с продакшеном.
  */
 fun aggregateCapabilityStatus(statuses: List<CapabilityStatus>): CapabilityStatus = when {
-    statuses.isEmpty() -> CapabilityStatus.Unsupported("Группа не содержит реализованных возможностей")
+    // Пустая причина: экран подставит «Пока недоступно» на языке приложения.
+    statuses.isEmpty() -> CapabilityStatus.Unsupported("")
     else -> statuses.firstOrNull { it is CapabilityStatus.Available }
         ?: aggregateMissingPermissions(statuses)
         ?: statuses.firstOrNull { it is CapabilityStatus.UserActionRequired }

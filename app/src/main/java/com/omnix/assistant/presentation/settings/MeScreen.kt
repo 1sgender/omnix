@@ -77,7 +77,6 @@ fun MeScreen(
     versionName: String,
     groups: List<MeGroup>,
     modifier: Modifier = Modifier,
-    planState: MePlanState? = null,
     onOpen: (OmnixDestination) -> Unit = {},
     onVersionTap: () -> Unit = {},
     onVersionLongPress: () -> Unit = {}
@@ -104,19 +103,12 @@ fun MeScreen(
                 AccountCard(
                     userName = userName,
                     licenseActive = licenseActive,
-                    plan = plan,
+                    planId = plan,
                     modifier = Modifier
                         .padding(top = 20.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .clickable(role = Role.Button) { onOpen(OmnixDestination.SettingsSection(SECTION_PROFILE)) }
                 )
-                if (planState != null) {
-                    PlanCard(
-                        state = planState,
-                        onOpenTariffs = { onOpen(OmnixDestination.SettingsSection(SECTION_TARIFFS)) },
-                        modifier = Modifier.padding(top = 12.dp)
-                    )
-                }
                 Column(
                     modifier = Modifier.padding(top = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -159,7 +151,7 @@ fun MeScreen(
 }
 
 @Composable
-private fun AccountCard(userName: String, licenseActive: Boolean, plan: String, modifier: Modifier = Modifier) {
+private fun AccountCard(userName: String, licenseActive: Boolean, planId: String, modifier: Modifier = Modifier) {
     val colors = OmnixTheme.colors
     // Имени по умолчанию больше нет (было «Сэр»): без имени — нейтральная подпись.
     val placeholder = stringResource(R.string.omnix_me_no_name)
@@ -202,7 +194,8 @@ private fun AccountCard(userName: String, licenseActive: Boolean, plan: String, 
                 color = colors.textSecondary
             )
         }
-        if (plan.isNotBlank()) {
+        // Тариф тем же названием, что в «Профиле» и «Тарифах»: Free / Pro / Max.
+        run {
             Box(
                 modifier = Modifier
                     .height(24.dp)
@@ -211,7 +204,7 @@ private fun AccountCard(userName: String, licenseActive: Boolean, plan: String, 
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = plan.uppercase(Locale.getDefault()),
+                    text = planDisplayName(planId).uppercase(Locale.getDefault()),
                     style = OmnixMonoLabelStyle.copy(fontSize = 11.sp),
                     color = colors.onActionPrimary
                 )

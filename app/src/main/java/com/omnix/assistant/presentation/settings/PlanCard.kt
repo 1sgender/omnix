@@ -30,14 +30,17 @@ import com.omnix.assistant.presentation.design.OmnixTheme
 import java.util.Locale
 
 /**
- * Карточка текущего тарифа на экране «Я»: название, что включено, остаток
- * дневных лимитов и вход в экран тарифов («Купить» на Free, «Сменить тариф» на платном).
+ * Тариф и лимиты в «Профиле» одной карточкой (ТЗ 13.12: раньше тариф был на «Я», лимиты ИИ —
+ * в разделе «ИИ», срок подписки — в «Профиле»): название и срок, остаток ИИ (бюджет, Flash, Pro),
+ * дневные лимиты функций и вход в экран тарифов («Купить» на Free, «Сменить тариф» на платном).
  */
 @Composable
 fun PlanCard(
     state: MePlanState,
     onOpenTariffs: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    status: String? = null,
+    aiRemaining: com.omnix.assistant.core.license.AiQuotaRemaining? = null
 ) {
     val colors = OmnixTheme.colors
     val paid = planRank(state.planId) > 0
@@ -63,19 +66,29 @@ fun PlanCard(
                 color = colors.textPrimary
             )
             Text(
-                text = stringResource(if (paid) R.string.plan_card_paid_sub else R.string.plan_card_free_sub),
+                text = status ?: stringResource(if (paid) R.string.plan_card_paid_sub else R.string.plan_card_free_sub),
                 style = TextStyle(fontFamily = OmnixSans, fontSize = 13.sp),
                 color = colors.textSecondary
             )
         }
-        if (state.meters.isNotEmpty()) {
+        if (aiRemaining != null) {
+            Text(
+                text = stringResource(R.string.omnix_tier_left_title).uppercase(Locale.getDefault()),
+                style = OmnixMonoLabelStyle,
+                color = colors.textTertiary
+            )
+            AiQuotaRows(remaining = aiRemaining)
+        }
+        // Flash уже показан строками ИИ выше: счётчик повторял бы его другим числом.
+        val meters = if (aiRemaining != null) state.meters.filter { it.kind != PlanMeterKind.FLASH } else state.meters
+        if (meters.isNotEmpty()) {
             Text(
                 text = stringResource(R.string.plan_card_meters_title).uppercase(Locale.getDefault()),
                 style = OmnixMonoLabelStyle,
                 color = colors.textTertiary
             )
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                state.meters.chunked(2).forEach { pair ->
+                meters.chunked(2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
                         pair.forEach { meter -> MeterCell(meter, Modifier.weight(1f)) }
                         if (pair.size == 1) Box(Modifier.weight(1f))

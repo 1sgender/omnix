@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Подсказки формы протокола: какие события замечаются только при фоновом прослушивании. -->
+<resources>
+    <string name="omnix_automations_hint_needs_listening">OMNIX bu olayı arka plan dinleme açıkken fark eder.</string>
+    <string name="omnix_automations_hint_wired">Arka plan dinleme kapalıyken yalnızca Bluetooth kulaklıklar fark edilir.</string>
+</resources>

@@ -27,7 +27,7 @@ enum class AutomationTriggerLabel {
 }
 
 /** Метка одного действия правила; [OPEN_APP] несёт имя приложения параметром. */
-enum class AutomationActionLabel { OPEN_APP, WEATHER, TIME, MEMORY, VOLUME, MEDIA, BRIEFING, OTHER }
+enum class AutomationActionLabel { OPEN_APP, WEATHER, TIME, MEMORY, VOLUME, MEDIA, BRIEFING, SAY, OTHER }
 
 data class LabeledAction(
     val label: AutomationActionLabel,
@@ -76,7 +76,7 @@ object AutomationDescriptions {
             LabeledAction(
                 label = actionLabel(toolId),
                 param = runCatching {
-                    args["app_name"]?.jsonPrimitive?.content
+                    (args["app_name"] ?: args["text"])?.jsonPrimitive?.content
                 }.getOrNull()
             )
         }
@@ -90,6 +90,7 @@ object AutomationDescriptions {
         toolId == "device.volume" || toolId == "device.brightness" -> AutomationActionLabel.VOLUME
         toolId == "media.control" -> AutomationActionLabel.MEDIA
         toolId == "productivity.ear_briefing" -> AutomationActionLabel.BRIEFING
+        toolId == "voice.say" -> AutomationActionLabel.SAY
         else -> AutomationActionLabel.OTHER
     }
 }

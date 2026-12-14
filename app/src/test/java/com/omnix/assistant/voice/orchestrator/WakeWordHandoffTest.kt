@@ -441,7 +441,11 @@ class WakeWordHandoffTest {
         runCurrent()
 
         assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
-        assertEquals(VoiceAssistantState.Error("Нет интернета."), orchestrator.assistantState.value)
+        // Тип сбоя приходит вместе с ошибкой — Главная показывает «нет сети» на любом языке.
+        assertEquals(
+            VoiceAssistantState.Error("Нет интернета.", kind = com.omnix.assistant.domain.models.VoiceErrorKind.NETWORK),
+            orchestrator.assistantState.value
+        )
         assertEquals("Нет интернета.", orchestrator.lastAnswer.value)
         verify(exactly = 1) { tts.speak("Нет интернета.", any(), any(), any(), any()) }
 

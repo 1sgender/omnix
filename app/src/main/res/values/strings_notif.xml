@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Уведомления OMNIX (перерисованы 13.12): коротко, по сути. -->
+<resources>
+    <string name="omnix_notif_turn_off">Turn off</string>
+    <string name="omnix_notif_ready">Ready · press your earbud</string>
+    <string name="omnix_notif_listening">Listening</string>
+    <string name="omnix_notif_thinking">Thinking</string>
+    <string name="omnix_notif_speaking">Answering</string>
+    <string name="omnix_notif_confirm">Waiting for your “yes”</string>
+    <string name="omnix_notif_interpreter">Interpreter in your earbuds</string>
+    <string name="omnix_notif_paused">Paused</string>
+    <string name="omnix_notif_channel_voice">Voice assistant</string>
+</resources>

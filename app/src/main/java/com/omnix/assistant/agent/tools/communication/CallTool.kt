@@ -1,9 +1,14 @@
 package com.omnix.assistant.agent.tools.communication
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Bundle
+import android.telecom.TelecomManager
+import androidx.core.content.ContextCompat
 import com.omnix.assistant.agent.capability.CapabilityStatus
 import com.omnix.assistant.agent.capability.DangerLevel
 import com.omnix.assistant.agent.capability.DeviceCapability
@@ -14,6 +19,7 @@ import com.omnix.assistant.agent.core.CapabilityAwareTool
 import com.omnix.assistant.agent.core.ToolCategory
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.model.ToolRisk
+import com.omnix.assistant.agent.tools.device.ScreenLauncher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.json.*
 import javax.inject.Inject
@@ -66,6 +72,8 @@ class CallTool @Inject constructor(
         put("required", buildJsonArray { add("recipient") })
     }
 
+    private val launcher = ScreenLauncher(context)
+
     override suspend fun execute(arguments: JsonObject): ToolExecutionResult {
         val recipient = MessageArgs.recipient(arguments)
         if (recipient.isEmpty()) {
@@ -98,13 +106,12 @@ class CallTool @Inject constructor(
 
         val canCallDirectly = capabilities.statusOf(DeviceCapability.PLACE_CALL_DIRECTLY).isAvailable
 
-        // 2. Прямой вызов при наличии разрешения.
+        // 2. Прямой вызов при наличии разрешения. Через TelecomManager, а не startActivity(ACTION_CALL):
+        // звонок из протокола, из уведомления «Подтвердить» или с погашенным экраном Android
+        // молча отбрасывал как фоновый запуск, а OMNIX говорил «Звоню» (аудит 13.12).
         if (canCallDirectly) {
-            val intent = Intent(Intent.ACTION_CALL, Uri.parse("tel:$phoneNumber")).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
             return try {
-                context.startActivity(intent)
+                placeCall(phoneNumber)
                 ToolExecutionResult.success(
                     summary = "Звоню $recipient ($phoneNumber)",
                     data = buildJsonObject {
@@ -130,10 +137,11 @@ class CallTool @Inject constructor(
         val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phoneNumber")).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        return try {
-            context.startActivity(dialIntent)
+        // Номеронабиратель — экран: из фона открываем законным путём или уведомлением.
+        return launcher.open(dialIntent, "звонилку") {
             ToolExecutionResult.userActionRequired(
-                summary = "Открыл номеронабиратель с номером $recipient. Нажмите кнопку вызова — для автоматических звонков нужно разрешение на телефон.",
+                summary = "Открыл номеронабиратель с номером $recipient. Нажмите кнопку вызова — " +
+                    "для автоматических звонков нужно разрешение на телефон.",
                 reason = "CALL_PHONE_PERMISSION_REQUIRED",
                 data = buildJsonObject {
                     put("recipient", recipient)
@@ -142,11 +150,22 @@ class CallTool @Inject constructor(
                     put("required_permission", Manifest.permission.CALL_PHONE)
                 }
             )
-        } catch (e: android.content.ActivityNotFoundException) {
-            ToolExecutionResult.failure(
-                summary = "На устройстве нет приложения для звонков",
-                error = "NO_DIALER_APP"
-            )
         }
+    }
+
+    /**
+     * Звонок без запуска активности. CALL_PHONE проверяется прямо здесь, а не только реестром
+     * возможностей: его могли отозвать между проверкой и звонком — тогда SecurityException выше.
+     */
+    @SuppressLint("MissingPermission")
+    private fun placeCall(phoneNumber: String) {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            throw SecurityException("CALL_PHONE revoked")
+        }
+        val telecom = context.getSystemService(TelecomManager::class.java)
+            ?: throw android.content.ActivityNotFoundException("no telecom service")
+        telecom.placeCall(Uri.parse("tel:$phoneNumber"), Bundle())
     }
 }

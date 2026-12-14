@@ -471,14 +471,14 @@ class ApiIntegrationTest {
         assertEquals(0, h.providers[0].calls.get())
     }
 
-    /** Слишком длинный текст → INVALID_REQUEST. */
+    /** Слишком длинный текст → 413 PAYLOAD_TOO_LARGE (приложение говорит «Запрос слишком длинный»). */
     @Test
     fun `oversized text is rejected`() = runBlocking {
         val h = harness(validation = ValidationConfig(maxTextLength = 50, maxBodyBytes = 100_000))
 
         val response = h.handler.handle(post(requestBody(text = "а".repeat(200))))
 
-        assertEquals(400, response.status)
+        assertEquals(413, response.status)
         assertEquals(0, h.providers[0].calls.get())
     }
 
@@ -892,13 +892,14 @@ class ApiIntegrationTest {
         assertEquals("Открываю", groq.lastRequest!!.history[1].content)
     }
 
-    /** CR-03: гигантское сообщение истории по-прежнему отклоняется. */
+    /** CR-03: гигантское сообщение истории не уходит провайдеру целиком, но и не ломает разговор. */
     @Test
-    fun `overlong history message returns INVALID_REQUEST`() = runBlocking {
-        val h = harness()
-        val body = requestBody(history = """[{"role":"user","content":"${"x".repeat(20_000)}"}]""")
+    fun `overlong history message is truncated instead of failing the conversation`() = runBlocking {
+        val h = harness(validation = ValidationConfig(maxTextLength = 50, maxBodyBytes = 100_000))
+        val body = requestBody(history = """[{"role":"user","content":"${"x".repeat(2_000)}"}]""")
         val response = h.handler.handle(post(body))
-        assertEquals(400, response.status)
+        assertEquals(200, response.status)
+        assertEquals(50, h.providers[0].lastRequest!!.history.single().content.length)
     }
 
     /** CR-16: запрос с requiresWeb=true доходит до Gemini web-capable провайдера. */

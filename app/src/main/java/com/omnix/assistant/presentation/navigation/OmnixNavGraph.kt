@@ -349,6 +349,12 @@ fun OmnixNavGraph(
                     onOpenAutomations = {
                         navController.navigateSingleTop(OmnixDestination.Automations)
                     },
+                    // Раздел из раздела («Профиль» → «Тарифы») — обычный переход в стек: у всех
+                    // разделов один маршрут, и launchSingleTop заменял бы «Профиль», а «Назад»
+                    // уводил сразу на «Я» (аудит 13.12).
+                    onOpenSection = { next ->
+                        navController.navigate(OmnixDestination.SettingsSection(next).route)
+                    },
                     listeningActive = listeningToggleOn(uiState.assistantPower),
                     onListeningChange = omnixViewModel::setAssistantEnabled
                 )

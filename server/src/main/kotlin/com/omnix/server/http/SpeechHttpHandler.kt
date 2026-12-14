@@ -26,7 +26,11 @@ class SpeechHttpHandler(
     private val metrics: Metrics,
     private val json: Json,
     private val entitlementChecker: (com.omnix.server.auth.AuthenticatedClient) -> Boolean,
-    private val speechToText: com.omnix.server.stt.SpeechToText?
+    private val speechToText: com.omnix.server.stt.SpeechToText?,
+    /** Бюджет ИИ в деньгах: распознавание платное и тратит те же окна. null — без бюджета (тесты). */
+    private val aiBudgetGate: com.omnix.server.license.AiBudgetGate? = null,
+    /** Куда записать цену распознавания; null — не записывать (тесты). */
+    private val usageRepository: com.omnix.server.usage.UsageRepository? = null
 ) {
     /**
      * Распознавание одной фразы (переводчик «по наушнику на каждого»).
@@ -81,6 +85,28 @@ class SpeechHttpHandler(
         }
         val stt = speechToText ?: return error(ApiErrorCode.PROVIDER_UNAVAILABLE, requestId)
 
+        // Раньше распознавание не проверяло бюджет и не писало расход: любой тариф мог
+        // слать по 500 фраз в сутки за счёт сервера (аудит 13.12).
+        if (aiBudgetGate != null) {
+            val budget = aiBudgetGate.check(client)
+            if (budget is com.omnix.server.license.AiBudgetGate.Verdict.Exhausted) {
+                logger.warn(
+                    "stt blocked by ai budget",
+                    "requestId" to requestId,
+                    "clientId" to client.clientId,
+                    "window" to budget.window.key
+                )
+                return error(
+                    ApiErrorCode.QUOTA_EXCEEDED,
+                    requestId,
+                    headers = mapOf(
+                        "Retry-After" to budget.retryAfterSeconds.toString(),
+                        "X-Quota-Scope" to com.omnix.server.router.QUOTA_SCOPE_BUDGET
+                    )
+                )
+            }
+        }
+
         logger.info(
             "stt request accepted",
             "requestId" to requestId,
@@ -88,13 +114,16 @@ class SpeechHttpHandler(
             "audioBytes" to wav.size.toString()
         )
         return when (val outcome = stt.transcribe(wav, sttRequest.languageHint, sttRequest.prompt)) {
-            is com.omnix.server.stt.SttOutcome.Success -> HttpResponseContext(
-                status = 200,
-                body = json.encodeToString(
-                    com.omnix.server.api.SttResponse.serializer(),
-                    com.omnix.server.api.SttResponse(text = outcome.text, language = outcome.language, requestId = requestId)
+            is com.omnix.server.stt.SttOutcome.Success -> {
+                recordStt(client, requestId, wav.size, outcome.text)
+                HttpResponseContext(
+                    status = 200,
+                    body = json.encodeToString(
+                        com.omnix.server.api.SttResponse.serializer(),
+                        com.omnix.server.api.SttResponse(text = outcome.text, language = outcome.language, requestId = requestId)
+                    )
                 )
-            )
+            }
             is com.omnix.server.stt.SttOutcome.Failure -> {
                 logger.warn("stt failed", "requestId" to requestId, "kind" to outcome.kind.name)
                 error(
@@ -112,6 +141,46 @@ class SpeechHttpHandler(
     }
 
 
+    /**
+     * Цена распознавания в учёт бюджета. Провайдер (Whisper или Gemini) ответ не называет,
+     * поэтому считаем по цене Gemini Flash — дороже Whisper: недосчитать хуже. Аудио Gemini
+     * тарифицирует ~32 токена в секунду; WAV 16 кГц моно 16 бит — 32 000 байт в секунду.
+     */
+    private suspend fun recordStt(
+        client: com.omnix.server.auth.AuthenticatedClient,
+        requestId: String,
+        audioBytes: Int,
+        text: String
+    ) {
+        val repo = usageRepository ?: return
+        val inputTokens = (audioBytes / WAV_BYTES_PER_SECOND * AUDIO_TOKENS_PER_SECOND).toLong() + PROMPT_TOKENS
+        val outputTokens = (text.length / CHARS_PER_TOKEN + 1).toLong()
+        try {
+            repo.record(
+                com.omnix.server.usage.AiUsageRecord(
+                    requestId = requestId,
+                    clientId = client.clientId,
+                    provider = com.omnix.server.provider.ProviderId.GEMINI.name,
+                    model = STT_MODEL_LABEL,
+                    latencyMs = 0,
+                    inputTokens = inputTokens,
+                    outputTokens = outputTokens,
+                    totalTokens = inputTokens + outputTokens,
+                    success = true,
+                    errorCode = null,
+                    promptChars = 0,
+                    responseChars = text.length,
+                    timestamp = java.time.Instant.now(),
+                    feature = STT_FEATURE
+                )
+            )
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            logger.warn("stt usage not recorded", "requestId" to requestId, "error" to failure.javaClass.simpleName)
+        }
+    }
+
     private fun HttpRequestContext.deviceIdHeader(): String? =
         headers.entries
             .firstOrNull { it.key.equals(OmnixApiHandler.HEADER_DEVICE_ID, ignoreCase = true) }
@@ -127,8 +196,18 @@ class SpeechHttpHandler(
         status = code.httpStatus,
         body = json.encodeToString(
             com.omnix.server.api.ApiErrorResponse.serializer(),
-            code.toResponse(requestId)
+            code.toResponse(requestId, retryAfterSeconds = headers["Retry-After"]?.toIntOrNull())
         ),
         headers = mapOf("Cache-Control" to "no-store") + headers
     )
+
+    companion object {
+        /** Корзина usage-записи распознавания: в счётчики голоса и текста не попадает. */
+        const val STT_FEATURE = "stt"
+        private const val STT_MODEL_LABEL = "stt-audio"
+        private const val WAV_BYTES_PER_SECOND = 32_000.0
+        private const val AUDIO_TOKENS_PER_SECOND = 32
+        private const val PROMPT_TOKENS = 60L
+        private const val CHARS_PER_TOKEN = 3
+    }
 }

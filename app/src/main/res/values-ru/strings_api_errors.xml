@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ошибки облака и сети: показываются в чате и озвучиваются (ApiErrorTexts). -->
+<resources>
+    <string name="api_err_unauthorized">Требуется активация. Проверьте код в настройках.</string>
+    <string name="api_err_forbidden">Операция недоступна для вашего тарифа.</string>
+    <string name="api_err_payment_required">Тариф не активен. Продлите его в разделе «Тарифы».</string>
+    <string name="api_err_license_expired">Срок тарифа истёк. Продлите его в разделе «Тарифы».</string>
+    <string name="api_err_license_revoked">Доступ отключён. Напишите в поддержку OMNIX.</string>
+    <string name="api_err_rate_limited">Слишком много запросов. Подождите немного.</string>
+    <string name="api_err_quota">Дневной лимит тарифа исчерпан. Продолжим завтра.</string>
+    <string name="api_err_privacy">Этот запрос помечен как приватный и не может быть обработан в облаке.</string>
+    <string name="api_err_provider_timeout">Сервер AI не ответил вовремя. Попробуйте ещё раз.</string>
+    <string name="api_err_server_busy">Сейчас много желающих. Попробуйте через несколько секунд.</string>
+    <string name="api_err_provider_unavailable">ИИ сейчас перегружен, попробуйте через минуту.</string>
+    <string name="api_err_provider_error">Ошибка на стороне сервиса AI.</string>
+    <string name="api_err_invalid_request">Сервер не принял запрос: проверьте текст и вложения.</string>
+    <string name="api_err_payload_too_large">Запрос слишком длинный.</string>
+    <string name="api_err_unknown">Не удалось связаться с сервером OMNIX (код %1$s).</string>
+    <string name="api_err_network">Ошибка сети при обращении к серверу OMNIX: %1$s.</string>
+    <string name="api_err_net_timeout">сервер не отвечает (таймаут)</string>
+    <string name="api_err_net_no_host">сервер не найден — нет интернета, либо DNS этой сети не резолвит домен сервера</string>
+    <string name="api_err_net_no_connection">нет соединения с сервером — проверьте подключение к интернету</string>
+    <string name="api_err_net_ssl">проблема защищённого соединения (SSL)</string>
+    <string name="api_err_net_other">сетевая ошибка (%1$s)</string>
+    <string name="api_err_response_too_large">Сервер OMNIX вернул слишком большой ответ.</string>
+    <string name="api_err_request_failed">Не удалось выполнить запрос.</string>
+    <string name="api_err_stt_failed">Не удалось распознать речь.</string>
+    <string name="api_err_empty_response">Сервер вернул пустой ответ.</string>
+    <string name="api_err_cancelled">Запрос отменён.</string>
+    <string name="api_err_offline">Нет подключения к интернету. Локальные команды (фонарик, звук, батарея, приложения, память) работают офлайн.</string>
+    <string name="api_err_privacy_blocked">Запрос содержит приватные данные или не прошёл проверку приватности. Во внешний сервис он не отправлен.</string>
+    <string name="api_err_on_device_declined">Модель на телефоне не может ответить на этот запрос. Выберите «Авто» или «Облако» в разделе «Я» → «ИИ-модель».</string>
+    <string name="api_err_on_device_unavailable">Модель на телефоне сейчас недоступна</string>
+    <string name="api_err_empty_request">Запрос не может быть пустым.</string>
+    <string name="api_err_local_calm_reply">Давайте без грубостей. Чем могу помочь?</string>
+    <string name="api_err_local_not_understood">Не совсем понял. Скажите, пожалуйста, по-другому.</string>
+</resources>

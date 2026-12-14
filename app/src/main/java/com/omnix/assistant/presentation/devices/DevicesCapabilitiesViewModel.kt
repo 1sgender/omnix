@@ -51,9 +51,8 @@ class DevicesCapabilitiesViewModel @Inject constructor(
             _snapshot.value = OmniCapability.all.map { group ->
                 CapabilityGroupUi(
                     capability = group,
-                    status = taken[group] ?: CapabilityStatus.Unsupported(
-                        "Группа не реализована"
-                    )
+                    // Пустая причина: экран подставит «Пока недоступно» на языке приложения.
+                    status = taken[group] ?: CapabilityStatus.Unsupported("")
                 )
             }
         }

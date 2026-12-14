@@ -1,15 +1,19 @@
 package com.omnix.assistant.voice.service
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.omnix.assistant.R
 import com.omnix.assistant.core.battery.BatteryOptimizationHelper
+import com.omnix.assistant.core.notification.OmnixNotificationStyle.omnix
 import com.omnix.assistant.presentation.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,10 +51,14 @@ object AssistantAutoStart {
 }
 
 /**
- * После перезагрузки и обновления приложения поднимает прослушивание, если
- * пользователь его не выключал. Android 14+ может не дать микрофонной службе
- * стартовать из фона — тогда остаётся уведомление: одно нажатие открывает
- * OMNIX, и прослушивание включается само.
+ * После перезагрузки и обновления приложения возвращает прослушивание, если
+ * пользователь его не выключал.
+ *
+ * С Android 11 микрофонная служба, запущенная из фона (BOOT_COMPLETED,
+ * MY_PACKAGE_REPLACED), микрофона не получает: на 11–13 она «слушает» тишину,
+ * на 14+ падает с «safeStartForeground rejected» (аудит 13.12). Поэтому на
+ * Android 11+ сразу показываем уведомление: нажатие на него — разрешённый
+ * системой способ запустить микрофонную службу, приложение открывать не нужно.
  */
 class AssistantRearmReceiver : BroadcastReceiver() {
 
@@ -58,6 +66,11 @@ class AssistantRearmReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         if (!AssistantAutoStart.isEnabled(context)) return
         val app = context.applicationContext
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Log.i(TAG, "background microphone start is not allowed (${intent.action}); asking the user")
+            showRearmNotification(app)
+            return
+        }
         val started = OmnixVoiceService.start(app, rememberEnabled = false)
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
@@ -80,12 +93,22 @@ class AssistantRearmReceiver : BroadcastReceiver() {
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, context.getString(R.string.omnix_rearm_channel), NotificationManager.IMPORTANCE_DEFAULT)
         )
-        val open = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        // Нажатие сразу включает прослушивание: старт службы из уведомления система
+        // считает действием пользователя и даёт микрофон. Без разрешения на микрофон —
+        // открываем приложение, оно попросит его.
+        val open = if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            PendingIntent.getForegroundService(
+                context, 0, Intent(context, OmnixVoiceService::class.java).setAction(OmnixVoiceService.ACTION_START),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        } else {
+            PendingIntent.getActivity(
+                context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .omnix()
             .setContentTitle(context.getString(R.string.omnix_rearm_title))
             .setContentText(context.getString(R.string.omnix_rearm_body))
             .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.omnix_rearm_body)))
@@ -96,10 +119,15 @@ class AssistantRearmReceiver : BroadcastReceiver() {
             .onFailure { Log.w(TAG, "rearm notification failed", it) }
     }
 
-    private companion object {
-        const val TAG = "AssistantRearm"
-        const val CHANNEL_ID = "omnix_rearm"
-        const val NOTIFICATION_ID = 1002
-        const val CHECK_DELAY_MS = 5_000L
+    companion object {
+        private const val TAG = "AssistantRearm"
+        private const val CHANNEL_ID = "omnix_rearm"
+        private const val NOTIFICATION_ID = 1002
+        private const val CHECK_DELAY_MS = 5_000L
+
+        /** Прослушивание включилось — просьба «включите снова» больше не нужна. */
+        fun dismiss(context: Context) {
+            runCatching { context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID) }
+        }
     }
 }

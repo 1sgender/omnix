@@ -189,7 +189,9 @@ class OmnixApiClient @Inject constructor(
     private val cloudMonitor: CloudProcessingMonitor,
     private val adminModels: AdminModelTesting = AdminModelTesting.OFF,
     /** Кто ответил (Pro/Flash), засчитанные ответы и отказы по лимиту — для чата и «Сегодня осталось». */
-    private val tierLedger: AiTierLedger = AiTierLedger()
+    private val tierLedger: AiTierLedger = AiTierLedger(),
+    /** Тексты ошибок на языке приложения (в приложении — из ресурсов, в JVM-тестах — русские). */
+    private val errorTexts: ApiErrorTexts = ApiErrorTexts.Russian
 ) : ServerWebSearch {
     companion object {
         private const val TAG = "OmnixApiClient"
@@ -363,10 +365,10 @@ class OmnixApiClient @Inject constructor(
             }
         } catch (e: ResponseBodyTooLargeException) {
             Log.w(TAG, "oversized response | requestId=$effectiveRequestId")
-            Resource.Error(e, "Сервер OMNIX вернул слишком большой ответ.")
+            Resource.Error(e, errorTexts.local(ApiErrorTexts.Local.RESPONSE_TOO_LARGE))
         } catch (e: Exception) {
             Log.e(TAG, "unexpected failure | requestId=$effectiveRequestId | type=${e.javaClass.simpleName}")
-            Resource.Error(e, "Не удалось выполнить запрос.")
+            Resource.Error(e, errorTexts.local(ApiErrorTexts.Local.REQUEST_FAILED))
         }
     }
 
@@ -417,8 +419,7 @@ class OmnixApiClient @Inject constructor(
                     call.enqueue(object : Callback {
                         override fun onFailure(call: Call, e: IOException) {
                             if (!cont.isActive) return
-                            val reason = NetworkErrorMessages.reasonFor(e)
-                            cont.resume(Resource.Error(e, "Ошибка сети при обращении к серверу OMNIX: $reason."))
+                            cont.resume(Resource.Error(e, errorTexts.network(e)))
                         }
 
                         override fun onResponse(call: Call, response: Response) {
@@ -437,7 +438,7 @@ class OmnixApiClient @Inject constructor(
                                             val code = runCatching {
                                                 json.decodeFromString(OmnixApiErrorResponseDto.serializer(), body).error.code
                                             }.getOrElse { "HTTP_${resp.code}" }
-                                            Resource.Error(OmnixApiException(code, requestId, code), userMessageFor(code))
+                                            Resource.Error(OmnixApiException(code, requestId, code), errorTexts.forCode(code))
                                         }
                                     )
                                 }
@@ -454,7 +455,7 @@ class OmnixApiClient @Inject constructor(
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "stt failure | requestId=$requestId | type=${e.javaClass.simpleName}")
-            Resource.Error(e, "Не удалось распознать речь.")
+            Resource.Error(e, errorTexts.local(ApiErrorTexts.Local.STT_FAILED))
         }
     }
 
@@ -539,7 +540,7 @@ class OmnixApiClient @Inject constructor(
             }
             return Resource.Error(
                 OmnixApiException("EMPTY_RESPONSE", requestId, "Пустой ответ сервера"),
-                "Сервер вернул пустой ответ."
+                errorTexts.local(ApiErrorTexts.Local.EMPTY_RESPONSE)
             )
         }
         val error = runCatching {
@@ -561,7 +562,7 @@ class OmnixApiClient @Inject constructor(
             ?.let { tierLedger.onServerBusy(requestId, it) }
         return Resource.Error(
             OmnixApiException(error.code, error.requestId, error.message, quota),
-            userMessageFor(error.code)
+            errorTexts.forCode(error.code)
         )
     }
 
@@ -575,33 +576,12 @@ class OmnixApiClient @Inject constructor(
         // отмены; вызывающий код корректно обрабатывает её как завершение.
         if (e.message?.contains("Canceled", ignoreCase = true) == true) {
             Log.d(TAG, "call cancelled | requestId=$requestId")
-            return Resource.Error(e, "Запрос отменён.")
+            return Resource.Error(e, errorTexts.local(ApiErrorTexts.Local.CANCELLED))
         }
         // Безликое «Ошибка сети» не даёт пользователю понять, что именно
         // сломалось (нет интернета? DNS оператора? SSL?) — называем причину.
         val reason = NetworkErrorMessages.reasonFor(e)
         Log.w(TAG, "network error | requestId=$requestId | reason=$reason", e)
-        return Resource.Error(e, "Ошибка сети при обращении к серверу OMNIX: $reason.")
-    }
-
-    /** Понятные пользователю сообщения по machine-readable кодам сервера. */
-    private fun userMessageFor(code: String): String = when (code) {
-        "UNAUTHORIZED" -> "Требуется активация. Проверьте код в настройках."
-        "FORBIDDEN" -> "Операция недоступна для вашего тарифа."
-        "RATE_LIMITED" -> "Слишком много запросов. Подождите немного."
-        "QUOTA_EXCEEDED" -> "Дневной лимит тарифа исчерпан. Продолжим завтра."
-        "PRIVACY_POLICY_VIOLATION" ->
-            "Этот запрос помечен как приватный и не может быть обработан в облаке."
-        "PROVIDER_TIMEOUT" -> "Сервер AI не ответил вовремя. Попробуйте ещё раз."
-        "SERVER_BUSY" -> "Сейчас много желающих. Попробуйте через несколько секунд."
-        "PROVIDER_UNAVAILABLE",
-        "ALL_PROVIDERS_UNAVAILABLE" -> "ИИ сейчас перегружен, попробуйте через минуту."
-        "PROVIDER_ERROR" -> "Ошибка на стороне сервиса AI."
-        "INVALID_REQUEST" -> "Некорректный запрос."
-        "PAYLOAD_TOO_LARGE" -> "Запрос слишком длинный."
-        // Неизвестный код показываем как есть: без него «Не удалось
-        // связаться» невозможно отличить HTTP_502 от HTTP_302 при разборе
-        // жалоб пользователя (логов у sideload-приложения нет).
-        else -> "Не удалось связаться с сервером OMNIX (код $code)."
+        return Resource.Error(e, errorTexts.network(e))
     }
 }

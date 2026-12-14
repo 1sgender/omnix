@@ -77,7 +77,7 @@ class RuleEvaluator @Inject constructor(
             return RuleDecision.Skip(rule, RuleSkipReason.TIME_CONDITION_NOT_MET)
         }
 
-        if (rule.actionsJson.isBlank() || rule.actionsJson == "[]") {
+        if ((rule.actionsJson.isBlank() || rule.actionsJson == "[]") && rule.voiceAnnouncement.isBlank()) {
             return RuleDecision.Skip(rule, RuleSkipReason.NO_ACTIONS)
         }
 

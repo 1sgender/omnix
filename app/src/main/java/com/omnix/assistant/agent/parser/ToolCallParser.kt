@@ -52,18 +52,24 @@ class ToolCallParser @Inject constructor(
         if (callsArray != null) {
             // Один повреждённый элемент не должен уничтожать остальные
             // корректные tool calls в том же ответе.
-            val calls = callsArray.mapNotNull(::parseCallObject)
+            val calls = callsArray.mapNotNull { parseCallObject(it, insideToolCalls = true) }
             if (calls.isNotEmpty()) return calls
         }
 
-        return parseCallObject(element)?.let(::listOf).orEmpty()
+        return parseCallObject(element, insideToolCalls = false)?.let(::listOf).orEmpty()
     }
 
-    private fun parseCallObject(element: kotlinx.serialization.json.JsonElement): ToolCall? {
+    /**
+     * Ключ "name" — частое поле любых данных: ответ-пример {"name": "Иван", "age": 30}
+     * превращался в вызов инструмента «Иван» и ответ терялся (аудит 13.12). Вне массива
+     * tool_calls "name" считается именем инструмента только рядом с arguments/params.
+     */
+    private fun parseCallObject(element: kotlinx.serialization.json.JsonElement, insideToolCalls: Boolean): ToolCall? {
         val obj = element as? JsonObject ?: return null
+        val looksLikeCall = insideToolCalls || obj.containsKey("arguments") || obj.containsKey("params")
         val toolId = primitiveContent(obj["tool"])
             ?: primitiveContent(obj["toolId"])
-            ?: primitiveContent(obj["name"])
+            ?: primitiveContent(obj["name"]).takeIf { looksLikeCall }
             ?: return null
         val cleanToolId = toolId.trim()
         if (cleanToolId.isEmpty() || cleanToolId == "tool_name") return null

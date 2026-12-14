@@ -43,7 +43,7 @@ data class SettingsUiState(
     /** Near-miss захват (данные v0.2): доступен только в dev/staging. */
     val nearMissCapture: Boolean = false,
     /** Мастер-выключатель wake-word «Omni» (план пересборки фронта, блок 7). */
-    val wakeWordEnabled: Boolean = true,
+    val wakeWordEnabled: Boolean = false,
     /** Перевод звучит в наушниках (design v2, экран «Наушники»). */
     val translatorToHeadphones: Boolean = true,
     val automations: List<AutomationEntity> = emptyList(),

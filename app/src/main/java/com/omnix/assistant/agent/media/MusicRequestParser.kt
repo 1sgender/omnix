@@ -80,6 +80,14 @@ object MusicRequestParser {
     )
 
     /** Слова системных режимов: «включи ночной режим» не песня, пусть решает планировщик. */
+    private val NOT_A_TITLE_FIGURATIVE = Regex(
+        "^(?:себя|себе|мне|меня|нам|нас|тебя|тебе|ему|ей|им|мозг\\p{L}*|логик\\p{L}*|голов\\p{L}*|соображалк\\p{L}*|" +
+            "фантази\\p{L}*|воображени\\p{L}*|совесть|юмор|задач\\p{L}*|цел\\p{L}*|оценк\\p{L}*|диагноз|точку|запят\\p{L}*|" +
+            "чайник|лайк\\p{L}*|пят[её]рк\\p{L}*|четв[её]рк\\p{L}*|тройк\\p{L}*|двойк\\p{L}*|плюс\\p{L}*|галочк\\p{L}*|" +
+            "сердечк\\p{L}*|подпись|печать|машин\\p{L}*|телефон\\p{L}*|кастрюл\\p{L}*|воду|суп|палатк\\p{L}*|укол|свечк\\p{L}*|" +
+            "чай|кофе|стол|стул|ногу|руку)(?!\\p{L})"
+    )
+
     private val NOT_A_TITLE_ANYWHERE = listOf(
         "режим", "ночн", "тёмн", "темн", "заряд", "эконом", "wi-fi", "wifi", "уведомлен", "mode"
     )
@@ -102,6 +110,8 @@ object MusicRequestParser {
         if (NOT_A_TITLE_PREFIXES.any { cleaned.startsWith(it) }) return null
         if (NOT_A_TITLE_ANYWHERE.any { cleaned.contains(it) }) return null
         if (cleaned.startsWith("на ") || cleaned.startsWith("в ") || cleaned.startsWith("по ")) return null
+        // «Включи мозги», «поставь себя на моё место», «поставь мне задачу» — не песни.
+        if (NOT_A_TITLE_FIGURATIVE.containsMatchIn(cleaned)) return null
         return cleaned
     }
 

@@ -7,7 +7,6 @@
     <string name="pay_current">Ағымдағы тарифіңіз</string>
     <string name="pay_free_note">OMNIX құлаққаптарымен бірге беріледі</string>
     <string name="pay_line_voice">Дауыстық ЖИ жауаптары: күніне %1$d</string>
-    <string name="pay_line_base">Чаттағы ЖИ жауаптары: күніне %1$d</string>
     <string name="pay_line_pro">Pro жауаптары: күніне %1$d, айына %2$d</string>
     <string name="pay_line_pro_none">Pro жауаптары: кірмейді</string>
     <string name="pay_line_agent">Агент әрекеттері: күніне %1$d</string>
@@ -53,7 +52,5 @@
     <string name="pay_compare_title">Тарифтерді салыстыру</string>
     <string name="pay_price_month">айына %1$s</string>
     <string name="pay_subscribe">%1$s рәсімдеу</string>
-    <string name="pay_line_search">Іздеу: күніне %1$d</string>
-    <string name="pay_line_translation">Аударма: күніне %1$d</string>
-    <string name="pay_line_ear">Құлақ: күніне %1$d мин</string>
+    <string name="pay_renew">%1$s ұзарту</string>
 </resources>

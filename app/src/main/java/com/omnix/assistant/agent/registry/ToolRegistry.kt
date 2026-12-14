@@ -42,9 +42,16 @@ class ToolRegistry @Inject constructor(
     /**
      * Формирует сжатый системный промпт ТОЛЬКО для найденных через Discovery инструментов
      */
-    fun buildTargetedSystemPrompt(userQuery: String): String {
+    /**
+     * [maxChars] — сколько символов можно занять: сервер отклоняет systemContext длиннее 8000
+     * (INVALID_REQUEST, «Некорректный запрос» владельцу 13.12). Отобранные инструменты важнее
+     * каталога остальных: каталог укорачивается первым.
+     */
+    fun buildTargetedSystemPrompt(userQuery: String, maxChars: Int = Int.MAX_VALUE): String {
         val discovered = discoverRelevantTools(userQuery)
-        return discoveryEngine.buildTargetedToolsPrompt(discovered)
+        val detailed = discoveryEngine.buildTargetedToolsPrompt(discovered)
+        val catalog = discoveryEngine.buildToolCatalogPrompt(getAllTools(), discovered, maxChars - detailed.length - 1)
+        return listOf(detailed, catalog).filter { it.isNotBlank() }.joinToString("\n")
     }
 
 }

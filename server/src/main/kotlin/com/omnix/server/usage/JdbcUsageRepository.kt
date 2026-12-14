@@ -20,7 +20,9 @@ import javax.sql.DataSource
  */
 class JdbcUsageRepository(
     private val dataSource: DataSource,
-    private val retention: Duration = Duration.ofDays(30),
+    // Месячные квоты считают с 1-го числа: 30 дней в конце 31-дневного месяца стирали
+    // записи начала месяца, и лимит Pro «обнулялся» раньше срока (аудит 13.12).
+    private val retention: Duration = Duration.ofDays(35),
     private val clock: Clock = Clock.systemUTC()
 ) : UsageRepository {
     init {

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Почему возможность недоступна: экран «Устройства», ответы инструментов. -->
+<resources>
+    <string name="cap_reason_no_bluetooth">Enjamda Bluetooth adapteri ýok</string>
+    <string name="cap_reason_bt_toggle_system">Android programmalara Bluetooth-y açmaga rugsat bermeýär — OMNIX Bluetooth panelini açýar</string>
+    <string name="cap_reason_bt_settings_missing">Bluetooth sazlamalary elýeterli däl</string>
+    <string name="cap_reason_no_wifi">Enjamda Wi-Fi ýok</string>
+    <string name="cap_reason_wifi_toggle_system">Android programmalara Wi-Fi-y üýtgetmäge rugsat bermeýär — OMNIX Wi-Fi panelini açýar</string>
+    <string name="cap_reason_write_settings">«Ulgam sazlamalaryny üýtgetmek» rugsady gerek</string>
+    <string name="cap_reason_screenshot_android11">Ekran suraty Android 11-den başlap elýeterli</string>
+    <string name="cap_reason_accessibility_off">OMNIX-iň ýörite mümkinçilikler hyzmaty öçük</string>
+    <string name="cap_reason_media_projection">Ekrany ýazmak üçin ulgam penjiresinde razylygyňyz gerek</string>
+    <string name="cap_reason_no_sms">Enjam SMS iberip bilmeýär</string>
+    <string name="cap_reason_no_calls">Enjam jaň edip bilmeýär</string>
+    <string name="cap_reason_no_dialer">Enjamda jaň programmasy ýok</string>
+    <string name="cap_reason_dnd_access">«Biynjalyk etme» režimine rugsat gerek</string>
+    <string name="cap_reason_no_flash">Enjamda fonar ýok</string>
+    <string name="cap_reason_group_missing">Häzirlikçe elýeterli däl</string>
+</resources>

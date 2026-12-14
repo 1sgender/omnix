@@ -7,7 +7,6 @@
     <string name="pay_current">Joriy tarifingiz</string>
     <string name="pay_free_note">OMNIX quloqchinlari bilan birga beriladi</string>
     <string name="pay_line_voice">Ovozli AI javoblari: kuniga %1$d ta</string>
-    <string name="pay_line_base">Chatdagi AI javoblari: kuniga %1$d ta</string>
     <string name="pay_line_pro">Pro javoblari: kuniga %1$d ta, oyiga %2$d ta</string>
     <string name="pay_line_pro_none">Pro javoblari: kirmaydi</string>
     <string name="pay_line_agent">Agent amallari: kuniga %1$d ta</string>
@@ -53,7 +52,5 @@
     <string name="pay_compare_title">Tariflarni solishtirish</string>
     <string name="pay_price_month">oyiga %1$s</string>
     <string name="pay_subscribe">%1$s tarifini rasmiylashtirish</string>
-    <string name="pay_line_search">Qidiruv: kuniga %1$d</string>
-    <string name="pay_line_translation">Tarjima: kuniga %1$d</string>
-    <string name="pay_line_ear">Quloq: kuniga %1$d daq</string>
+    <string name="pay_renew">%1$s tarifini uzaytirish</string>
 </resources>

@@ -23,4 +23,20 @@
     <string name="omnix_reminders_title">Reminders</string>
     <string name="omnix_reminders_empty">No reminders yet. Say: remind me at 18:00 to call mom</string>
     <string name="omnix_reminder_delete">Delete</string>
+    <string name="omnix_reminders_mode_day">Day</string>
+    <string name="omnix_reminders_mode_week">Week</string>
+    <string name="omnix_reminders_mode_month">Month</string>
+    <string name="omnix_reminders_prev">Previous</string>
+    <string name="omnix_reminders_next">Next</string>
+    <string name="omnix_reminders_today">Today</string>
+    <string name="omnix_reminders_add">New reminder</string>
+    <string name="omnix_reminders_allow">Allow</string>
+    <string name="omnix_reminders_day_empty">Nothing on this day</string>
+    <string name="omnix_reminders_new_title">New reminder</string>
+    <string name="omnix_reminders_edit_title">Reminder</string>
+    <string name="omnix_reminders_text_hint">What should I remind you about?</string>
+    <string name="omnix_reminders_date">Date</string>
+    <string name="omnix_reminders_time">Time</string>
+    <string name="omnix_reminders_past_hint">This time has already passed</string>
+    <string name="omnix_reminders_save">Save</string>
 </resources>

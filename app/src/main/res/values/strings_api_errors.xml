@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ошибки облака и сети: показываются в чате и озвучиваются (ApiErrorTexts). -->
+<resources>
+    <string name="api_err_unauthorized">Activation required. Check the code in settings.</string>
+    <string name="api_err_forbidden">This isn’t available on your plan.</string>
+    <string name="api_err_payment_required">Your plan isn’t active. Renew it in Plans.</string>
+    <string name="api_err_license_expired">Your plan has expired. Renew it in Plans.</string>
+    <string name="api_err_license_revoked">Access has been turned off. Contact OMNIX support.</string>
+    <string name="api_err_rate_limited">Too many requests. Please wait a moment.</string>
+    <string name="api_err_quota">Today’s plan limit is used up. Let’s continue tomorrow.</string>
+    <string name="api_err_privacy">This request is marked private and can’t be processed in the cloud.</string>
+    <string name="api_err_provider_timeout">The AI server didn’t answer in time. Please try again.</string>
+    <string name="api_err_server_busy">Lots of people right now. Try again in a few seconds.</string>
+    <string name="api_err_provider_unavailable">The AI is overloaded right now, try again in a minute.</string>
+    <string name="api_err_provider_error">The AI service returned an error.</string>
+    <string name="api_err_invalid_request">The server didn’t accept the request: check the text and attachments.</string>
+    <string name="api_err_payload_too_large">The request is too long.</string>
+    <string name="api_err_unknown">Couldn’t reach the OMNIX server (code %1$s).</string>
+    <string name="api_err_network">Network error reaching the OMNIX server: %1$s.</string>
+    <string name="api_err_net_timeout">the server isn’t responding (timeout)</string>
+    <string name="api_err_net_no_host">server not found — no internet, or this network’s DNS can’t resolve the server</string>
+    <string name="api_err_net_no_connection">no connection to the server — check your internet</string>
+    <string name="api_err_net_ssl">secure connection problem (SSL)</string>
+    <string name="api_err_net_other">network error (%1$s)</string>
+    <string name="api_err_response_too_large">The OMNIX server sent a response that is too large.</string>
+    <string name="api_err_request_failed">Couldn’t complete the request.</string>
+    <string name="api_err_stt_failed">Couldn’t recognise the speech.</string>
+    <string name="api_err_empty_response">The server sent an empty answer.</string>
+    <string name="api_err_cancelled">Request cancelled.</string>
+    <string name="api_err_offline">No internet connection. Local commands (flashlight, sound, battery, apps, memory) work offline.</string>
+    <string name="api_err_privacy_blocked">The request contains private data or failed the privacy check. It wasn’t sent to an external service.</string>
+    <string name="api_err_on_device_declined">The on-phone model can’t answer this request. Choose “Auto” or “Cloud” in Me → AI model.</string>
+    <string name="api_err_on_device_unavailable">The on-phone model is unavailable right now</string>
+    <string name="api_err_empty_request">The request can’t be empty.</string>
+    <string name="api_err_local_calm_reply">Let’s keep it friendly. How can I help?</string>
+    <string name="api_err_local_not_understood">I didn’t quite get that. Could you say it another way?</string>
+</resources>

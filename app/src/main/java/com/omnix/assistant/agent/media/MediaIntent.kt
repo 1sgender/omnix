@@ -81,12 +81,17 @@ object MediaIntentParser {
         }
 
         // 7. Воспроизведение. «включи музыку» — это именно PLAY_MEDIA.
-        if (PLAY_PATTERNS.any { q.contains(it) } || q in PLAY_STANDALONE) {
+        // «включи музык», «вруби музон», «поставь музычку» — опечатки и разговорное: раньше уходило
+        // в облако и возвращалось «Некорректный запрос» (владелец 13.12).
+        if (PLAY_PATTERNS.any { q.contains(it) } || q in PLAY_STANDALONE || PLAY_LOOSE.matches(q)) {
             return MediaIntent.PLAY_MEDIA
         }
 
         // 8. Общее переключение состояния
-        if (TOGGLE_PATTERNS.any { q.contains(it) }) return MediaIntent.TOGGLE_PLAY_PAUSE
+        // Целыми словами: «плей» внутри «дисплей» или «плейлист» — не команда.
+        // «открой плей маркет» — магазин приложений, а не кнопка плеера.
+        val words = q.split(Regex("[^\\p{L}_]+"))
+        if (words.any { it in TOGGLE_PATTERNS } && words.none { it in STORE_WORDS }) return MediaIntent.TOGGLE_PLAY_PAUSE
 
         return null
     }
@@ -148,7 +153,7 @@ object MediaIntentParser {
     private val STOP_STANDALONE = setOf("dur", "durdur", "to'xtat", "to‘xtat", "тоқтат")
 
     private val PAUSE_PATTERNS = listOf(
-        "поставь на паузу", "на паузу", "приостанови музыку", "приостанови воспроизведение",
+        "поставь на паузу", "на паузу", "поставь паузу", "приостанови музыку", "приостанови воспроизведение",
         "притормози музыку", "pause music"
     )
     private val PAUSE_STANDALONE = setOf(
@@ -178,9 +183,14 @@ object MediaIntentParser {
         "поставь музыку", "запусти музыку", "играй музыку",
         "вруби музыку", "play music"
     )
+    private val PLAY_LOOSE = Regex(
+        "^(?:омни,?\\s+)?(?:включи|включить|поставь|запусти|играй|вруби|врубай)\\s+(?:музык\\p{L}*|музон\\p{L}*|музычк\\p{L}*)[.!]?$"
+    )
     private val PLAY_STANDALONE = setOf(
         "играй", "play", "saz goý", "aýdym goý", "müzik aç", "müzik çal", "musiqa qo'y", "музыка қос"
     )
+
+    private val STORE_WORDS = setOf("маркет", "маркете", "стор", "store", "market", "station", "стейшн")
 
     private val TOGGLE_PATTERNS = listOf("плей", "воспроизведение", "play_pause")
 }

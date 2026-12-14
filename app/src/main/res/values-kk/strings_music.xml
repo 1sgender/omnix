@@ -11,7 +11,13 @@
     <string name="music_action_previous">Алдыңғы</string>
     <string name="music_action_next">Келесі</string>
     <string name="music_action_stop">Тоқтату</string>
-    <string name="music_not_found">Hiňlen-нан «%1$s» табылмады</string>
-    <string name="music_unavailable">Hiňlen қазір қолжетімсіз, кейінірек көріңіз</string>
+    <string name="music_not_found">«%1$s» табылмады</string>
+    <string name="music_unavailable">Музыка қазір қолжетімсіз, кейінірек көріңіз</string>
 
+    <string name="music_now_playing_label">Қазір ойнап тұр</string>
+    <string name="music_up_next">Кезекте</string>
+    <string name="music_collapse">Жию</string>
+    <string name="music_player_title">Музыка</string>
+    <string name="music_paused_label">Үзілісте</string>
+    <string name="music_swipe_to_collapse">Жию үшін төмен сырғытыңыз</string>
 </resources>

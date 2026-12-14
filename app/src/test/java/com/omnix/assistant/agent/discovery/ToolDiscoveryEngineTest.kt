@@ -134,4 +134,21 @@ class ToolDiscoveryEngineTest {
         assertFalse(prompt.contains("1-2 предложения"))
         assertFalse(prompt.contains("кратко"))
     }
+
+    @Test
+    fun `catalog lists every other ready tool so the cloud never says it cannot`() {
+        val notReady = DummyTool("health.sleep", "Показывает данные сна (будет в следующих версиях)", ToolCategory.INTELLIGENCE)
+        val catalog = engine.buildToolCatalogPrompt(mockTools + notReady, mockTools.take(1))
+        assertFalse(catalog.contains("device.flashlight"))
+        assertTrue(catalog.contains("communication.call"))
+        assertTrue(catalog.contains("media.control"))
+        assertFalse(catalog.contains("health.sleep"))
+        assertFalse(catalog.contains("tool_calls"))
+        assertTrue(engine.buildToolCatalogPrompt(mockTools, emptyList()).contains("tool_calls"))
+    }
+
+    @Test
+    fun `a bare yes discovers nothing instead of random tools`() {
+        assertTrue(engine.discoverTools("да", mockTools).isEmpty())
+    }
 }

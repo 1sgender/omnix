@@ -127,6 +127,15 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleWizardExtra(intent)
+        handleMusicExtra(intent)
+    }
+
+    /** Нажатие на уведомление / карточку плеера в шторке: открыть полноэкранный плеер. */
+    private fun handleMusicExtra(intent: Intent?) {
+        if (intent?.getBooleanExtra(com.omnix.assistant.agent.media.hinlen.MusicScreenRequest.EXTRA_OPEN_PLAYER, false) == true) {
+            intent.removeExtra(com.omnix.assistant.agent.media.hinlen.MusicScreenRequest.EXTRA_OPEN_PLAYER)
+            com.omnix.assistant.agent.media.hinlen.MusicScreenRequest.request()
+        }
     }
 
     /** Уведомление о заблокированном запуске просит открыть мастер службы доступности. */
@@ -146,7 +155,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) handleWizardExtra(intent)
+        if (savedInstanceState == null) {
+            handleWizardExtra(intent)
+            handleMusicExtra(intent)
+        }
         // Инструменту не хватило разрешения: спрашиваем системным диалогом сразу.
         lifecycleScope.launch {
             repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
@@ -303,6 +315,9 @@ class MainActivity : ComponentActivity() {
                             // «На телефоне»): иначе теряются открытый экран, стек
                             // навигации и ответ в чате. Ожидание показывает сам чат.
                             OmnixNavGraph()
+                            // Мини-плеер «остров» и полноэкранный плеер — поверх любого экрана (главная, чат, настройки).
+                            com.omnix.assistant.presentation.home.FloatingMusicIsland()
+                            com.omnix.assistant.presentation.home.MusicFullPlayerHost()
                             if (packInstalled == false && !packPromptDismissed &&
                                 !offlinePack.isDownloading(modelState)
                             ) {

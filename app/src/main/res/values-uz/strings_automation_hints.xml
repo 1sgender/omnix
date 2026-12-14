@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Подсказки формы протокола: какие события замечаются только при фоновом прослушивании. -->
+<resources>
+    <string name="omnix_automations_hint_needs_listening">OMNIX bu hodisani fon tinglash yoqilgan paytda sezadi.</string>
+    <string name="omnix_automations_hint_wired">Fon tinglash o‘chiq bo‘lsa, faqat Bluetooth quloqchinlar seziladi.</string>
+</resources>

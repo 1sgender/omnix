@@ -23,4 +23,20 @@
     <string name="omnix_reminders_title">Ýatlatmalar</string>
     <string name="omnix_reminders_empty">Heniz ýatlatma ýok. Aýdyň: sagat 18:00-da ejeme jaň etmegi ýatla</string>
     <string name="omnix_reminder_delete">Poz</string>
+    <string name="omnix_reminders_mode_day">Gün</string>
+    <string name="omnix_reminders_mode_week">Hepde</string>
+    <string name="omnix_reminders_mode_month">Aý</string>
+    <string name="omnix_reminders_prev">Yza</string>
+    <string name="omnix_reminders_next">Öňe</string>
+    <string name="omnix_reminders_today">Şu gün</string>
+    <string name="omnix_reminders_add">Täze ýatlatma</string>
+    <string name="omnix_reminders_allow">Rugsat ber</string>
+    <string name="omnix_reminders_day_empty">Bu güne hiç zat ýok</string>
+    <string name="omnix_reminders_new_title">Täze ýatlatma</string>
+    <string name="omnix_reminders_edit_title">Ýatlatma</string>
+    <string name="omnix_reminders_text_hint">Näme barada ýatladaýyn?</string>
+    <string name="omnix_reminders_date">Sene</string>
+    <string name="omnix_reminders_time">Wagt</string>
+    <string name="omnix_reminders_past_hint">Bu wagt eýýäm geçdi</string>
+    <string name="omnix_reminders_save">Ýatda sakla</string>
 </resources>

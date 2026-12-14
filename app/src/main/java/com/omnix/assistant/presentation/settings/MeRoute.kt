@@ -2,7 +2,6 @@ package com.omnix.assistant.presentation.settings
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -24,7 +23,6 @@ import com.omnix.assistant.presentation.components.OmnixTranslatorLineIcon
 import com.omnix.assistant.presentation.components.OmnixVoiceLineIcon
 import com.omnix.assistant.presentation.design.OmnixAppearance
 import com.omnix.assistant.presentation.navigation.OmnixDestination
-import java.util.Locale
 
 /**
  * Feeds [MeScreen]. Two groups, each a different kind of thing:
@@ -45,14 +43,10 @@ fun MeRoute(
     modifier: Modifier = Modifier,
     settingsViewModel: SettingsViewModel = hiltViewModel(),
     appearanceViewModel: AppearanceViewModel = hiltViewModel(),
-    aiModelViewModel: AiModelViewModel = hiltViewModel(),
-    planViewModel: MePlanViewModel = hiltViewModel()
+    aiModelViewModel: AiModelViewModel = hiltViewModel()
 ) {
     val settings by settingsViewModel.uiState.collectAsStateWithLifecycle()
     val appearance by appearanceViewModel.uiState.collectAsStateWithLifecycle()
-    val planState by planViewModel.state.collectAsStateWithLifecycle()
-    // Остатки лимитов лежат в prefs без событий: перечитываем при каждом показе вкладки.
-    LaunchedEffect(Unit) { planViewModel.refresh() }
     val isAdmin = aiModelViewModel.admin.collectAsStateWithLifecycle().value.isAdmin
 
     val license = settings.licenseInfo?.takeIf { it.isActivated && !it.isExpired }
@@ -67,7 +61,7 @@ fun MeRoute(
     MeScreen(
         userName = settings.userName,
         licenseActive = license != null,
-        plan = license?.planId.orEmpty().replaceFirstChar { it.titlecase(Locale.getDefault()) },
+        plan = license?.planId.orEmpty(),
         versionName = BuildConfig.VERSION_NAME,
         groups = listOf(
             MeGroup(
@@ -185,7 +179,6 @@ fun MeRoute(
             )
         ),
         modifier = modifier,
-        planState = planState,
         onOpen = onOpen,
         onVersionTap = { onOpen(OmnixDestination.SettingsSection(SECTION_ABOUT)) },
         onVersionLongPress = { onOpen(OmnixDestination.SettingsSection(SECTION_DIAGNOSTICS)) }

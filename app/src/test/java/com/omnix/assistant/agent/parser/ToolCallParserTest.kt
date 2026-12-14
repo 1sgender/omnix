@@ -91,4 +91,10 @@ class ToolCallParserTest {
             parser.parse(value)
         }
     }
+
+    @Test
+    fun `plain JSON data with a name field is not a tool call`() {
+        val reply = """Вот пример: {"name": "Иван", "age": 30}"""
+        assertTrue(parser.parse(reply).isEmpty())
+    }
 }

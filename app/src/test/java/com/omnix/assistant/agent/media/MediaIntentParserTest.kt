@@ -187,4 +187,11 @@ class MediaIntentParserTest {
     fun `normalizeAction rejects unknown action`() {
         assertNull(MediaIntentParser.normalizeAction("самоуничтожение"))
     }
+
+    @Test
+    fun `play inside another word is not a command`() {
+        assertNull(MediaIntentParser.parse("мне нравится этот дисплей"))
+        assertNull(MediaIntentParser.parse("собери плейлист на завтра"))
+        assertEquals(MediaIntent.TOGGLE_PLAY_PAUSE, MediaIntentParser.parse("нажми плей"))
+    }
 }

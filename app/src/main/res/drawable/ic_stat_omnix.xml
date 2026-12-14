@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Значок OMNIX в строке состояния и уведомлениях: знак из иконки приложения, одним цветом. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="60"
+    android:viewportHeight="60">
+    <group
+        android:translateX="-24"
+        android:translateY="-24">
+        <path
+            android:pathData="M31.73,51A19.5,19.5 0,1 1,70.27 51"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="9" />
+        <path
+            android:pathData="M76.27,57A19.5,19.5 0,1 1,37.73 57"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="9" />
+    </group>
+</vector>

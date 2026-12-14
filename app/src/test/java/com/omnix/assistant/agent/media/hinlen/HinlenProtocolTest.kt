@@ -27,6 +27,7 @@ class HinlenProtocolTest {
         assertEquals("Jelil", t.artistLine)
         assertEquals(283_000L, t.durationMs)
         assertEquals("https://api.hinlen.com/media/a.webp", t.coverUrl)
+        assertEquals("https://api.hinlen.com/media/a.webp", t.thumbUrl)
     }
 
     @Test

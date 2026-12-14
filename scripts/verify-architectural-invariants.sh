@@ -523,8 +523,10 @@ check "AGENT-CORE: fail-closed external-disclosure gate on cloud-proposed plans"
 check "AGENT-CORE: loop guardrails unchanged (MAX_REPLANS=2)" \
       "const val MAX_REPLANS = 2" \
       "$APP/java/com/omnix/assistant/agent/engine/AgentCognitiveLoop.kt"
-check "AGENT-CORE: loop wall-clock budget 8s (AR-03)" \
-      "const val LOOP_BUDGET_MS = 8_000L" \
+# 13.12: 8 с были меньше таймаутов самих инструментов (поиск до 20 с) и обрывали планы;
+# цикл — suspend-код, главный поток не блокирует, ANR к нему не относится.
+check "AGENT-CORE: loop wall-clock budget 90s (AR-03, 13.12)" \
+      "const val LOOP_BUDGET_MS = 90_000L" \
       "$APP/java/com/omnix/assistant/agent/engine/AgentCognitiveLoop.kt"
 check "AGENT-CORE: reroute pinned by test" \
       "single tool call from cloud runs as Tool not Agent" \

@@ -7,7 +7,6 @@
     <string name="pay_current">Häzirki tarifiňiz</string>
     <string name="pay_free_note">OMNIX gulaklyklary bilen berilýär</string>
     <string name="pay_line_voice">Sesli AI jogaplary: günde %1$d</string>
-    <string name="pay_line_base">Çatdaky AI jogaplary: günde %1$d</string>
     <string name="pay_line_pro">Pro jogaplary: günde %1$d, aýda %2$d</string>
     <string name="pay_line_pro_none">Pro jogaplary: girmeýär</string>
     <string name="pay_line_agent">Agent hereketleri: günde %1$d</string>
@@ -53,7 +52,5 @@
     <string name="pay_compare_title">Tarifleri deňeşdirmek</string>
     <string name="pay_price_month">aýda %1$s</string>
     <string name="pay_subscribe">%1$s resmileşdirmek</string>
-    <string name="pay_line_search">Gözleg: günde %1$d</string>
-    <string name="pay_line_translation">Terjime: günde %1$d</string>
-    <string name="pay_line_ear">Gulak: günde %1$d min</string>
+    <string name="pay_renew">%1$s uzaltmak</string>
 </resources>

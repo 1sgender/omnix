@@ -123,9 +123,23 @@ class TariffsViewModelTest {
         vm.request("pro")
         advanceUntilIdle()
         assertEquals(TariffsFailure.NoLicense, vm.state.value.failure)
+        // Ошибка привязана к плану: экран рисует её в карточке у кнопки, а не вверху.
+        assertEquals("pro", vm.state.value.failedPlanId)
         assertNull(vm.state.value.creatingPlanId)
         assertNotNull(vm.state.value.catalog)
     }
+
+    @Test
+    fun `an expired paid plan is not the current one, so it can be bought again`() =
+        runTest(mainDispatcher.dispatcher) {
+            val api = mockk<ManualPaymentApi>()
+            coEvery { api.tariffs() } returns PaymentsResult.Ok(catalog())
+            val vm = TariffsViewModel(api, license)
+            advanceUntilIdle()
+            licenseFlow.value = LicenseInfo(isActivated = true, planId = "pro", isExpired = true)
+            advanceUntilIdle()
+            assertEquals("", vm.state.value.currentPlanId)
+        }
 
     @Test
     fun `the current plan follows the license flow`() = runTest(mainDispatcher.dispatcher) {

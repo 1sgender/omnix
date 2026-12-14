@@ -164,6 +164,13 @@ class RuleEvaluatorTest {
     }
 
     @Test
+    fun `rule that only says a phrase is executed`() {
+        val rules = listOf(rule(1, "Greeting", actionsJson = "[]").copy(voiceAnnouncement = "Сэр, салам"))
+        val decisions = evaluator.evaluate(rules, 1_000_000, 9, 0)
+        assertTrue(decisions.single() is RuleDecision.Execute)
+    }
+
+    @Test
     fun `mixed rule set evaluates each rule independently`() {
         val now = 2_000_000L
         val rules = listOf(
