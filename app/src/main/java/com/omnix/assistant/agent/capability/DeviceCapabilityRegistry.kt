@@ -9,6 +9,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import com.omnix.assistant.R
 import com.omnix.assistant.agent.tools.accessibility.OmnixAccessibilityService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -61,16 +62,16 @@ class DeviceCapabilityRegistry @Inject constructor(
 
     override fun statusOf(capability: DeviceCapability): CapabilityStatus = when (capability) {
         DeviceCapability.READ_BLUETOOTH_STATE -> when {
-            !hasBluetoothHardware() -> CapabilityStatus.Unsupported("Bluetooth-адаптер отсутствует на устройстве")
+            !hasBluetoothHardware() -> CapabilityStatus.Unsupported(context.getString(R.string.cap_reason_no_bluetooth))
             missingPermissions(bluetoothReadPermissions()).isNotEmpty() ->
                 CapabilityStatus.PermissionRequired(missingPermissions(bluetoothReadPermissions()))
             else -> CapabilityStatus.Available
         }
 
         DeviceCapability.TOGGLE_BLUETOOTH_DIRECTLY -> when {
-            !hasBluetoothHardware() -> CapabilityStatus.Unsupported("Bluetooth-адаптер отсутствует на устройстве")
+            !hasBluetoothHardware() -> CapabilityStatus.Unsupported(context.getString(R.string.cap_reason_no_bluetooth))
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> CapabilityStatus.UserActionRequired(
-                "Android 13+ запрещает приложениям включать Bluetooth программно (BluetoothAdapter.enable удалён для сторонних приложений)"
+                context.getString(R.string.cap_reason_bt_toggle_system)
             )
             missingPermissions(bluetoothTogglePermissions()).isNotEmpty() ->
                 CapabilityStatus.PermissionRequired(missingPermissions(bluetoothTogglePermissions()))
@@ -79,16 +80,16 @@ class DeviceCapabilityRegistry @Inject constructor(
 
         DeviceCapability.OPEN_BLUETOOTH_SETTINGS ->
             if (canResolve(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))) CapabilityStatus.Available
-            else CapabilityStatus.Unsupported("Системный экран Bluetooth недоступен")
+            else CapabilityStatus.Unsupported(context.getString(R.string.cap_reason_bt_settings_missing))
 
         // ------------------------------------------------------------------ Wi-Fi
 
         DeviceCapability.READ_WIFI_STATE ->
             if (context.getSystemService(Context.WIFI_SERVICE) is WifiManager) CapabilityStatus.Available
-            else CapabilityStatus.Unsupported("Wi-Fi не поддерживается на этом устройстве")
+            else CapabilityStatus.Unsupported(context.getString(R.string.cap_reason_no_wifi))
 
         DeviceCapability.TOGGLE_WIFI_DIRECTLY -> CapabilityStatus.UserActionRequired(
-            "Начиная с Android 10 WifiManager.setWifiEnabled недоступен приложениям — требуется системная панель Wi-Fi"
+            context.getString(R.string.cap_reason_wifi_toggle_system)
         )
 
         DeviceCapability.OPEN_WIFI_SETTINGS -> CapabilityStatus.Available
@@ -100,7 +101,7 @@ class DeviceCapabilityRegistry @Inject constructor(
         DeviceCapability.WRITE_BRIGHTNESS ->
             if (canWriteSystemSettings()) CapabilityStatus.Available
             else CapabilityStatus.UserActionRequired(
-                "Нужно специальное разрешение «Изменение системных настроек» (WRITE_SETTINGS)"
+                context.getString(R.string.cap_reason_write_settings)
             )
 
         DeviceCapability.OPEN_DISPLAY_SETTINGS -> CapabilityStatus.Available
@@ -109,22 +110,22 @@ class DeviceCapabilityRegistry @Inject constructor(
 
         DeviceCapability.TAKE_SCREENSHOT_ACCESSIBILITY -> when {
             Build.VERSION.SDK_INT < Build.VERSION_CODES.R -> CapabilityStatus.Unsupported(
-                "Системный скриншот через AccessibilityService доступен только с Android 11"
+                context.getString(R.string.cap_reason_screenshot_android11)
             )
             !OmnixAccessibilityService.isServiceRunning() -> CapabilityStatus.UserActionRequired(
-                "Служба специальных возможностей OMNIX не включена"
+                context.getString(R.string.cap_reason_accessibility_off)
             )
             else -> CapabilityStatus.Available
         }
 
         DeviceCapability.TAKE_SCREENSHOT_MEDIA_PROJECTION -> CapabilityStatus.UserActionRequired(
-            "MediaProjection требует явного согласия пользователя в системном диалоге"
+            context.getString(R.string.cap_reason_media_projection)
         )
 
         // ------------------------------------------------------------------ Связь
 
         DeviceCapability.SEND_SMS_DIRECTLY -> when {
-            !hasTelephony() -> CapabilityStatus.Unsupported("Устройство не поддерживает отправку SMS")
+            !hasTelephony() -> CapabilityStatus.Unsupported(context.getString(R.string.cap_reason_no_sms))
             !isPermissionGranted(Manifest.permission.SEND_SMS) ->
                 CapabilityStatus.PermissionRequired(listOf(Manifest.permission.SEND_SMS))
             else -> CapabilityStatus.Available
@@ -133,7 +134,7 @@ class DeviceCapabilityRegistry @Inject constructor(
         DeviceCapability.OPEN_SMS_COMPOSER -> CapabilityStatus.Available
 
         DeviceCapability.PLACE_CALL_DIRECTLY -> when {
-            !hasTelephony() -> CapabilityStatus.Unsupported("Устройство не поддерживает телефонные вызовы")
+            !hasTelephony() -> CapabilityStatus.Unsupported(context.getString(R.string.cap_reason_no_calls))
             !isPermissionGranted(Manifest.permission.CALL_PHONE) ->
                 CapabilityStatus.PermissionRequired(listOf(Manifest.permission.CALL_PHONE))
             else -> CapabilityStatus.Available
@@ -141,7 +142,7 @@ class DeviceCapabilityRegistry @Inject constructor(
 
         DeviceCapability.OPEN_DIALER ->
             if (hasTelephony()) CapabilityStatus.Available
-            else CapabilityStatus.Unsupported("Номеронабиратель недоступен на этом устройстве")
+            else CapabilityStatus.Unsupported(context.getString(R.string.cap_reason_no_dialer))
 
         DeviceCapability.READ_CONTACTS ->
             if (isPermissionGranted(Manifest.permission.READ_CONTACTS)) CapabilityStatus.Available
@@ -160,13 +161,13 @@ class DeviceCapabilityRegistry @Inject constructor(
 
         DeviceCapability.CONTROL_DND ->
             if (isNotificationPolicyAccessGranted()) CapabilityStatus.Available
-            else CapabilityStatus.UserActionRequired("Нужен доступ к политике уведомлений (Do Not Disturb access)")
+            else CapabilityStatus.UserActionRequired(context.getString(R.string.cap_reason_dnd_access))
 
         DeviceCapability.CONTROL_MEDIA -> CapabilityStatus.Available
 
         DeviceCapability.CONTROL_FLASHLIGHT ->
             if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH)) CapabilityStatus.Available
-            else CapabilityStatus.Unsupported("На устройстве нет вспышки")
+            else CapabilityStatus.Unsupported(context.getString(R.string.cap_reason_no_flash))
 
         DeviceCapability.CONTROL_VOLUME -> CapabilityStatus.Available
 
@@ -174,7 +175,7 @@ class DeviceCapabilityRegistry @Inject constructor(
 
         DeviceCapability.USE_ACCESSIBILITY_SERVICE ->
             if (OmnixAccessibilityService.isServiceRunning()) CapabilityStatus.Available
-            else CapabilityStatus.UserActionRequired("Служба специальных возможностей OMNIX не включена")
+            else CapabilityStatus.UserActionRequired(context.getString(R.string.cap_reason_accessibility_off))
     }
 
     /**

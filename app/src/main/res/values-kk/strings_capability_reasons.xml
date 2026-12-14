@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Почему возможность недоступна: экран «Устройства», ответы инструментов. -->
+<resources>
+    <string name="cap_reason_no_bluetooth">Құрылғыда Bluetooth адаптері жоқ</string>
+    <string name="cap_reason_bt_toggle_system">Android қолданбаларға Bluetooth қосуға рұқсат бермейді — OMNIX Bluetooth панелін ашады</string>
+    <string name="cap_reason_bt_settings_missing">Bluetooth баптаулары экраны қолжетімсіз</string>
+    <string name="cap_reason_no_wifi">Құрылғыда Wi-Fi жоқ</string>
+    <string name="cap_reason_wifi_toggle_system">Android қолданбаларға Wi-Fi ауыстыруға рұқсат бермейді — OMNIX Wi-Fi панелін ашады</string>
+    <string name="cap_reason_write_settings">«Жүйе баптауларын өзгерту» рұқсаты қажет</string>
+    <string name="cap_reason_screenshot_android11">Скриншот Android 11-ден бастап қолжетімді</string>
+    <string name="cap_reason_accessibility_off">OMNIX арнайы мүмкіндіктер қызметі өшірулі</string>
+    <string name="cap_reason_media_projection">Экранды жазу үшін жүйе терезесінде келісіміңіз қажет</string>
+    <string name="cap_reason_no_sms">Құрылғы SMS жібере алмайды</string>
+    <string name="cap_reason_no_calls">Құрылғы қоңырау шала алмайды</string>
+    <string name="cap_reason_no_dialer">Құрылғыда телефон қолданбасы жоқ</string>
+    <string name="cap_reason_dnd_access">«Мазаламау» режиміне рұқсат қажет</string>
+    <string name="cap_reason_no_flash">Құрылғыда шам жоқ</string>
+    <string name="cap_reason_group_missing">Әзірге қолжетімсіз</string>
+</resources>

@@ -424,7 +424,8 @@ private fun CapabilityGroupRow(
         is CapabilityStatus.PermissionRequired ->
             stringResource(R.string.omnix_capability_grant_hint)
         is CapabilityStatus.UserActionRequired -> status.reason
-        is CapabilityStatus.Unsupported -> status.reason
+        is CapabilityStatus.Unsupported ->
+            status.reason.ifBlank { stringResource(R.string.cap_reason_group_missing) }
         is CapabilityStatus.Available -> null
     }
     Row(
