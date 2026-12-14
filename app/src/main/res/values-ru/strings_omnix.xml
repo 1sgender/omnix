@@ -440,7 +440,7 @@
     <string name="omnix_level_high">Быстрее</string>
     <string name="omnix_level_highest">Самая быстрая</string>
     <!-- OMNIX DIAGNOSTICS (§21) -->
-    <string name="omnix_diagnostics_title">OMNIX DIAGNOSTICS</string>
+    <string name="omnix_diagnostics_title">ДИАГНОСТИКА OMNIX</string>
     <string name="omnix_diagnostics_run">ЗАПУСТИТЬ ВСЕ ТЕСТЫ</string>
     <string name="omnix_diagnostics_running">ТЕСТ %1$d/%2$d</string>
     <string name="omnix_diagnostics_export">ЭКСПОРТ ОТЧЁТА</string>
@@ -531,7 +531,7 @@
     <string name="omnix_automations_default_pause">Пауза при отключении наушников</string>
     <string name="omnix_automations_builtin">Встроенное</string>
     <plurals name="omnix_automations_fired">
-        <item quantity="one">Сработал 1 раз · последний %2$s</item>
+        <item quantity="one">Сработал %1$d раз · последний %2$s</item>
         <item quantity="few">Сработало %1$d раза · последний %2$s</item>
         <item quantity="many">Сработало %1$d раз · последний %2$s</item>
         <item quantity="other">Сработало %1$d раз · последний %2$s</item>
