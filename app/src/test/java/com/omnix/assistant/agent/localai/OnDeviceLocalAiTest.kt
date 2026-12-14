@@ -546,4 +546,69 @@ class OnDeviceLocalAiTest {
         assertEquals("А. Б.", (result as LocalAiResult.Success).text)
         assertEquals("onToken должен быть null без подписчика", null, tokenCallbackSeen)
     }
+
+    // ------------------------------------- негодный ответ офлайн-модели (14.12)
+
+    /** «Иди нахуй» → модель повторила: в режиме «только телефон» — спокойная фраза. */
+    @Test
+    fun `rude echo is replaced with a calm reply when on-device only`() = runBlocking {
+        val localAi = buildLocalAi(FakeModelManager(FakeRuntime("Иди нахуй.")))
+
+        val result = localAi.execute(request("Иди нахуй").copy(localOnly = true))
+
+        assertTrue("Ожидался Success, получено: $result", result is LocalAiResult.Success)
+        assertEquals("Давайте без грубостей. Чем могу помочь?", (result as LocalAiResult.Success).text)
+    }
+
+    /** Повтор вопроса без мата — «не понял», а не повтор. */
+    @Test
+    fun `plain echo becomes not understood when on-device only`() = runBlocking {
+        val localAi = buildLocalAi(FakeModelManager(FakeRuntime("Как дела у Марса?")))
+
+        val result = localAi.execute(request("как дела у марса").copy(localOnly = true))
+
+        assertEquals(
+            "Не совсем понял. Скажите, пожалуйста, по-другому.",
+            (result as LocalAiResult.Success).text
+        )
+    }
+
+    /** Облако разрешено — негодный ответ отдаём облаку. */
+    @Test
+    fun `unusable reply goes to the cloud when allowed`() = runBlocking {
+        val localAi = buildLocalAi(FakeModelManager(FakeRuntime("Сам такой, бля.")))
+
+        val result = localAi.execute(request("ты тупой"))
+
+        assertTrue("Ожидался Unsupported, получено: $result", result is LocalAiResult.Unsupported)
+    }
+
+    /** Мат не уходит в голос; озвучено только нормальное предложение. */
+    @Test
+    fun `profane sentence is never spoken while streaming`() = runBlocking {
+        val sentences = mutableListOf<String>()
+        val runtime = streamingRuntime(listOf("Хорошо. ", "Иди нахуй."))
+        val localAi = buildLocalAi(FakeModelManager(runtime))
+
+        val result = localAi.execute(request("скажи что-нибудь").copy(onSentence = sentences::add))
+
+        assertEquals(listOf("Хорошо."), sentences)
+        assertEquals("Хорошо.", (result as LocalAiResult.Success).text)
+    }
+
+    /** Приветствие на приветствие — нормальный ответ, не повтор. */
+    @Test
+    fun `greeting answered with a greeting is fine`() = runBlocking {
+        val localAi = buildLocalAi(FakeModelManager(FakeRuntime("Привет!")))
+
+        val result = localAi.execute(request("Привет").copy(localOnly = true))
+
+        assertEquals("Привет!", (result as LocalAiResult.Success).text)
+    }
+
+    @Test
+    fun `guard does not flag ordinary words`() {
+        listOf("Небо сегодня ясное.", "Сукно для стола.", "Не оскорбляй меня.", "Ребята, хлеб и ябеда.", "Оставь себе.", "Ухудшение погоды.")
+            .forEach { assertEquals(it, LocalReplyGuard.Verdict.OK, LocalReplyGuard.check("вопрос", it)) }
+    }
 }

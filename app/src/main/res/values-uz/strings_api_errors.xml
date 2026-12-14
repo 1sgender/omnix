@@ -32,4 +32,6 @@
     <string name="api_err_on_device_declined">Telefondagi model bu so‘rovga javob bera olmaydi. «Men» → «AI modeli» bo‘limida «Avto» yoki «Bulut»ni tanlang.</string>
     <string name="api_err_on_device_unavailable">Telefondagi model hozir mavjud emas</string>
     <string name="api_err_empty_request">So‘rov bo‘sh bo‘lishi mumkin emas.</string>
+    <string name="api_err_local_calm_reply">Keling, qo‘pollik qilmaylik. Qanday yordam bera olaman?</string>
+    <string name="api_err_local_not_understood">Unchalik tushunmadim. Boshqacha aytib bera olasizmi?</string>
 </resources>
