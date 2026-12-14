@@ -39,6 +39,30 @@ fun interface CloudPairAccess {
     }
 }
 
+/**
+ * Голосовой режим только с наушниками OMNIX (решение владельца 14.12): «Омни»,
+ * кнопка наушника и тап по ядру работают, лишь пока подключена своя пара.
+ */
+fun interface VoiceHeadsetGate {
+    fun isReady(): Boolean
+
+    companion object {
+        /** Для тестов оркестратора без Bluetooth-стека. */
+        val OPEN = VoiceHeadsetGate { true }
+    }
+}
+
+@Singleton
+class ClipVoiceHeadsetGate @Inject constructor(
+    private val planGate: Provider<ClientPlanGate>,
+    private val bluetoothAudioRouter: Provider<BluetoothAudioRouter>
+) : VoiceHeadsetGate {
+    override fun isReady(): Boolean {
+        val router = bluetoothAudioRouter.get()
+        return planGate.get().isVoiceHeadsetReady(router.connectedAudioAddresses(), router.isHeadsetConnected())
+    }
+}
+
 @Singleton
 class ClipPairCloudAccess @Inject constructor(
     @ApplicationContext private val context: Context,

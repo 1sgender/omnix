@@ -37,7 +37,7 @@ class ClipPairServiceTest {
         assertNull(service.connectedAddress())
         assertEquals(ClipPairOutcome.NOT_CONNECTED, service.bindConnected(withAccount = false).outcome)
         assertEquals(ConnectedPair.None, service.connectedPair())
-        assertEquals(ClipPairOutcome.NOT_CONNECTED, service.operatorRegister("OMX-1", null))
+        assertEquals(ClipPairOutcome.NOT_CONNECTED, service.operatorRegister(null).outcome)
     }
 
     @Test
@@ -103,10 +103,14 @@ class ClipPairServiceTest {
         assertEquals(ClipPairOutcome.FAILED, service.release("OMX-3"))
 
         connected("AA:BB:CC:DD:EE:01")
-        coEvery { api.operatorRegister("OMX-9", "AA:BB:CC:DD:EE:01", "Clip") } returns ClipPairCallResult.Ok("OMX-9")
-        assertEquals(ClipPairOutcome.REGISTERED, service.operatorRegister(" OMX-9 ", "Clip"))
+        // Серийник не вводится: пусто — сервер выдаёт номер сам и возвращает его.
+        coEvery { api.operatorRegister("", "AA:BB:CC:DD:EE:01", "Clip") } returns ClipPairCallResult.Ok("OMX-000009")
+        assertEquals(
+            ClipOperatorRegisterResult(ClipPairOutcome.REGISTERED, "OMX-000009"),
+            service.operatorRegister("Clip")
+        )
         coEvery { api.operatorRegister(any(), any(), any()) } returns ClipPairCallResult.Unavailable
-        assertEquals(ClipPairOutcome.FAILED, service.operatorRegister("OMX-9", null))
+        assertEquals(ClipOperatorRegisterResult(ClipPairOutcome.FAILED), service.operatorRegister(null))
     }
 
     @Test

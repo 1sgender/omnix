@@ -22,7 +22,7 @@
     <string name="omnix_pair_cancel">Қазір емес</string>
     <string name="omnix_pair_added">Құлаққап қосылды</string>
     <string name="omnix_pair_operator_title">Оператор режимі: жұпты тіркеу</string>
-    <string name="omnix_pair_operator_serial">Сериялық нөмір</string>
+    <string name="omnix_pair_operator_serial_issued">Жұп нөмірі: %1$s — оны қорапқа жазыңыз</string>
     <string name="omnix_pair_operator_register">Қосылған жұпты тіркеу</string>
     <string name="omnix_pair_operator_done">Жұп тіркелді</string>
     <string name="omnix_pair_operator_exists">Бұл жұп бұрыннан тіркелген</string>

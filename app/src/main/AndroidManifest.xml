@@ -68,6 +68,9 @@
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <!-- «Назвать наушники OMNIX»: без этого объявления CompanionDeviceManager.associate()
+         отклоняется сразу (IllegalStateException, проверено на S24 Ultra 14.12). -->
+    <uses-feature android:name="android.software.companion_device_setup" android:required="false" />
 
     <queries>
         <intent>

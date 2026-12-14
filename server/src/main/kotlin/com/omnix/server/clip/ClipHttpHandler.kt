@@ -137,7 +137,8 @@ private data class ClipModelsResponse(
 
 @Serializable
 private data class ClipOperatorRegisterRequest(
-    @SerialName("clip_serial") val clipSerial: String,
+    /** Пусто — сервер выдаёт автономер OMX-NNNNNN. */
+    @SerialName("clip_serial") val clipSerial: String = "",
     @SerialName("bt_address") val btAddress: String,
     @SerialName("model_id") val modelId: String? = null,
     @SerialName("bt_name") val btName: String? = null,

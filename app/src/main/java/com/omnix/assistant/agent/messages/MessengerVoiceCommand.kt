@@ -31,6 +31,15 @@ object MessengerVoiceCommand {
     private val READ_VERB = Regex("^(прочитай|прочти|зачитай|читай|прочитать|озвучь|read|oka|okap ber|okaber)(?![\\p{L}\\p{N}])")
     private val READ_OBJECT = Regex("(сообщени|смс|эсэмэс|почт|письм|переписк|message|texts|sms|habar|hat|email|mail)")
     private val HAS_NEW = Regex("^(есть ли|есть|какие|сколько)\\s+(у меня\\s+)?(ещё\\s+|еще\\s+)?(новые\\s+|новых\\s+)?(сообщени|смс|письм)")
+    /**
+     * Вопрос о пришедшем со словами между («какие важные сообщения пришли мне на
+     * почту», «что пришло на почту», «есть что-нибудь новое в почте») — владелец
+     * 14.12: такая фраза уходила в облако, а оно почту не видит.
+     */
+    private val INCOMING_QUESTION = Regex("^(какие|какое|какая|что|есть ли|есть|сколько|покажи|проверь|глянь|посмотри)(?![\\p{L}\\p{N}])")
+    /** Предмет вопроса — началом слова: «hat» внутри «chatgpt» не считается. */
+    private val INCOMING_OBJECT = Regex("(?<![\\p{L}\\p{N}])(сообщени|смс|эсэмэс|почт[аеуыо]|письм|переписк|e-?mail|gmail|mail)")
+    private val INCOMING_HINT = Regex("(пришл|пришло|пришли|прислал|новое|новые|новых|нового|непрочитан|важн|входящ)")
     private val WHO_WROTE = Regex("^кто\\s+(мне\\s+)?(писала|писал|написала|написал|пишет)(\\s+(мне|в|во)(\\s+\\S+)?)?$")
     private val WHAT_WROTE_SENDER_FIRST = Regex("^что\\s+(мне\\s+)?(.+?)\\s+(написал|написала|написали|пишет|пишут|прислал|прислала|прислали|ответил|ответила)(?![\\p{L}\\p{N}]).*$")
     private val WHAT_WROTE_SENDER_LAST = Regex("^что\\s+(мне\\s+)?(написала|написали|написал|пишет|пишут|прислала|прислали|прислал|ответила|ответил)(?![\\p{L}\\p{N}])\\s*(.*)$")
@@ -80,6 +89,9 @@ object MessengerVoiceCommand {
             return Command.Read(app, null, includeHeard = false)
         }
         if (WHO_WROTE.containsMatchIn(q) || TK_WHO.containsMatchIn(q)) return Command.Read(app, null, includeHeard = false)
+        if (INCOMING_QUESTION.containsMatchIn(q) && INCOMING_HINT.containsMatchIn(q) && INCOMING_OBJECT.containsMatchIn(q)) {
+            return Command.Read(app, null, includeHeard = again)
+        }
 
         WHAT_WROTE_SENDER_LAST.find(q)?.let { m ->
             val sender = cleanName(m.groupValues[3])

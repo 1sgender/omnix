@@ -9,7 +9,26 @@ package com.omnix.assistant.agent.localai
  */
 object LocalReplyGuard {
 
-    enum class Verdict { OK, ECHO, PROFANITY }
+    enum class Verdict { OK, ECHO, PROFANITY, OFF_TOPIC }
+
+    /**
+     * Заученная фраза «Меня создала команда OMNIX». 0.5B-модель выдаёт её на всё, где мелькнуло
+     * «команда» или непонятная просьба («Давай ты мне ответь также», скриншот владельца 14.12).
+     */
+    private val IDENTITY_REPLY = Regex(
+        "команд\\p{L}*\\s+omnix|omnix\\s+team|team\\s+omnix|omnix\\s+topar|created\\s+by|developed\\s+by",
+        setOf(RegexOption.IGNORE_CASE)
+    )
+
+    /** Вопрос о том, кто такой ассистент и кто его сделал, — на него фраза уместна (6 языков). */
+    private val IDENTITY_QUESTION = Regex(
+        "кто\\s+(?:ты|тебя|вас)|ты\\s+кто|созда|разработ|обучи|сделал|придумал|автор|чей|откуда\\s+ты|" +
+            "компани|зовут|представь|(?:что|кто)\\s+(?:так\\p{L}*\\s+)?(?:omnix|омникс|омни)|" +
+            "what\\s+is\\s+omnix|qwen|alibaba|gpt|gemini|модел|" +
+            "who\\s+(?:are|made|created|built|developed|trained)|creator|develop|your\\s+name|" +
+            "kim|döret|yarat|кім|жаса",
+        setOf(RegexOption.IGNORE_CASE)
+    )
 
     /**
      * Корни русского мата (с приставками: «нахуй», «заебал») и самые частые английские
@@ -35,6 +54,9 @@ object LocalReplyGuard {
         if (containsProfanity(reply)) return Verdict.PROFANITY
         val user = normalize(userText)
         if (user.isNotEmpty() && normalize(reply) == user && user !in GREETINGS) return Verdict.ECHO
+        if (IDENTITY_REPLY.containsMatchIn(reply) && !IDENTITY_QUESTION.containsMatchIn(userText)) {
+            return Verdict.OFF_TOPIC
+        }
         return Verdict.OK
     }
 

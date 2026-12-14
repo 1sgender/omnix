@@ -2,6 +2,6 @@
 <!-- Launch and licence gate: expired subscription on the activation screen. -->
 <resources>
     <string name="omnix_activation_expired_title">Obuna muddati tugadi</string>
-    <string name="omnix_activation_expired_body">Tarifni uzaytiring yoki Clip kartasidagi yangi kodni kiriting.</string>
+    <string name="omnix_activation_expired_body">Davom etish uchun tarifni uzaytiring.</string>
     <string name="omnix_activation_renew">Obunani uzaytirish</string>
 </resources>

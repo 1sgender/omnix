@@ -22,7 +22,7 @@
     <string name="omnix_pair_cancel">Не сейчас</string>
     <string name="omnix_pair_added">Наушники добавлены</string>
     <string name="omnix_pair_operator_title">Режим оператора: регистрация пары</string>
-    <string name="omnix_pair_operator_serial">Серийный номер</string>
+    <string name="omnix_pair_operator_serial_issued">Номер пары: %1$s — напишите его на коробке</string>
     <string name="omnix_pair_operator_register">Зарегистрировать подключённую пару</string>
     <string name="omnix_pair_operator_done">Пара зарегистрирована</string>
     <string name="omnix_pair_operator_exists">Эта пара уже зарегистрирована</string>

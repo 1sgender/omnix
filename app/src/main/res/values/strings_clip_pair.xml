@@ -22,7 +22,7 @@
     <string name="omnix_pair_cancel">Not now</string>
     <string name="omnix_pair_added">Earbuds added</string>
     <string name="omnix_pair_operator_title">Operator mode: register earbuds</string>
-    <string name="omnix_pair_operator_serial">Serial number</string>
+    <string name="omnix_pair_operator_serial_issued">Pair number: %1$s — write it on the box</string>
     <string name="omnix_pair_operator_register">Register connected earbuds</string>
     <string name="omnix_pair_operator_done">Earbuds registered</string>
     <string name="omnix_pair_operator_exists">These earbuds are already registered</string>

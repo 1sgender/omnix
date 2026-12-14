@@ -34,4 +34,5 @@
     <string name="api_err_empty_request">Запрос не может быть пустым.</string>
     <string name="api_err_local_calm_reply">Давайте без грубостей. Чем могу помочь?</string>
     <string name="api_err_local_not_understood">Не совсем понял. Скажите, пожалуйста, по-другому.</string>
+    <string name="api_err_cloud_silent_local_answer">Сеть не отвечает, отвечаю сам.</string>
 </resources>

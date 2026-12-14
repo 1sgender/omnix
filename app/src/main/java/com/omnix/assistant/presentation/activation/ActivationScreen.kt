@@ -1,5 +1,7 @@
 package com.omnix.assistant.presentation.activation
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -22,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -41,19 +44,16 @@ import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.firstrun.OmnixRingMark
 
 /**
- * Активация по моку 2026-09-25: шесть ячеек с подчёркиванием вместо одного
- * поля в рамке — длина кода видна сразу, курсор сам идёт к следующей цифре.
- * Кнопка честно выключена (fill-уровень + приглушённый текст), пока код не
- * введён целиком; при ошибке ячейки и линии краснеют, снизу — короткое
- * сообщение. Декоративное кольцо убрано: верх — маленький знак, состояние
- * несут сами элементы ввода. Сканирования камерой в приложении нет — ссылка
- * из мока не перенесена (разрешение дизайнера).
+ * Активация только наушниками OMNIX (решение владельца 14.12: вход по коду убран).
+ * Пара из реестра, подключённая по Bluetooth, сама даёт доступ — сервер создаёт
+ * аккаунт и лицензию. Ниже — переход в настройки Bluetooth, если наушники ещё
+ * не подключены; при ошибке снизу короткое сообщение.
  *
- * Экран живёт и как гейт лицензии, и внутри флоу подключения Clip: кнопка
- * «Ввести код активации» открывает его поверх поиска.
+ * Экран живёт и как гейт лицензии, и на первом запуске («У меня уже есть
+ * наушники OMNIX»).
  *
  * [onRenew] не null — подписка закончилась: экран говорит об этом прямо
- * и ведёт к тарифам, код с карточки остаётся вторым путём.
+ * и ведёт к тарифам.
  */
 @Composable
 fun ActivationScreen(
@@ -63,6 +63,7 @@ fun ActivationScreen(
     viewModel: ActivationViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val colors = OmnixTheme.colors
     val spacing = OmnixTheme.spacing
 
@@ -113,28 +114,9 @@ fun ActivationScreen(
                 textAlign = TextAlign.Center
             )
 
-            Spacer(Modifier.height(BODY_FIELD_GAP))
-
-            Text(
-                text = stringResource(R.string.omnix_activation_field),
-                style = ActivationLabelStyle,
-                color = colors.textSecondary,
-                textAlign = TextAlign.Start,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(Modifier.height(LABEL_CELLS_GAP))
-
-            ActivationCodeCells(
-                code = uiState.inputCode,
-                onCodeChange = viewModel::onCodeChanged,
-                isError = uiState.errorMessage != null,
-                enabled = !uiState.isLoading
-            )
-
             // Резерв под сообщение (min-height 20px мока) — появление и уход
             // ошибки не двигают кнопку.
-            Spacer(Modifier.height(HINT_TOP_GAP))
+            Spacer(Modifier.height(BODY_HINT_GAP))
             ActivationErrorHint(message = uiState.errorMessage)
         }
 
@@ -148,22 +130,25 @@ fun ActivationScreen(
             Spacer(Modifier.height(RENEW_GAP))
         }
 
+        // Единственный путь: подключённые наушники OMNIX из реестра активируют приложение
+        // (вход по коду убран 14.12 по решению владельца).
         OmnixPrimaryButton(
-            text = stringResource(R.string.omnix_activation_cta),
-            onClick = viewModel::activate,
-            enabled = isActivationCodeComplete(uiState.inputCode) &&
-                !uiState.isLoading &&
-                uiState.errorMessage == null,
+            text = stringResource(R.string.omnix_pair_activate_cta),
+            onClick = viewModel::activateWithPair,
+            enabled = !uiState.isLoading,
             // Мок: выключенная кнопка — заливка fill-уровня, приглушённый текст.
             disabledContainerColor = colors.surfaceFilled,
             disabledContentColor = colors.textSecondary,
             modifier = Modifier.fillMaxWidth()
         )
 
-        // Без кода: подключённые наушники OMNIX сами активируют приложение.
         OmnixTextButton(
-            text = stringResource(R.string.omnix_pair_activate_cta),
-            onClick = viewModel::activateWithPair,
+            text = stringResource(R.string.omnix_setup_connect_headphones),
+            onClick = {
+                context.startActivity(
+                    Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            },
             enabled = !uiState.isLoading,
             modifier = Modifier.fillMaxWidth()
         )
@@ -216,8 +201,7 @@ private val ActivationBodyStyle = TextStyle(
     lineHeight = 21.sp
 )
 
-/** Подпись поля и сообщение ошибки мока: 13px. */
-private val ActivationLabelStyle = TextStyle(fontSize = 13.sp)
+/** Сообщение ошибки мока: 13px. */
 private val ActivationHintStyle = TextStyle(fontSize = 13.sp)
 
 // ---- Ритм мока ----
@@ -226,9 +210,7 @@ private val MARK_WIDTH = 26.dp
 private val MARK_HEIGHT = 20.dp
 private val AFTER_MARK_GAP = 26.dp
 private val TITLE_BODY_GAP = 6.dp
-private val BODY_FIELD_GAP = 26.dp
-private val LABEL_CELLS_GAP = 8.dp
-private val HINT_TOP_GAP = 10.dp
+private val BODY_HINT_GAP = 18.dp
 private val HINT_MIN_HEIGHT = 20.dp
 private val BOTTOM_GAP = 28.dp
 private val RENEW_GAP = 10.dp

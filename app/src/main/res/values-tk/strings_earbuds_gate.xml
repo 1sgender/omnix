@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Заглушка «только с наушниками OMNIX» (14.12). -->
+<resources>
+    <string name="omnix_gate_connect_title">OMNIX gulaklyklaryny birikdiriň</string>
+    <string name="omnix_gate_connect_body">OMNIX diňe OMNIX gulaklyklary bilen işleýär. Olary dakyň we Bluetooth arkaly birikdiriň.</string>
+    <string name="omnix_gate_checking">Gulaklyklar barlanýar…</string>
+    <string name="omnix_gate_bind_title">OMNIX gulaklyklary tapyldy</string>
+    <string name="omnix_gate_bind_body">Olary hasabyňyza baglaň — şondan soň olar birikdirilende OMNIX açylar.</string>
+    <string name="omnix_gate_bind_cta">Gulaklyklary baglamak</string>
+    <string name="omnix_gate_not_omnix_title">Bu siziň OMNIX gulaklyklaryňyz däl</string>
+    <string name="omnix_gate_not_omnix_body">OMNIX diňe hasabyňyza baglanan OMNIX gulaklyklary bilen işleýär. Öz gulaklyklaryňyzy birikdiriň.</string>
+    <string name="omnix_gate_operator_continue">Operator hökmünde dowam etmek</string>
+</resources>

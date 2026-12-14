@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">OMNIX</string>
-    <string name="podklyuchite_naushniki_dlya_raboty">● Ishlash uchun quloqchinni ulang</string>
+    <string name="podklyuchite_naushniki_dlya_raboty">● Ovoz uchun OMNIX quloqchinlarini ulang</string>
     <string name="s_sir">%1$s.</string>
     <string name="ne_udalos_vypolnit">Bajarib boʻlmadi: %1$s</string>
     <string name="oshibka_vypolneniya_zaprosa">Soʻrov bajarilmadi</string>
     <string name="operaciya_otmenena_sir">Amal bekor qilindi.</string>
-    <string name="pozhaluysta_vvedite_kod">Iltimos, skretch-kartadagi faollashtirish kodini maydonga kiriting.</string>
     <string name="omnix_slushaet">OMNIX tinglayapti…</string>
     <string name="vremya_ozhidaniya_isteklo">Vaqt tugadi. Amal bekor qilindi.</string>
     <string name="vy_nichego_ne_skazali">Siz hech narsa demadingiz.</string>
@@ -18,7 +17,7 @@
     <string name="net_razresheniya_na_mikrofon">Mikrofonga ruxsat yoʻq.</string>
     <string name="oshibka_raspoznavaniya_rechi">Nutqni tanish xatosi (%1$d).</string>
     <string name="oshibka_svyazi_s_ai">Sunʼiy intellektga ulanib boʻlmadi</string>
-    <string name="podklyuchite_naushniki">Quloqchinni ulang</string>
+    <string name="podklyuchite_naushniki">OMNIX quloqchinlarini ulang</string>
     <string name="provodnye_naushniki">Simli quloqchin</string>
     <string name="live_ear_started">Suhbatdoshni (%1$s) tinglayapman va quloqchinga tarjima qilyapman. Chiqish uchun «stop» deng.</string>
     <string name="live_ear_started_no_headset">Quloqchin ulanmagan: %1$s nutq tarjimasi faqat ekranda.</string>

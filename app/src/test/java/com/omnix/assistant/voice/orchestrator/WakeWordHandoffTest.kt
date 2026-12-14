@@ -127,7 +127,10 @@ class WakeWordHandoffTest {
      * его коллекторы встают на тот же шедулер, что прокачивает runCurrent().
      * Конструирование в @Before вешало их на чужой шедулер — tryEmit терялся.
      */
-    private fun TestScope.buildOrchestrator() {
+    private fun TestScope.buildOrchestrator(
+        headsetGate: com.omnix.assistant.agent.decision.VoiceHeadsetGate =
+            com.omnix.assistant.agent.decision.VoiceHeadsetGate.OPEN
+    ) {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         orchestrator = VoiceInteractionOrchestrator(
             context,
@@ -140,7 +143,32 @@ class WakeWordHandoffTest {
             toolExecutor,
             translator,
             latency,
+            voiceHeadsetGate = headsetGate,
         )
+    }
+
+    /** 14.12: без наушников OMNIX голос закрыт — «Омни» и кнопка наушника не слушают. */
+    @Test
+    fun `without OMNIX earbuds voice stays closed`() = runTest {
+        buildOrchestrator(headsetGate = { false })
+        runCurrent()
+        orchestrator.startServicePipeline()
+        runCurrent()
+
+        assertEquals(OrchestratorMode.PAUSED_CALL_OR_SLEEP, orchestrator.currentMode.value)
+        val state = orchestrator.assistantState.value
+        assertTrue("ожидалась ошибка наушников: $state", state is VoiceAssistantState.Error && state.kind == com.omnix.assistant.domain.models.VoiceErrorKind.HEADSET)
+
+        assertTrue(detections.tryEmit(WakeWordDetection("Omni", 0.9f, 12345L)))
+        runCurrent()
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+
+        assertEquals(OrchestratorMode.PAUSED_CALL_OR_SLEEP, orchestrator.currentMode.value)
+        verify(exactly = 0) { stt.startListening() }
+        // Остановить сервис: перепроверка наушников не должна жить после теста.
+        every { tts.stop() } just Runs
+        orchestrator.stopServicePipeline()
     }
 
     @Test

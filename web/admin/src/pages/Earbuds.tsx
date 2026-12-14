@@ -193,7 +193,9 @@ function RegisterModal({ models, onClose, onDone }: { models: EarbudModel[]; onC
   return (
     <Modal title="Зарегистрировать пару" sub="Подключите пару к телефону и перепишите адрес из настроек Bluetooth" onClose={onClose}>
       <form onSubmit={submit}>
-        <Field label="Серийный номер" htmlFor="eb-serial"><Input id="eb-serial" value={serial} onChange={(e) => setSerial(e.target.value)} required /></Field>
+        <Field label="Серийный номер" hint="Можно оставить пустым — сервер выдаст номер OMX-000001, OMX-000002…" htmlFor="eb-serial">
+          <Input id="eb-serial" value={serial} onChange={(e) => setSerial(e.target.value)} placeholder="авто" />
+        </Field>
         <Field label="Bluetooth-адрес (MAC)" hint="AA:BB:CC:DD:EE:FF — регистр и разделители не важны" htmlFor="eb-mac">
           <Input id="eb-mac" value={address} onChange={(e) => setAddress(e.target.value)} required />
         </Field>
@@ -223,14 +225,14 @@ function BulkModal({ models, onClose }: { models: EarbudModel[]; onClose: () => 
     onError: (e) => setError(errorText(e, 'Не удалось зарегистрировать список'))
   })
   return (
-    <Modal title="Регистрация списком" sub="Каждая строка: серийник;MAC (можно добавить ;имя BT). До 500 строк." onClose={onClose}>
+    <Modal title="Регистрация списком" sub="Каждая строка: MAC — номер выдаст сервер; или серийник;MAC (можно добавить ;имя BT). До 500 строк." onClose={onClose}>
       <Field label="Список">
         <textarea
           className="textarea"
           rows={8}
           value={lines}
           onChange={(e) => setLines(e.target.value)}
-          placeholder={'OMX-0001;AA:BB:CC:DD:EE:01\nOMX-0002;AA:BB:CC:DD:EE:02'}
+          placeholder={'AA:BB:CC:DD:EE:01\nAA:BB:CC:DD:EE:02'}
           style={{ fontFamily: 'var(--mono, monospace)', width: '100%' }}
         />
       </Field>

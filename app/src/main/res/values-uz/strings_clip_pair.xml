@@ -22,7 +22,7 @@
     <string name="omnix_pair_cancel">Hozir emas</string>
     <string name="omnix_pair_added">Quloqchinlar qoʻshildi</string>
     <string name="omnix_pair_operator_title">Operator rejimi: juftlikni roʻyxatga olish</string>
-    <string name="omnix_pair_operator_serial">Seriya raqami</string>
+    <string name="omnix_pair_operator_serial_issued">Juftlik raqami: %1$s — uni qutiga yozing</string>
     <string name="omnix_pair_operator_register">Ulangan juftlikni roʻyxatga olish</string>
     <string name="omnix_pair_operator_done">Juftlik roʻyxatga olindi</string>
     <string name="omnix_pair_operator_exists">Bu juftlik allaqachon roʻyxatda</string>

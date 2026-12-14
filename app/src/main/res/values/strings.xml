@@ -11,7 +11,7 @@
     <string name="app_name">OMNIX</string>
 
     <!-- ===== Presentation layer (audit #17) ===== -->
-    <string name="podklyuchite_naushniki_dlya_raboty">● Connect headphones to start</string>
+    <string name="podklyuchite_naushniki_dlya_raboty">● Connect OMNIX earbuds to use voice</string>
 
     <!-- ===== Format strings (audit #17) ===== -->
     <string name="s_sir">%1$s.</string>
@@ -19,7 +19,6 @@
 
     <string name="oshibka_vypolneniya_zaprosa">Request failed</string>
     <string name="operaciya_otmenena_sir">Operation cancelled.</string>
-    <string name="pozhaluysta_vvedite_kod">Please enter the activation code from the scratch card in the box.</string>
 
     <!-- ===== Voice layer (audit #17) ===== -->
     <string name="omnix_slushaet">OMNIX is listening…</string>
@@ -33,7 +32,7 @@
     <string name="net_razresheniya_na_mikrofon">No microphone permission.</string>
     <string name="oshibka_raspoznavaniya_rechi">Speech recognition error (%1$d).</string>
     <string name="oshibka_svyazi_s_ai">Couldn’t reach the AI</string>
-    <string name="podklyuchite_naushniki">Connect headphones</string>
+    <string name="podklyuchite_naushniki">Connect OMNIX earbuds</string>
     <string name="provodnye_naushniki">Wired headphones</string>
     <string name="live_ear_started">Listening to the other speaker (%1$s) and translating into your earbud. Say «stop» to exit.</string>
     <string name="live_ear_started_no_headset">No earbud connected: the translation of %1$s speech is on screen only.</string>

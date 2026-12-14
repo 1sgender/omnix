@@ -84,8 +84,8 @@ sealed interface LaunchStatus {
  * the same graphite, so the hand-over is seamless.
  *
  * Waiting says why after a moment, never a bare spinner. When the server
- * does not answer, the screen says so and offers to try again or to enter
- * an activation code instead of sending the user to activation silently.
+ * does not answer, the screen says so and offers to try again instead of
+ * sending the user to activation silently (code entry removed 14.12).
  *
  * Reduced motion: a still 3/4 ring, letters and caption appear at once.
  */
@@ -93,8 +93,7 @@ sealed interface LaunchStatus {
 fun OmnixLaunchScreen(
     status: LaunchStatus,
     modifier: Modifier = Modifier,
-    onRetry: () -> Unit = {},
-    onEnterCode: () -> Unit = {}
+    onRetry: () -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -118,7 +117,7 @@ fun OmnixLaunchScreen(
             when (shown) {
                 LaunchStatus.CheckingLicence -> DelayedCaption(stringResource(R.string.omnix_launch_checking))
                 LaunchStatus.LoadingModel -> DelayedCaption(stringResource(R.string.omnix_local_model_loading_screen))
-                LaunchStatus.ServerUnreachable -> Unreachable(onRetry = onRetry, onEnterCode = onEnterCode)
+                LaunchStatus.ServerUnreachable -> Unreachable(onRetry = onRetry)
             }
         }
         Spacer(Modifier.weight(1f))
@@ -285,7 +284,7 @@ private fun DelayedCaption(text: String) {
 }
 
 @Composable
-private fun Unreachable(onRetry: () -> Unit, onEnterCode: () -> Unit) {
+private fun Unreachable(onRetry: () -> Unit) {
     val colors = OmnixTheme.colors
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -306,7 +305,6 @@ private fun Unreachable(onRetry: () -> Unit, onEnterCode: () -> Unit) {
         )
         Spacer(Modifier.height(14.dp))
         LaunchButton(text = stringResource(R.string.omnix_launch_retry), filled = true, onClick = onRetry)
-        LaunchButton(text = stringResource(R.string.omnix_launch_enter_code), filled = false, onClick = onEnterCode)
     }
 }
 

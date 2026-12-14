@@ -606,6 +606,56 @@ class OnDeviceLocalAiTest {
         assertEquals("Привет!", (result as LocalAiResult.Success).text)
     }
 
+    /** Мат в реплике: модель не запускается, сразу спокойная фраза (скриншот 14.12, 19:32). */
+    @Test
+    fun `rude request skips the model when on-device only`() = runBlocking {
+        val runtime = FakeRuntime("Мне создала команда OMNIX.")
+        val localAi = buildLocalAi(FakeModelManager(runtime))
+
+        val result = localAi.execute(request("Иди нахуй я ебал твою команду").copy(localOnly = true))
+
+        assertEquals("Давайте без грубостей. Чем могу помочь?", (result as LocalAiResult.Success).text)
+        assertEquals("модель не должна запускаться", null, runtime.lastPrompt)
+    }
+
+    /** Мат при разрешённом облаке — отвечает облако, модель не запускается. */
+    @Test
+    fun `rude request goes to the cloud when allowed`() = runBlocking {
+        val runtime = FakeRuntime("Мне создала команда OMNIX.")
+        val localAi = buildLocalAi(FakeModelManager(runtime))
+
+        val result = localAi.execute(request("иди нахуй"))
+
+        assertTrue("Ожидался Unsupported, получено: $result", result is LocalAiResult.Unsupported)
+        assertEquals(null, runtime.lastPrompt)
+    }
+
+    /** «Меня создала команда OMNIX» не к месту — «не понял» (скриншот 14.12, 19:32). */
+    @Test
+    fun `identity reply to an unrelated request becomes not understood`() = runBlocking {
+        val localAi = buildLocalAi(FakeModelManager(FakeRuntime("Меня создала команда OMNIX.")))
+
+        val result = localAi.execute(request("Давай ты мне ответь также").copy(localOnly = true))
+
+        assertEquals(
+            "Не совсем понял. Скажите, пожалуйста, по-другому.",
+            (result as LocalAiResult.Success).text
+        )
+    }
+
+    /** На вопрос «кто тебя создал» фраза о команде OMNIX — правильный ответ. */
+    @Test
+    fun `identity reply to an identity question is fine`() {
+        listOf("Кто тебя создал?", "Омни, ты кто?", "Что такое OMNIX?", "Who made you?", "Seni kim döretdi?")
+            .forEach {
+                assertEquals(it, LocalReplyGuard.Verdict.OK, LocalReplyGuard.check(it, "Меня создала команда OMNIX."))
+            }
+        assertEquals(
+            LocalReplyGuard.Verdict.OFF_TOPIC,
+            LocalReplyGuard.check("Омни, поставь будильник", "Меня создала команда OMNIX.")
+        )
+    }
+
     @Test
     fun `guard does not flag ordinary words`() {
         listOf("Небо сегодня ясное.", "Сукно для стола.", "Не оскорбляй меня.", "Ребята, хлеб и ябеда.", "Оставь себе.", "Ухудшение погоды.")

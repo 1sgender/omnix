@@ -34,4 +34,5 @@
     <string name="api_err_empty_request">The request can’t be empty.</string>
     <string name="api_err_local_calm_reply">Let’s keep it friendly. How can I help?</string>
     <string name="api_err_local_not_understood">I didn’t quite get that. Could you say it another way?</string>
+    <string name="api_err_cloud_silent_local_answer">The network isn\'t responding, so I\'ll answer myself.</string>
 </resources>

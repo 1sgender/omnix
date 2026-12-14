@@ -533,6 +533,28 @@ class ClipPairRegistryIntegrationTest : PostgresTestSupport() {
         assertEquals(2, auditCount("clip.register"))
     }
 
+    /** 14.12: оператор не вводит серийник — сервер выдаёт следующий OMX-NNNNNN. */
+    @Test
+    fun `empty serial gets the next automatic number`() {
+        val first = register("", "10:20:30:40:66:01")
+        assertEquals(201, first.status)
+        assertEquals("OMX-000001", obj(first)["earbud"]!!.jsonObject["clipSerial"]!!.jsonPrimitive.content)
+        // Ручные серийники другого вида счётчик не сбивают.
+        assertEquals(201, register("OMX-OWNER-0001", "10:20:30:40:66:02").status)
+        val second = register("", "10:20:30:40:66:03")
+        assertEquals("OMX-000002", obj(second)["earbud"]!!.jsonObject["clipSerial"]!!.jsonPrimitive.content)
+        // Дубль адреса — отказ, номер не расходуется.
+        assertEquals(409, register("", "10:20:30:40:66:03").status)
+
+        // Массово: строка из одного адреса тоже получает номер.
+        val bulk = obj(
+            admin("POST", "${ClipAdminHttpHandler.PREFIX}/bulk", """{"lines":"10:20:30:40:66:04\n10:20:30:40:66:05"}""")
+        )
+        assertEquals(2, bulk["registered"]!!.jsonPrimitive.content.toInt())
+        val serials = (bulk["results"] as JsonArray).map { it.jsonObject["clipSerial"]!!.jsonPrimitive.content }
+        assertEquals(listOf("OMX-000003", "OMX-000004"), serials)
+    }
+
     @Test
     fun `model catalog is managed by admin and hidden models are not served to clients`() {
         val created = admin(
