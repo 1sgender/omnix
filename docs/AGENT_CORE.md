@@ -39,15 +39,19 @@ Cloud AI                                        ← P4
 | Act | `ToolExecutor.execute` (privacy gate → preflight → execute) | policy: подтверждения, forced rules |
 | Observe | `AgentObservationEngine.shouldExecuteStep` (pre) + `observe` (post) | hint-контракт: PERMISSION/AWAIT_USER_ACTION/ABORT не репланят |
 | Verify | `verifyOnScreen`: `verifyScreenContains` шага → чтение экрана → цель подтверждена | «Открыл YouTube» ≠ успех, пока текст не на экране |
-| Re-plan | `CognitivePlanner.replan` (альтернатива/пропуск), только если `observation.isReplanWorthwhile` | MAX_REPLANS=2, MAX_TOTAL_STEPS=12, LOOP_BUDGET_MS=8000 (wall-clock на весь цикл), per-tool 4 c |
+| Re-plan | `CognitivePlanner.replan` (альтернатива/пропуск), только если `observation.isReplanWorthwhile` | MAX_REPLANS=2, MAX_TOTAL_STEPS=12, LOOP_BUDGET_MS=90000 (wall-clock на весь цикл), per-tool 4 c |
 
-Бюджеты AR-03 не менять без device-измерений: 8 с подобраны до ANR-порога.
+Бюджеты AR-03 не менять без device-измерений. 13.12 бюджет цикла поднят с 8 с до 90 с: 8 с были меньше
+таймаутов самих инструментов (поиск до 20 с, музыка до 50 с), и план «найди X и включи музыку» обрывался
+целиком. Цикл — suspend-код на IO, главный поток он не блокирует, так что ANR-порог к нему не относится;
+каждый шаг по-прежнему ограничен своим `executionTimeoutMs`. При нехватке времени пользователь слышит,
+что успели сделать («Сделал: … Остальное не успел»).
 
 ## Что закрыто этой ревизией
 
 1. **Один tool_call из ответа модели = Tool, не Agent.** Раньше ЛЮБОЙ план из
    tool_calls облачной модели (включая одношаговые) запускал cognitive loop
-   (`withTimeout(8s)`, observations, replan-машина) ради одного вызова.
+   (`withTimeout(90s)`, observations, replan-машина) ради одного вызова.
    Теперь одношаговый план идёт тем же прямым путём, что и команды
    FastCommandRouter: privacy gate → policy → честный итог
    (`DecisionReason.CLOUD_PLAN_SINGLE_TOOL`).
