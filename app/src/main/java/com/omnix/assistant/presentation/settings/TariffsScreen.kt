@@ -54,7 +54,8 @@ fun TariffsScreen(
 ) {
     SectionScaffold(stringResource(R.string.pay_title), modifier, onBack) {
         val catalog = state.catalog
-        state.failure?.let { failure ->
+        // Ошибка заявки рисуется в карточке плана (она внизу экрана), здесь — только ошибка каталога.
+        state.failure?.takeIf { state.failedPlanId == null }?.let { failure ->
             Text(
                 text = stringResource(failureText(failure)),
                 style = OmnixTheme.typography.body,
@@ -87,6 +88,7 @@ fun TariffsScreen(
                     order = orderForPlan(catalog.orders, plan.id),
                     contacts = catalog.contacts,
                     creating = state.creatingPlanId == plan.id,
+                    failure = state.failure?.takeIf { state.failedPlanId == plan.id },
                     canRequest = !plan.isFree && state.creatingPlanId == null,
                     onRequest = { onRequest(plan.id) }
                 )
@@ -178,6 +180,7 @@ private fun PlanCard(
     order: ManualOrder?,
     contacts: List<PaymentContact>,
     creating: Boolean,
+    failure: TariffsFailure?,
     canRequest: Boolean,
     onRequest: () -> Unit
 ) {
@@ -212,9 +215,17 @@ private fun PlanCard(
                 OrderBlock(order, contacts)
             }
             val canOrderAgain = order == null || order.status.isFinal
-            if (!plan.isFree && !isCurrent && canOrderAgain) {
+            if (failure != null) {
+                Text(text = stringResource(failureText(failure)), style = typography.body, color = colors.textPrimary)
+            }
+            // Свой действующий план тоже можно продлить заранее: сервер продлевает от даты окончания.
+            if (!plan.isFree && canOrderAgain) {
                 OmnixPrimaryButton(
-                    text = if (creating) stringResource(R.string.pay_creating) else stringResource(R.string.pay_subscribe, plan.name),
+                    text = when {
+                        creating -> stringResource(R.string.pay_creating)
+                        isCurrent -> stringResource(R.string.pay_renew, plan.name)
+                        else -> stringResource(R.string.pay_subscribe, plan.name)
+                    },
                     onClick = onRequest,
                     enabled = canRequest,
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp)

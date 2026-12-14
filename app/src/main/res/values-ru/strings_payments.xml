@@ -53,6 +53,7 @@
     <string name="pay_compare_title">Сравнение тарифов</string>
     <string name="pay_price_month">%1$s в мес.</string>
     <string name="pay_subscribe">Оформить %1$s</string>
+    <string name="pay_renew">Продлить %1$s</string>
     <string name="pay_line_search">Поиск: %1$d в день</string>
     <string name="pay_line_translation">Перевод: %1$d в день</string>
     <string name="pay_line_ear">Ухо: %1$d мин в день</string>

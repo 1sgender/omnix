@@ -400,7 +400,6 @@
     <string name="omnix_about_access_expired">Expired</string>
     <string name="omnix_about_access_not_configured">Not set up</string>
     <string name="omnix_about_renewal">Renewal</string>
-    <string name="omnix_about_renewal_unavailable">Not available yet</string>
     <string name="omnix_about_version">Version</string>
     <string name="omnix_about_device_code">Device code</string>
 

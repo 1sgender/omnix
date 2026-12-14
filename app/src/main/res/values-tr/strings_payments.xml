@@ -53,6 +53,7 @@
     <string name="pay_compare_title">Tarifeleri karşılaştır</string>
     <string name="pay_price_month">%1$s / ay</string>
     <string name="pay_subscribe">%1$s tarifesini al</string>
+    <string name="pay_renew">%1$s tarifesini uzat</string>
     <string name="pay_line_search">Arama: günde %1$d</string>
     <string name="pay_line_translation">Çeviri: günde %1$d</string>
     <string name="pay_line_ear">Kulak: günde %1$d dk</string>

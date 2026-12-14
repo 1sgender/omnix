@@ -53,6 +53,7 @@
     <string name="pay_compare_title">Tariflarni solishtirish</string>
     <string name="pay_price_month">oyiga %1$s</string>
     <string name="pay_subscribe">%1$s tarifini rasmiylashtirish</string>
+    <string name="pay_renew">%1$s tarifini uzaytirish</string>
     <string name="pay_line_search">Qidiruv: kuniga %1$d</string>
     <string name="pay_line_translation">Tarjima: kuniga %1$d</string>
     <string name="pay_line_ear">Quloq: kuniga %1$d daq</string>

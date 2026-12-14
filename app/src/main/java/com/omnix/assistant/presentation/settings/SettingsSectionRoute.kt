@@ -186,6 +186,8 @@ fun SettingsSectionRoute(
                 },
                 versionName = BuildConfig.VERSION_NAME,
                 deviceCode = null,
+                onManageAccount = { onOpenSection(SECTION_PROFILE) },
+                onRenew = { onOpenSection(SECTION_TARIFFS) },
                 onVersionLongPress = aboutViewModel::revealDevMetrics
             )
         }

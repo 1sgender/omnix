@@ -339,7 +339,6 @@
     <string name="omnix_about_access_expired">Süresi doldu</string>
     <string name="omnix_about_access_not_configured">Ayarlanmadı</string>
     <string name="omnix_about_renewal">Yenileme</string>
-    <string name="omnix_about_renewal_unavailable">Henüz mevcut değil</string>
     <string name="omnix_about_version">Sürüm</string>
     <string name="omnix_about_device_code">Cihaz kodu</string>
     <string name="omnix_advanced_title">Gelişmiş</string>

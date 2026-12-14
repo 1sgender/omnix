@@ -53,6 +53,7 @@
     <string name="pay_compare_title">Compare plans</string>
     <string name="pay_price_month">%1$s / mo</string>
     <string name="pay_subscribe">Subscribe to %1$s</string>
+    <string name="pay_renew">Renew %1$s</string>
     <string name="pay_line_search">Search: %1$d a day</string>
     <string name="pay_line_translation">Translation: %1$d a day</string>
     <string name="pay_line_ear">Ear briefing: %1$d min a day</string>

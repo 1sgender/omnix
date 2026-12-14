@@ -53,6 +53,7 @@
     <string name="pay_compare_title">Тарифтерді салыстыру</string>
     <string name="pay_price_month">айына %1$s</string>
     <string name="pay_subscribe">%1$s рәсімдеу</string>
+    <string name="pay_renew">%1$s ұзарту</string>
     <string name="pay_line_search">Іздеу: күніне %1$d</string>
     <string name="pay_line_translation">Аударма: күніне %1$d</string>
     <string name="pay_line_ear">Құлақ: күніне %1$d мин</string>

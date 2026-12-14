@@ -2,6 +2,7 @@ package com.omnix.assistant.presentation.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.omnix.assistant.core.license.LicenseInfo
 import com.omnix.assistant.core.license.LicenseManager
 import com.omnix.assistant.core.payments.ManualPaymentApi
 import com.omnix.assistant.core.payments.PaymentsResult
@@ -25,8 +26,17 @@ data class TariffsUiState(
     val currentPlanId: String = "",
     /** План, по которому сейчас создаётся заявка. */
     val creatingPlanId: String? = null,
-    val failure: TariffsFailure? = null
+    val failure: TariffsFailure? = null,
+    /** План, заявка на который не создалась: ошибку показываем в его карточке, у кнопки. */
+    val failedPlanId: String? = null
 )
+
+/**
+ * Действующий тариф: у истёкшей подписки planId в лицензии остаётся, но это уже Free.
+ * Иначе экран продления прятал кнопку «Оформить» у истёкшего плана (аудит 13.12).
+ */
+internal fun activePlanId(info: LicenseInfo): String =
+    if (info.isActivated && !info.isExpired) info.planId else ""
 
 internal fun PaymentsResult<*>.toFailure(): TariffsFailure? = when (this) {
     is PaymentsResult.Ok -> null
@@ -47,19 +57,19 @@ class TariffsViewModel @Inject constructor(
     private val licenseManager: LicenseManager
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(TariffsUiState(currentPlanId = licenseManager.getLicenseInfo().planId))
+    private val _state = MutableStateFlow(TariffsUiState(currentPlanId = activePlanId(licenseManager.getLicenseInfo())))
     val state: StateFlow<TariffsUiState> = _state.asStateFlow()
 
     init {
         viewModelScope.launch {
-            licenseManager.licenseFlow.collect { info -> _state.update { it.copy(currentPlanId = info.planId) } }
+            licenseManager.licenseFlow.collect { info -> _state.update { it.copy(currentPlanId = activePlanId(info)) } }
         }
         refresh()
     }
 
     fun refresh() {
         viewModelScope.launch {
-            _state.update { it.copy(loading = true, failure = null) }
+            _state.update { it.copy(loading = true, failure = null, failedPlanId = null) }
             when (val result = api.tariffs()) {
                 is PaymentsResult.Ok -> {
                     _state.update { it.copy(loading = false, catalog = result.value, failure = null) }
@@ -75,13 +85,15 @@ class TariffsViewModel @Inject constructor(
     fun request(planId: String) {
         if (_state.value.creatingPlanId != null) return
         viewModelScope.launch {
-            _state.update { it.copy(creatingPlanId = planId, failure = null) }
+            _state.update { it.copy(creatingPlanId = planId, failure = null, failedPlanId = null) }
             when (val result = api.createOrder(planId)) {
                 is PaymentsResult.Ok -> {
                     _state.update { it.copy(creatingPlanId = null) }
                     refresh()
                 }
-                else -> _state.update { it.copy(creatingPlanId = null, failure = result.toFailure()) }
+                else -> _state.update {
+                    it.copy(creatingPlanId = null, failure = result.toFailure(), failedPlanId = planId)
+                }
             }
         }
     }

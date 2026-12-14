@@ -80,6 +80,9 @@ class OmnixVoiceService : Service() {
     private val telephonyExecutor = Executors.newSingleThreadExecutor()
     private val started = AtomicBoolean(false)
 
+    /** startForeground в onCreate отклонён: служба уже останавливается, onStartCommand ничего не делает. */
+    private var foregroundRejected = false
+
     companion object {
         const val CHANNEL_ID = "omnix_voice"
         private const val NOTIFICATION_TITLE = "OMNIX"
@@ -178,9 +181,12 @@ class OmnixVoiceService : Service() {
                 "onCreate"
             )
         ) {
-            // safeStartForeground сам вызывает stopSelf() при отказе; ранний возврат.
+            // safeStartForeground сам вызывает stopSelf() при отказе; onStartCommand
+            // всё равно придёт (stopSelf асинхронный) — второй попытки там не делаем.
+            foregroundRejected = true
             return
         }
+        AssistantRearmReceiver.dismiss(this)
         acquireWakeLock()
         registerTelephonyListener()
         registerSystemReceivers()
@@ -191,8 +197,9 @@ class OmnixVoiceService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // CR-11: ЛЮБАЯ ветка onStartCommand (включая STICKY restart с null intent)
-        // обязана либо вызвать safeStartForeground(), либо остановить сервис.
+        if (foregroundRejected) return START_NOT_STICKY
+        // CR-11: ЛЮБАЯ ветка onStartCommand обязана либо вызвать safeStartForeground(),
+        // либо остановить сервис.
         if (!safeStartForeground(
                 getString(R.string.omnix_slushaet),
                 "onStartCommand(${intent?.action})"
@@ -247,7 +254,10 @@ class OmnixVoiceService : Service() {
                 stopSelf(startId)
             }
         }
-        return START_STICKY
+        // Не STICKY: системный перезапуск идёт из фона, а там Android 11+ микрофон не даёт —
+        // служба «слушала» бы тишину или падала (аудит 13.12). Включение возвращают
+        // экран OMNIX и уведомление после перезагрузки/обновления.
+        return START_NOT_STICKY
     }
 
     /**
