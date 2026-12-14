@@ -1558,6 +1558,9 @@ class VoiceInteractionOrchestrator @Inject constructor(
                 // UI mirror: confirmation resolved, execution starts.
                 _confirmationPrompt.value = null
                 _currentToolCall.value = callToExecute
+                // Подтверждённое действие доводится до конца, но если за это время начался
+                // новый разговор («Омни, …»), его итог не перебивает новый запрос (аудит 13.12).
+                val confirmedEpoch = sessionEpoch.get()
 
                 scope.launch {
                     val confirmedStartedAtMs = System.currentTimeMillis()
@@ -1598,6 +1601,10 @@ class VoiceInteractionOrchestrator @Inject constructor(
                         // это не «ошибка выполнения», а понятное объяснение.
                         result.isBlockedByAndroid -> permissionHintOr(result.summary, confirmedStartedAtMs)
                         else -> context.getString(R.string.ne_udalos_vypolnit, result.error ?: result.summary)
+                    }
+                    if (sessionEpoch.get() != confirmedEpoch) {
+                        Log.i(TAG, "confirmed action finished after a new interaction started; not announcing")
+                        return@launch
                     }
                     _lastAnswer.value = voiceResponse
                     _currentMode.value = OrchestratorMode.TTS_SPEAKING
