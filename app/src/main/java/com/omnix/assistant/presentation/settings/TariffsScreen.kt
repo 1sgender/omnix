@@ -93,7 +93,12 @@ fun TariffsScreen(
                     onRequest = { onRequest(plan.id) }
                 )
             }
-            OmnixSecondaryButton(text = stringResource(R.string.pay_refresh), onClick = onRefresh)
+            // Каталог уже на экране: без этого «Обновить статус» после оплаты ничем не отвечал.
+            OmnixSecondaryButton(
+                text = stringResource(if (state.loading) R.string.pay_loading else R.string.pay_refresh),
+                onClick = onRefresh,
+                enabled = !state.loading
+            )
         }
     }
 }
@@ -281,8 +286,9 @@ private fun contactLine(contact: PaymentContact): String {
 
 @Composable
 private fun entitlementLines(e: PlanEntitlements): List<String> = buildList {
+    // Flash, поиск, перевод и «ухо» уже есть в таблице сравнения над карточками —
+    // в карточке только то, чего в таблице нет (аудит 13.12: лимиты повторялись дважды).
     add(stringResource(R.string.pay_line_voice, e.dailyVoiceAi))
-    add(stringResource(R.string.pay_line_base, e.dailyBaseAi))
     add(
         if (e.dailyProAi > 0) {
             stringResource(R.string.pay_line_pro, e.dailyProAi, e.monthlyProAi)
@@ -291,9 +297,6 @@ private fun entitlementLines(e: PlanEntitlements): List<String> = buildList {
         }
     )
     add(stringResource(R.string.pay_line_agent, e.dailyAgentActions))
-    add(stringResource(R.string.pay_line_search, e.dailyWebSearch))
-    add(stringResource(R.string.pay_line_translation, e.dailyTranslationUnits))
-    add(stringResource(R.string.pay_line_ear, e.dailyEarMinutes))
     add(
         stringResource(
             R.string.pay_line_automations,
