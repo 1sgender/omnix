@@ -36,7 +36,7 @@ class ApiErrorTextsTest {
         for (kind in ApiErrorTexts.Local.values()) {
             assertTrue(kind.name, base.containsKey("api_err_" + kind.name.lowercase()))
         }
-        val placeholder = Regex("""%\d\$s""")
+        val placeholder = Regex("%\\d\\\$s")
         for (f in files) {
             val strings = parse(f)
             assertEquals(f.parentFile.name, base.keys, strings.keys)
