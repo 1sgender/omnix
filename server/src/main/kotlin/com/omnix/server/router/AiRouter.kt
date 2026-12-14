@@ -530,14 +530,15 @@ class AiRouter(
 
     private fun validate(request: AiExecutionRequest): ApiErrorCode? = when {
         request.text.isBlank() -> ApiErrorCode.INVALID_REQUEST
-        request.text.length > validation.maxTextLength -> ApiErrorCode.INVALID_REQUEST
+        // Слишком длинный текст — это 413 PAYLOAD_TOO_LARGE, а не «некорректный запрос»:
+        // приложение тогда говорит «Запрос слишком длинный» (аудит 13.12).
+        request.text.length > validation.maxTextLength -> ApiErrorCode.PAYLOAD_TOO_LARGE
         // Клиентский контекст валидируется наравне с основным текстом,
         // иначе он стал бы способом обойти лимит размера.
         (request.systemContext?.length ?: 0) > validation.maxTextLength ->
-            ApiErrorCode.INVALID_REQUEST
-        // CR-03: каждое сообщение истории валидируется по тому же пределу длины,
-        // чтобы клиент не мог прислать одного гигантского history[*].content.
-        request.history.any { msg -> msg.content.length > validation.maxTextLength } -> ApiErrorCode.INVALID_REQUEST
+            ApiErrorCode.PAYLOAD_TOO_LARGE
+        // CR-03: длинное сообщение истории не валит запрос, а обрезается до того же предела
+        // (providerHistory). Раньше один длинный ответ в истории ломал весь разговор.
         // Пустые сообщения и неизвестные роли не валят запрос: их отбрасывает
         // сборка ProviderRequest. Раньше один красный пузырь ошибки (role
         // "error") в истории ломал разговор: каждый следующий запрос получал
@@ -563,7 +564,17 @@ class AiRouter(
                 )
                 null
             } else {
-                com.omnix.server.provider.ProviderMessage(role = role, content = msg.content)
+                val content = if (msg.content.length > validation.maxTextLength) {
+                    logger.warn(
+                        "history message truncated",
+                        "requestId" to requestId,
+                        "chars" to msg.content.length.toString()
+                    )
+                    msg.content.take(validation.maxTextLength)
+                } else {
+                    msg.content
+                }
+                com.omnix.server.provider.ProviderMessage(role = role, content = content)
             }
         }
 

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ошибки облака и сети: показываются в чате и озвучиваются (ApiErrorTexts). -->
+<resources>
+    <string name="api_err_unauthorized">Etkinleştirme gerekli. Ayarlardaki kodu kontrol edin.</string>
+    <string name="api_err_forbidden">Bu işlem tarifinizde kullanılamıyor.</string>
+    <string name="api_err_payment_required">Tarifiniz etkin değil. «Tarifeler» bölümünden uzatın.</string>
+    <string name="api_err_license_expired">Tarifinizin süresi doldu. «Tarifeler» bölümünden uzatın.</string>
+    <string name="api_err_license_revoked">Erişim kapatıldı. OMNIX desteğine yazın.</string>
+    <string name="api_err_rate_limited">Çok fazla istek. Lütfen biraz bekleyin.</string>
+    <string name="api_err_quota">Günlük tarife limiti doldu. Yarın devam edelim.</string>
+    <string name="api_err_privacy">Bu istek özel olarak işaretlendi ve bulutta işlenemez.</string>
+    <string name="api_err_provider_timeout">AI sunucusu zamanında yanıt vermedi. Tekrar deneyin.</string>
+    <string name="api_err_server_busy">Şu an yoğunluk var. Birkaç saniye sonra deneyin.</string>
+    <string name="api_err_provider_unavailable">Yapay zekâ şu an yoğun, bir dakika sonra deneyin.</string>
+    <string name="api_err_provider_error">AI hizmetinde hata oluştu.</string>
+    <string name="api_err_invalid_request">Sunucu isteği kabul etmedi: metni ve ekleri kontrol edin.</string>
+    <string name="api_err_payload_too_large">İstek çok uzun.</string>
+    <string name="api_err_unknown">OMNIX sunucusuna bağlanılamadı (kod %1$s).</string>
+    <string name="api_err_network">OMNIX sunucusuna erişirken ağ hatası: %1$s.</string>
+    <string name="api_err_net_timeout">sunucu yanıt vermiyor (zaman aşımı)</string>
+    <string name="api_err_net_no_host">sunucu bulunamadı — internet yok ya da bu ağın DNS\'i sunucu adını çözemiyor</string>
+    <string name="api_err_net_no_connection">sunucuya bağlantı yok — internet bağlantınızı kontrol edin</string>
+    <string name="api_err_net_ssl">güvenli bağlantı sorunu (SSL)</string>
+    <string name="api_err_net_other">ağ hatası (%1$s)</string>
+    <string name="api_err_response_too_large">OMNIX sunucusu çok büyük bir yanıt gönderdi.</string>
+    <string name="api_err_request_failed">İstek tamamlanamadı.</string>
+    <string name="api_err_stt_failed">Konuşma tanınamadı.</string>
+    <string name="api_err_empty_response">Sunucu boş yanıt gönderdi.</string>
+    <string name="api_err_cancelled">İstek iptal edildi.</string>
+    <string name="api_err_offline">İnternet bağlantısı yok. Yerel komutlar (fener, ses, pil, uygulamalar, hafıza) çevrimdışı çalışır.</string>
+    <string name="api_err_privacy_blocked">İstek özel veri içeriyor veya gizlilik kontrolünden geçmedi. Harici hizmete gönderilmedi.</string>
+    <string name="api_err_on_device_declined">Telefondaki model bu isteğe yanıt veremiyor. «Ben» → «Yapay zekâ modeli» bölümünde «Otomatik» ya da «Bulut» seçin.</string>
+    <string name="api_err_on_device_unavailable">Telefondaki model şu an kullanılamıyor</string>
+    <string name="api_err_empty_request">İstek boş olamaz.</string>
+</resources>

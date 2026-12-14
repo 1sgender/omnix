@@ -19,6 +19,7 @@ import com.omnix.assistant.agent.metrics.VoiceLatencyMetrics
 import com.omnix.assistant.agent.model.ToolExecutionStatus
 import com.omnix.assistant.agent.tools.productivity.ReminderTool
 import com.omnix.assistant.core.result.Resource
+import com.omnix.assistant.data.remote.ApiErrorTexts
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -85,7 +86,9 @@ class ExecutionDecisionEngine @Inject constructor(
     // Мессенджеры голосом: входящие из уведомлений и чат для «ответь …».
     private val messageStore: IncomingMessageStore = IncomingMessageStore(),
     // Дневник дня: записи голосом, итог дня, обещания → напоминания.
-    private val journal: JournalStore = JournalStore(JournalStorage.InMemory())
+    private val journal: JournalStore = JournalStore(JournalStorage.InMemory()),
+    // Тексты ошибок на языке приложения; дефолт — русские (JVM-тесты).
+    private val texts: ApiErrorTexts = ApiErrorTexts.Russian
 ) {
 
     private fun recordLaneStage(lane: VoiceLatencyMetrics.VoiceLane, stage: VoiceLatencyMetrics.VoiceStage, fromMs: Long) {
@@ -111,21 +114,14 @@ class ExecutionDecisionEngine @Inject constructor(
         /** Ключ metadata: номер созданного напоминания (см. AgentPipeline). */
         const val REMINDER_ID_KEY = "reminder_id"
 
-        private const val OFFLINE_MESSAGE =
-            "Нет подключения к интернету. Локальные команды (фонарик, звук, батарея, приложения, память) работают офлайн."
-
-        private const val PRIVACY_BLOCKED_MESSAGE =
-            "Запрос содержит приватные данные или не прошёл проверку приватности. Во внешний сервис он не отправлен."
-
-        private const val GENERIC_ERROR_MESSAGE = "Не удалось выполнить запрос."
-
-        private const val ON_DEVICE_DECLINED_MESSAGE =
-            "Модель на телефоне не может ответить на этот запрос. Выберите «Авто» или «Облако» в разделе «Я» → «ИИ-модель»."
-
-        private const val ON_DEVICE_UNAVAILABLE_MESSAGE =
-            "Модель на телефоне сейчас недоступна"
-        private const val EMPTY_REQUEST_MESSAGE = "Запрос не может быть пустым."
     }
+
+    private val offlineMessage get() = texts.local(ApiErrorTexts.Local.OFFLINE)
+    private val privacyBlockedMessage get() = texts.local(ApiErrorTexts.Local.PRIVACY_BLOCKED)
+    private val genericErrorMessage get() = texts.local(ApiErrorTexts.Local.REQUEST_FAILED)
+    private val onDeviceDeclinedMessage get() = texts.local(ApiErrorTexts.Local.ON_DEVICE_DECLINED)
+    private val onDeviceUnavailableMessage get() = texts.local(ApiErrorTexts.Local.ON_DEVICE_UNAVAILABLE)
+    private val emptyRequestMessage get() = texts.local(ApiErrorTexts.Local.EMPTY_REQUEST)
 
     /**
      * Единственная точка входа. Исключения наружу не выбрасываются: любая
@@ -149,7 +145,7 @@ class ExecutionDecisionEngine @Inject constructor(
         }
         if (request.text.isBlank()) {
             return ExecutionResult.Error(
-                message = EMPTY_REQUEST_MESSAGE,
+                message = emptyRequestMessage,
                 reason = DecisionReason.INVALID_REQUEST
             )
         }
@@ -167,7 +163,7 @@ class ExecutionDecisionEngine @Inject constructor(
                 "Unexpected failure while executing request | source=${request.source} | type=${e.javaClass.simpleName}"
             )
             ExecutionResult.Error(
-                message = GENERIC_ERROR_MESSAGE,
+                message = genericErrorMessage,
                 reason = DecisionReason.UNEXPECTED_ERROR
             )
         }
@@ -302,7 +298,7 @@ class ExecutionDecisionEngine @Inject constructor(
                     // Пользователь запретил облако: честная ошибка вместо подмены.
                     metrics.noteLocalFailed()
                     return ExecutionResult.Error(
-                        message = "$ON_DEVICE_UNAVAILABLE_MESSAGE: ${localOutcome.reason}",
+                        message = "$onDeviceUnavailableMessage: ${localOutcome.reason}",
                         reason = DecisionReason.LOCAL_AI_UNCERTAIN
                     )
                 }
@@ -314,7 +310,7 @@ class ExecutionDecisionEngine @Inject constructor(
 
             LocalAiOutcome.Uncertain -> if (onDeviceOnly) {
                 return ExecutionResult.Error(
-                    message = ON_DEVICE_DECLINED_MESSAGE,
+                    message = onDeviceDeclinedMessage,
                     reason = DecisionReason.LOCAL_AI_UNCERTAIN
                 )
             } // в «Авто» идём дальше
@@ -759,7 +755,7 @@ class ExecutionDecisionEngine @Inject constructor(
             val blocked = cloudAi.unavailableMessage(request.source)
             Log.i(TAG, "route=BLOCKED reason=${if (blocked == null) "OFFLINE" else "NO_OMNIX_PAIR"}")
             return ExecutionResult.Error(
-                message = blocked ?: OFFLINE_MESSAGE,
+                message = blocked ?: offlineMessage,
                 reason = DecisionReason.CLOUD_FAILED
             )
         }
@@ -868,7 +864,7 @@ class ExecutionDecisionEngine @Inject constructor(
             }
 
             Resource.Loading -> ExecutionResult.Error(
-                message = GENERIC_ERROR_MESSAGE,
+                message = genericErrorMessage,
                 reason = DecisionReason.CLOUD_FAILED
             )
 
@@ -891,7 +887,7 @@ class ExecutionDecisionEngine @Inject constructor(
     }
 
     private fun privacyBlocked(reason: DecisionReason): ExecutionResult.Error =
-        ExecutionResult.Error(message = PRIVACY_BLOCKED_MESSAGE, reason = reason)
+        ExecutionResult.Error(message = privacyBlockedMessage, reason = reason)
 
     // =====================================================================
     // Structured logging (prompt plaintext не логируется ни для одной категории)
