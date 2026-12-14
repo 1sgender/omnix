@@ -126,7 +126,12 @@ class CachedSearchProvider(
         val key = cacheKey(query, lang)
         val now = clock.millis()
         synchronized(entries) { entries[key] }?.let { hit ->
-            if (now - hit.storedAt < ttlMillis) return hit.value
+            // Ответ из кэша серверу ничего не стоит: помечаем его, чтобы бюджет ИИ
+            // человека не платил за повтор полную цену поиска (аудит 13.12).
+            if (now - hit.storedAt < ttlMillis) {
+                val value = hit.value
+                return if (value is SearchOutcome.Success) value.copy(servedBy = SearchOutcome.SERVED_FROM_CACHE) else value
+            }
         }
         val outcome = delegate.search(query, lang)
         if (outcome is SearchOutcome.Success && (outcome.results.isNotEmpty() || !outcome.answer.isNullOrBlank())) {

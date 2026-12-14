@@ -32,6 +32,11 @@ sealed interface SearchOutcome {
         val servedBy: String? = null
     ) : SearchOutcome
     data class Failure(val kind: ProviderFailureKind) : SearchOutcome
+
+    companion object {
+        /** [Success.servedBy] ответа из кэша: поиск бесплатен. */
+        const val SERVED_FROM_CACHE = "cache"
+    }
 }
 
 /** Провайдер поиска. Реализации: [BraveSearchProvider], [GeminiGroundedSearchProvider]. */

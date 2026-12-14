@@ -119,6 +119,18 @@ class SerperSearchTest {
     }
 
     @Test
+    fun `a cached answer is marked free for the AI budget`() = runBlocking {
+        val inner = CountingProvider(
+            SearchOutcome.Success(listOf(SearchResultItem("t", "https://e.com", "s")), servedBy = "gemini")
+        )
+        val cached = CachedSearchProvider(inner)
+        assertEquals("gemini", (cached.search("q", null) as SearchOutcome.Success).servedBy)
+        val again = cached.search("q", null) as SearchOutcome.Success
+        assertEquals(SearchOutcome.SERVED_FROM_CACHE, again.servedBy)
+        assertEquals(0.0, com.omnix.server.license.AiPrices().searchFeeUsd(again.servedBy), 0.0)
+    }
+
+    @Test
     fun `cache expires after ttl and never stores failures`() = runBlocking {
         val clock = MutableClock(Instant.parse("2026-11-17T10:00:00Z"))
         val inner = CountingProvider(SearchOutcome.Success(listOf(SearchResultItem("t", "https://e.com", "s"))))

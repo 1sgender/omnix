@@ -48,6 +48,7 @@ class AiPrices(private val pro: ProTierConfig = ProTierConfig()) {
     /** Цена одного веб-поиска по тому, кто ответил; неизвестный — как самый дорогой (Gemini с Google). */
     fun searchFeeUsd(servedBy: String?): Double = when (servedBy?.lowercase()) {
         "serper" -> SERPER_FEE
+        com.omnix.server.search.SearchOutcome.SERVED_FROM_CACHE -> 0.0
         "brave" -> BRAVE_FEE
         else -> GEMINI_SEARCH_FEE
     }

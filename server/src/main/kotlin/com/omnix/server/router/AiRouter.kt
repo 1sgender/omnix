@@ -165,7 +165,14 @@ class AiRouter(
                         "retryAfter" to limit.retryAfterSeconds.toString()
                     )
                     recordUsage(requestId, client, null, null, clock() - startedAt, null, request, 0, "USAGE_LIMIT_${limit.scope.uppercase()}")
-                    return RouterResult.Failure(ApiErrorCode.RATE_LIMITED, requestId)
+                    // Суточный лимит — это исчерпанная квота до полуночи UTC, а не «подождите
+                    // немного»: клиент показывает, когда лимит обновится (аудит 13.12).
+                    return RouterResult.Failure(
+                        ApiErrorCode.QUOTA_EXCEEDED,
+                        requestId,
+                        retryAfterSeconds = limit.retryAfterSeconds,
+                        quotaScope = QUOTA_SCOPE_BUDGET
+                    )
                 }
                 UsageLimitResult.Allowed -> Unit
             }
