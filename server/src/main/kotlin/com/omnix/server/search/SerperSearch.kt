@@ -176,6 +176,17 @@ class SearchDailyLimiter(private val clock: Clock = Clock.systemUTC()) {
         return Decision.Allowed
     }
 
+    /**
+     * Вернуть слот: поиск не состоялся (бюджет, пустой запрос, приватность, сбой
+     * провайдера). Иначе пять неудачных попыток съедали дневной лимит Free (аудит 13.12).
+     * Слот занимается заранее, чтобы параллельные запросы не проходили сверх лимита.
+     */
+    @Synchronized
+    fun release(clientId: String) {
+        val used = counts[clientId] ?: return
+        if (used <= 1) counts.remove(clientId) else counts[clientId] = used - 1
+    }
+
     private companion object {
         const val SECONDS_PER_DAY = 86_400L
     }
