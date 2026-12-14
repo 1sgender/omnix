@@ -519,7 +519,8 @@ private fun PillButton(text: String, filled: Boolean, onClick: () -> Unit) {
  * shows that one value — never an invented second number.
  */
 @Composable
-internal fun ClipPill(clip: ClipState, onClick: () -> Unit) {
+internal fun ClipPill(clip: ClipState, onClick: (() -> Unit)?) {
+    // onClick = null: только показ состояния (первый запуск) — без «кнопки» для TalkBack и ripple.
     val colors = OmnixTheme.colors
     val battery = when (clip) {
         is ClipState.Connected -> (clip.battery as? ClipCapability.Available)?.value
@@ -537,10 +538,10 @@ internal fun ClipPill(clip: ClipState, onClick: () -> Unit) {
             .clip(PillShape)
             .background(colors.surface)
             .border(BorderStroke(1.dp, colors.border), PillShape)
-            .clickable(onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .clearAndSetSemantics {
                 contentDescription = description
-                role = Role.Button
+                if (onClick != null) role = Role.Button
             }
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
