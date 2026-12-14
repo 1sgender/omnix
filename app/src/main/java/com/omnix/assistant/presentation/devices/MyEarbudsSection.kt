@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -150,9 +149,9 @@ fun MyEarbudsSection(
 
         if (state.isOperator) {
             OperatorPanel(
-                serial = state.operatorSerial,
+                registeredSerial = state.registeredSerial,
                 busy = state.busy,
-                onSerialChange = viewModel::onOperatorSerialChanged,
+                connected = state.connectedAddress != null,
                 onRegister = viewModel::registerConnected
             )
         }
@@ -256,9 +255,9 @@ private fun ModelSwatch(model: ClipModelInfo?) {
 
 @Composable
 private fun OperatorPanel(
-    serial: String,
+    registeredSerial: String?,
     busy: Boolean,
-    onSerialChange: (String) -> Unit,
+    connected: Boolean,
     onRegister: () -> Unit
 ) {
     val colors = OmnixTheme.colors
@@ -277,19 +276,18 @@ private fun OperatorPanel(
             style = TextStyle(fontFamily = OmnixSans, fontWeight = FontWeight.Medium, fontSize = 14.sp),
             color = colors.textPrimary
         )
-        OutlinedTextField(
-            value = serial,
-            onValueChange = onSerialChange,
-            label = { Text(stringResource(R.string.omnix_pair_operator_serial)) },
-            singleLine = true,
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth()
-        )
         OmnixSecondaryButton(
             text = stringResource(R.string.omnix_pair_operator_register),
             onClick = onRegister,
-            enabled = !busy && serial.isNotBlank(),
+            enabled = !busy && connected,
             modifier = Modifier.fillMaxWidth()
         )
+        if (registeredSerial != null) {
+            Text(
+                text = stringResource(R.string.omnix_pair_operator_serial_issued, registeredSerial),
+                style = TextStyle(fontFamily = OmnixSans, fontWeight = FontWeight.Medium, fontSize = 15.sp),
+                color = colors.textPrimary
+            )
+        }
     }
 }

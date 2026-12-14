@@ -26,6 +26,9 @@ enum class ClipPairOutcome(@StringRes val messageRes: Int) {
     FAILED(R.string.omnix_pair_failed)
 }
 
+/** Итог регистрации пары оператором: [clipSerial] — номер, который выдал сервер. */
+data class ClipOperatorRegisterResult(val outcome: ClipPairOutcome, val clipSerial: String? = null)
+
 /** Итог привязки: [trialUntil] — конец пробного Pro, если привязка его выдала. */
 data class ClipPairBindResult(val outcome: ClipPairOutcome, val trialUntil: Instant? = null)
 
@@ -104,13 +107,16 @@ class ClipPairService @Inject constructor(
             ClipPairCallResult.Unavailable -> ClipPairOutcome.FAILED
         }
 
-    /** Режим оператора: зарегистрировать подключённую пару под серийником. */
-    suspend fun operatorRegister(clipSerial: String, btName: String?): ClipPairOutcome {
-        val address = connectedAddress() ?: return ClipPairOutcome.NOT_CONNECTED
-        return when (val result = api.operatorRegister(clipSerial.trim(), address, btName)) {
-            is ClipPairCallResult.Ok -> ClipPairOutcome.REGISTERED
-            is ClipPairCallResult.Refused -> refusal(result.code)
-            ClipPairCallResult.Unavailable -> ClipPairOutcome.FAILED
+    /**
+     * Режим оператора: зарегистрировать подключённую пару. Серийник не вводится —
+     * сервер выдаёт следующий номер OMX-NNNNNN и возвращает его (решение владельца 14.12).
+     */
+    suspend fun operatorRegister(btName: String?): ClipOperatorRegisterResult {
+        val address = connectedAddress() ?: return ClipOperatorRegisterResult(ClipPairOutcome.NOT_CONNECTED)
+        return when (val result = api.operatorRegister("", address, btName)) {
+            is ClipPairCallResult.Ok -> ClipOperatorRegisterResult(ClipPairOutcome.REGISTERED, result.value)
+            is ClipPairCallResult.Refused -> ClipOperatorRegisterResult(refusal(result.code))
+            ClipPairCallResult.Unavailable -> ClipOperatorRegisterResult(ClipPairOutcome.FAILED)
         }
     }
 

@@ -22,7 +22,7 @@
     <string name="omnix_pair_cancel">Häzir däl</string>
     <string name="omnix_pair_added">Gulaklyklar goşuldy</string>
     <string name="omnix_pair_operator_title">Operator tertibi: jübüti hasaba almak</string>
-    <string name="omnix_pair_operator_serial">Seriýa belgisi</string>
+    <string name="omnix_pair_operator_serial_issued">Jübüt belgisi: %1$s — ony gutynyň üstünde ýazyň</string>
     <string name="omnix_pair_operator_register">Birikdirilen jübüti hasaba al</string>
     <string name="omnix_pair_operator_done">Jübüt hasaba alyndy</string>
     <string name="omnix_pair_operator_exists">Bu jübüt eýýäm hasaba alnan</string>
