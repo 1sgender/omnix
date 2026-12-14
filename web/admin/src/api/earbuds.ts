@@ -91,7 +91,7 @@ export function registerErrorText(code: string | undefined): string {
     case 'invalid_bt_address': return 'Неверный BT-адрес'
     case 'invalid_serial': return 'Неверный серийник'
     case 'invalid_bt_name': return 'Неверное имя BT'
-    case 'invalid_line': return 'Строка не в формате «серийник;MAC»'
+    case 'invalid_line': return 'Строка не в формате «MAC» или «серийник;MAC»'
     case 'unknown_model': return 'Неизвестная модель'
     case 'unknown_plan': return 'Неизвестный тариф'
     default: return code ?? 'Ошибка'
