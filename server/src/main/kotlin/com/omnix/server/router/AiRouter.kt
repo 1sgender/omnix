@@ -117,6 +117,23 @@ class AiRouter(
         requestId: String,
         deadlineEpochMs: Long? = null
     ): RouterResult {
+        // Места квоты, занятые этим запросом (PlanQuotaGate.acquire), освобождаются при любом
+        // исходе: ответ записан в usage или запрос не удался.
+        val held = mutableListOf<PlanFeature>()
+        try {
+            return executeWithQuota(request, client, requestId, deadlineEpochMs, held)
+        } finally {
+            held.forEach { planQuotaGate?.release(client, it) }
+        }
+    }
+
+    private suspend fun executeWithQuota(
+        request: AiExecutionRequest,
+        client: AuthenticatedClient,
+        requestId: String,
+        deadlineEpochMs: Long?,
+        held: MutableList<PlanFeature>
+    ): RouterResult {
         val startedAt = clock()
         metrics.recordRequest()
 
@@ -190,7 +207,7 @@ class AiRouter(
             } else {
                 PlanFeature.BASE_AI
             }
-            when (val quota = planQuotaGate.check(client, feature)) {
+            when (val quota = planQuotaGate.acquire(client, feature)) {
                 is PlanQuotaGate.Verdict.Limited -> {
                     logger.warn(
                         "plan quota exceeded",
@@ -210,7 +227,7 @@ class AiRouter(
                         quotaScope = QUOTA_SCOPE_FLASH
                     )
                 }
-                PlanQuotaGate.Verdict.Allowed -> Unit
+                PlanQuotaGate.Verdict.Allowed -> held += feature
             }
         }
 
@@ -219,7 +236,8 @@ class AiRouter(
         // конкретной модели, а не продуктовый запрос.
         var servePro = false
         if (pinned == null && request.tier?.trim()?.equals("pro", ignoreCase = true) == true) {
-            val proVerdict = planQuotaGate?.check(client, PlanFeature.PRO_AI)
+            val proVerdict = planQuotaGate?.acquire(client, PlanFeature.PRO_AI)
+            if (proVerdict == PlanQuotaGate.Verdict.Allowed) held += PlanFeature.PRO_AI
             if (proVerdict is PlanQuotaGate.Verdict.Limited) {
                 logger.warn(
                     "pro quota exceeded",
