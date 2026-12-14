@@ -34,4 +34,5 @@
     <string name="api_err_empty_request">Haýyş boş bolup bilmez.</string>
     <string name="api_err_local_calm_reply">Gödek sözsiz gürleşeliň. Size näme kömek edip bilerin?</string>
     <string name="api_err_local_not_understood">Doly düşünmedim. Başgaça aýdyp bilersiňizmi?</string>
+    <string name="api_err_cloud_silent_local_answer">Tor jogap bermeýär, özüm jogap berýärin.</string>
 </resources>

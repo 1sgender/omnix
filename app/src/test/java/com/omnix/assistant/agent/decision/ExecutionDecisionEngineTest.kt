@@ -31,6 +31,7 @@ import com.omnix.assistant.agent.model.ToolCall
 import com.omnix.assistant.agent.registry.ToolRegistry
 import com.omnix.assistant.agent.safety.ToolPermissionManager
 import com.omnix.assistant.core.result.Resource
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -135,7 +136,8 @@ class ExecutionDecisionEngineTest {
         latency: VoiceLatencyMetrics = VoiceLatencyMetrics(),
         choice: AiModelChoice = AiModelChoice.AUTO,
         messageStore: IncomingMessageStore = IncomingMessageStore(),
-        journal: JournalStore = JournalStore(JournalStorage.InMemory())
+        journal: JournalStore = JournalStore(JournalStorage.InMemory()),
+        config: ExecutionDecisionConfig = ExecutionDecisionConfig()
     ): ExecutionDecisionEngine {
         val registry = ToolRegistry(tools, ToolDiscoveryEngine(SemanticTextMatcher()))
         val toolExecutor = ToolExecutor(registry, ToolPermissionManager(FakeCapabilityRegistry.create()))
@@ -148,7 +150,7 @@ class ExecutionDecisionEngineTest {
             localAi = localAi,
             cloudAi = cloudAi,
             workingMemory = workingMemory,
-            config = ExecutionDecisionConfig(),
+            config = config,
             metrics = metrics,
             latency = latency,
             modelChoice = AiModelChoiceSource.fixed(choice),
@@ -1047,5 +1049,87 @@ class ExecutionDecisionEngineTest {
         val summary = engine.execute(request("итог дня"))
         assertTrue((summary as ExecutionResult.Success).text, summary.text.contains("Встретился с Ахмедом"))
         assertEquals(0, cloud.calls)
+    }
+
+    // ------------------------------------------- облако молчит → модель на телефоне (14.12)
+
+    /** Облако отвечает через [delayMs]; [cancelled] — запрос отменили, не дождавшись. */
+    private class SlowCloudAi(private val delayMs: Long) : CloudAiExecutor {
+        var cancelled = false
+            private set
+
+        override fun isAvailable(): Boolean = true
+
+        override suspend fun complete(request: ExecutionRequest): Resource<String> {
+            try {
+                delay(delayMs)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                cancelled = true
+                throw e
+            }
+            return Resource.Success("Облачный ответ")
+        }
+    }
+
+    /** Локальная модель отвечает только на принудительный запрос (localOnly). */
+    private class ForcedLocalAi(private val answer: LocalAiOutcome) : LocalAiExecutor {
+        override val hasWebCapability: Boolean = false
+        var forcedCalls = 0
+            private set
+
+        override suspend fun tryHandle(request: ExecutionRequest): LocalAiOutcome {
+            if (!request.localOnly) return LocalAiOutcome.Uncertain
+            forcedCalls++
+            return answer
+        }
+    }
+
+    private val quickSilence = ExecutionDecisionConfig(cloudSilenceFallbackMs = 200L)
+
+    @Test
+    fun `silent cloud is replaced by the on-device answer and cancelled`() = runBlocking {
+        val cloud = SlowCloudAi(delayMs = 30_000L)
+        val local = ForcedLocalAi(LocalAiOutcome.Handled("Локальный ответ"))
+        val result = buildEngine(localAi = local, cloudAi = cloud, config = quickSilence)
+            .execute(request("расскажи что-нибудь интересное про космос"))
+
+        assertTrue(result is ExecutionResult.Success)
+        result as ExecutionResult.Success
+        assertEquals(ExecutionType.LOCAL_AI, result.executionType)
+        assertTrue(result.text, result.text.endsWith("Локальный ответ"))
+        assertTrue(result.text, result.text.startsWith("Сеть не отвечает"))
+        assertEquals("true", result.metadata["cloud_silent"])
+        assertEquals(1, local.forcedCalls)
+        assertTrue("облачный запрос отменён", cloud.cancelled)
+    }
+
+    @Test
+    fun `fast cloud answers without asking the phone model`() = runBlocking {
+        val local = ForcedLocalAi(LocalAiOutcome.Handled("Локальный ответ"))
+        val result = buildEngine(localAi = local, cloudAi = SlowCloudAi(delayMs = 10L), config = quickSilence)
+            .execute(request("расскажи что-нибудь интересное про космос"))
+
+        assertEquals("Облачный ответ", (result as ExecutionResult.Success).text)
+        assertEquals(0, local.forcedCalls)
+    }
+
+    @Test
+    fun `without a phone answer the slow cloud is still awaited`() = runBlocking {
+        val local = ForcedLocalAi(LocalAiOutcome.Fallback("модель не установлена"))
+        val result = buildEngine(localAi = local, cloudAi = SlowCloudAi(delayMs = 600L), config = quickSilence)
+            .execute(request("расскажи что-нибудь интересное про космос"))
+
+        assertEquals("Облачный ответ", (result as ExecutionResult.Success).text)
+        assertEquals(1, local.forcedCalls)
+    }
+
+    @Test
+    fun `web requests are not replaced by the phone model`() = runBlocking {
+        val local = ForcedLocalAi(LocalAiOutcome.Handled("Локальный ответ"))
+        val result = buildEngine(localAi = local, cloudAi = SlowCloudAi(delayMs = 600L), config = quickSilence)
+            .execute(request("какие новости сегодня", requiresWeb = true))
+
+        assertEquals("Облачный ответ", (result as ExecutionResult.Success).text)
+        assertEquals(0, local.forcedCalls)
     }
 }
