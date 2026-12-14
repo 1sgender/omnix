@@ -137,7 +137,9 @@ private fun PlanComparison(plans: List<TariffPlan>, currentRank: Int) {
                 val current = planRank(plan.id) == currentRank
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                     Text(
-                        text = plan.name,
+                        // Короткое имя на языке приложения (Free/Pro/Max): серверное «OMNIX Free»
+                        // в узкой колонке обрезалось и не переводилось (аудит 13.12).
+                        text = planDisplayName(plan.id),
                         style = TextStyle(fontFamily = OmnixSans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp),
                         color = if (current) colors.accentBrand else colors.textPrimary,
                         maxLines = 1
