@@ -166,6 +166,8 @@ class WakeWordHandoffTest {
 
         assertEquals(OrchestratorMode.PAUSED_CALL_OR_SLEEP, orchestrator.currentMode.value)
         verify(exactly = 0) { stt.startListening() }
+        // Остановить сервис: перепроверка наушников не должна жить после теста.
+        every { tts.stop() } just Runs
         orchestrator.stopServicePipeline()
     }
 
