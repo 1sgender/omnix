@@ -89,7 +89,14 @@ class CreateAutomationTool @Inject constructor(
 
     @Suppress("CyclomaticComplexMethod", "LongMethod", "ReturnCount")
     override suspend fun execute(arguments: JsonObject): ToolExecutionResult {
-        val triggerType = parseTrigger(arguments["trigger_type"]?.jsonPrimitive?.contentOrNull ?: "HEADPHONES_CONNECTED")
+        // Незнакомое событие не подменяем «наушниками»: «когда отключится Wi-Fi» или «на зарядку»
+        // раньше молча сохранялись как протокол про наушники (аудит 13.12).
+        val triggerType = parseTrigger(arguments["trigger_type"]?.jsonPrimitive?.contentOrNull.orEmpty())
+            ?: return ToolExecutionResult.failure(
+                "Такое событие я пока не замечаю. Могу: подключение или отключение наушников, " +
+                    "подключение к Wi-Fi, низкий заряд, время.",
+                "MISSING_PARAM"
+            )
 
         val rawTriggerParam = arguments["trigger_param"]?.jsonPrimitive?.contentOrNull ?: ""
         // Расписание сработает только при каноническом «HH:MM»: «7:00» от ИИ
@@ -320,17 +327,28 @@ class CreateAutomationTool @Inject constructor(
          * «наушников»: строка HEADPHONES_DISCONNECTED содержит и то и другое, и раньше
          * правило «сняли наушники — пауза» записывалось как «надели — играть».
          */
-        internal fun parseTrigger(raw: String): AutomationTriggerType {
-            val trigger = raw.uppercase()
+        /** Событие протокола или null, если такого события OMNIX не замечает. */
+        internal fun parseTrigger(raw: String): AutomationTriggerType? {
+            val trigger = raw.trim().uppercase()
+            AutomationTriggerType.entries
+                .firstOrNull { it.name == trigger && it != AutomationTriggerType.VOICE_MACRO }
+                ?.let { return it }
+            val off = trigger.contains("DISCONNECT") || trigger.contains("ОТКЛЮЧ") ||
+                trigger.contains("СНЯ") || trigger.contains("ПРОПАД")
+            val headphones = trigger.contains("HEADPHONE") || trigger.contains("НАУШНИК") || trigger.contains("ГАРНИТУР")
+            val wifi = trigger.contains("WIFI") || trigger.contains("WI-FI") || trigger.contains("ВАЙФА") ||
+                trigger.contains("ИНТЕРНЕТ")
+            val lowBattery = trigger.contains("BATTERY_LOW") || trigger.contains("LOW_BATTERY") ||
+                trigger.contains("РАЗРЯД") || trigger.contains("СЯДЕТ") || trigger.contains("НИЗК")
             return when {
                 trigger.contains("TIME") || trigger.contains("ВРЕМ") || trigger.contains("РАСПИСАН") ->
                     AutomationTriggerType.TIME_SCHEDULE
-                trigger.contains("DISCONNECT") || trigger.contains("ОТКЛЮЧ") || trigger.contains("СНЯ") ->
-                    AutomationTriggerType.HEADPHONES_DISCONNECTED
-                trigger.contains("HEADPHONE") || trigger.contains("НАУШНИК") -> AutomationTriggerType.HEADPHONES_CONNECTED
-                trigger.contains("BATTERY") || trigger.contains("БАТАРЕ") -> AutomationTriggerType.BATTERY_LOW
-                trigger.contains("WIFI") || trigger.contains("ВАЙФАЙ") -> AutomationTriggerType.WIFI_CONNECTED
-                else -> AutomationTriggerType.HEADPHONES_CONNECTED
+                headphones && off -> AutomationTriggerType.HEADPHONES_DISCONNECTED
+                headphones -> AutomationTriggerType.HEADPHONES_CONNECTED
+                // Отключения Wi-Fi и зарядки события нет — не превращаем их в другие.
+                wifi && !off -> AutomationTriggerType.WIFI_CONNECTED
+                lowBattery -> AutomationTriggerType.BATTERY_LOW
+                else -> null
             }
         }
 

@@ -38,6 +38,17 @@ class CreateAutomationToolTest {
     }
 
     @Test
+    fun `unknown events are rejected instead of becoming headphones`() {
+        assertNull(CreateAutomationTool.parseTrigger(""))
+        assertNull(CreateAutomationTool.parseTrigger("WIFI_DISCONNECTED"))
+        assertNull(CreateAutomationTool.parseTrigger("POWER_CONNECTED"))
+        assertNull(CreateAutomationTool.parseTrigger("CHARGING"))
+        assertNull(CreateAutomationTool.parseTrigger("VOICE_MACRO"))
+        assertEquals(AutomationTriggerType.WIFI_CONNECTED, CreateAutomationTool.parseTrigger("подключение к вайфаю"))
+        assertEquals(AutomationTriggerType.BATTERY_LOW, CreateAutomationTool.parseTrigger("низкий заряд"))
+    }
+
+    @Test
     fun `schedule time is normalised to two digit hours and minutes`() {
         assertEquals("07:00", CreateAutomationTool.normalizeTime("7:00"))
         assertEquals("07:00", CreateAutomationTool.normalizeTime("7.00"))

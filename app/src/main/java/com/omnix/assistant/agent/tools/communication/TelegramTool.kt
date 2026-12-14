@@ -14,6 +14,8 @@ import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.model.ToolRisk
 import com.omnix.assistant.agent.tools.accessibility.AccessibilityActionResult
 import com.omnix.assistant.agent.tools.accessibility.OmnixAccessibilityService
+import com.omnix.assistant.agent.tools.device.BackgroundLaunchExecutor
+import com.omnix.assistant.agent.tools.device.ScreenLauncher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
@@ -46,6 +48,8 @@ class TelegramTool @Inject constructor(
     private val contacts: ContactResolver,
     private val incoming: IncomingMessageStore
 ) : CapabilityAwareTool {
+
+    private val launcher = ScreenLauncher(context)
 
     override val toolId: String = "communication.telegram"
     override val description: String =
@@ -160,12 +164,16 @@ class TelegramTool @Inject constructor(
         text: String
     ): ToolExecutionResult {
         val uri = Uri.parse("tg://resolve?$peer&text=${Uri.encode(text.take(MAX_TEXT_CHARS))}")
-        val opened = runCatching {
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW, uri).setPackage(telegram).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        }.isSuccess
-        if (!opened) return shareText(text, telegram)
+        val chat = Intent(Intent.ACTION_VIEW, uri).setPackage(telegram).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // Из фона (протокол, погашенный экран) прямой запуск Android отбрасывал, а ответ был
+        // «Открыл чат». Теперь законный путь, иначе уведомление: тап откроет чат с готовым текстом.
+        when (launcher.executor.launch(chat, "Telegram")) {
+            BackgroundLaunchExecutor.Result.Started -> Unit
+            BackgroundLaunchExecutor.Result.Blocked -> return launcher.blocked("Telegram", chat)
+            BackgroundLaunchExecutor.Result.NotFound -> return shareText(text, telegram)
+            BackgroundLaunchExecutor.Result.Denied ->
+                return ToolExecutionResult.failure("Система запретила открыть Telegram.", "LAUNCH_DENIED")
+        }
 
         if (OmnixAccessibilityService.isServiceRunning()) {
             var waited = 0L
@@ -200,50 +208,40 @@ class TelegramTool @Inject constructor(
         )
     }
 
-    private fun openTelegram(): ToolExecutionResult {
+    private suspend fun openTelegram(): ToolExecutionResult {
         val telegram = installedTelegram() ?: return ToolExecutionResult.failure(
             summary = "Telegram не установлен на этом телефоне.",
             error = "TELEGRAM_NOT_INSTALLED"
         )
-        return try {
-            val intent = context.packageManager.getLaunchIntentForPackage(telegram)
-                ?: return ToolExecutionResult.failure("Не удалось открыть Telegram.", "TELEGRAM_OPEN_ERROR")
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val intent = context.packageManager.getLaunchIntentForPackage(telegram)
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ?: return ToolExecutionResult.failure("Не удалось открыть Telegram.", "TELEGRAM_OPEN_ERROR")
+        return launcher.open(intent, "Telegram") {
             ToolExecutionResult.success(
                 summary = "Открываю Telegram.",
                 data = buildJsonObject { put("action", "open") }
-            )
-        } catch (e: Exception) {
-            ToolExecutionResult.failure(
-                summary = "Не удалось открыть Telegram: ${e.localizedMessage}",
-                error = "TELEGRAM_OPEN_ERROR"
             )
         }
     }
 
     /** Кому — не знаем: окно «Поделиться» Telegram, чат выбирает пользователь. */
-    private fun shareText(text: String, telegram: String): ToolExecutionResult = try {
-        context.startActivity(
-            Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, text)
-                `package` = telegram
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-        )
-        ToolExecutionResult.userActionRequired(
-            summary = "Открыл Telegram с готовым текстом. Выберите чат и отправьте.",
-            reason = "TELEGRAM_SEND_REQUIRES_USER",
-            data = buildJsonObject {
-                put("action", "send")
-                put("via", "share")
-            }
-        )
-    } catch (e: Exception) {
-        ToolExecutionResult.failure(
-            summary = "Не удалось открыть отправку в Telegram: ${e.localizedMessage}",
-            error = "TELEGRAM_SEND_ERROR"
-        )
+    private suspend fun shareText(text: String, telegram: String): ToolExecutionResult {
+        val share = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+            `package` = telegram
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return launcher.open(share, "Telegram") {
+            ToolExecutionResult.userActionRequired(
+                summary = "Открыл Telegram с готовым текстом. Выберите чат и отправьте.",
+                reason = "TELEGRAM_SEND_REQUIRES_USER",
+                data = buildJsonObject {
+                    put("action", "send")
+                    put("via", "share")
+                }
+            )
+        }
     }
 
     private fun installedTelegram(): String? = MessengerApp.TELEGRAM.packages.firstOrNull { pkg ->

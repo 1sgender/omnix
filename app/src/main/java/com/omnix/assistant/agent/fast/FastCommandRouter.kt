@@ -155,15 +155,20 @@ class FastCommandRouter @Inject constructor() {
             AUTOMATION_ACTION_VERB.containsMatchIn(q) && !AUTOMATION_QUESTION.containsMatchIn(q)
         ) {
             val isHeadphones = q.contains("наушник") || q.contains("гарнитур")
-            val isWifi = q.contains("вайфай") || q.contains("wifi") || q.contains("интернет")
-            val isBattery = q.contains("батаре") || q.contains("заряд") || q.contains("разрядит")
+            // Пропажа сети и постановка на зарядку — других событий нет: такие фразы уходят ИИ,
+            // который честно скажет, что не замечает их (раньше создавалось обратное событие).
+            val wifiLost = WIFI_LOST.containsMatchIn(q)
+            // «вайфа» — чтобы ловить и «к вайфаю», «вайфаем».
+            val isWifi = !wifiLost && (q.contains("вайфа") || q.contains("wifi") || q.contains("интернет"))
+            val isBattery = LOW_BATTERY.containsMatchIn(q)
 
             // Действие должно быть названо явно: без него правило не создаём
             // (раньше по умолчанию подставлялось «включить музыку»).
             val actionTool = when {
                 q.contains("музык") || q.contains("трек") || q.contains("песн") || q.contains("плей") -> "media.control"
                 q.contains("фонарик") -> "device.flashlight"
-                q.contains("тише") || q.contains("громче") || q.contains("звук") -> "device.volume"
+                q.contains("тише") || q.contains("громче") || q.contains("звук") ||
+                    q.contains("громкост") || q.contains("убав") || q.contains("прибав") -> "device.volume"
                 q.contains("телеграм") || q.contains("тг") -> "device.open_app"
                 automationPhrase(rawQuery) != null -> "voice.say"
                 else -> null
@@ -181,7 +186,7 @@ class FastCommandRouter @Inject constructor() {
                 val actionParams = when (actionTool) {
                     "media.control" -> buildJsonObject { put("action", automationMediaIntent(q).action) }
                     "device.flashlight" -> buildJsonObject { put("enabled", !q.contains("выключ")) }
-                    "device.volume" -> buildJsonObject { put("action", if (q.contains("тише")) "down" else "up") }
+                    "device.volume" -> automationVolume(q)
                     "device.open_app" -> buildJsonObject { put("app_name", "telegram") }
                     "voice.say" -> buildJsonObject { put("text", automationPhrase(rawQuery).orEmpty()) }
                     else -> buildJsonObject { }
@@ -204,6 +209,12 @@ class FastCommandRouter @Inject constructor() {
                     ),
                     immediateVoiceResponse = "Создаю протокол."
                 )
+            }
+            // Это просьба о протоколе, но событие или действие быстрый разбор не понял:
+            // пусть решает ИИ. Иначе «когда поставлю на зарядку — скажи…» уходило
+            // в «проверить заряд» ниже. «Если не трудно, включи музыку» сюда не попадает.
+            if (isHeadphones || isWifi || wifiLost || q.contains("заряд") || q.contains("батаре")) {
+                return FastRouteResult.ForwardToLlm
             }
         }
 
@@ -694,6 +705,20 @@ class FastCommandRouter @Inject constructor() {
      * музыку на паузу» — пауза, а не воспроизведение (раньше всегда PLAY).
      * Громкость здесь не выбирается: её правило задаёт через device.volume.
      */
+    /** Громкость в протоколе: «выключи звук» — mute, «убавь/тише» — down, «звук 30» — set 30%. */
+    private fun automationVolume(q: String) = buildJsonObject {
+        val percent = AUTOMATION_PERCENT.find(q)?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(0, 100)
+        when {
+            q.contains("выключи звук") || q.contains("без звука") || q.contains("отключи звук") -> put("action", "mute")
+            percent != null -> {
+                put("action", "set")
+                put("percent", percent)
+            }
+            q.contains("тише") || q.contains("убав") || q.contains("меньше") -> put("action", "down")
+            else -> put("action", "up")
+        }
+    }
+
     private fun automationMediaIntent(q: String): MediaIntent {
         val parsed = MediaIntentParser.parse(q)
         if (parsed != null && parsed != MediaIntent.VOLUME_UP && parsed != MediaIntent.VOLUME_DOWN) return parsed
@@ -840,6 +865,15 @@ internal fun automationPhrase(rawQuery: String): String? {
 }
 
 /** Признаки вопроса: такую фразу правилом не считаем, её разберёт ИИ. */
+/** «Когда пропадёт интернет / отключится вайфай» — события отключения сети нет. */
+private val WIFI_LOST = Regex("(?:пропад|отключ|нет)\\p{L}*\\s+(?:\\p{L}+\\s+)?(?:интернет|вайфай|wifi|сет)")
+
+/** Низкий заряд, а не «поставлю на зарядку» и не «полностью зарядится». */
+private val LOW_BATTERY = Regex("(?:сядет|разрядит|низк\\p{L}*\\s+заряд|мало\\s+заряд|батаре\\p{L}*\\s+(?:сад|сел|низ|разряж))")
+
+/** «звук 30», «громкость на 40%», «сделай звук 30 процентов». */
+private val AUTOMATION_PERCENT = Regex("(?:звук|громкост\\p{L}*)\\D{0,12}?(\\d{1,3})")
+
 private val AUTOMATION_QUESTION = Regex(
     "\\?|(?<!\\p{L})(?:почему|зачем|сколько|что делать|как|ли|можно)(?!\\p{L})"
 )
