@@ -6,8 +6,18 @@ val mavenCentralMirror = "https://maven-central.storage-download.googleapis.com/
 
 pluginManagement {
     // Маркеры плагинов на портале Gradle и в Maven Central — разные файлы (их суммы в
-    // verification-metadata.xml — с портала), поэтому портал первым, зеркало — последним запасным.
+    // verification-metadata.xml — с портала), поэтому маркеры — только с портала.
+    // Обычные библиотеки classpath (kotlin-stdlib, ksp common-deps…) портал отдаёт
+    // редиректом на repo.maven.apache.org, а тот раннерам GitHub отвечает 429 →
+    // «Could not find …jar» (CI падал с 14.12). Поэтому их сначала берём с зеркала Google.
     repositories {
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") {
+            name = "MavenCentralGoogleMirrorFirst"
+            content {
+                excludeModuleByRegex(".*", ".*\\.gradle\\.plugin")
+                excludeGroupByRegex("com\\.android\\..*|androidx\\..*|com\\.google\\.android\\..*")
+            }
+        }
         gradlePluginPortal()
         google()
         mavenCentral()
