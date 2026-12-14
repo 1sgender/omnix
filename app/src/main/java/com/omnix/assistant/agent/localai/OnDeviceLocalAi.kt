@@ -80,6 +80,18 @@ class OnDeviceLocalAi @Inject constructor(
             return LocalAiResult.Unsupported("Empty request")
         }
 
+        // ------------------------------------------------------- guard: rude
+        // На мат 0.5B-модель отвечает невпопад («Иди нахуй я ебал твою команду» →
+        // «Мне создала команда OMNIX», скриншот владельца 14.12). Модель не запускаем:
+        // «только телефон» — спокойная фраза сразу, иначе отвечает облако.
+        if (LocalReplyGuard.containsProfanity(request.text)) {
+            Log.d(TAG, "rude request: local model skipped")
+            if (!request.localOnly) return LocalAiResult.Unsupported("Rude request: cloud answers")
+            val reply = texts.local(ApiErrorTexts.Local.LOCAL_CALM_REPLY)
+            request.onSentence?.invoke(reply)
+            return LocalAiResult.Success(text = reply, metrics = InferenceMetrics())
+        }
+
         // «Авто» с сетью и не приватный запрос: разговор отвечает облако — 0.5B
         // на телефоне отвечала бессвязно (скриншот владельца 2026-10-21).
         if (request.preferCloud) {
