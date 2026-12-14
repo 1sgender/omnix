@@ -46,7 +46,7 @@ class MemoryRetrievalInjectionTest {
         val network = mockk<NetworkMonitor>()
         aiRepo = mockk()
         every { settings.systemPromptFlow } returns flowOf("BASE-SYS")
-        every { tools.buildTargetedSystemPrompt(any()) } returns ""
+        every { tools.buildTargetedSystemPrompt(any(), any()) } returns ""
         every { network.isCurrentlyOnline() } returns true
         coEvery {
             aiRepo.generateResponse(any(), any(), any(), any(), any(),

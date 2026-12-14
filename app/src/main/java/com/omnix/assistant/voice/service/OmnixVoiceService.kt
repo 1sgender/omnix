@@ -1,6 +1,5 @@
 package com.omnix.assistant.voice.service
 
-import com.omnix.assistant.R
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
@@ -8,7 +7,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -25,9 +23,10 @@ import android.telephony.TelephonyManager
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
+import com.omnix.assistant.R
 import com.omnix.assistant.agent.memory.WorkingMemory
 import com.omnix.assistant.core.crash.CrashCapture
-import java.io.File
+import com.omnix.assistant.core.notification.OmnixNotificationStyle.omnix
 import com.omnix.assistant.presentation.MainActivity
 import com.omnix.assistant.voice.orchestrator.OrchestratorMode
 import com.omnix.assistant.voice.orchestrator.VoiceInteractionOrchestrator
@@ -40,6 +39,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -80,9 +80,12 @@ class OmnixVoiceService : Service() {
     private val telephonyExecutor = Executors.newSingleThreadExecutor()
     private val started = AtomicBoolean(false)
 
+    /** startForeground в onCreate отклонён: служба уже останавливается, onStartCommand ничего не делает. */
+    private var foregroundRejected = false
+
     companion object {
         const val CHANNEL_ID = "omnix_voice"
-        const val CHANNEL_NAME = "OMNIX Voice Service"
+        private const val NOTIFICATION_TITLE = "OMNIX"
         const val NOTIFICATION_ID = 1001
 
         private const val TAG = "OmnixVoiceService"
@@ -108,8 +111,13 @@ class OmnixVoiceService : Service() {
          * система отвергла startForegroundService — в этом случае вызывающий
          * должен уведомить пользователя, а не считать сервис поднявшимся).
          */
-        /** Вызов с кнопки наушника (HeadsetAssistActivity): то же, что «Омни». */
-        fun activate(context: Context): Boolean = start(context, rememberEnabled = true, action = ACTION_ACTIVATE)
+        /**
+         * Вызов с кнопки наушника (HeadsetAssistActivity): то же, что «Омни». Разовое
+         * прослушивание не меняет сохранённый выбор пользователя: раньше чужое приложение
+         * через ACTION_VOICE_COMMAND снова включало выключенный ассистент и его автозапуск
+         * после перезагрузки (аудит 13.12).
+         */
+        fun activate(context: Context): Boolean = start(context, rememberEnabled = false, action = ACTION_ACTIVATE)
 
         fun start(context: Context, rememberEnabled: Boolean = true, action: String = ACTION_START): Boolean {
             if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
@@ -178,9 +186,12 @@ class OmnixVoiceService : Service() {
                 "onCreate"
             )
         ) {
-            // safeStartForeground сам вызывает stopSelf() при отказе; ранний возврат.
+            // safeStartForeground сам вызывает stopSelf() при отказе; onStartCommand
+            // всё равно придёт (stopSelf асинхронный) — второй попытки там не делаем.
+            foregroundRejected = true
             return
         }
+        AssistantRearmReceiver.dismiss(this)
         acquireWakeLock()
         registerTelephonyListener()
         registerSystemReceivers()
@@ -191,8 +202,9 @@ class OmnixVoiceService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // CR-11: ЛЮБАЯ ветка onStartCommand (включая STICKY restart с null intent)
-        // обязана либо вызвать safeStartForeground(), либо остановить сервис.
+        if (foregroundRejected) return START_NOT_STICKY
+        // CR-11: ЛЮБАЯ ветка onStartCommand обязана либо вызвать safeStartForeground(),
+        // либо остановить сервис.
         if (!safeStartForeground(
                 getString(R.string.omnix_slushaet),
                 "onStartCommand(${intent?.action})"
@@ -236,7 +248,7 @@ class OmnixVoiceService : Service() {
             }
             ACTION_PAUSE -> {
                 orchestrator.stopServicePipeline()
-                updateNotification(getString(R.string.omnix_na_pauze))
+                updateNotification(getString(R.string.omnix_notif_paused))
             }
             ACTION_STOP -> {
                 // «Остановить» в уведомлении — осознанное выключение пользователем.
@@ -247,7 +259,10 @@ class OmnixVoiceService : Service() {
                 stopSelf(startId)
             }
         }
-        return START_STICKY
+        // Не STICKY: системный перезапуск идёт из фона, а там Android 11+ микрофон не даёт —
+        // служба «слушала» бы тишину или падала (аудит 13.12). Включение возвращают
+        // экран OMNIX и уведомление после перезагрузки/обновления.
+        return START_NOT_STICKY
     }
 
     /**
@@ -305,8 +320,9 @@ class OmnixVoiceService : Service() {
         try {
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_HEADSET_PLUG)
-                addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
-                addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+                // ACL_CONNECTED/DISCONNECTED сюда не добавляем: их и так доставляет ресивер из
+                // манифеста (исключение из запрета неявных рассылок). Двойная регистрация давала
+                // два срабатывания и два уведомления «Подтвердить» на одно подключение (аудит 13.12).
                 addAction(Intent.ACTION_BATTERY_LOW)
                 addAction(WifiManager.NETWORK_STATE_CHANGED_ACTION)
             }
@@ -385,16 +401,16 @@ class OmnixVoiceService : Service() {
         serviceScope.launch {
             orchestrator.currentMode.collectLatest { mode ->
                 val statusText = when (mode) {
-                    OrchestratorMode.STANDBY_WAKE_WORD -> getString(R.string.omnix_slushaet_v_naushnike)
-                    OrchestratorMode.LISTENING_USER_QUERY -> "Слушаю ваш запрос..."
-                    OrchestratorMode.CONTINUOUS_CONVERSATION -> getString(R.string.slushayu_prodolzhenie_dialoga)
-                    OrchestratorMode.AI_THINKING -> "Выполнение команды..."
-                    OrchestratorMode.TTS_SPEAKING -> getString(R.string.ozvuchivanie_otveta)
-                    OrchestratorMode.AWAITING_CONFIRMATION -> getString(R.string.ozhidanie_podtverzhdeniya)
-                    // C-02: ждём голосовое/экранное «да» на cloud-consent.
-                    OrchestratorMode.AWAITING_PRIVACY_CONSENT -> "Ожидаю подтверждения отправки в облако..."
-                    OrchestratorMode.LIVE_EAR_INTERPRETER -> "🎧 Синхронный переводчик в ухе активен..."
-                    OrchestratorMode.PAUSED_CALL_OR_SLEEP -> "Наушники отключены / Пауза"
+                    OrchestratorMode.STANDBY_WAKE_WORD -> getString(R.string.omnix_notif_ready)
+                    OrchestratorMode.LISTENING_USER_QUERY,
+                    OrchestratorMode.CONTINUOUS_CONVERSATION -> getString(R.string.omnix_notif_listening)
+                    OrchestratorMode.AI_THINKING -> getString(R.string.omnix_notif_thinking)
+                    OrchestratorMode.TTS_SPEAKING -> getString(R.string.omnix_notif_speaking)
+                    // C-02: ждём голосовое/экранное «да» (в том числе на отправку в облако).
+                    OrchestratorMode.AWAITING_CONFIRMATION,
+                    OrchestratorMode.AWAITING_PRIVACY_CONSENT -> getString(R.string.omnix_notif_confirm)
+                    OrchestratorMode.LIVE_EAR_INTERPRETER -> getString(R.string.omnix_notif_interpreter)
+                    OrchestratorMode.PAUSED_CALL_OR_SLEEP -> getString(R.string.omnix_notif_paused)
                 }
                 if (started.get()) {
                     updateNotification(statusText)
@@ -428,7 +444,7 @@ class OmnixVoiceService : Service() {
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
-                CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW
+                CHANNEL_ID, getString(R.string.omnix_notif_channel_voice), NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description = getString(R.string.fonovoe_raspoznavanie_klyuchevogo_slova)
                 setShowBadge(false)
@@ -454,15 +470,20 @@ class OmnixVoiceService : Service() {
             this, 2, stopIntent, PendingIntent.FLAG_IMMUTABLE
         )
 
+        // Тихая строка в шторке: знак OMNIX, «OMNIX» и одно слово о том, что он делает.
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("OMNIX Voice Service")
+            .omnix()
+            .setContentTitle(NOTIFICATION_TITLE)
             .setContentText(statusText)
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentIntent(pendingMain)
             .setOngoing(true)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Остановить", pendingStop)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .addAction(R.drawable.ic_notif_power, getString(R.string.omnix_notif_turn_off), pendingStop)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }
 

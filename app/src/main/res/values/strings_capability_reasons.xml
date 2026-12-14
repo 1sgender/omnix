@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Почему возможность недоступна: экран «Устройства», ответы инструментов. -->
+<resources>
+    <string name="cap_reason_no_bluetooth">This device has no Bluetooth adapter</string>
+    <string name="cap_reason_bt_toggle_system">Android doesn’t let apps turn Bluetooth on — OMNIX opens the Bluetooth panel</string>
+    <string name="cap_reason_bt_settings_missing">The Bluetooth settings screen isn’t available</string>
+    <string name="cap_reason_no_wifi">This device has no Wi-Fi</string>
+    <string name="cap_reason_wifi_toggle_system">Android doesn’t let apps switch Wi-Fi — OMNIX opens the Wi-Fi panel</string>
+    <string name="cap_reason_write_settings">Needs the “Modify system settings” permission</string>
+    <string name="cap_reason_screenshot_android11">Screenshots need Android 11 or newer</string>
+    <string name="cap_reason_accessibility_off">The OMNIX accessibility service is off</string>
+    <string name="cap_reason_media_projection">Screen capture needs your consent in the system dialog</string>
+    <string name="cap_reason_no_sms">This device can’t send SMS</string>
+    <string name="cap_reason_no_calls">This device can’t make phone calls</string>
+    <string name="cap_reason_no_dialer">There’s no phone dialer on this device</string>
+    <string name="cap_reason_dnd_access">Needs Do Not Disturb access</string>
+    <string name="cap_reason_no_flash">This device has no flashlight</string>
+    <string name="cap_reason_group_missing">Not available yet</string>
+</resources>

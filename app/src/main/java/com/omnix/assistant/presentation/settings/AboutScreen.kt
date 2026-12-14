@@ -14,10 +14,8 @@ import com.omnix.assistant.R
  * word for what the codebase calls a licence; the user is never shown the
  * word "licence key", a token, or an expiry timestamp in epoch millis.
  *
- * Anything the build genuinely cannot do yet — self-service renewal — says so
- * plainly instead of offering a button that goes nowhere (§3). The access row
- * follows the same rule: until a manage destination exists, it states the
- * status instead of pretending to open something.
+ * The access row opens the profile (status and plan), the renewal row opens
+ * «Тарифы», where a paid plan is renewed through a manual order.
  */
 @Composable
 fun AboutScreen(
@@ -27,6 +25,7 @@ fun AboutScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     onManageAccount: (() -> Unit)? = null,
+    onRenew: (() -> Unit)? = null,
     onVersionLongPress: () -> Unit = {}
 ) {
     SectionScaffold(stringResource(R.string.omnix_about_title), modifier, onBack) {
@@ -46,15 +45,17 @@ fun AboutScreen(
             )
             OmnixGroupDivider()
 
-            // Renewal is not implemented in this build; saying so is honest and
-            // costs the user nothing. A dead "Renew" button would not be.
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_about_renewal),
-                value = stringResource(R.string.omnix_about_renewal_unavailable),
-                enabled = false,
-                inset = true
-            )
-            OmnixGroupDivider()
+            // Продление работает через «Тарифы» (ручная заявка); раньше строка
+            // говорила «Пока недоступно» и уводила тех, кто искал продление.
+            if (onRenew != null) {
+                OmnixSettingRow(
+                    title = stringResource(R.string.omnix_about_renewal),
+                    inset = true,
+                    chevron = true,
+                    onClick = onRenew
+                )
+                OmnixGroupDivider()
+            }
 
             // Long-press по версии — единственный вход в dev-секцию метрик
             // Diagnostics (план пересборки фронта 2026-09-26): потребительский

@@ -3,6 +3,7 @@ package com.omnix.assistant.presentation.state
 import com.omnix.assistant.agent.model.ToolCall
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.domain.models.VoiceAssistantState
+import com.omnix.assistant.domain.models.VoiceErrorKind
 import com.omnix.assistant.voice.orchestrator.OrchestratorMode
 
 /**
@@ -120,6 +121,14 @@ object OmnixStateMapper {
         error: VoiceAssistantState.Error,
         isOnline: Boolean
     ): SystemStateType {
+        when (error.kind) {
+            VoiceErrorKind.HEADSET -> return SystemStateType.CLIP_DISCONNECTED
+            VoiceErrorKind.MICROPHONE -> return SystemStateType.MICROPHONE_DENIED
+            VoiceErrorKind.NETWORK -> return SystemStateType.NETWORK_UNAVAILABLE
+            VoiceErrorKind.NOT_UNDERSTOOD -> return SystemStateType.NOT_UNDERSTOOD
+            null -> Unit
+        }
+        // Запасной путь для сообщений без типа: слова ru/en.
         val text = error.userFriendlyMessage.lowercase()
         return when {
             text.containsAny("наушник", "headset", "clip", "гарнитур") ->

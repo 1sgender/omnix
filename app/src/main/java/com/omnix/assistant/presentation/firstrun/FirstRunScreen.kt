@@ -276,7 +276,7 @@ private fun TurnOnStep(
 private fun HeadphonesLine(clip: ClipState, onOpenBluetooth: () -> Unit) {
     val connected = clip is ClipState.Connected || clip is ClipState.BatteryLow
     if (connected) {
-        ClipPill(clip = clip, onClick = {})
+        ClipPill(clip = clip, onClick = null)
     } else {
         SetupLink(text = stringResource(R.string.omnix_setup_connect_headphones), onClick = onOpenBluetooth)
     }

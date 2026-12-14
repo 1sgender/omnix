@@ -7,8 +7,6 @@
     <string name="oshibka_vypolneniya_zaprosa">İstek başarısız oldu</string>
     <string name="operaciya_otmenena_sir">İşlem iptal edildi.</string>
     <string name="pozhaluysta_vvedite_kod">Lütfen kazıma kartındaki etkinleştirme kodunu kutuya girin.</string>
-    <string name="omnix_na_pauze">OMNIX duraklatıldı</string>
-    <string name="omnix_slushaet_v_naushnike">OMNIX dinliyor (kulağınızda)…</string>
     <string name="omnix_slushaet">OMNIX dinliyor…</string>
     <string name="vremya_ozhidaniya_isteklo">Süre doldu. İşlem iptal edildi.</string>
     <string name="vy_nichego_ne_skazali">Hiçbir şey söylemediniz.</string>
@@ -18,8 +16,6 @@
     <string name="ne_udalos_otkryt_mikrofon">Mikrofon açılamadı</string>
     <string name="net_podklyucheniya_k_internetu">İnternet bağlantısı yok.</string>
     <string name="net_razresheniya_na_mikrofon">Mikrofon izni yok.</string>
-    <string name="ozhidanie_podtverzhdeniya">Cevabınız bekleniyor (evet/hayır)…</string>
-    <string name="ozvuchivanie_otveta">Cevap okunuyor…</string>
     <string name="oshibka_raspoznavaniya_rechi">Konuşma tanıma hatası (%1$d).</string>
     <string name="oshibka_svyazi_s_ai">Yapay zekâya ulaşılamadı</string>
     <string name="podklyuchite_naushniki">Kulaklık bağlayın</string>
@@ -29,7 +25,6 @@
     <string name="live_ear_dual_unavailable">Bu telefon iki mikrofonu aynı anda dinleyemiyor. Telefondan dinliyorum.</string>
     <string name="live_ear_earbud_unavailable">Kulaklık mikrofonu kullanılamıyor. Telefondan dinliyorum.</string>
     <string name="live_ear_own_audio_unsupported">Tanıyıcı uygulamanın sesini kabul etmedi. Doğrudan telefon mikrofonuyla dinliyorum.</string>
-    <string name="slushayu_prodolzhenie_dialoga">Devamını dinliyorum…</string>
     <string name="fonovoe_raspoznavanie_klyuchevogo_slova">Arka planda uyandırma sözcüğü tanıma ve sesli yanıtlar</string>
     <string name="ya_ne_rasslyshal_zapros">İsteği duyamadım.</string>
     <string name="bluetooth_garnitura">Bluetooth kulaklık seti</string>

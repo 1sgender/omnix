@@ -55,7 +55,6 @@ import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.settings.AiModelViewModel
 import com.omnix.assistant.presentation.settings.failureText
 import com.omnix.assistant.presentation.settings.localStatus
-import java.util.Locale
 
 /** Всё, что нужно чипу и листу выбора модели в чате. */
 data class ChatModelPickerState(
@@ -147,53 +146,6 @@ internal fun ChatModelTitle(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-    }
-}
-
-/**
- * Чип с названием модели на голосовом экране: «FLASH ▾» — тонкая рамка, моно-подпись. Видимая часть
- * компактная, зона нажатия не меньше 48dp.
- */
-@Composable
-internal fun ChatModelChip(
-    choice: AiModelChoice,
-    checking: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colors = OmnixTheme.colors
-    val name = modelName(choice)
-    val description = stringResource(R.string.omnix_model_chip_cd, name)
-    Box(
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick)
-            .clearAndSetSemantics {
-                contentDescription = description
-                role = Role.Button
-            },
-        contentAlignment = Alignment.CenterStart
-    ) {
-        Row(
-            modifier = Modifier
-                .clip(CircleShape)
-                .border(BorderStroke(1.dp, colors.border), CircleShape)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(
-                text = name.uppercase(Locale.ROOT),
-                style = OmnixMonoLabelStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
-                color = if (checking) colors.accentBrand else colors.textSecondary
-            )
-            Text(
-                text = CHEVRON,
-                style = OmnixMonoLabelStyle.copy(fontSize = 10.sp),
-                color = colors.textTertiary
-            )
-        }
     }
 }
 

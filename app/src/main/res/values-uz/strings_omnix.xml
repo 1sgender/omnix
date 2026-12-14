@@ -12,10 +12,8 @@
     <string name="omnix_state_speaking">Gapiryapti</string>
     <string name="omnix_state_working">Bajarmoqda…</string>
     <string name="omnix_home_off_title">OMNIX oʻchirilgan</string>
-    <string name="omnix_home_off_hint">Yoqish uchun logotipga bosing</string>
     <string name="omnix_home_starting">Yoqilmoqda…</string>
     <string name="omnix_home_stopping">Oʻchirilmoqda…</string>
-    <string name="omnix_home_on_hint">“Omni” deng yoki logotipni bosing</string>
     <string name="omnix_home_power_a11y">OMNIX yordamchisi</string>
     <string name="omnix_home_power_on_state">Yoqilgan</string>
     <string name="omnix_home_power_off_state">Oʻchirilgan</string>
@@ -27,7 +25,6 @@
     <string name="omnix_home_error_retry">Qayta urinish</string>
     <string name="omnix_home_error_dismiss">Yopish</string>
     <string name="omnix_home_background_restricted">Android batareyani tejash uchun OMNIX’ni uxlatib qoʻyishi mumkin — unda ekran oʻchiq boʻlganda u “Omni” soʻzini eshitmaydi.</string>
-    <string name="omnix_home_hint_listening">Gapiring — quloqchiningizdaman</string>
     <string name="omnix_home_offline_pill">OFLAYN · QURILMADA</string>
     <string name="omnix_home_clip_battery">%1$d%%</string>
     <string name="omnix_home_clip_a11y_battery">Quloqchin ulangan, batareya %1$d%%</string>
@@ -342,7 +339,6 @@
     <string name="omnix_about_access_expired">Muddati tugagan</string>
     <string name="omnix_about_access_not_configured">Sozlanmagan</string>
     <string name="omnix_about_renewal">Yangilash</string>
-    <string name="omnix_about_renewal_unavailable">Hozircha mavjud emas</string>
     <string name="omnix_about_version">Versiya</string>
     <string name="omnix_about_device_code">Qurilma kodi</string>
     <string name="omnix_advanced_title">Qoʻshimcha</string>
@@ -435,6 +431,7 @@
     <string name="omnix_automations_action_media">Media</string>
     <string name="omnix_automations_action_briefing">Brifing</string>
     <string name="omnix_automations_action_other">Amal</string>
+    <string name="omnix_automations_action_say">Aytish: «%1$s»</string>
     <string name="omnix_automations_never_fired">Hech qachon ishlamagan</string>
     <string name="omnix_automations_new">Yangi protokol</string>
     <string name="omnix_protocols_describe_hint">Protokolni soʻzlar bilan tasvirlang, masalan: “quloqchin ulanganda ovozni 40 qil”</string>
@@ -541,7 +538,6 @@
     <string name="omnix_profile_edit">Ismni o‘zgartirish</string>
     <string name="omnix_profile_save">Saqlash</string>
     <string name="omnix_profile_name_hint">Omni sizga shunday murojaat qiladi</string>
-    <string name="omnix_profile_subscription">OBUNA</string>
     <string name="omnix_profile_active">Faol</string>
     <string name="omnix_profile_active_until">%1$s gacha faol</string>
     <string name="omnix_profile_inactive">Faollashtirilmagan</string>
@@ -602,4 +598,20 @@
     <string name="omnix_offline_prompt_title">Oflayn rejim yuklab olinsinmi?</string>
     <string name="omnix_offline_prompt_body">OMNIX internetsiz javob beradi, gapiradi va sizni tushunadi. Paket taxminan %1$d MB, Wi-Fi orqali yaxshiroq. Yuklanayotganda onlayn javoblar odatdagidek ishlaydi.</string>
     <string name="omnix_about_weather_source">Ob-havo maʼlumotlari</string>
+    <string name="omnix_protocol_notif_channel">Protokollar</string>
+    <string name="omnix_protocol_notif_confirm_title">«%1$s» protokoli</string>
+    <string name="omnix_protocol_notif_confirm">Tasdiqlash</string>
+    <string name="omnix_protocol_notif_failed_title">«%1$s» protokoli bajarilmadi</string>
+    <string name="omnix_protocol_notif_failed_generic">Protokol bajarilmadi</string>
+    <string name="omnix_protocol_notif_failed_unknown">Sababi noma’lum. Protokolni oching va «Tekshirish»ni bosing.</string>
+    <string name="omnix_protocol_notif_expired">Tasdiqlash muddati o‘tdi. Protokol keyingi safar yana so‘raydi.</string>
+    <string name="omnix_protocols_formula">Shunday ayting: «qachon &lt;hodisa&gt; — &lt;nima qilish&gt;». Hodisalar: quloqchin ulanganda yoki uzilganda, Wi‑Fi ulanganda, quvvat kam bo‘lganda, har kuni 7:30 da. Amallar: gap aytish, musiqa, ovoz, yorqinlik, chiroq, ilova ochish, yo‘nalish, ob-havo, brifing, tasdiqlagandan keyin qo‘ng‘iroq yoki SMS.</string>
+    <string name="omnix_protocols_examples_label">Misollar — qo‘yish uchun bosing</string>
+    <string name="omnix_automations_test">Tekshirish</string>
+    <string-array name="omnix_protocols_examples">
+        <item>Quloqchinni ulaganimda «Salom, janob» de</item>
+        <item>Quloqchinni ulaganimda musiqa qo‘y</item>
+        <item>Quloqchinni uzganimda musiqani to‘xtat</item>
+        <item>Har kuni 7:30 da ob-havoni ayt</item>
+    </string-array>
 </resources>

@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.omnix.assistant.R
+import com.omnix.assistant.core.notification.OmnixNotificationStyle.omnix
 import com.omnix.assistant.presentation.reminders.ReminderAlertActivity
 import com.omnix.assistant.voice.audio.SoftChime
 import com.omnix.assistant.voice.tts.TextToSpeechManager
@@ -47,11 +48,26 @@ class ReminderAccess @Inject constructor(
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getBoolean(KEY_EXACT_PROMPTED, false)) return
         prefs.edit().putBoolean(KEY_EXACT_PROMPTED, true).apply()
+        openExactAlarmSettings()
+    }
+
+    /** Кнопка «Разрешить» в календаре: человек сам попросил, открываем каждый раз. */
+    fun openExactAlarmSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
             .setData(Uri.fromParts("package", context.packageName, null))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { context.startActivity(intent) }
             .onFailure { Log.w(TAG, "exact alarm settings not opened: ${it.javaClass.simpleName}") }
+    }
+
+    /** Уведомления OMNIX выключены: открываем их настройки, иначе напоминание не покажется. */
+    fun openNotificationSettings() {
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }
+            .onFailure { Log.w(TAG, "notification settings not opened: ${it.javaClass.simpleName}") }
     }
 
     private companion object {
@@ -128,16 +144,20 @@ class ReminderNotifier @Inject constructor(
         if (!manager.areNotificationsEnabled()) return
         val alert = alertIntent(reminder.id)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle(context.getString(R.string.omnix_reminder_label))
-            .setContentText(reminder.text)
+            // Крупно — само дело, мелко — «Напоминание»; кнопки со значками.
+            .omnix(icon = R.drawable.ic_notif_alarm, showWhen = true)
+            .setContentTitle(reminder.text)
+            .setContentText(context.getString(R.string.omnix_reminder_label))
+            .setSubText(context.getString(R.string.omnix_reminder_label))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(reminder.text))
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(alert)
             .setFullScreenIntent(alert, true)
-            .addAction(0, context.getString(R.string.omnix_reminder_done), actionIntent(ReminderReceiver.ACTION_DONE, reminder.id))
-            .addAction(0, context.getString(R.string.omnix_reminder_snooze), actionIntent(ReminderReceiver.ACTION_SNOOZE, reminder.id))
+            .addAction(R.drawable.ic_notif_check, context.getString(R.string.omnix_reminder_done), actionIntent(ReminderReceiver.ACTION_DONE, reminder.id))
+            .addAction(R.drawable.ic_notif_snooze, context.getString(R.string.omnix_reminder_snooze), actionIntent(ReminderReceiver.ACTION_SNOOZE, reminder.id))
             .build()
         manager.notify(reminder.id.toInt(), notification)
     }

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ошибки облака и сети: показываются в чате и озвучиваются (ApiErrorTexts). -->
+<resources>
+    <string name="api_err_unauthorized">Işjeňleşdirmek gerek. Sazlamalarda kody barlaň.</string>
+    <string name="api_err_forbidden">Bu siziň tarifiňizde elýeterli däl.</string>
+    <string name="api_err_payment_required">Tarif işjeň däl. Ony «Tarifler» bölüminde uzaldyň.</string>
+    <string name="api_err_license_expired">Tarifiň möhleti gutardy. Ony «Tarifler» bölüminde uzaldyň.</string>
+    <string name="api_err_license_revoked">Elýeterlilik öçürildi. OMNIX goldawyna ýazyň.</string>
+    <string name="api_err_rate_limited">Haýyşlar örän köp. Biraz garaşyň.</string>
+    <string name="api_err_quota">Tarifiň günlük çägi gutardy. Ertir dowam ederis.</string>
+    <string name="api_err_privacy">Bu haýyş şahsy diýlip bellendi we bulutda işlenip bilmeýär.</string>
+    <string name="api_err_provider_timeout">AI serweri wagtynda jogap bermedi. Täzeden synanyşyň.</string>
+    <string name="api_err_server_busy">Häzir isleýänler köp. Birnäçe sekuntdan synanyşyň.</string>
+    <string name="api_err_provider_unavailable">AI häzir ýüklenen, bir minutdan synanyşyň.</string>
+    <string name="api_err_provider_error">AI hyzmatynda ýalňyşlyk.</string>
+    <string name="api_err_invalid_request">Serwer haýyşy kabul etmedi: teksti we goşundylary barlaň.</string>
+    <string name="api_err_payload_too_large">Haýyş örän uzyn.</string>
+    <string name="api_err_unknown">OMNIX serweri bilen baglanyşyp bolmady (kod %1$s).</string>
+    <string name="api_err_network">OMNIX serwerine ýüzlenende tor ýalňyşlygy: %1$s.</string>
+    <string name="api_err_net_timeout">serwer jogap bermeýär (wagt gutardy)</string>
+    <string name="api_err_net_no_host">serwer tapylmady — internet ýok ýa-da bu toruň DNS-i serweriň adyny tapanok</string>
+    <string name="api_err_net_no_connection">serwer bilen baglanyşyk ýok — internedi barlaň</string>
+    <string name="api_err_net_ssl">goragly baglanyşyk meselesi (SSL)</string>
+    <string name="api_err_net_other">tor ýalňyşlygy (%1$s)</string>
+    <string name="api_err_response_too_large">OMNIX serweri örän uly jogap iberdi.</string>
+    <string name="api_err_request_failed">Haýyşy ýerine ýetirip bolmady.</string>
+    <string name="api_err_stt_failed">Sesi tanap bolmady.</string>
+    <string name="api_err_empty_response">Serwer boş jogap iberdi.</string>
+    <string name="api_err_cancelled">Haýyş ýatyryldy.</string>
+    <string name="api_err_offline">Internet ýok. Ýerli buýruklar (fonar, ses, batareýa, programmalar, ýat) internetsiz işleýär.</string>
+    <string name="api_err_privacy_blocked">Haýyşda şahsy maglumatlar bar ýa-da ol gizlinlik barlagyndan geçmedi. Daşky hyzmata iberilmedi.</string>
+    <string name="api_err_on_device_declined">Telefondaky model bu haýyşa jogap berip bilmeýär. «Men» → «AI modeli» bölüminde «Awto» ýa-da «Bulut» saýlaň.</string>
+    <string name="api_err_on_device_unavailable">Telefondaky model häzir elýeterli däl</string>
+    <string name="api_err_empty_request">Haýyş boş bolup bilmez.</string>
+</resources>

@@ -10,6 +10,7 @@ import com.omnix.assistant.agent.core.CapabilityAwareTool
 import com.omnix.assistant.agent.core.ToolCategory
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.model.ToolRisk
+import com.omnix.assistant.agent.tools.device.ScreenLauncher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.json.*
 import java.net.URLEncoder
@@ -48,32 +49,33 @@ class LocationNavigationTool @Inject constructor(
         put("required", buildJsonArray { add("destination") })
     }
 
+    private val launcher = ScreenLauncher(context)
+
     override suspend fun execute(arguments: JsonObject): ToolExecutionResult {
         val dest = arguments["destination"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
         if (dest.isEmpty()) {
             return ToolExecutionResult.failure("Укажите место назначения", "MISSING_DESTINATION")
         }
 
-        return try {
-            val encoded = URLEncoder.encode(dest, "UTF-8")
-            val navUri = Uri.parse("google.navigation:q=$encoded")
-            val mapIntent = Intent(Intent.ACTION_VIEW, navUri).apply {
+        val encoded = URLEncoder.encode(dest, "UTF-8")
+        val navUri = Uri.parse("google.navigation:q=$encoded")
+        val mapIntent = Intent(Intent.ACTION_VIEW, navUri).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+        // Проверяем наличие карт или открываем браузер
+        val finalIntent = if (mapIntent.resolveActivity(context.packageManager) != null) {
+            mapIntent
+        } else {
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$encoded")).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+        }
 
-            // Проверяем наличие карт или открываем браузер
-            val finalIntent = if (mapIntent.resolveActivity(context.packageManager) != null) {
-                mapIntent
-            } else {
-                Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$encoded")).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-            }
-
-            context.startActivity(finalIntent)
-            ToolExecutionResult.success("Маршрут построен: $dest", actionRequiresUser = true)
-        } catch (e: Exception) {
-            ToolExecutionResult.failure("Не удалось открыть навигатор: ${e.localizedMessage}", "NAVIGATION_ERROR")
+        // Через общий запуск: из протокола («когда сяду в машину — маршрут домой») прямой
+        // startActivity Android отбрасывал, а ответ был «Маршрут построен».
+        return launcher.open(finalIntent, "навигатор") {
+            ToolExecutionResult.success("Открываю маршрут до $dest", actionRequiresUser = true)
         }
     }
 }

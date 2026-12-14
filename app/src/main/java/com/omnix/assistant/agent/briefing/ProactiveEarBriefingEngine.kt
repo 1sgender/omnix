@@ -43,6 +43,9 @@ class ProactiveEarBriefingEngine @Inject constructor(
 ) {
     private val TAG = "EarBriefing"
 
+    /** Сколько ждём погоду внутри брифинга (у самого WeatherTool бюджет 10 с). */
+    private val WEATHER_BUDGET_MS = 5_000L
+
     suspend fun generateBriefing(): String = withContext(Dispatchers.IO) {
         val userName = settingsRepository.userNameFlow.first().trim()
         val locale = Locale("ru", "RU")
@@ -78,8 +81,11 @@ class ProactiveEarBriefingEngine @Inject constructor(
             // Погода по ТЕКУЩЕМУ местоположению: город не зашит в код.
             // Если местоположение недоступно, брифинг просто не содержит погоду —
             // выдумывать её нельзя.
-            val weatherResult = weatherTool.execute(JsonObject(emptyMap()))
-            if (weatherResult.isSuccess && weatherResult.summary.isNotBlank()) {
+            // Медленная сеть не должна ронять весь брифинг: без погоды он всё равно полезен.
+            val weatherResult = kotlinx.coroutines.withTimeoutOrNull(WEATHER_BUDGET_MS) {
+                weatherTool.execute(JsonObject(emptyMap()))
+            }
+            if (weatherResult != null && weatherResult.isSuccess && weatherResult.summary.isNotBlank()) {
                 sb.append("Погода: ${weatherResult.summary.take(140)}. ")
             }
         } else {

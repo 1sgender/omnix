@@ -8,6 +8,7 @@ import com.omnix.assistant.agent.registry.ToolRegistry
 import com.omnix.assistant.core.constants.AppConstants
 import com.omnix.assistant.core.network.NetworkMonitor
 import com.omnix.assistant.core.result.Resource
+import com.omnix.assistant.domain.models.MessageRole
 import com.omnix.assistant.domain.repository.AIRepository
 import com.omnix.assistant.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.first
@@ -49,6 +50,13 @@ class RepositoryCloudAiExecutor @Inject constructor(
 
     private companion object {
         const val TAG = "CloudAiExecutor"
+        const val FOLLOW_UP_MAX_WORDS = 6
+        const val FOLLOW_UP_CONTEXT_MESSAGES = 2
+        const val FOLLOW_UP_CONTEXT_CHARS = 300
+
+        /** Предел сервера для systemContext (ValidationConfig.maxTextLength) с запасом. */
+        const val MAX_SYSTEM_CONTEXT_CHARS = 7_800
+        const val SEPARATORS_CHARS = 8
     }
 
     override fun isAvailable(): Boolean = isAvailableFor(RequestSource.VOICE)
@@ -67,32 +75,50 @@ class RepositoryCloudAiExecutor @Inject constructor(
         RequestSource.VOICE -> CloudUse.FULL
     }
 
+    private fun discoveryQuery(request: ExecutionRequest): String {
+        val words = request.text.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
+        if (words > FOLLOW_UP_MAX_WORDS) return request.text
+        val recent = request.history
+            .filter { it.role == MessageRole.USER || it.role == MessageRole.ASSISTANT }
+            .takeLast(FOLLOW_UP_CONTEXT_MESSAGES)
+            .joinToString(" ") { it.text.take(FOLLOW_UP_CONTEXT_CHARS) }
+        return if (recent.isBlank()) request.text else "${request.text} $recent"
+    }
+
     override suspend fun complete(request: ExecutionRequest): Resource<String> {
         val baseSystemPrompt = settingsRepository.systemPromptFlow.first()
 
         // Tool Discovery остаётся на клиенте: сервер не знает, какие
         // инструменты доступны на КОНКРЕТНОМ устройстве.
-        val targetedToolsPrompt = toolRegistry.buildTargetedSystemPrompt(request.text)
-
-        val fullSystemPrompt = buildString {
+        // Короткий ответ («да», «отправь», «ему») продолжает прошлую реплику: инструменты
+        // подбираем и по ней. Иначе на «да» после «Отправить в Telegram?» модель не
+        // получала ни одного инструмента и отвечала «не могу отправить» (13.12).
+        val head = buildString {
             append(AppConstants.IDENTITY_PROMPT)
             append("\n")
             append(com.omnix.assistant.core.locale.SpeechLanguage.answerHint())
             append("\n\n")
             append(baseSystemPrompt)
+        }
+        // MEMORY: только retrieval-релевантные воспоминания (≤800 симв.,
+        // уже прошедшие privacy-классификацию вместе с запросом). Никакой
+        // выгрузки всей памяти в промпт.
+        val memoryBlock = request.memoryContext.trim()
+        // Сервер не примет systemContext длиннее 8000 символов: инструменты получают остаток.
+        val toolsBudget = MAX_SYSTEM_CONTEXT_CHARS - head.length - memoryBlock.length - SEPARATORS_CHARS
+        val targetedToolsPrompt = toolRegistry.buildTargetedSystemPrompt(discoveryQuery(request), toolsBudget)
+
+        val fullSystemPrompt = buildString {
+            append(head)
             if (targetedToolsPrompt.isNotBlank()) {
                 append("\n\n")
                 append(targetedToolsPrompt)
             }
-            // MEMORY: только retrieval-релевантные воспоминания (≤800 симв.,
-            // уже прошедшие privacy-классификацию вместе с запросом). Никакой
-            // выгрузки всей памяти в промпт.
-            val memoryBlock = request.memoryContext.trim()
             if (memoryBlock.isNotBlank()) {
                 append("\n\n")
                 append(memoryBlock)
             }
-        }
+        }.take(MAX_SYSTEM_CONTEXT_CHARS)
 
         Log.d(TAG, "cloud request → OMNIX API | source=${request.source} | privacy=${request.effectivePrivacyLevel}")
 

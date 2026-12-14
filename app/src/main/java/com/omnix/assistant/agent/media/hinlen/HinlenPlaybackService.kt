@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import com.omnix.assistant.R
+import com.omnix.assistant.core.notification.OmnixNotificationStyle
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,23 +74,29 @@ class HinlenPlaybackService : Service() {
 
     private fun buildNotification(state: HlPlayerState): Notification {
         val track = state.track
-        val open = PendingIntent.getActivity(
-            this, 0, packageManager.getLaunchIntentForPackage(packageName) ?: Intent(),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        // Нажатие на уведомление открывает полноэкранный плеер OMNIX.
+        val open = MusicScreenRequest.pendingIntent(this) ?: PendingIntent.getActivity(
+            this, 0, Intent(), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val toggleLabel = getString(if (state.playing) R.string.music_action_pause else R.string.music_action_play)
-        val toggleIcon = if (state.playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
+        val toggleIcon = if (state.playing) R.drawable.ic_notif_pause else R.drawable.ic_notif_play
+        // Карточка медиаплеера: обложка, название, исполнитель и свои значки кнопок в стиле OMNIX.
         val builder = Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setSmallIcon(R.drawable.ic_notif_music)
+            .setColor(OmnixNotificationStyle.ACCENT)
+            .setShowWhen(false)
             .setContentTitle(track?.title ?: getString(R.string.music_notif_loading))
             .setContentText(if (state.loading && track != null) getString(R.string.music_notif_loading) else track?.artistLine)
             .setContentIntent(open)
             .setOngoing(state.playing)
+            .setCategory(Notification.CATEGORY_TRANSPORT)
+            .setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .addAction(action(android.R.drawable.ic_media_previous, getString(R.string.music_action_previous), ACTION_PREVIOUS))
+            .addAction(action(R.drawable.ic_notif_previous, getString(R.string.music_action_previous), ACTION_PREVIOUS))
             .addAction(action(toggleIcon, toggleLabel, ACTION_TOGGLE))
-            .addAction(action(android.R.drawable.ic_media_next, getString(R.string.music_action_next), ACTION_NEXT))
-            .addAction(action(android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.music_action_stop), ACTION_STOP))
+            .addAction(action(R.drawable.ic_notif_next, getString(R.string.music_action_next), ACTION_NEXT))
+            .addAction(action(R.drawable.ic_notif_close, getString(R.string.music_action_stop), ACTION_STOP))
+        state.cover?.let { builder.setLargeIcon(it) }
         val style = Notification.MediaStyle().setShowActionsInCompactView(0, 1, 2)
         player.sessionToken?.let { style.setMediaSession(it) }
         return builder.setStyle(style).build()

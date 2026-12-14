@@ -23,4 +23,20 @@
     <string name="omnix_reminders_title">Еске салулар</string>
     <string name="omnix_reminders_empty">Еске салулар әзірге жоқ. Айтыңыз: сағат 18:00-де анама қоңырау шалуды еске сал</string>
     <string name="omnix_reminder_delete">Жою</string>
+    <string name="omnix_reminders_mode_day">Күн</string>
+    <string name="omnix_reminders_mode_week">Апта</string>
+    <string name="omnix_reminders_mode_month">Ай</string>
+    <string name="omnix_reminders_prev">Алдыңғы</string>
+    <string name="omnix_reminders_next">Келесі</string>
+    <string name="omnix_reminders_today">Бүгін</string>
+    <string name="omnix_reminders_add">Жаңа еске салғыш</string>
+    <string name="omnix_reminders_allow">Рұқсат беру</string>
+    <string name="omnix_reminders_day_empty">Бұл күнге ештеңе жоқ</string>
+    <string name="omnix_reminders_new_title">Жаңа еске салғыш</string>
+    <string name="omnix_reminders_edit_title">Еске салғыш</string>
+    <string name="omnix_reminders_text_hint">Не туралы еске салайын?</string>
+    <string name="omnix_reminders_date">Күні</string>
+    <string name="omnix_reminders_time">Уақыты</string>
+    <string name="omnix_reminders_past_hint">Бұл уақыт өтіп кетті</string>
+    <string name="omnix_reminders_save">Сақтау</string>
 </resources>

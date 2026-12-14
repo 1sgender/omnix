@@ -12,10 +12,8 @@
     <string name="omnix_state_speaking">Сөйлеп тұр</string>
     <string name="omnix_state_working">Орындап жатыр…</string>
     <string name="omnix_home_off_title">OMNIX өшірулі</string>
-    <string name="omnix_home_off_hint">Қосу үшін логотипті басыңыз</string>
     <string name="omnix_home_starting">Қосылуда…</string>
     <string name="omnix_home_stopping">Өшірілуде…</string>
-    <string name="omnix_home_on_hint">«Омни» деңіз немесе логотипті басыңыз</string>
     <string name="omnix_home_power_a11y">OMNIX көмекшісі</string>
     <string name="omnix_home_power_on_state">Қосулы</string>
     <string name="omnix_home_power_off_state">Өшірулі</string>
@@ -27,7 +25,6 @@
     <string name="omnix_home_error_retry">Қайталау</string>
     <string name="omnix_home_error_dismiss">Жабу</string>
     <string name="omnix_home_background_restricted">Android батареяны үнемдеу үшін OMNIX-ті ұйықтатып қоюы мүмкін — сонда экран өшірулі кезде ол «Омни» сөзін естімейді.</string>
-    <string name="omnix_home_hint_listening">Айта беріңіз — құлаққабыңыздамын</string>
     <string name="omnix_home_offline_pill">ОФЛАЙН · ҚҰРЫЛҒЫДА</string>
     <string name="omnix_home_clip_battery">%1$d%%</string>
     <string name="omnix_home_clip_a11y_battery">Құлаққап қосылған, батарея %1$d%%</string>
@@ -342,7 +339,6 @@
     <string name="omnix_about_access_expired">Мерзімі біткен</string>
     <string name="omnix_about_access_not_configured">Бапталмаған</string>
     <string name="omnix_about_renewal">Жаңарту</string>
-    <string name="omnix_about_renewal_unavailable">Әзірге қолжетімсіз</string>
     <string name="omnix_about_version">Нұсқа</string>
     <string name="omnix_about_device_code">Құрылғы коды</string>
     <string name="omnix_advanced_title">Қосымша</string>
@@ -435,6 +431,7 @@
     <string name="omnix_automations_action_media">Медиа</string>
     <string name="omnix_automations_action_briefing">Брифинг</string>
     <string name="omnix_automations_action_other">Әрекет</string>
+    <string name="omnix_automations_action_say">Айту: «%1$s»</string>
     <string name="omnix_automations_never_fired">Ешқашан іске қосылмаған</string>
     <string name="omnix_automations_new">Жаңа протокол</string>
     <string name="omnix_protocols_describe_hint">Протоколды сөзбен сипаттаңыз, мысалы: «құлаққап қосылғанда дыбысты 40 қыл»</string>
@@ -541,7 +538,6 @@
     <string name="omnix_profile_edit">Атын өзгерту</string>
     <string name="omnix_profile_save">Сақтау</string>
     <string name="omnix_profile_name_hint">Omni сізге осылай жүгінеді</string>
-    <string name="omnix_profile_subscription">ЖАЗЫЛЫМ</string>
     <string name="omnix_profile_active">Белсенді</string>
     <string name="omnix_profile_active_until">%1$s дейін белсенді</string>
     <string name="omnix_profile_inactive">Белсендірілмеген</string>
@@ -602,4 +598,20 @@
     <string name="omnix_offline_prompt_title">Офлайн режимді жүктейсіз бе?</string>
     <string name="omnix_offline_prompt_body">OMNIX интернетсіз жауап береді, сөйлейді және сізді түсінеді. Бума шамамен %1$d МБ, Wi-Fi арқылы жақсырақ. Жүктеліп жатқанда онлайн жауаптар әдеттегідей жұмыс істейді.</string>
     <string name="omnix_about_weather_source">Ауа райы деректері</string>
+    <string name="omnix_protocol_notif_channel">Протоколдар</string>
+    <string name="omnix_protocol_notif_confirm_title">«%1$s» протоколы</string>
+    <string name="omnix_protocol_notif_confirm">Растау</string>
+    <string name="omnix_protocol_notif_failed_title">«%1$s» протоколы орындалмады</string>
+    <string name="omnix_protocol_notif_failed_generic">Протокол орындалмады</string>
+    <string name="omnix_protocol_notif_failed_unknown">Себебі белгісіз. Протоколды ашып, «Тексеру» түймесін басыңыз.</string>
+    <string name="omnix_protocol_notif_expired">Растау мерзімі өтті. Протокол келесі жолы қайта сұрайды.</string>
+    <string name="omnix_protocols_formula">Былай айтыңыз: «қашан &lt;оқиға&gt; — &lt;не істеу&gt;». Оқиғалар: құлаққап қосылғанда не ажыратылғанда, Wi‑Fi қосылғанда, заряд аз болғанда, күн сайын 7:30-да. Әрекеттер: сөз айту, музыка, дыбыс, жарықтық, қалта шам, қолданба ашу, бағыт, ауа райы, брифинг, растағаннан кейін қоңырау не SMS.</string>
+    <string name="omnix_protocols_examples_label">Мысалдар — қою үшін басыңыз</string>
+    <string name="omnix_automations_test">Тексеру</string>
+    <string-array name="omnix_protocols_examples">
+        <item>Құлаққапты қосқанда «Сәлем, мырза» де</item>
+        <item>Құлаққапты қосқанда музыка қос</item>
+        <item>Құлаққапты ажыратқанда музыканы кідірт</item>
+        <item>Күн сайын 7:30-да ауа райын айт</item>
+    </string-array>
 </resources>

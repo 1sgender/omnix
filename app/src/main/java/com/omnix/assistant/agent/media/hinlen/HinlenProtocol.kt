@@ -25,10 +25,16 @@ data class HlTrack(
     val durationMs: Long?,
     /** Папка трека на сервере, например «/uploads/track/2026/10/10/<uuid>/». */
     val path: String,
-    val coverUrl: String?
+    /** Полная обложка альбома (у Hiňlen 700×700) — для большого плеера и шторки. */
+    val coverUrl: String?,
+    /** Миниатюра 100×100 — для строк очереди. */
+    val thumbUrl: String? = null
 ) {
     val artistLine: String get() = artists.joinToString(", ")
 }
+
+/** Исполнитель каталога: по id берутся его треки (`track/?artist_id=`). */
+data class HlArtist(val id: Long, val name: String)
 
 /** Страница поиска: треки и номер последней страницы. */
 data class HlPage(val tracks: List<HlTrack>, val lastPage: Int)
@@ -55,6 +61,17 @@ object HinlenProtocol {
         return HlPage(tracks, last)
     }
 
+    /** Поиск исполнителей: GET /api/v1/artist/?search=<имя> → data.data[] {id, name}. */
+    fun parseArtists(body: String): List<HlArtist> =
+        parseObject(body)?.obj("data")?.arr("data")
+            ?.mapNotNull { item ->
+                val o = item as? JsonObject ?: return@mapNotNull null
+                val id = (o["id"] as? JsonPrimitive)?.longOrNull ?: return@mapNotNull null
+                val name = o.str("name")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                HlArtist(id, name)
+            }
+            .orEmpty()
+
     fun parseTop(body: String): List<HlTrack> =
         parseObject(body)?.arr("data")
             ?.mapNotNull { ((it as? JsonObject)?.get("track") as? JsonObject)?.toTrack() }
@@ -79,7 +96,10 @@ object HinlenProtocol {
             artists = artists,
             durationMs = (this["duration"] as? JsonPrimitive)?.longOrNull?.let { it * 1000 },
             path = path,
-            coverUrl = album?.str("image_thumbnail") ?: album?.str("image")
+            // Миниатюра 100×100 на весь экран выглядела мылом (владелец 13.12) — большая обложка
+            // берёт полную картинку, миниатюра остаётся для очереди.
+            coverUrl = album?.str("image") ?: album?.str("image_thumbnail"),
+            thumbUrl = album?.str("image_thumbnail") ?: album?.str("image")
         )
     }
 

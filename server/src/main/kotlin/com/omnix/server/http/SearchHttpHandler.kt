@@ -84,7 +84,8 @@ class SearchHttpHandler(
         }
 
         // Дневной лимит поиска по тарифу считаем здесь: правкой приложения его не обойти.
-        if (client.tier !in setOf(ClientTier.ADMIN, ClientTier.INTERNAL)) {
+        val limited = client.tier !in setOf(ClientTier.ADMIN, ClientTier.INTERNAL)
+        if (limited) {
             val limit = PlanCatalog.forPlanId(client.planId ?: PlanCatalog.FREE).dailyWebSearch
             val decision = dailyLimiter.tryAcquire(client.clientId, limit)
             if (decision is SearchDailyLimiter.Decision.Exceeded) {
@@ -95,7 +96,21 @@ class SearchHttpHandler(
                 )
             }
         }
+        // Засчитываем только состоявшийся поиск: при любом отказе дальше слот возвращается.
+        var response: HttpResponseContext? = null
+        try {
+            response = searchWithinQuota(client, parsed, requestId)
+            return response
+        } finally {
+            if (limited && response?.status != SUCCESS_STATUS) dailyLimiter.release(client.clientId)
+        }
+    }
 
+    private suspend fun searchWithinQuota(
+        client: AuthenticatedClient,
+        parsed: SearchRequest?,
+        requestId: String
+    ): HttpResponseContext {
         // Бюджет ИИ на человека в деньгах: поиск платный, его цена списывается из тех же окон.
         if (aiBudgetGate != null) {
             val budget = aiBudgetGate.check(client)
@@ -212,6 +227,7 @@ class SearchHttpHandler(
 
     companion object {
         const val MAX_QUERY_CHARS = 300
+        private const val SUCCESS_STATUS = 200
         private const val MAX_LANG_CHARS = 8
         private const val MAX_REQUEST_ID = 64
 

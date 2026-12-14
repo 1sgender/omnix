@@ -22,8 +22,6 @@
     <string name="pozhaluysta_vvedite_kod">Please enter the activation code from the scratch card in the box.</string>
 
     <!-- ===== Voice layer (audit #17) ===== -->
-    <string name="omnix_na_pauze">OMNIX is paused</string>
-    <string name="omnix_slushaet_v_naushnike">OMNIX is listening (in your ear)…</string>
     <string name="omnix_slushaet">OMNIX is listening…</string>
     <string name="vremya_ozhidaniya_isteklo">Time’s up. Operation cancelled.</string>
     <string name="vy_nichego_ne_skazali">You didn’t say anything.</string>
@@ -33,8 +31,6 @@
     <string name="ne_udalos_otkryt_mikrofon">Couldn’t open the microphone</string>
     <string name="net_podklyucheniya_k_internetu">No internet connection.</string>
     <string name="net_razresheniya_na_mikrofon">No microphone permission.</string>
-    <string name="ozhidanie_podtverzhdeniya">Waiting for your answer (yes/no)…</string>
-    <string name="ozvuchivanie_otveta">Reading the answer…</string>
     <string name="oshibka_raspoznavaniya_rechi">Speech recognition error (%1$d).</string>
     <string name="oshibka_svyazi_s_ai">Couldn’t reach the AI</string>
     <string name="podklyuchite_naushniki">Connect headphones</string>
@@ -44,7 +40,6 @@
     <string name="live_ear_dual_unavailable">This phone can\'t listen to two microphones at once. Listening through the phone.</string>
     <string name="live_ear_earbud_unavailable">The earbud microphone is unavailable. Listening through the phone.</string>
     <string name="live_ear_own_audio_unsupported">The recognizer did not accept the app\'s audio. Listening directly through the phone microphone.</string>
-    <string name="slushayu_prodolzhenie_dialoga">Listening for more…</string>
     <string name="fonovoe_raspoznavanie_klyuchevogo_slova">Background wake word recognition and spoken replies</string>
     <string name="ya_ne_rasslyshal_zapros">I didn’t hear the request.</string>
     <string name="bluetooth_garnitura">Bluetooth headset</string>

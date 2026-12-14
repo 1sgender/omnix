@@ -51,13 +51,15 @@ enum class ProfileLicense { ACTIVE, INACTIVE, EXPIRED }
 @Composable
 fun ProfileScreen(
     userName: String,
-    plan: String,
     license: ProfileLicense,
     expiryText: String?,
     deviceName: String,
     onSaveName: (String) -> Unit,
     modifier: Modifier = Modifier,
-    onBack: (() -> Unit)? = null
+    onBack: (() -> Unit)? = null,
+    planState: MePlanState = MePlanState(),
+    aiRemaining: com.omnix.assistant.core.license.AiQuotaRemaining? = null,
+    onOpenTariffs: () -> Unit = {}
 ) {
     val colors = OmnixTheme.colors
     val placeholder = stringResource(R.string.omnix_me_no_name)
@@ -134,7 +136,13 @@ fun ProfileScreen(
             )
         }
 
-        SubscriptionCard(plan = plan, license = license, expiryText = expiryText)
+        PlanCard(
+            state = planState,
+            onOpenTariffs = onOpenTariffs,
+            status = subscriptionStatus(license, expiryText),
+            aiRemaining = aiRemaining,
+            modifier = Modifier.padding(top = 24.dp)
+        )
 
         Text(
             text = stringResource(R.string.omnix_profile_devices),
@@ -175,41 +183,13 @@ fun ProfileScreen(
     }
 }
 
-/** The subscription in ink: plan, state and, when known, the end date. */
+/** Состояние подписки одной строкой: «Активна до 12 января», «Не активирована», «Истекла». */
 @Composable
-private fun SubscriptionCard(plan: String, license: ProfileLicense, expiryText: String?) {
-    val colors = OmnixTheme.colors
-    val status = when (license) {
-        ProfileLicense.ACTIVE -> expiryText?.let { stringResource(R.string.omnix_profile_active_until, it) }
-            ?: stringResource(R.string.omnix_profile_active)
-        ProfileLicense.INACTIVE -> stringResource(R.string.omnix_profile_inactive)
-        ProfileLicense.EXPIRED -> stringResource(R.string.omnix_profile_expired)
-    }
-    Column(
-        modifier = Modifier
-            .padding(top = 24.dp)
-            .fillMaxWidth()
-            .background(colors.actionPrimary, RoundedCornerShape(24.dp))
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.omnix_profile_subscription),
-            style = OmnixMonoLabelStyle,
-            color = colors.onActionPrimary.copy(alpha = 0.6f)
-        )
-        Text(
-            text = if (plan.isBlank()) "Omni" else "Omni $plan",
-            style = TextStyle(fontFamily = OmnixSans, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 30.sp),
-            color = colors.onActionPrimary,
-            modifier = Modifier.padding(top = 6.dp)
-        )
-        Text(
-            text = status,
-            style = TextStyle(fontFamily = OmnixSans, fontSize = 13.sp),
-            color = colors.onActionPrimary.copy(alpha = 0.7f)
-        )
-    }
+private fun subscriptionStatus(license: ProfileLicense, expiryText: String?): String = when (license) {
+    ProfileLicense.ACTIVE -> expiryText?.let { stringResource(R.string.omnix_profile_active_until, it) }
+        ?: stringResource(R.string.omnix_profile_active)
+    ProfileLicense.INACTIVE -> stringResource(R.string.omnix_profile_inactive)
+    ProfileLicense.EXPIRED -> stringResource(R.string.omnix_profile_expired)
 }
 
 private const val NAME_MAX = 40

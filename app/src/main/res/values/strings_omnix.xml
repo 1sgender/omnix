@@ -28,10 +28,8 @@
 
     <!-- ===== Home guidance (§9, §24–§26) ===== -->
     <string name="omnix_home_off_title">OMNIX is off</string>
-    <string name="omnix_home_off_hint">Tap the logo to turn it on</string>
     <string name="omnix_home_starting">Turning on…</string>
     <string name="omnix_home_stopping">Turning off…</string>
-    <string name="omnix_home_on_hint">Say “Omni” or tap the logo</string>
     <string name="omnix_home_power_a11y">OMNIX assistant</string>
     <string name="omnix_home_power_on_state">On</string>
     <string name="omnix_home_power_off_state">Off</string>
@@ -43,7 +41,6 @@
     <string name="omnix_home_error_retry">Try again</string>
     <string name="omnix_home_error_dismiss">Close</string>
     <string name="omnix_home_background_restricted">Android may put OMNIX to sleep to save battery — then it won’t hear “Omni” while the screen is off.</string>
-    <string name="omnix_home_hint_listening">Go ahead — I’m in your headphones</string>
     <string name="omnix_home_offline_pill">OFFLINE · ON DEVICE</string>
     <string name="omnix_home_clip_battery">%1$d%%</string>
     <string name="omnix_home_clip_a11y_battery">Headphones connected, battery %1$d%%</string>
@@ -403,7 +400,6 @@
     <string name="omnix_about_access_expired">Expired</string>
     <string name="omnix_about_access_not_configured">Not set up</string>
     <string name="omnix_about_renewal">Renewal</string>
-    <string name="omnix_about_renewal_unavailable">Not available yet</string>
     <string name="omnix_about_version">Version</string>
     <string name="omnix_about_device_code">Device code</string>
 
@@ -513,6 +509,7 @@
     <string name="omnix_automations_action_media">Media</string>
     <string name="omnix_automations_action_briefing">Briefing</string>
     <string name="omnix_automations_action_other">Action</string>
+    <string name="omnix_automations_action_say">Say “%1$s”</string>
     <string name="omnix_automations_never_fired">Never fired</string>
     <string name="omnix_automations_new">New protocol</string>
     <string name="omnix_protocols_describe_hint">Describe the protocol in words, e.g. “when my headphones connect, set volume to 40”</string>
@@ -619,7 +616,6 @@
     <string name="omnix_profile_edit">Edit name</string>
     <string name="omnix_profile_save">Save</string>
     <string name="omnix_profile_name_hint">Omni will call you this</string>
-    <string name="omnix_profile_subscription">SUBSCRIPTION</string>
     <string name="omnix_profile_active">Active</string>
     <string name="omnix_profile_active_until">Active until %1$s</string>
     <string name="omnix_profile_inactive">Not activated</string>
@@ -681,4 +677,20 @@
     <string name="omnix_offline_prompt_body">OMNIX will answer, speak and understand you without internet. The package is about %1$d MB; Wi-Fi is better. Online answers keep working while it downloads.</string>
     <string name="omnix_about_weather_source">Weather data</string>
     <string name="omnix_about_weather_source_value" translatable="false">MET Norway · CC BY 4.0</string>
+    <string name="omnix_protocol_notif_channel">Protocols</string>
+    <string name="omnix_protocol_notif_confirm_title">Protocol “%1$s”</string>
+    <string name="omnix_protocol_notif_confirm">Confirm</string>
+    <string name="omnix_protocol_notif_failed_title">Protocol “%1$s” did not run</string>
+    <string name="omnix_protocol_notif_failed_generic">Protocol did not run</string>
+    <string name="omnix_protocol_notif_failed_unknown">Unknown reason. Open the protocol and tap “Test”.</string>
+    <string name="omnix_protocol_notif_expired">The confirmation has expired. The protocol will ask again next time.</string>
+    <string name="omnix_protocols_formula">Say it as: “when &lt;event&gt; — &lt;what to do&gt;”. Events: earbuds connected or disconnected, Wi‑Fi connected, low battery, every day at 7:30. Actions: say a phrase, music, volume, brightness, flashlight, open an app, route, weather, briefing, a call or SMS after you confirm.</string>
+    <string name="omnix_protocols_examples_label">Examples — tap to use</string>
+    <string name="omnix_automations_test">Test</string>
+    <string-array name="omnix_protocols_examples">
+        <item>When I connect my earbuds, say “Hello, sir”</item>
+        <item>When I connect my earbuds, play music</item>
+        <item>When I disconnect my earbuds, pause the music</item>
+        <item>Every day at 7:30, tell me the weather</item>
+    </string-array>
 </resources>

@@ -657,6 +657,34 @@ class FastCommandRouterTest {
     }
 
     @Test
+    fun `automation events without a matching trigger go to the model, not to the opposite event`() {
+        // Аудит 13.12: «на зарядку» создавало BATTERY_LOW, «пропадёт интернет» — WIFI_CONNECTED.
+        for (phrase in listOf(
+            "когда поставлю телефон на зарядку скажи зарядка пошла",
+            "когда пропадёт интернет скажи нет сети",
+            "когда отключится вайфай включи музыку"
+        )) {
+            assertTrue(phrase, router.route(phrase) is FastRouteResult.ForwardToLlm)
+        }
+        val wifi = (router.route("когда подключусь к вайфаю скажи привет дома") as FastRouteResult.HandledLocally).toolCall!!
+        assertEquals("WIFI_CONNECTED", wifi.arguments["trigger_type"]?.jsonPrimitive?.content)
+        val battery = (router.route("когда батарея сядет скажи заряди меня") as FastRouteResult.HandledLocally).toolCall!!
+        assertEquals("BATTERY_LOW", battery.arguments["trigger_type"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun `automation volume keeps mute, down and an exact level`() {
+        fun params(phrase: String) =
+            (router.route(phrase) as FastRouteResult.HandledLocally).toolCall!!
+                .arguments["action_params"]!!.jsonObject
+        assertEquals("mute", params("когда подключу наушники выключи звук")["action"]?.jsonPrimitive?.content)
+        assertEquals("down", params("когда подключу наушники убавь звук")["action"]?.jsonPrimitive?.content)
+        val set = params("когда подключу наушники сделай звук 30")
+        assertEquals("set", set["action"]?.jsonPrimitive?.content)
+        assertEquals(30, set["percent"]?.jsonPrimitive?.int)
+    }
+
+    @Test
     fun `joining split verbs does not touch ordinary words`() {
         assertTrue(router.route("по звонку мне нужен совет") is FastRouteResult.ForwardToLlm)
         assertTrue(router.route("на берегу было тихо") is FastRouteResult.ForwardToLlm)

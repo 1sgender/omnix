@@ -80,7 +80,10 @@ class SettingsDataStore @Inject constructor(
         val SPEECH_PITCH = floatPreferencesKey("speech_pitch")
         val SELECTED_MODEL = stringPreferencesKey("selected_model")
         val HEADSET_ONLY_MODE = booleanPreferencesKey("headset_only_mode")
-        val WAKEWORD_ENABLED = booleanPreferencesKey("wakeword.enabled")
+        // v2 (владелец 13.12): «Омни» пока срабатывает плохо — по умолчанию выключено,
+        // вызов только кнопкой наушника. Новый ключ, чтобы прежнее «true» у всех
+        // установленных копий не включало его обратно; включить можно в настройках голоса.
+        val WAKEWORD_ENABLED = booleanPreferencesKey("wakeword.enabled.v2")
         val TRANSLATOR_TO_HEADPHONES = booleanPreferencesKey("translator.to_headphones")
         val AI_MODEL_CHOICE = stringPreferencesKey("ai.model_choice")
         val WAKEWORD_THRESHOLD = floatPreferencesKey(WAKEWORD_THRESHOLD_KEY_NAME)
@@ -221,7 +224,7 @@ class SettingsDataStore @Inject constructor(
         }
         .map { preferences ->
             WakeWordConfig(
-                enabled = preferences[PreferencesKeys.WAKEWORD_ENABLED] ?: true,
+                enabled = preferences[PreferencesKeys.WAKEWORD_ENABLED] ?: WAKE_WORD_DEFAULT_ON,
                 threshold = resolveWakeWordThreshold(preferences[PreferencesKeys.WAKEWORD_THRESHOLD]),
                 patienceFrames = preferences[PreferencesKeys.WAKEWORD_PATIENCE] ?: 2,
                 cooldownMs = preferences[PreferencesKeys.WAKEWORD_COOLDOWN_MS] ?: 2000L,
@@ -273,7 +276,7 @@ class SettingsDataStore @Inject constructor(
             if (exception is IOException) emit(emptyPreferences()) else throw exception
         }
         .map { preferences ->
-            preferences[PreferencesKeys.WAKEWORD_ENABLED] ?: true
+            preferences[PreferencesKeys.WAKEWORD_ENABLED] ?: WAKE_WORD_DEFAULT_ON
         }
 
     /**
@@ -401,7 +404,7 @@ class SettingsDataStore @Inject constructor(
             preferences[PreferencesKeys.SPEECH_PITCH] = AppConstants.DEFAULT_SPEECH_PITCH
             preferences[PreferencesKeys.SELECTED_MODEL] = AppConstants.DEFAULT_MODEL
             preferences[PreferencesKeys.HEADSET_ONLY_MODE] = false
-            preferences[PreferencesKeys.WAKEWORD_ENABLED] = true
+            preferences[PreferencesKeys.WAKEWORD_ENABLED] = WAKE_WORD_DEFAULT_ON
             preferences[PreferencesKeys.TRANSLATOR_TO_HEADPHONES] = true
             preferences[PreferencesKeys.WAKEWORD_THRESHOLD] = DEFAULT_WAKE_WORD_THRESHOLD
             preferences[PreferencesKeys.WAKEWORD_PATIENCE] = 2
@@ -410,3 +413,6 @@ class SettingsDataStore @Inject constructor(
         }
     }
 }
+
+/** «Омни» по умолчанию выключен, пока распознавание фразы не станет надёжным (владелец 13.12). */
+private const val WAKE_WORD_DEFAULT_ON = false

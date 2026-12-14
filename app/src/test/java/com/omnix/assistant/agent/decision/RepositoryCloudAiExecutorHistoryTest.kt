@@ -39,7 +39,7 @@ class RepositoryCloudAiExecutorHistoryTest {
         tools = mockk()
         network = mockk()
         every { settings.systemPromptFlow } returns flowOf("BASE-SYS")
-        every { tools.buildTargetedSystemPrompt(any()) } returns ""
+        every { tools.buildTargetedSystemPrompt(any(), any()) } returns ""
         every { network.isCurrentlyOnline() } returns true
         coEvery {
             aiRepo.generateResponse(
@@ -106,7 +106,7 @@ class RepositoryCloudAiExecutorHistoryTest {
 
     @Test
     fun `systemPrompt is concatenated, not duplicated into history`() = runBlocking {
-        every { tools.buildTargetedSystemPrompt(any()) } returns "TOOLS"
+        every { tools.buildTargetedSystemPrompt(any(), any()) } returns "TOOLS"
         executor.complete(ExecutionRequest(
             text = "q", source = RequestSource.CHAT,
             history = listOf(m(MessageRole.USER, "u"))

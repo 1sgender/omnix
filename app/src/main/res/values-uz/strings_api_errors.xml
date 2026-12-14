@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ошибки облака и сети: показываются в чате и озвучиваются (ApiErrorTexts). -->
+<resources>
+    <string name="api_err_unauthorized">Faollashtirish kerak. Sozlamalardagi kodni tekshiring.</string>
+    <string name="api_err_forbidden">Bu amal tarifingizda mavjud emas.</string>
+    <string name="api_err_payment_required">Tarif faol emas. Uni «Tariflar» bo‘limida uzaytiring.</string>
+    <string name="api_err_license_expired">Tarif muddati tugadi. Uni «Tariflar» bo‘limida uzaytiring.</string>
+    <string name="api_err_license_revoked">Kirish o‘chirilgan. OMNIX qo‘llab-quvvatlash xizmatiga yozing.</string>
+    <string name="api_err_rate_limited">So‘rovlar juda ko‘p. Biroz kuting.</string>
+    <string name="api_err_quota">Tarifning kunlik limiti tugadi. Ertaga davom etamiz.</string>
+    <string name="api_err_privacy">Bu so‘rov shaxsiy deb belgilangan va bulutda qayta ishlanmaydi.</string>
+    <string name="api_err_provider_timeout">AI serveri o‘z vaqtida javob bermadi. Qayta urinib ko‘ring.</string>
+    <string name="api_err_server_busy">Hozir so‘rovlar ko‘p. Bir necha soniyadan keyin urinib ko‘ring.</string>
+    <string name="api_err_provider_unavailable">AI hozir band, bir daqiqadan keyin urinib ko‘ring.</string>
+    <string name="api_err_provider_error">AI xizmatida xatolik.</string>
+    <string name="api_err_invalid_request">Server so‘rovni qabul qilmadi: matn va ilovalarni tekshiring.</string>
+    <string name="api_err_payload_too_large">So‘rov juda uzun.</string>
+    <string name="api_err_unknown">OMNIX serveri bilan bog‘lanib bo‘lmadi (kod %1$s).</string>
+    <string name="api_err_network">OMNIX serveriga murojaatda tarmoq xatosi: %1$s.</string>
+    <string name="api_err_net_timeout">server javob bermayapti (vaqt tugadi)</string>
+    <string name="api_err_net_no_host">server topilmadi — internet yo‘q yoki bu tarmoq DNS-i server nomini topa olmayapti</string>
+    <string name="api_err_net_no_connection">server bilan aloqa yo‘q — internetni tekshiring</string>
+    <string name="api_err_net_ssl">himoyalangan ulanish muammosi (SSL)</string>
+    <string name="api_err_net_other">tarmoq xatosi (%1$s)</string>
+    <string name="api_err_response_too_large">OMNIX serveri juda katta javob yubordi.</string>
+    <string name="api_err_request_failed">So‘rovni bajarib bo‘lmadi.</string>
+    <string name="api_err_stt_failed">Nutqni tanib bo‘lmadi.</string>
+    <string name="api_err_empty_response">Server bo‘sh javob yubordi.</string>
+    <string name="api_err_cancelled">So‘rov bekor qilindi.</string>
+    <string name="api_err_offline">Internet aloqasi yo‘q. Mahalliy buyruqlar (fonar, ovoz, batareya, ilovalar, xotira) oflayn ishlaydi.</string>
+    <string name="api_err_privacy_blocked">So‘rovda shaxsiy ma’lumotlar bor yoki u maxfiylik tekshiruvidan o‘tmadi. Tashqi xizmatga yuborilmadi.</string>
+    <string name="api_err_on_device_declined">Telefondagi model bu so‘rovga javob bera olmaydi. «Men» → «AI modeli» bo‘limida «Avto» yoki «Bulut»ni tanlang.</string>
+    <string name="api_err_on_device_unavailable">Telefondagi model hozir mavjud emas</string>
+    <string name="api_err_empty_request">So‘rov bo‘sh bo‘lishi mumkin emas.</string>
+</resources>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Почему возможность недоступна: экран «Устройства», ответы инструментов. -->
+<resources>
+    <string name="cap_reason_no_bluetooth">Qurilmada Bluetooth adapteri yo‘q</string>
+    <string name="cap_reason_bt_toggle_system">Android ilovalarga Bluetooth’ni yoqishga ruxsat bermaydi — OMNIX Bluetooth panelini ochadi</string>
+    <string name="cap_reason_bt_settings_missing">Bluetooth sozlamalari ekrani mavjud emas</string>
+    <string name="cap_reason_no_wifi">Qurilmada Wi-Fi yo‘q</string>
+    <string name="cap_reason_wifi_toggle_system">Android ilovalarga Wi-Fi’ni almashtirishga ruxsat bermaydi — OMNIX Wi-Fi panelini ochadi</string>
+    <string name="cap_reason_write_settings">«Tizim sozlamalarini o‘zgartirish» ruxsati kerak</string>
+    <string name="cap_reason_screenshot_android11">Skrinshot Android 11 dan boshlab mavjud</string>
+    <string name="cap_reason_accessibility_off">OMNIX maxsus imkoniyatlar xizmati o‘chiq</string>
+    <string name="cap_reason_media_projection">Ekranni yozish uchun tizim oynasida roziligingiz kerak</string>
+    <string name="cap_reason_no_sms">Qurilma SMS yubora olmaydi</string>
+    <string name="cap_reason_no_calls">Qurilma qo‘ng‘iroq qila olmaydi</string>
+    <string name="cap_reason_no_dialer">Qurilmada telefon ilovasi yo‘q</string>
+    <string name="cap_reason_dnd_access">«Bezovta qilinmasin» rejimiga ruxsat kerak</string>
+    <string name="cap_reason_no_flash">Qurilmada chiroq yo‘q</string>
+    <string name="cap_reason_group_missing">Hozircha mavjud emas</string>
+</resources>

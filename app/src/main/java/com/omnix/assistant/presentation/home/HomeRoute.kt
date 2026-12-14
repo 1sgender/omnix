@@ -53,8 +53,6 @@ fun HomeRoute(
     val modelPicker = collectModelPickerState(modelViewModel)
     var modelSheetOpen by remember { mutableStateOf(false) }
     val microphonePrompted by viewModel.microphonePrompted.collectAsStateWithLifecycle()
-    val musicViewModel: MusicMiniPlayerViewModel = hiltViewModel()
-    val music by musicViewModel.state.collectAsStateWithLifecycle()
 
     // Исключение из оптимизации батареи: системный вопрос задаётся один раз,
     // после отказа One UI усыпляет OMNIX в фоне молча. Перечитываем на
@@ -129,11 +127,7 @@ fun HomeRoute(
             dismissed = backgroundCardDismissed
         ),
         onAllowBackground = { BatteryOptimizationHelper.requestIgnoreBatteryOptimizations(context) },
-        onDismissBackground = { backgroundCardDismissed = true },
-        music = music,
-        onMusicToggle = musicViewModel::toggle,
-        onMusicNext = musicViewModel::next,
-        onMusicStop = musicViewModel::stop
+        onDismissBackground = { backgroundCardDismissed = true }
     )
 
     if (modelSheetOpen) {

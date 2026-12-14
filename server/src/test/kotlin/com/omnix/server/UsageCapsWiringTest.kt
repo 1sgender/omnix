@@ -88,7 +88,7 @@ class UsageCapsWiringTest {
 
         val third = router.execute(request, client, "r3")
         assertTrue(third is RouterResult.Failure)
-        assertEquals(ApiErrorCode.RATE_LIMITED, (third as RouterResult.Failure).code)
+        assertEquals(ApiErrorCode.QUOTA_EXCEEDED, (third as RouterResult.Failure).code)
     }
 
     @Test
@@ -101,7 +101,7 @@ class UsageCapsWiringTest {
 
         val third = router.execute(request, client, "t3")
         assertTrue(third is RouterResult.Failure)
-        assertEquals(ApiErrorCode.RATE_LIMITED, (third as RouterResult.Failure).code)
+        assertEquals(ApiErrorCode.QUOTA_EXCEEDED, (third as RouterResult.Failure).code)
     }
 
     @Test

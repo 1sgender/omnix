@@ -84,6 +84,11 @@ class NeuralWakeWordEngine @Inject constructor(
     companion object {
         private const val TAG = "NeuralWakeWord"
 
+        /** Теневой режим: каталог записей, кап (~1800 отрезков по 2.5 с) и фон раз в ~3 мин (кадр 80 мс). */
+        private const val SHADOW_DIR = "wake-data"
+        private const val SHADOW_MAX_BYTES = 150L * 1024 * 1024
+        private const val SHADOW_AMBIENT_EVERY_CHUNKS = 2250
+
         /** Порог детектора, когда личный фильтр обучен. */
         private const val VERIFIED_STAGE_THRESHOLD = 0.5f
 
@@ -206,6 +211,13 @@ class NeuralWakeWordEngine @Inject constructor(
     )
     @Volatile
     private var recorder: NearMissRecorder? = null
+    @Volatile
+    private var shadowRecorder: NearMissRecorder? = null
+
+    /** Сколько ложных срабатываний поймал теневой режим с запуска приложения (для «Диагностики»). */
+    @Volatile
+    var shadowFalseAlarms = 0
+        private set
 
     @Volatile
     private var debugLogging = false
@@ -373,12 +385,12 @@ class NeuralWakeWordEngine @Inject constructor(
             stored
         }
         val twoStage = config.engine == WakeEngineKind.TWO_STAGE
-        if (!config.enabled) {
-            Log.i(TAG, "wakeword disabled in settings")
-            lastProblem = "disabled in settings"
-            endRun(run)
-            return
-        }
+        // Владелец 13.12: «Омни» выключен — но детектор всё равно слушает («теневой режим»):
+        // срабатывания не будят OMNIX, а сохраняются как ложные (каждое срабатывание при
+        // выключенном «Омни» — ложное), плюс near-miss и редкие отрезки фона. Это данные для
+        // дообучения; лежат только на телефоне, в каталоге приложения ([shadowDir]).
+        val shadow = !config.enabled
+        if (shadow) Log.i(TAG, "wakeword off: shadow mode, collecting false alarms and ambient audio")
         applyConfig(config)
 
         val p = try {
@@ -438,11 +450,17 @@ class NeuralWakeWordEngine @Inject constructor(
         var pendingScore = 0f
         var pendingSummary: FloatArray? = null
         val verifying = AtomicBoolean(false)
-        val nearMiss = if (config.nearMissCapture && config.engine.usesOww) {
-            (recorder ?: NearMissRecorder(config.nearMissMinScore).also { recorder = it })
-        } else {
-            null
+        val nearMiss = when {
+            !config.engine.usesOww -> null
+            shadow -> shadowRecorder ?: NearMissRecorder(
+                config.nearMissMinScore,
+                maxTotalBytes = SHADOW_MAX_BYTES
+            ).also { shadowRecorder = it }
+            config.nearMissCapture -> recorder ?: NearMissRecorder(config.nearMissMinScore).also { recorder = it }
+            else -> null
         }
+        val clipDir = if (shadow) shadowDir() else context.filesDir.nearMissDir()
+        var ambientChunks = 0
 
         try {
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
@@ -536,10 +554,20 @@ class NeuralWakeWordEngine @Inject constructor(
                     break
                 }
                 chunkIndex++
+                // Теневой режим: раз в несколько минут — отрезок обычного фона (негатив для дообучения).
+                if (shadow && nearMiss != null && ++ambientChunks >= SHADOW_AMBIENT_EVERY_CHUNKS) {
+                    ambientChunks = 0
+                    saveClip(nearMiss, clipDir, "amb", nearMissRing.snapshotLast(nearMissRing.sizeSamples), 0f, rms, noise, config)
+                }
                 if (twoStage && pendingChunks >= 0 && --pendingChunks < 0) {
                     launchVerification(
                         run, verifyRing.snapshotLast(VERIFY_WINDOW_SAMPLES), labelRing.snapshotLast(LABEL_RING_SAMPLES),
-                        pendingScore, pendingSummary, verifying
+                        pendingScore, pendingSummary, verifying,
+                        shadowClip = if (shadow && nearMiss != null) {
+                            { samples, score -> saveClip(nearMiss, clipDir, "fa", samples, score, rms, noise, config) }
+                        } else {
+                            null
+                        }
                     )
                 }
                 if (result == null) continue
@@ -584,7 +612,13 @@ class NeuralWakeWordEngine @Inject constructor(
                             "thr=$threshold floor=${noise.noiseFloorLsb}"
                     )
                 }
-                if (fired) {
+                if (fired && shadow) {
+                    // «Омни» выключен — значит, срабатывание ложное: сохраняем, OMNIX не будим.
+                    if (nearMiss != null) {
+                        saveClip(nearMiss, clipDir, "fa", nearMissRing.snapshotLast(nearMissRing.sizeSamples), result.score, rms, noise, config)
+                    }
+                    shadowFalseAlarms++
+                } else if (fired) {
                     val onset = ring.snapshotLast(RING_SAMPLES)
                     if (summary != null) {
                         lastDetection = LastDetection(SystemClock.elapsedRealtime(), summary, labelRing.snapshotLast(LABEL_RING_SAMPLES))
@@ -601,7 +635,7 @@ class NeuralWakeWordEngine @Inject constructor(
                         ),
                     )
                 } else {
-                    captureNearMiss(nearMiss, result.score, rms, noise, config)
+                    captureNearMiss(nearMiss, clipDir, result.score, rms, noise, config)
                 }
             }
         } finally {
@@ -634,7 +668,8 @@ class NeuralWakeWordEngine @Inject constructor(
         labelAudio: ShortArray,
         score: Float,
         summary: FloatArray?,
-        verifying: AtomicBoolean
+        verifying: AtomicBoolean,
+        shadowClip: ((ShortArray, Float) -> Unit)? = null
     ) {
         if (!verifying.compareAndSet(false, true)) return
         scope.launch {
@@ -647,6 +682,11 @@ class NeuralWakeWordEngine @Inject constructor(
                     return@launch
                 }
                 if (!running.get() || generation.get() != run) return@launch
+                if (shadowClip != null) {
+                    shadowClip(window, score)
+                    shadowFalseAlarms++
+                    return@launch
+                }
                 if (summary != null) {
                     lastDetection = LastDetection(SystemClock.elapsedRealtime(), summary, labelAudio)
                 }
@@ -713,6 +753,7 @@ class NeuralWakeWordEngine @Inject constructor(
      */
     private fun captureNearMiss(
         nearMiss: NearMissRecorder?,
+        dir: File,
         score: Float,
         rms: Float,
         noise: NoiseAdaptiveThreshold,
@@ -721,34 +762,51 @@ class NeuralWakeWordEngine @Inject constructor(
         if (nearMiss == null) return
         val decision = nearMiss.shouldCapture(score, fired = false)
         if (!decision.capture) return
-        val samples = nearMissRing.snapshotLast(nearMissRing.sizeSamples)
+        saveClip(nearMiss, dir, "nm", nearMissRing.snapshotLast(nearMissRing.sizeSamples), score, rms, noise, config)
+    }
+
+    /**
+     * WAV + строка манифеста. [kind]: nm — почти сработал, fa — сработал при выключенном
+     * «Омни» (ложное), amb — обычный фон. Кап хранилища: самые старые уходят первыми.
+     */
+    @Suppress("LongParameterList")
+    private fun saveClip(
+        store: NearMissRecorder,
+        dir: File,
+        kind: String,
+        samples: ShortArray,
+        score: Float,
+        rms: Float,
+        noise: NoiseAdaptiveThreshold,
+        config: WakeWordConfig,
+    ) {
         val epochMs = System.currentTimeMillis()
-        val file = File(
-            context.filesDir.nearMissDir(),
-            "nm-${epochMs}-${String.format(Locale.US, "score%.3f", score)}.wav"
-        )
+        val file = File(dir, "$kind-$epochMs-${String.format(Locale.US, "score%.3f", score)}.wav")
         try {
-            val bytes = nearMiss.writeWav(file, samples, NearMissRecorder.SAMPLE_RATE)
-            val line = nearMiss.manifestLine(
+            val bytes = store.writeWav(file, samples, NearMissRecorder.SAMPLE_RATE)
+            val line = store.manifestLine(
                 epochMs = epochMs,
                 score = score,
                 model = config.modelAssetPath.substringAfterLast('/'),
                 threshold = config.threshold,
                 snrDb = noise.snrDb(rms),
-            )
-            File(context.filesDir.nearMissDir(), "manifest.jsonl")
-                .appendText(line + "\n", Charsets.UTF_8)
-            // Кап хранилища: самые старые (имена = таймстампы) уходят первыми.
-            val toDelete = nearMiss.filesToDelete(context.filesDir.listNearMissWavs())
-            toDelete.forEach { it.delete() }
-            if (debugLogging) {
-                Log.d(TAG, "NEAR-MISS captured ${bytes}B -> ${file.name}")
-            }
+            ).dropLast(1) + ",\"kind\":\"$kind\"}"
+            File(dir, "manifest.jsonl").appendText(line + "\n", Charsets.UTF_8)
+            val wavs = dir.listFiles { f -> f.name.endsWith(".wav") }?.sortedBy { it.name.substringAfter('-') }.orEmpty()
+            store.filesToDelete(wavs).forEach { it.delete() }
+            if (debugLogging) Log.d(TAG, "wake clip $kind ${bytes}B -> ${file.name}")
         } catch (e: Exception) {
-            // Захват данных не должен ронять детекцию: лог и дальше.
-            Log.w(TAG, "near-miss capture failed", e)
+            // Сбор данных не должен ронять детекцию: лог и дальше.
+            Log.w(TAG, "wake clip capture failed", e)
         }
     }
+
+    /**
+     * Теневые записи: app-specific внешний каталог — другим приложениям недоступен, а владелец
+     * забирает его по USB: adb pull /sdcard/Android/data/<пакет>/files/wake-data
+     */
+    private fun shadowDir(): File =
+        context.getExternalFilesDir(SHADOW_DIR) ?: File(context.filesDir, SHADOW_DIR)
 
     /** Звучит ли сейчас музыка или видео (любое приложение). */
     private fun mediaPlaying(): Boolean =

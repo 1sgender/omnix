@@ -35,11 +35,10 @@ import com.omnix.assistant.presentation.design.OmnixTheme
  */
 @Composable
 fun AiModelInfoSection(
-    remaining: AiQuotaRemaining,
     modifier: Modifier = Modifier
 ) {
+    // Остатки по тарифу теперь в «Профиле» вместе с тарифом (ТЗ 13.12): здесь не дублируем.
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        QuotaCard(remaining = remaining)
         PrivacyCloudCard()
     }
 }
@@ -49,22 +48,12 @@ fun AiModelInfoSection(
  * сегодня и на месяц. Остаток неизвестен (старый сервер) — показываем лимит.
  */
 @Composable
-private fun QuotaCard(remaining: AiQuotaRemaining, modifier: Modifier = Modifier) {
+internal fun AiQuotaRows(remaining: AiQuotaRemaining, modifier: Modifier = Modifier) {
     val colors = OmnixTheme.colors
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(colors.surface)
-            .border(BorderStroke(1.dp, colors.border), RoundedCornerShape(20.dp))
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(
-            text = stringResource(R.string.omnix_tier_left_title),
-            style = TextStyle(fontFamily = OmnixSans, fontWeight = FontWeight.Medium, fontSize = 15.sp),
-            color = colors.textPrimary
-        )
         // Главный лимит — бюджет ИИ в деньгах, как у Claude: окно 5 часов и неделя.
         // Длинный разговор тратит больше короткого вопроса.
         remaining.budget5hLeft?.let { BudgetRow(stringResource(R.string.omnix_tier_left_budget_5h), it) }

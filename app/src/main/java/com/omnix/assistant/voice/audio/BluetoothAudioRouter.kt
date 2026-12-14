@@ -72,6 +72,13 @@ class BluetoothAudioRouter @Inject constructor(
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val disposed = AtomicBoolean(false)
 
+    /**
+     * Режим связи (MODE_IN_COMMUNICATION/SCO) включил сам OMNIX. Только тогда события
+     * отключения наушников возвращают обычный режим: иначе мы сбрасывали бы чужой звонок
+     * (WhatsApp, Telegram) в MODE_NORMAL.
+     */
+    private val ownsCommunicationRoute = AtomicBoolean(false)
+
     private var bluetoothAdapter: BluetoothAdapter? = null
     private var bluetoothHeadset: BluetoothHeadset? = null
 
@@ -143,7 +150,7 @@ class BluetoothAudioRouter @Inject constructor(
             if (profile == BluetoothProfile.HEADSET) {
                 bluetoothHeadset = null
                 _audioState.value = BluetoothAudioState.Disconnected
-                routeAudioToSpeaker()
+                releaseOwnedRoute()
                 checkHeadsetConnection()
             }
         }
@@ -178,7 +185,7 @@ class BluetoothAudioRouter @Inject constructor(
                     }
                     BluetoothDevice.ACTION_ACL_DISCONNECTED,
                     AudioManager.ACTION_AUDIO_BECOMING_NOISY -> {
-                        routeAudioToSpeaker()
+                        releaseOwnedRoute()
                         checkHeadsetConnection()
                     }
                     Intent.ACTION_HEADSET_PLUG -> {
@@ -191,11 +198,12 @@ class BluetoothAudioRouter @Inject constructor(
                                     R.string.provodnye_naushniki
                                 )
                             )
-                            routeAudioToEarbud()
+                            // Маршрут выбирает оркестратор (observeHeadsetPlugging) и только
+                            // при включённом ассистенте; здесь лишь состояние и протокол.
                             triggerHeadphoneAutomation()
                         } else if (!isBluetoothConnected()) {
                             _audioState.value = BluetoothAudioState.Disconnected
-                            routeAudioToSpeaker()
+                            releaseOwnedRoute()
                         }
                     }
                     AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED -> {
@@ -237,7 +245,7 @@ class BluetoothAudioRouter @Inject constructor(
         runCatching {
             val wasConnected = isBluetoothConnected()
             if (!checkHeadsetConnection()) {
-                if (wasConnected) routeAudioToSpeaker()
+                if (wasConnected) releaseOwnedRoute()
                 return@runCatching
             }
             val bluetooth = added.firstOrNull { it.isSink && it.type in BLUETOOTH_OUTPUT_TYPES }
@@ -251,16 +259,25 @@ class BluetoothAudioRouter @Inject constructor(
 
     /**
      * Наушники подключились. Имя обновляется при каждом сигнале (ACL знает
-     * точное имя, аудиовыход — имя модели), а маршрут и автоматизация
-     * «наушники подключены» — только при первом: сигналы приходят парами.
+     * точное имя, аудиовыход — имя модели), автоматизация «наушники подключены» —
+     * только при первом: сигналы приходят парами.
+     *
+     * Маршрут здесь не трогаем: роутер живёт и при выключенном ассистенте (экран
+     * приложения, объявления сообщений), и раньше подключение наушников переводило
+     * телефон в режим связи — Spotify уходил в HFP-качество (аудит 13.12). Наушники
+     * выбирает оркестратор, когда ассистент включён.
      */
     private fun markBluetoothConnected(name: String) {
         val wasConnected = isBluetoothConnected()
         _audioState.value = BluetoothAudioState.Connected(name, isSingleEarbud = true)
         _isHeadsetPlugged.value = true
         if (wasConnected) return
-        routeAudioToEarbud()
         triggerHeadphoneAutomation()
+    }
+
+    /** Наушники пропали: режим связи снимаем, только если его включил OMNIX. */
+    private fun releaseOwnedRoute() {
+        if (ownsCommunicationRoute.get()) routeAudioToSpeaker()
     }
 
     init {
@@ -376,6 +393,7 @@ class BluetoothAudioRouter @Inject constructor(
                     if (headset != null) {
                         am.setCommunicationDevice(headset)
                         am.mode = AudioManager.MODE_IN_COMMUNICATION
+                        ownsCommunicationRoute.set(true)
                         Log.d(TAG, "Communication device routed to headset: ${headset.productName}")
                         return
                     }
@@ -397,6 +415,7 @@ class BluetoothAudioRouter @Inject constructor(
                     return
                 }
                 am.mode = AudioManager.MODE_IN_COMMUNICATION
+                ownsCommunicationRoute.set(true)
                 am.isSpeakerphoneOn = false
                 am.startBluetoothSco()
                 am.isBluetoothScoOn = true
@@ -454,6 +473,7 @@ class BluetoothAudioRouter @Inject constructor(
                 }
                 am.mode = AudioManager.MODE_NORMAL
                 am.isSpeakerphoneOn = false
+                ownsCommunicationRoute.set(false)
                 Log.d(TAG, "Audio routed back to normal speaker/mic")
             }
         } catch (e: Exception) {
@@ -476,6 +496,7 @@ class BluetoothAudioRouter @Inject constructor(
                         it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
                     } ?: return
                     am.mode = AudioManager.MODE_IN_COMMUNICATION
+                    ownsCommunicationRoute.set(true)
                     am.setCommunicationDevice(speaker)
                     return
                 }
@@ -484,6 +505,7 @@ class BluetoothAudioRouter @Inject constructor(
                     am.stopBluetoothSco()
                 }
                 am.mode = AudioManager.MODE_IN_COMMUNICATION
+                ownsCommunicationRoute.set(true)
                 am.isSpeakerphoneOn = true
             }
         } catch (e: Exception) {

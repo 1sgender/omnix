@@ -119,6 +119,18 @@ class SerperSearchTest {
     }
 
     @Test
+    fun `a cached answer is marked free for the AI budget`() = runBlocking {
+        val inner = CountingProvider(
+            SearchOutcome.Success(listOf(SearchResultItem("t", "https://e.com", "s")), servedBy = "gemini")
+        )
+        val cached = CachedSearchProvider(inner)
+        assertEquals("gemini", (cached.search("q", null) as SearchOutcome.Success).servedBy)
+        val again = cached.search("q", null) as SearchOutcome.Success
+        assertEquals(SearchOutcome.SERVED_FROM_CACHE, again.servedBy)
+        assertEquals(0.0, com.omnix.server.license.AiPrices().searchFeeUsd(again.servedBy), 0.0)
+    }
+
+    @Test
     fun `cache expires after ttl and never stores failures`() = runBlocking {
         val clock = MutableClock(Instant.parse("2026-11-17T10:00:00Z"))
         val inner = CountingProvider(SearchOutcome.Success(listOf(SearchResultItem("t", "https://e.com", "s"))))
@@ -172,5 +184,46 @@ class SerperSearchTest {
         val limited = handler.handle(post())
         assertEquals(429, limited.status)
         assertTrue(limited.headers["Retry-After"]?.toLongOrNull()?.let { it > 0 } == true)
+    }
+
+    @Test
+    fun `failed searches give the daily slot back`() = runBlocking {
+        // Аудит 13.12: пять сбоев провайдера съедали дневной лимит Free без единого результата.
+        val token = "test-client-token-abcdefghijklmnopqrstuvwxyz"
+        val failing = CountingProvider(SearchOutcome.Failure(ProviderFailureKind.SERVER_ERROR))
+        val limiter = SearchDailyLimiter()
+        val handler = SearchHttpHandler(
+            authenticator = TokenAuthenticator(mapOf(token to "android-1")) { ClientTier.FREE },
+            authorizer = TierAuthorizer(),
+            rateLimiter = SlidingWindowRateLimiter(RateLimitConfig(perMinute = 1000, perDay = 10_000)),
+            validation = ValidationConfig(),
+            logger = ConsoleStructuredLogger(sink = {}),
+            metrics = Metrics(),
+            json = json,
+            entitlementChecker = { true },
+            searchProvider = failing,
+            dailyLimiter = limiter
+        )
+        fun post(body: String) = HttpRequestContext(
+            method = "POST", path = "/v1/search", authorizationHeader = "Bearer $token",
+            body = body, contentLength = body.length.toLong()
+        )
+        repeat(8) { assertEquals(503, handler.handle(post("""{"query":"курс доллара"}""")).status) }
+        repeat(3) { assertEquals(400, handler.handle(post("""{"query":"   "}""")).status) }
+        assertEquals(8, failing.calls)
+        // Лимит Free не тронут: все пять слотов на месте.
+        repeat(5) { assertEquals(SearchDailyLimiter.Decision.Allowed, limiter.tryAcquire("android-1", 5)) }
+        assertTrue(limiter.tryAcquire("android-1", 5) is SearchDailyLimiter.Decision.Exceeded)
+    }
+
+    @Test
+    fun `release never goes below zero`() {
+        val limiter = SearchDailyLimiter()
+        limiter.release("x")
+        assertEquals(SearchDailyLimiter.Decision.Allowed, limiter.tryAcquire("x", 1))
+        limiter.release("x")
+        limiter.release("x")
+        assertEquals(SearchDailyLimiter.Decision.Allowed, limiter.tryAcquire("x", 1))
+        assertTrue(limiter.tryAcquire("x", 1) is SearchDailyLimiter.Decision.Exceeded)
     }
 }

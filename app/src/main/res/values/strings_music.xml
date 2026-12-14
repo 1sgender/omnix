@@ -11,7 +11,13 @@
     <string name="music_action_previous">Previous</string>
     <string name="music_action_next">Next</string>
     <string name="music_action_stop">Stop</string>
-    <string name="music_not_found">Couldn’t find «%1$s» on Hiňlen</string>
-    <string name="music_unavailable">Hiňlen isn’t reachable right now, try again later</string>
+    <string name="music_not_found">Couldn’t find «%1$s»</string>
+    <string name="music_unavailable">Music isn’t reachable right now, try again later</string>
 
+    <string name="music_now_playing_label">Now playing</string>
+    <string name="music_up_next">Up next</string>
+    <string name="music_collapse">Collapse</string>
+    <string name="music_player_title">Music</string>
+    <string name="music_paused_label">Paused</string>
+    <string name="music_swipe_to_collapse">Swipe down to collapse</string>
 </resources>

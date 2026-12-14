@@ -49,6 +49,32 @@ class HinlenClient internal constructor(
         }
     }
 
+    /** Исполнители по имени; ошибка сети — пустой список (тогда ищем по названию песни). */
+    suspend fun searchArtists(query: String, limit: Int = ARTIST_LIMIT): List<HlArtist> {
+        val url = baseUrl.toHttpUrl().newBuilder()
+            .addPathSegments("api/v1/artist/")
+            .addQueryParameter("search", query)
+            .addQueryParameter("limit", limit.toString())
+            .build()
+        return (get(url) as? HlResult.Ok)?.let { HinlenProtocol.parseArtists(it.value) }.orEmpty()
+    }
+
+    /** Треки исполнителя из каталога. */
+    suspend fun artistTracks(artistId: Long, limit: Int = PAGE_SIZE): HlResult<List<HlTrack>> {
+        val url = baseUrl.toHttpUrl().newBuilder()
+            .addPathSegments("api/v1/track/")
+            .addQueryParameter("artist_id", artistId.toString())
+            .addQueryParameter("limit", limit.toString())
+            .addQueryParameter("page", "1")
+            .build()
+        return when (val body = get(url)) {
+            is HlResult.Ok -> HinlenProtocol.playableQueue(HinlenProtocol.parseSearch(body.value).tracks, limit)
+                .let { if (it.isEmpty()) HlResult.NoResults else HlResult.Ok(it) }
+            HlResult.NoResults -> HlResult.NoResults
+            HlResult.Unavailable -> HlResult.Unavailable
+        }
+    }
+
     suspend fun top(): HlResult<List<HlTrack>> {
         val url = baseUrl.toHttpUrl().newBuilder().addPathSegments("api/v1/top-tracks/").build()
         return when (val body = get(url)) {
@@ -77,5 +103,6 @@ class HinlenClient internal constructor(
     private companion object {
         const val PAGE_SIZE = 20
         const val TOP_SIZE = 100
+        const val ARTIST_LIMIT = 6
     }
 }

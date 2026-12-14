@@ -158,7 +158,9 @@ class ChatViewModel @Inject constructor(
         com.omnix.assistant.data.files.AudioTranscriber.NONE,
     private val reminderActions: ReminderActions = ReminderActions.NONE,
     /** Отправка переживает закрытие экрана чата (уход на «Главную», «Назад»). */
-    private val sendScope: ChatSendScope = ChatSendScope()
+    private val sendScope: ChatSendScope = ChatSendScope(),
+    private val planContinuation: com.omnix.assistant.agent.engine.PlanContinuation =
+        com.omnix.assistant.agent.engine.PlanContinuation()
 ) : ViewModel() {
 
     companion object {
@@ -806,7 +808,23 @@ class ChatViewModel @Inject constructor(
                 confirmationToken = pending.confirmationToken,
                 source = "chat_ui"
             )
+            // Остаток многошагового плана после подтверждённого шага.
+            val rest = planContinuation.take(pending.toolCall.callId)
+            val restText = if (result.isSuccess && rest != null) {
+                try {
+                    rest()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    android.util.Log.e("ChatViewModel", "plan continuation failed", e)
+                    ""
+                }
+            } else {
+                ""
+            }
             val voiceResponse = when {
+                result.isSuccess && restText.isNotBlank() ->
+                    context.getString(R.string.s_sir, result.summary) + " " + restText
                 result.isSuccess -> context.getString(R.string.s_sir, result.summary)
                 result.isBlockedByAndroid -> result.summary
                 else -> context.getString(R.string.ne_udalos_vypolnit, result.error ?: result.summary)

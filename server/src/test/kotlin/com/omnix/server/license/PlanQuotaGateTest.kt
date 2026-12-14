@@ -171,4 +171,31 @@ class PlanQuotaGateTest {
 
         assertTrue(gate.check(client("free"), PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Allowed)
     }
+
+    @Test
+    fun `parallel requests cannot pass the quota before their usage is recorded`() = runBlocking {
+        // Аудит 13.12: при used = 9 из 10 вся пачка параллельных запросов видела 9 и проходила.
+        val usage = InMemoryUsageRepository()
+        repeat(9) { usage.record(record("acct-1", "voice_ai")) }
+        val gate = PlanQuotaGate(usage, clock)
+        val verdicts = (1..5).map { gate.acquire(client("free"), PlanFeature.VOICE_AI) }
+        assertEquals(1, verdicts.count { it is PlanQuotaGate.Verdict.Allowed })
+        assertTrue(verdicts.drop(1).all { it is PlanQuotaGate.Verdict.Limited })
+    }
+
+    @Test
+    fun `released reservation frees the place again`() = runBlocking {
+        val usage = InMemoryUsageRepository()
+        repeat(9) { usage.record(record("acct-1", "voice_ai")) }
+        val gate = PlanQuotaGate(usage, clock)
+        assertTrue(gate.acquire(client("free"), PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Allowed)
+        // Запрос упал у провайдера: в usage успеха нет, место возвращается.
+        gate.release(client("free"), PlanFeature.VOICE_AI)
+        assertTrue(gate.acquire(client("free"), PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Allowed)
+        // Лишний release не уводит счётчик в минус и не даёт обойти лимит.
+        gate.release(client("free"), PlanFeature.VOICE_AI)
+        gate.release(client("free"), PlanFeature.VOICE_AI)
+        assertTrue(gate.acquire(client("free"), PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Allowed)
+        assertTrue(gate.acquire(client("free"), PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Limited)
+    }
 }

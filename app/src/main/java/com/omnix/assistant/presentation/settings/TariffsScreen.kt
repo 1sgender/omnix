@@ -54,7 +54,8 @@ fun TariffsScreen(
 ) {
     SectionScaffold(stringResource(R.string.pay_title), modifier, onBack) {
         val catalog = state.catalog
-        state.failure?.let { failure ->
+        // Ошибка заявки рисуется в карточке плана (она внизу экрана), здесь — только ошибка каталога.
+        state.failure?.takeIf { state.failedPlanId == null }?.let { failure ->
             Text(
                 text = stringResource(failureText(failure)),
                 style = OmnixTheme.typography.body,
@@ -87,11 +88,17 @@ fun TariffsScreen(
                     order = orderForPlan(catalog.orders, plan.id),
                     contacts = catalog.contacts,
                     creating = state.creatingPlanId == plan.id,
+                    failure = state.failure?.takeIf { state.failedPlanId == plan.id },
                     canRequest = !plan.isFree && state.creatingPlanId == null,
                     onRequest = { onRequest(plan.id) }
                 )
             }
-            OmnixSecondaryButton(text = stringResource(R.string.pay_refresh), onClick = onRefresh)
+            // Каталог уже на экране: без этого «Обновить статус» после оплаты ничем не отвечал.
+            OmnixSecondaryButton(
+                text = stringResource(if (state.loading) R.string.pay_loading else R.string.pay_refresh),
+                onClick = onRefresh,
+                enabled = !state.loading
+            )
         }
     }
 }
@@ -130,7 +137,9 @@ private fun PlanComparison(plans: List<TariffPlan>, currentRank: Int) {
                 val current = planRank(plan.id) == currentRank
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                     Text(
-                        text = plan.name,
+                        // Короткое имя на языке приложения (Free/Pro/Max): серверное «OMNIX Free»
+                        // в узкой колонке обрезалось и не переводилось (аудит 13.12).
+                        text = planDisplayName(plan.id),
                         style = TextStyle(fontFamily = OmnixSans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp),
                         color = if (current) colors.accentBrand else colors.textPrimary,
                         maxLines = 1
@@ -178,6 +187,7 @@ private fun PlanCard(
     order: ManualOrder?,
     contacts: List<PaymentContact>,
     creating: Boolean,
+    failure: TariffsFailure?,
     canRequest: Boolean,
     onRequest: () -> Unit
 ) {
@@ -212,9 +222,17 @@ private fun PlanCard(
                 OrderBlock(order, contacts)
             }
             val canOrderAgain = order == null || order.status.isFinal
-            if (!plan.isFree && !isCurrent && canOrderAgain) {
+            if (failure != null) {
+                Text(text = stringResource(failureText(failure)), style = typography.body, color = colors.textPrimary)
+            }
+            // Свой действующий план тоже можно продлить заранее: сервер продлевает от даты окончания.
+            if (!plan.isFree && canOrderAgain) {
                 OmnixPrimaryButton(
-                    text = if (creating) stringResource(R.string.pay_creating) else stringResource(R.string.pay_subscribe, plan.name),
+                    text = when {
+                        creating -> stringResource(R.string.pay_creating)
+                        isCurrent -> stringResource(R.string.pay_renew, plan.name)
+                        else -> stringResource(R.string.pay_subscribe, plan.name)
+                    },
                     onClick = onRequest,
                     enabled = canRequest,
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
@@ -270,8 +288,9 @@ private fun contactLine(contact: PaymentContact): String {
 
 @Composable
 private fun entitlementLines(e: PlanEntitlements): List<String> = buildList {
+    // Flash, поиск, перевод и «ухо» уже есть в таблице сравнения над карточками —
+    // в карточке только то, чего в таблице нет (аудит 13.12: лимиты повторялись дважды).
     add(stringResource(R.string.pay_line_voice, e.dailyVoiceAi))
-    add(stringResource(R.string.pay_line_base, e.dailyBaseAi))
     add(
         if (e.dailyProAi > 0) {
             stringResource(R.string.pay_line_pro, e.dailyProAi, e.monthlyProAi)
@@ -280,9 +299,6 @@ private fun entitlementLines(e: PlanEntitlements): List<String> = buildList {
         }
     )
     add(stringResource(R.string.pay_line_agent, e.dailyAgentActions))
-    add(stringResource(R.string.pay_line_search, e.dailyWebSearch))
-    add(stringResource(R.string.pay_line_translation, e.dailyTranslationUnits))
-    add(stringResource(R.string.pay_line_ear, e.dailyEarMinutes))
     add(
         stringResource(
             R.string.pay_line_automations,

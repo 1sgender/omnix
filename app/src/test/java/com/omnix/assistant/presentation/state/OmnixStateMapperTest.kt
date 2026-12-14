@@ -183,4 +183,18 @@ class OmnixStateMapperTest {
         assertEquals(SystemStateType.NETWORK_UNAVAILABLE, errorPhase("Bir zat ýalňyş boldy", isOnline = false))
         assertEquals(SystemStateType.CLIP_DISCONNECTED, errorPhase("Подключите наушники", isOnline = true))
     }
+
+    @Test
+    fun `error kind wins over the text in any language`() {
+        val phase = OmnixStateMapper.phaseOf(
+            assistantState = VoiceAssistantState.Error(
+                "Internet baglanyşygy ýok.",
+                kind = com.omnix.assistant.domain.models.VoiceErrorKind.NETWORK
+            ),
+            mode = OrchestratorMode.STANDBY_WAKE_WORD,
+            pendingCall = null,
+            isOnline = true
+        )
+        assertEquals(SystemStateType.NETWORK_UNAVAILABLE, (phase as OmnixPhase.Error).systemState)
+    }
 }

@@ -118,6 +118,11 @@ class AutomationsViewModel @Inject constructor(
         }
     }
 
+    /** «Проверить»: протокол выполняется сразу — слышно, правильно ли OMNIX его понял. */
+    fun testRule(ruleId: String) {
+        viewModelScope.launch { automationEngine.runRuleNow(ruleId) }
+    }
+
     fun dismissLimit() {
         _uiState.update { it.copy(limitReached = null) }
     }

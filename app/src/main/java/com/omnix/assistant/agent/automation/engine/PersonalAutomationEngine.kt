@@ -3,11 +3,17 @@ package com.omnix.assistant.agent.automation.engine
 import android.util.Log
 import com.omnix.assistant.agent.automation.dao.AutomationDao
 import com.omnix.assistant.agent.automation.entity.AutomationEntity
+import com.omnix.assistant.agent.automation.model.AutomationReadback
 import com.omnix.assistant.agent.automation.model.AutomationTriggerType
 import com.omnix.assistant.agent.automation.model.TimeRangeCondition
 import com.omnix.assistant.agent.automation.scheduler.AutomationScheduleManager
 import com.omnix.assistant.agent.executor.ToolExecutor
 import com.omnix.assistant.agent.model.ToolCall
+import com.omnix.assistant.agent.model.ToolExecutionResult
+import com.omnix.assistant.agent.model.ToolExecutionStatus
+import com.omnix.assistant.agent.model.ToolRisk
+import com.omnix.assistant.agent.policy.ActionOrigin
+import com.omnix.assistant.agent.registry.ToolRegistry
 import com.omnix.assistant.core.license.ClientPlanGate
 import com.omnix.assistant.voice.tts.TextToSpeechManager
 import kotlinx.coroutines.CancellationException
@@ -46,10 +52,16 @@ class PersonalAutomationEngine @Inject constructor(
     private val scheduleManager: AutomationScheduleManager,
     private val json: Json,
     private val planGate: ClientPlanGate,
-    private val deletionStore: AutomationDeletionStore
+    private val deletionStore: AutomationDeletionStore,
+    private val toolRegistry: ToolRegistry,
+    private val notifier: AutomationNotifier
 ) {
     companion object {
         private const val TAG = "AutomationEngine"
+
+        /** Действие правила «произнести фразу»: arguments.text — что сказать. */
+        const val SAY_ACTION = "voice.say"
+        const val SAY_TEXT = "text"
 
         /** Защита от повторных срабатываний при «дребезге» системных событий. */
         private const val DEFAULT_COOLDOWN_MS = 60_000L
@@ -136,9 +148,22 @@ class PersonalAutomationEngine @Inject constructor(
         val voiceMessages = mutableListOf<String>()
 
         for (rule in rules) {
-            val calls = parseActionCalls(rule.actionsJson)
+            val parsed = parseActionCalls(rule.actionsJson)
+            // «Сказать фразу» — не инструмент: правило «подключил наушники — скажи
+            // "сэр, салам"» (владелец 13.12) раньше молча пропускалось или падало на
+            // несуществующем инструменте. Такие действия просто произносятся.
+            val (sayCalls, calls) = parsed.partition { it.toolId == SAY_ACTION || toolRegistry.getTool(it.toolId) == null }
+            val phrases = sayCalls.mapNotNull { it.arguments[SAY_TEXT]?.jsonPrimitive?.contentOrNull?.trim() }
+                .filter { it.isNotEmpty() }
+            val custom = rule.voiceAnnouncement.takeUnless { AutomationReadback.isGenericAnnouncement(it) }.orEmpty()
             if (calls.isEmpty()) {
-                Log.w(TAG, "Rule id=${rule.id} has no parsable actions")
+                val phrase = custom.ifBlank { phrases.joinToString(" ") }
+                if (phrase.isBlank()) {
+                    Log.w(TAG, "Rule id=${rule.id} has no parsable actions")
+                } else {
+                    automationDao.recordTrigger(rule.id, nowMillis)
+                    voiceMessages.add(phrase)
+                }
                 continue
             }
 
@@ -147,30 +172,28 @@ class PersonalAutomationEngine @Inject constructor(
                 // S-3: автоматизация НЕ имеет права выполнять действия в обход
                 // политики — origin=AUTOMATION заставляет Policy Engine требовать
                 // подтверждение для коммуникаций (звонки/сообщения).
-                val results = toolExecutor.executeAll(calls, com.omnix.assistant.agent.policy.ActionOrigin.AUTOMATION)
+                val results = toolExecutor.executeAll(calls, ActionOrigin.AUTOMATION)
                 val completedSuccessfully =
                     results.size == calls.size && results.all { it.isSuccess }
 
                 if (completedSuccessfully) {
                     automationDao.recordTrigger(rule.id, nowMillis)
-                    val voiceFeedback = if (rule.voiceAnnouncement.isNotBlank()) {
-                        rule.voiceAnnouncement
-                    } else {
-                        results.joinToString(". ") { it.summary }
-                            .takeIf { it.isNotBlank() }
-                            ?.let { "$it." }
-                            .orEmpty()
-                    }
+                    val voiceFeedback = spokenFeedback(custom, calls, results)
                     if (voiceFeedback.isNotBlank()) voiceMessages.add(voiceFeedback)
+                    voiceMessages.addAll(phrases.filter { it != voiceFeedback })
                 } else {
-                    // Не записываем cooldown и не произносим ложное «выполнено»:
-                    // executeAll мог вернуть FAILURE/PERMISSION_REQUIRED/
-                    // REQUIRES_USER_CONFIRMATION после частичного rollback.
+                    // Не записываем cooldown и не произносим ложное «выполнено».
+                    // Раньше такой протокол молчал; теперь звонок/сообщение ждут
+                    // кнопки «Подтвердить» в уведомлении, а сбой виден с причиной.
                     val failed = results.lastOrNull()
-                    Log.w(
-                        TAG,
-                        "Rule id=${rule.id} not completed: status=${failed?.status}"
-                    )
+                    val failedCall = calls.getOrNull(results.size - 1)
+                    Log.w(TAG, "Rule id=${rule.id} not completed: status=${failed?.status}")
+                    if (failed?.status == ToolExecutionStatus.REQUIRES_USER_CONFIRMATION && failedCall != null) {
+                        toolExecutor.removePendingConfirmation(failedCall)
+                        notifier.askConfirmation(rule.name, failedCall, failed.summary)
+                    } else {
+                        notifier.reportFailure(rule.name, failed?.summary.orEmpty())
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -187,6 +210,34 @@ class PersonalAutomationEngine @Inject constructor(
             withContext(Dispatchers.Main) {
                 textToSpeechManager.speak(voiceMessages.joinToString(" "))
             }
+        }
+    }
+
+    /**
+     * Что сказать после протокола. Ответы-сведения (погода, время, заряд…) звучат
+     * всегда: раньше фраза «Автоматизация выполнена» заменяла саму погоду.
+     */
+    private fun spokenFeedback(custom: String, calls: List<ToolCall>, results: List<ToolExecutionResult>): String {
+        val info = calls.zip(results)
+            .filter { (call, _) -> toolRegistry.getTool(call.toolId)?.riskLevel == ToolRisk.SAFE }
+            .map { it.second.summary.trim() }
+            .filter { it.isNotEmpty() }
+        return if (custom.isNotBlank()) {
+            (listOf(custom) + info).joinToString(" ")
+        } else {
+            results.map { it.summary.trim() }.filter { it.isNotEmpty() }.joinToString(". ")
+        }
+    }
+
+    /**
+     * «Проверить» на экране протоколов: выполнить протокол сейчас, без события и
+     * без паузы между срабатываниями, — чтобы сразу услышать, правильно ли понят.
+     */
+    suspend fun runRuleNow(ruleId: String): Boolean = withContext(Dispatchers.IO) {
+        eventMutex.withLock {
+            val rule = automationDao.getAutomationByRuleId(ruleId) ?: return@withLock false
+            executeRules(listOf(rule), System.currentTimeMillis())
+            true
         }
     }
 

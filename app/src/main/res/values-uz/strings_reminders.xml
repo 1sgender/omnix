@@ -23,4 +23,20 @@
     <string name="omnix_reminders_title">Eslatmalar</string>
     <string name="omnix_reminders_empty">Hozircha eslatma yoʻq. Ayting: soat 18:00 da onamga qoʻngʻiroq qilishni eslat</string>
     <string name="omnix_reminder_delete">Oʻchirish</string>
+    <string name="omnix_reminders_mode_day">Kun</string>
+    <string name="omnix_reminders_mode_week">Hafta</string>
+    <string name="omnix_reminders_mode_month">Oy</string>
+    <string name="omnix_reminders_prev">Oldingi</string>
+    <string name="omnix_reminders_next">Keyingi</string>
+    <string name="omnix_reminders_today">Bugun</string>
+    <string name="omnix_reminders_add">Yangi eslatma</string>
+    <string name="omnix_reminders_allow">Ruxsat berish</string>
+    <string name="omnix_reminders_day_empty">Bu kunga hech narsa yo‘q</string>
+    <string name="omnix_reminders_new_title">Yangi eslatma</string>
+    <string name="omnix_reminders_edit_title">Eslatma</string>
+    <string name="omnix_reminders_text_hint">Nimani eslatay?</string>
+    <string name="omnix_reminders_date">Sana</string>
+    <string name="omnix_reminders_time">Vaqt</string>
+    <string name="omnix_reminders_past_hint">Bu vaqt allaqachon o‘tgan</string>
+    <string name="omnix_reminders_save">Saqlash</string>
 </resources>

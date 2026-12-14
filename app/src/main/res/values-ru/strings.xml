@@ -17,8 +17,6 @@
     <string name="pozhaluysta_vvedite_kod">Пожалуйста, введите код активации со скретч-карты из коробки.</string>
 
     <!-- ===== Voice layer (audit #17) ===== -->
-    <string name="omnix_na_pauze">OMNIX на паузе</string>
-    <string name="omnix_slushaet_v_naushnike">OMNIX слушает (в наушнике)…</string>
     <string name="omnix_slushaet">OMNIX слушает…</string>
     <string name="vremya_ozhidaniya_isteklo">Время ожидания истекло. Операция отменена.</string>
     <string name="vy_nichego_ne_skazali">Вы ничего не сказали.</string>
@@ -28,8 +26,6 @@
     <string name="ne_udalos_otkryt_mikrofon">Не удалось открыть микрофон</string>
     <string name="net_podklyucheniya_k_internetu">Нет подключения к интернету.</string>
     <string name="net_razresheniya_na_mikrofon">Нет разрешения на микрофон.</string>
-    <string name="ozhidanie_podtverzhdeniya">Ожидание подтверждения (Да/Нет)…</string>
-    <string name="ozvuchivanie_otveta">Озвучивание ответа…</string>
     <string name="oshibka_raspoznavaniya_rechi">Ошибка распознавания речи (%1$d).</string>
     <string name="oshibka_svyazi_s_ai">Ошибка связи с AI</string>
     <string name="podklyuchite_naushniki">Подключите наушники</string>
@@ -39,7 +35,6 @@
     <string name="live_ear_dual_unavailable">Этот телефон не умеет слушать два микрофона сразу. Слушаю через телефон.</string>
     <string name="live_ear_earbud_unavailable">Микрофон наушника недоступен. Слушаю через телефон.</string>
     <string name="live_ear_own_audio_unsupported">Распознаватель не принял звук от приложения. Слушаю микрофоном телефона напрямую.</string>
-    <string name="slushayu_prodolzhenie_dialoga">Слушаю продолжение диалога…</string>
     <string name="fonovoe_raspoznavanie_klyuchevogo_slova">Фоновое распознавание ключевого слова и голосовые ответы</string>
     <string name="ya_ne_rasslyshal_zapros">Я не расслышал запрос.</string>
     <string name="bluetooth_garnitura">Bluetooth Гарнитура</string>

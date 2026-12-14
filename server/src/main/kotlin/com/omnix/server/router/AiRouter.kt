@@ -117,6 +117,23 @@ class AiRouter(
         requestId: String,
         deadlineEpochMs: Long? = null
     ): RouterResult {
+        // Места квоты, занятые этим запросом (PlanQuotaGate.acquire), освобождаются при любом
+        // исходе: ответ записан в usage или запрос не удался.
+        val held = mutableListOf<PlanFeature>()
+        try {
+            return executeWithQuota(request, client, requestId, deadlineEpochMs, held)
+        } finally {
+            held.forEach { planQuotaGate?.release(client, it) }
+        }
+    }
+
+    private suspend fun executeWithQuota(
+        request: AiExecutionRequest,
+        client: AuthenticatedClient,
+        requestId: String,
+        deadlineEpochMs: Long?,
+        held: MutableList<PlanFeature>
+    ): RouterResult {
         val startedAt = clock()
         metrics.recordRequest()
 
@@ -148,7 +165,14 @@ class AiRouter(
                         "retryAfter" to limit.retryAfterSeconds.toString()
                     )
                     recordUsage(requestId, client, null, null, clock() - startedAt, null, request, 0, "USAGE_LIMIT_${limit.scope.uppercase()}")
-                    return RouterResult.Failure(ApiErrorCode.RATE_LIMITED, requestId)
+                    // Суточный лимит — это исчерпанная квота до полуночи UTC, а не «подождите
+                    // немного»: клиент показывает, когда лимит обновится (аудит 13.12).
+                    return RouterResult.Failure(
+                        ApiErrorCode.QUOTA_EXCEEDED,
+                        requestId,
+                        retryAfterSeconds = limit.retryAfterSeconds,
+                        quotaScope = QUOTA_SCOPE_BUDGET
+                    )
                 }
                 UsageLimitResult.Allowed -> Unit
             }
@@ -190,7 +214,7 @@ class AiRouter(
             } else {
                 PlanFeature.BASE_AI
             }
-            when (val quota = planQuotaGate.check(client, feature)) {
+            when (val quota = planQuotaGate.acquire(client, feature)) {
                 is PlanQuotaGate.Verdict.Limited -> {
                     logger.warn(
                         "plan quota exceeded",
@@ -210,7 +234,7 @@ class AiRouter(
                         quotaScope = QUOTA_SCOPE_FLASH
                     )
                 }
-                PlanQuotaGate.Verdict.Allowed -> Unit
+                PlanQuotaGate.Verdict.Allowed -> held += feature
             }
         }
 
@@ -219,7 +243,8 @@ class AiRouter(
         // конкретной модели, а не продуктовый запрос.
         var servePro = false
         if (pinned == null && request.tier?.trim()?.equals("pro", ignoreCase = true) == true) {
-            val proVerdict = planQuotaGate?.check(client, PlanFeature.PRO_AI)
+            val proVerdict = planQuotaGate?.acquire(client, PlanFeature.PRO_AI)
+            if (proVerdict == PlanQuotaGate.Verdict.Allowed) held += PlanFeature.PRO_AI
             if (proVerdict is PlanQuotaGate.Verdict.Limited) {
                 logger.warn(
                     "pro quota exceeded",
@@ -512,14 +537,15 @@ class AiRouter(
 
     private fun validate(request: AiExecutionRequest): ApiErrorCode? = when {
         request.text.isBlank() -> ApiErrorCode.INVALID_REQUEST
-        request.text.length > validation.maxTextLength -> ApiErrorCode.INVALID_REQUEST
+        // Слишком длинный текст — это 413 PAYLOAD_TOO_LARGE, а не «некорректный запрос»:
+        // приложение тогда говорит «Запрос слишком длинный» (аудит 13.12).
+        request.text.length > validation.maxTextLength -> ApiErrorCode.PAYLOAD_TOO_LARGE
         // Клиентский контекст валидируется наравне с основным текстом,
         // иначе он стал бы способом обойти лимит размера.
         (request.systemContext?.length ?: 0) > validation.maxTextLength ->
-            ApiErrorCode.INVALID_REQUEST
-        // CR-03: каждое сообщение истории валидируется по тому же пределу длины,
-        // чтобы клиент не мог прислать одного гигантского history[*].content.
-        request.history.any { msg -> msg.content.length > validation.maxTextLength } -> ApiErrorCode.INVALID_REQUEST
+            ApiErrorCode.PAYLOAD_TOO_LARGE
+        // CR-03: длинное сообщение истории не валит запрос, а обрезается до того же предела
+        // (providerHistory). Раньше один длинный ответ в истории ломал весь разговор.
         // Пустые сообщения и неизвестные роли не валят запрос: их отбрасывает
         // сборка ProviderRequest. Раньше один красный пузырь ошибки (role
         // "error") в истории ломал разговор: каждый следующий запрос получал
@@ -545,7 +571,17 @@ class AiRouter(
                 )
                 null
             } else {
-                com.omnix.server.provider.ProviderMessage(role = role, content = msg.content)
+                val content = if (msg.content.length > validation.maxTextLength) {
+                    logger.warn(
+                        "history message truncated",
+                        "requestId" to requestId,
+                        "chars" to msg.content.length.toString()
+                    )
+                    msg.content.take(validation.maxTextLength)
+                } else {
+                    msg.content
+                }
+                com.omnix.server.provider.ProviderMessage(role = role, content = content)
             }
         }
 

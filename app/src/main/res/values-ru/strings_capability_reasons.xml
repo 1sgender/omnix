@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Почему возможность недоступна: экран «Устройства», ответы инструментов. -->
+<resources>
+    <string name="cap_reason_no_bluetooth">На устройстве нет Bluetooth-адаптера</string>
+    <string name="cap_reason_bt_toggle_system">Android не даёт приложениям включать Bluetooth — OMNIX открывает панель Bluetooth</string>
+    <string name="cap_reason_bt_settings_missing">Экран настроек Bluetooth недоступен</string>
+    <string name="cap_reason_no_wifi">На устройстве нет Wi-Fi</string>
+    <string name="cap_reason_wifi_toggle_system">Android не даёт приложениям переключать Wi-Fi — OMNIX открывает панель Wi-Fi</string>
+    <string name="cap_reason_write_settings">Нужно разрешение «Изменение системных настроек»</string>
+    <string name="cap_reason_screenshot_android11">Скриншоты доступны с Android 11</string>
+    <string name="cap_reason_accessibility_off">Служба специальных возможностей OMNIX выключена</string>
+    <string name="cap_reason_media_projection">Для записи экрана нужно ваше согласие в системном окне</string>
+    <string name="cap_reason_no_sms">Устройство не отправляет SMS</string>
+    <string name="cap_reason_no_calls">Устройство не поддерживает звонки</string>
+    <string name="cap_reason_no_dialer">На устройстве нет звонилки</string>
+    <string name="cap_reason_dnd_access">Нужен доступ к режиму «Не беспокоить»</string>
+    <string name="cap_reason_no_flash">На устройстве нет вспышки</string>
+    <string name="cap_reason_group_missing">Пока недоступно</string>
+</resources>

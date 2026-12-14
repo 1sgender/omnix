@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Подсказки формы протокола: какие события замечаются только при фоновом прослушивании. -->
+<resources>
+    <string name="omnix_automations_hint_needs_listening">OMNIX бұл оқиғаны фондық тыңдау қосулы кезде байқайды.</string>
+    <string name="omnix_automations_hint_wired">Фондық тыңдау өшірулі болса, тек Bluetooth құлаққаптары байқалады.</string>
+</resources>

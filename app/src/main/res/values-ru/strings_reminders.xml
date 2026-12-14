@@ -23,4 +23,20 @@
     <string name="omnix_reminders_title">Напоминания</string>
     <string name="omnix_reminders_empty">Напоминаний пока нет. Скажите: напомни в 18:00 позвонить маме</string>
     <string name="omnix_reminder_delete">Удалить</string>
+    <string name="omnix_reminders_mode_day">День</string>
+    <string name="omnix_reminders_mode_week">Неделя</string>
+    <string name="omnix_reminders_mode_month">Месяц</string>
+    <string name="omnix_reminders_prev">Назад</string>
+    <string name="omnix_reminders_next">Вперёд</string>
+    <string name="omnix_reminders_today">Сегодня</string>
+    <string name="omnix_reminders_add">Новое напоминание</string>
+    <string name="omnix_reminders_allow">Разрешить</string>
+    <string name="omnix_reminders_day_empty">На этот день ничего нет</string>
+    <string name="omnix_reminders_new_title">Новое напоминание</string>
+    <string name="omnix_reminders_edit_title">Напоминание</string>
+    <string name="omnix_reminders_text_hint">О чём напомнить?</string>
+    <string name="omnix_reminders_date">Дата</string>
+    <string name="omnix_reminders_time">Время</string>
+    <string name="omnix_reminders_past_hint">Это время уже прошло</string>
+    <string name="omnix_reminders_save">Сохранить</string>
 </resources>

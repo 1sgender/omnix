@@ -39,6 +39,7 @@ import com.omnix.assistant.core.crash.CrashCapture
 import com.omnix.assistant.core.result.Resource
 import com.omnix.assistant.domain.models.PromptExecutionResult
 import com.omnix.assistant.domain.models.VoiceAssistantState
+import com.omnix.assistant.domain.models.VoiceErrorKind
 import com.omnix.assistant.domain.usecases.GetSettingsUseCase
 import com.omnix.assistant.domain.usecases.SendPromptUseCase
 import com.omnix.assistant.voice.audio.BluetoothAudioRouter
@@ -86,7 +87,9 @@ class VoiceInteractionOrchestrator @Inject constructor(
     private val getSettingsUseCase: GetSettingsUseCase,
     private val toolExecutor: ToolExecutor,
     private val translatorEngine: LiveTranslatorEngine,
-    private val latencyMetrics: VoiceLatencyMetrics
+    private val latencyMetrics: VoiceLatencyMetrics,
+    private val planContinuation: com.omnix.assistant.agent.engine.PlanContinuation =
+        com.omnix.assistant.agent.engine.PlanContinuation()
 ) {
     companion object {
         private const val TAG = "VoiceOrchestrator"
@@ -123,6 +126,8 @@ class VoiceInteractionOrchestrator @Inject constructor(
         private const val CONFIRMATION_TIMEOUT_MS = 10000L
         /** Сколько сообщение о сбое видно на экране, прежде чем ядро вернётся в покой. */
         private const val FAILURE_SHOWN_MS = 5_000L
+        /** Сколько держать на экране ответ, который не удалось озвучить. */
+        private const val UNSPOKEN_ANSWER_SHOWN_MS = 20_000L
         /**
          * Сколько ждать ответа ИИ, пока ничего не прозвучало (сетевой вызов сам
          * обрывается за 30 с). Дольше — говорим, что не успели, а не висим в «Думаю».
@@ -424,11 +429,16 @@ class VoiceInteractionOrchestrator @Inject constructor(
         scope.launch {
             _currentMode.collectLatest { mode ->
                 if (mode != OrchestratorMode.TTS_SPEAKING) return@collectLatest
-                val text = (_assistantState.value as? VoiceAssistantState.Speaking)?.answerText.orEmpty()
+                // Текст ответа перечитываем каждый тик и держим самый длинный: в момент смены
+                // режима он бывал ещё пустым, лимит выходил 8 с, и страж обрывал длинный ответ
+                // на полуслове и включал слушание (владелец 13.12).
+                var text = ""
                 var elapsed = 0L
                 while (_currentMode.value == OrchestratorMode.TTS_SPEAKING) {
                     delay(SubtitleLifecycle.WATCHDOG_POLL_MS)
                     elapsed += SubtitleLifecycle.WATCHDOG_POLL_MS
+                    val now = (_assistantState.value as? VoiceAssistantState.Speaking)?.answerText.orEmpty()
+                    if (now.length > text.length) text = now
                     val ttsState = textToSpeechManager.ttsState.value
                     val engaged = SubtitleLifecycle.isTtsEngaged(
                         stateSpeaking = ttsState is TtsState.Speaking || ttsState is TtsState.Initializing,
@@ -477,7 +487,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
 
         if (isHeadsetOnlyMode && !bluetoothAudioRouter.isHeadsetConnected()) {
             _currentMode.value = OrchestratorMode.PAUSED_CALL_OR_SLEEP
-            _assistantState.value = VoiceAssistantState.Error(context.getString(R.string.podklyuchite_naushniki_dlya_raboty))
+            _assistantState.value = VoiceAssistantState.Error(context.getString(R.string.podklyuchite_naushniki_dlya_raboty), kind = VoiceErrorKind.HEADSET)
             return
         }
 
@@ -513,7 +523,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
                         if (isHeadsetOnlyMode) {
                             stopAll()
                             _currentMode.value = OrchestratorMode.PAUSED_CALL_OR_SLEEP
-                            _assistantState.value = VoiceAssistantState.Error(context.getString(R.string.naushniki_otklyucheny_ozhidanie))
+                            _assistantState.value = VoiceAssistantState.Error(context.getString(R.string.naushniki_otklyucheny_ozhidanie), kind = VoiceErrorKind.HEADSET)
                         } else {
                             // Потеря аудиопути: недетектированную до этого
                             // patience-серию сбрасываем явно (owner review
@@ -601,7 +611,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
 
         if (isHeadsetOnlyMode && !bluetoothAudioRouter.isHeadsetConnected()) {
             _currentMode.value = OrchestratorMode.PAUSED_CALL_OR_SLEEP
-            _assistantState.value = VoiceAssistantState.Error(context.getString(R.string.podklyuchite_naushniki))
+            _assistantState.value = VoiceAssistantState.Error(context.getString(R.string.podklyuchite_naushniki), kind = VoiceErrorKind.HEADSET)
             return
         }
 
@@ -1212,7 +1222,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
                         ) {
                             // После «Омни» распознавание сломалось (нет интернета, микрофона,
                             // модели языка) — говорим об этом, а не молча уходим в ожидание.
-                            announceFailure(event.errorMessage)
+                            announceFailure(event.errorMessage, SttErrorKinds.of(event.errorCode))
                         } else if (_currentMode.value == OrchestratorMode.LISTENING_USER_QUERY ||
                             _currentMode.value == OrchestratorMode.CONTINUOUS_CONVERSATION) {
                             if (wakeLabelPending && _currentMode.value == OrchestratorMode.LISTENING_USER_QUERY &&
@@ -1548,6 +1558,9 @@ class VoiceInteractionOrchestrator @Inject constructor(
                 // UI mirror: confirmation resolved, execution starts.
                 _confirmationPrompt.value = null
                 _currentToolCall.value = callToExecute
+                // Подтверждённое действие доводится до конца, но если за это время начался
+                // новый разговор («Омни, …»), его итог не перебивает новый запрос (аудит 13.12).
+                val confirmedEpoch = sessionEpoch.get()
 
                 scope.launch {
                     val confirmedStartedAtMs = System.currentTimeMillis()
@@ -1566,13 +1579,32 @@ class VoiceInteractionOrchestrator @Inject constructor(
                         null
                     }
                     _lastToolResult.value = result
+                    // Остаток многошагового плана после подтверждённого шага.
+                    val rest = planContinuation.take(callToExecute.callId)
+                    val restText = if (result?.isSuccess == true && rest != null) {
+                        try {
+                            rest()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Log.e(TAG, "plan continuation failed", e)
+                            ""
+                        }
+                    } else {
+                        ""
+                    }
                     val voiceResponse = when {
                         result == null -> context.getString(R.string.oshibka_vypolneniya_zaprosa)
+                        result.isSuccess && restText.isNotBlank() -> "${result.summary}. $restText"
                         result.isSuccess -> "${result.summary}."
                         // Разрешение/системный UI/неподдерживаемая возможность —
                         // это не «ошибка выполнения», а понятное объяснение.
                         result.isBlockedByAndroid -> permissionHintOr(result.summary, confirmedStartedAtMs)
                         else -> context.getString(R.string.ne_udalos_vypolnit, result.error ?: result.summary)
+                    }
+                    if (sessionEpoch.get() != confirmedEpoch) {
+                        Log.i(TAG, "confirmed action finished after a new interaction started; not announcing")
+                        return@launch
                     }
                     _lastAnswer.value = voiceResponse
                     _currentMode.value = OrchestratorMode.TTS_SPEAKING
@@ -1837,10 +1869,19 @@ class VoiceInteractionOrchestrator @Inject constructor(
                     }
                     // Речь прервана (stop) — тоже конец фразы.
                     is TtsState.Ready -> resumeWakeWordAfterSpeech()
-                    is TtsState.Error -> {
-                        if (_currentMode.value != OrchestratorMode.LIVE_EAR_INTERPRETER) {
-                            startStandbyMode()
+                    // Озвучка не удалась (нет движка или голоса). Раньше любой режим уходил в
+                    // standby: ответ исчезал с экрана, а вопрос «Отправить SMS маме?» молча
+                    // сбрасывался (аудит 13.12).
+                    is TtsState.Error -> when (_currentMode.value) {
+                        OrchestratorMode.LIVE_EAR_INTERPRETER -> Unit
+                        // Вопрос виден на экране — слушаем ответ, как после озвучки.
+                        OrchestratorMode.AWAITING_CONFIRMATION,
+                        OrchestratorMode.AWAITING_PRIVACY_CONSENT -> {
+                            wakeWordEngine.stop()
+                            speechRecognizerManager.startListening()
                         }
+                        OrchestratorMode.TTS_SPEAKING -> keepAnswerOnScreen(_lastAnswer.value)
+                        else -> startStandbyMode()
                     }
                     else -> Unit
                 }
@@ -2114,15 +2155,30 @@ class VoiceInteractionOrchestrator @Inject constructor(
             }
         }
 
+    /** Ответ не озвучен: ждём «Омни», а текст ответа оставляем на экране, чтобы его прочитать. */
+    private fun keepAnswerOnScreen(answer: String) {
+        startStandbyMode()
+        if (answer.isBlank() || _currentMode.value != OrchestratorMode.STANDBY_WAKE_WORD) return
+        val shown = VoiceAssistantState.Speaking(answer)
+        _assistantState.value = shown
+        failureClearJob?.cancel()
+        failureClearJob = scope.launch {
+            delay(UNSPOKEN_ANSWER_SHOWN_MS)
+            if (_currentMode.value == OrchestratorMode.STANDBY_WAKE_WORD && _assistantState.value == shown) {
+                _assistantState.value = VoiceAssistantState.Idle
+            }
+        }
+    }
+
     /**
      * Сбой, о котором человек должен узнать (нет интернета, микрофона, ответа ИИ): возврат
      * в ожидание «Омни», сообщение на экране и голосом. Движок фразы гасится на время речи
      * self-voice guard'ом и включается снова по её окончании ([resumeWakeWordAfterSpeech]).
      */
-    private fun announceFailure(message: String) {
+    private fun announceFailure(message: String, kind: VoiceErrorKind? = null) {
         startStandbyMode()
         if (_currentMode.value != OrchestratorMode.STANDBY_WAKE_WORD) return
-        val shown = VoiceAssistantState.Error(message)
+        val shown = VoiceAssistantState.Error(message, kind = kind)
         _lastAnswer.value = message
         _assistantState.value = shown
         textToSpeechManager.speak(message, speechRate, speechPitch)

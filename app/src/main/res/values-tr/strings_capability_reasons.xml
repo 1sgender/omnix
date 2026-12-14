@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Почему возможность недоступна: экран «Устройства», ответы инструментов. -->
+<resources>
+    <string name="cap_reason_no_bluetooth">Bu cihazda Bluetooth adaptörü yok</string>
+    <string name="cap_reason_bt_toggle_system">Android uygulamaların Bluetooth\'u açmasına izin vermiyor — OMNIX Bluetooth panelini açar</string>
+    <string name="cap_reason_bt_settings_missing">Bluetooth ayarları ekranı kullanılamıyor</string>
+    <string name="cap_reason_no_wifi">Bu cihazda Wi-Fi yok</string>
+    <string name="cap_reason_wifi_toggle_system">Android uygulamaların Wi-Fi\'yi değiştirmesine izin vermiyor — OMNIX Wi-Fi panelini açar</string>
+    <string name="cap_reason_write_settings">«Sistem ayarlarını değiştirme» izni gerekli</string>
+    <string name="cap_reason_screenshot_android11">Ekran görüntüsü Android 11 ve üzeri gerektirir</string>
+    <string name="cap_reason_accessibility_off">OMNIX erişilebilirlik hizmeti kapalı</string>
+    <string name="cap_reason_media_projection">Ekran kaydı için sistem penceresinde onayınız gerekli</string>
+    <string name="cap_reason_no_sms">Bu cihaz SMS gönderemiyor</string>
+    <string name="cap_reason_no_calls">Bu cihaz arama yapamıyor</string>
+    <string name="cap_reason_no_dialer">Bu cihazda telefon uygulaması yok</string>
+    <string name="cap_reason_dnd_access">«Rahatsız Etmeyin» erişimi gerekli</string>
+    <string name="cap_reason_no_flash">Bu cihazda fener yok</string>
+    <string name="cap_reason_group_missing">Henüz kullanılamıyor</string>
+</resources>

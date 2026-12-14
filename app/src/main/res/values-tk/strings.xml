@@ -22,8 +22,6 @@
     <string name="pozhaluysta_vvedite_kod">Gutudaky skretç kartasyndaky aktiwasiýa kodyny giriziň.</string>
 
     <!-- ===== Ses gatlagy (audit #17) ===== -->
-    <string name="omnix_na_pauze">OMNIX pawuzda</string>
-    <string name="omnix_slushaet_v_naushnike">OMNIX diňleýär (nauşnikde)…</string>
     <string name="omnix_slushaet">OMNIX diňleýär…</string>
     <string name="vremya_ozhidaniya_isteklo">Garaşyş wagty gutardy. Amal ýatyryldy, beg.</string>
     <string name="vy_nichego_ne_skazali">Siz hiç zat aýtmadyňyz.</string>
@@ -33,8 +31,6 @@
     <string name="ne_udalos_otkryt_mikrofon">Mikrofony açmak başarmady</string>
     <string name="net_podklyucheniya_k_internetu">Internet baglanyşygy ýok.</string>
     <string name="net_razresheniya_na_mikrofon">Mikrofona rugsat ýok.</string>
-    <string name="ozhidanie_podtverzhdeniya">Jogaby garaşylýar (hawa/ýok)…</string>
-    <string name="ozvuchivanie_otveta">Jogap aýdylýar…</string>
     <string name="oshibka_raspoznavaniya_rechi">Sözi tanamak ýalňyşlygy (%1$d).</string>
     <string name="oshibka_svyazi_s_ai">AI bilen birikip bolmady</string>
     <string name="podklyuchite_naushniki">Nauşniki birikdiriň</string>
@@ -44,7 +40,6 @@
     <string name="live_ear_dual_unavailable">Bu telefon iki mikrofony birden diňläp bilenok. Telefon arkaly diňleýärin.</string>
     <string name="live_ear_earbud_unavailable">Gulakçynyň mikrofony elýeterli däl. Telefon arkaly diňleýärin.</string>
     <string name="live_ear_own_audio_unsupported">Tanaýjy programmanyň sesini kabul etmedi. Telefonyň mikrofony bilen gönüden-göni diňleýärin.</string>
-    <string name="slushayu_prodolzhenie_dialoga">Söhbetiň dowamyny diňleýärin…</string>
     <string name="fonovoe_raspoznavanie_klyuchevogo_slova">Fonda oýandyryş sözüni tanamak we sesli jogaplar</string>
     <string name="ya_ne_rasslyshal_zapros">Haýyşy eşitmedim.</string>
     <string name="bluetooth_garnitura">Bluetooth mikrofonly nauşnik</string>

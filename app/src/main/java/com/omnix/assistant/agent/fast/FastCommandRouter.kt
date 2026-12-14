@@ -3,6 +3,7 @@ package com.omnix.assistant.agent.fast
 import com.omnix.assistant.agent.media.MediaIntent
 import com.omnix.assistant.agent.media.MediaIntentParser
 import com.omnix.assistant.agent.media.MusicRequestParser
+import com.omnix.assistant.agent.media.MusicStyle
 import com.omnix.assistant.agent.model.ToolCall
 import com.omnix.assistant.agent.reminder.ReminderTimeParser
 import com.omnix.assistant.agent.reminder.ReminderVoiceCommand
@@ -38,12 +39,15 @@ class FastCommandRouter @Inject constructor() {
         SPLIT_VERBS.fold(text) { acc, (parts, whole) -> acc.replace(parts, whole) }
 
     fun route(rawQuery: String): FastRouteResult {
-        val q = rawQuery.lowercase().trim()
-            .replace(Regex("^(джарвис|omnix|жарвис|джей|диджей)[,\\s]*"), "")
+        val q = CommandText.normalize(rawQuery).lowercase()
+            .replace(Regex("^(джей|диджей)[,\\s]*"), "")
             .trim()
             .let { joinSplitCommandVerb(it) }
 
         if (q.isEmpty()) return FastRouteResult.ForwardToLlm
+        // Длинный текст или несколько строк — не команда, а сообщение (владелец 13.12 вставил
+        // заметку о себе — «плей» внутри «дисплей» включило плеер). Такое решает ИИ.
+        if (rawQuery.contains('\n') || q.split(Regex("\\s+")).size > MAX_COMMAND_WORDS) return FastRouteResult.ForwardToLlm
 
         // 0. Смена модели ИИ голосом («переключись на Pro», «ответь умнее»).
         //    Раньше остальных правил: «модель» ниже — это вопрос о телефоне.
@@ -118,11 +122,22 @@ class FastCommandRouter @Inject constructor() {
             )
         }
 
+        // 0.99 Вопрос «как/почему/что такое…» или просьба написать текст — не команда
+        //      телефону: «как сделать скриншот», «что такое bluetooth», «почему темнеет»
+        //      раньше выполняли действие вместо ответа. Такое решает ИИ.
+        if (KNOWLEDGE_REQUEST.containsMatchIn(q)) return FastRouteResult.ForwardToLlm
+        // Разговор о предмете, а не просьба: «скриншот это что», «блютуз наушники какие
+        // купить», «громкость у телевизора как настроить», «яркость солнца вредна».
+        if (ABOUT_A_THING.containsMatchIn(q) && !WEATHER_ASK.containsMatchIn(q)) return FastRouteResult.ForwardToLlm
+
         // 1. Команды забывания / очистки памяти (Memory 2.0 Governance)
         if (q.startsWith("забудь") || q.startsWith("удали из памяти") || q.startsWith("сотри из памяти")) {
             val target = q.replace(Regex("^(забудь|удали из памяти|сотри из памяти)\\s*"), "")
                 .replace(Regex("^(что я|что у меня|обо мне|про|мою|мой)\\s*"), "").trim()
-            if (target.isNotEmpty()) {
+            // «забудь об этом», «забудь, неважно» — реплика в разговоре, а не что стереть.
+            val cleanTarget = target.trim(',', '.', '!', ' ', '-', '—')
+            // «забудь всё, что я говорил про отпуск, мы не едем» — реплика, а не что стереть.
+            if (cleanTarget.isNotEmpty() && cleanTarget !in FORGET_NOT_A_TARGET && !cleanTarget.startsWith("это") && !cleanTarget.contains(',')) {
                 return FastRouteResult.HandledLocally(
                     toolCall = ToolCall(
                         toolId = "memory.forget",
@@ -140,16 +155,22 @@ class FastCommandRouter @Inject constructor() {
             AUTOMATION_ACTION_VERB.containsMatchIn(q) && !AUTOMATION_QUESTION.containsMatchIn(q)
         ) {
             val isHeadphones = q.contains("наушник") || q.contains("гарнитур")
-            val isWifi = q.contains("вайфай") || q.contains("wifi") || q.contains("интернет")
-            val isBattery = q.contains("батаре") || q.contains("заряд") || q.contains("разрядит")
+            // Пропажа сети и постановка на зарядку — других событий нет: такие фразы уходят ИИ,
+            // который честно скажет, что не замечает их (раньше создавалось обратное событие).
+            val wifiLost = WIFI_LOST.containsMatchIn(q)
+            // «вайфа» — чтобы ловить и «к вайфаю», «вайфаем».
+            val isWifi = !wifiLost && (q.contains("вайфа") || q.contains("wifi") || q.contains("интернет"))
+            val isBattery = LOW_BATTERY.containsMatchIn(q)
 
             // Действие должно быть названо явно: без него правило не создаём
             // (раньше по умолчанию подставлялось «включить музыку»).
             val actionTool = when {
                 q.contains("музык") || q.contains("трек") || q.contains("песн") || q.contains("плей") -> "media.control"
                 q.contains("фонарик") -> "device.flashlight"
-                q.contains("тише") || q.contains("громче") || q.contains("звук") -> "device.volume"
+                q.contains("тише") || q.contains("громче") || q.contains("звук") ||
+                    q.contains("громкост") || q.contains("убав") || q.contains("прибав") -> "device.volume"
                 q.contains("телеграм") || q.contains("тг") -> "device.open_app"
+                automationPhrase(rawQuery) != null -> "voice.say"
                 else -> null
             }
 
@@ -165,32 +186,35 @@ class FastCommandRouter @Inject constructor() {
                 val actionParams = when (actionTool) {
                     "media.control" -> buildJsonObject { put("action", automationMediaIntent(q).action) }
                     "device.flashlight" -> buildJsonObject { put("enabled", !q.contains("выключ")) }
-                    "device.volume" -> buildJsonObject { put("action", if (q.contains("тише")) "down" else "up") }
+                    "device.volume" -> automationVolume(q)
                     "device.open_app" -> buildJsonObject { put("app_name", "telegram") }
+                    "voice.say" -> buildJsonObject { put("text", automationPhrase(rawQuery).orEmpty()) }
                     else -> buildJsonObject { }
-                }
-
-                val ruleName = when (triggerType) {
-                    "HEADPHONES_CONNECTED" -> "Режим подключения наушников"
-                    "HEADPHONES_DISCONNECTED" -> "Режим отключения наушников"
-                    "BATTERY_LOW" -> "Режим низкого заряда"
-                    "WIFI_CONNECTED" -> "Режим Wi-Fi"
-                    else -> "Пользовательское правило"
                 }
 
                 return FastRouteResult.HandledLocally(
                     toolCall = ToolCall(
                         toolId = "productivity.create_automation",
                         arguments = buildJsonObject {
-                            put("name", ruleName)
+                            // Имя протокола соберёт сам инструмент из события и действия.
                             put("trigger_type", triggerType)
                             put("tool_action", actionTool)
                             put("action_params", actionParams)
-                            put("voice_announcement", "Автоматизация '$ruleName' успешно сработала.")
+                            // Фразу «автоматизация сработала» не подставляем: OMNIX озвучит
+                            // сам результат действия (громкость, погоду…).
+                            if (actionTool == "voice.say") {
+                                put("voice_announcement", automationPhrase(rawQuery).orEmpty())
+                            }
                         }
                     ),
-                    immediateVoiceResponse = "Создаю автоматизацию: при событии '$ruleName' выполнить $actionTool."
+                    immediateVoiceResponse = "Создаю протокол."
                 )
+            }
+            // Это просьба о протоколе, но событие или действие быстрый разбор не понял:
+            // пусть решает ИИ. Иначе «когда поставлю на зарядку — скажи…» уходило
+            // в «проверить заряд» ниже. «Если не трудно, включи музыку» сюда не попадает.
+            if (isHeadphones || isWifi || wifiLost || q.contains("заряд") || q.contains("батаре")) {
+                return FastRouteResult.ForwardToLlm
             }
         }
 
@@ -199,7 +223,8 @@ class FastCommandRouter @Inject constructor() {
         //    к работе.» на любое «привет», скриншот владельца 2026-10-21).
 
         // 2.1 Персональный аудио-брифинг в ухо ("Джарвис, брифинг", "Утренняя сводка", "Что нового")
-        if (q.contains("брифинг") || q.contains("сводка") || q.contains("что нового") || q == "утренний брифинг" || q == "вечерний брифинг") {
+        // Только просьба о сводке: «что нового в iOS» и «сводка погоды» — не брифинг.
+        if (q.contains("брифинг") || q in BRIEFING_PHRASES) {
             return FastRouteResult.HandledLocally(
                 toolCall = ToolCall(toolId = "productivity.ear_briefing", arguments = JsonObject(emptyMap())),
                 immediateVoiceResponse = "Формирую персональный брифинг."
@@ -207,7 +232,8 @@ class FastCommandRouter @Inject constructor() {
         }
 
         // 2.2 Мгновенный голосовой перевод в ухо ("Джарвис, переведи на английский...", "Как переводится...")
-        if (q.startsWith("переведи") || q.startsWith("как переводится") || q.startsWith("переводчик") || q.contains("режим переводчика")) {
+        val howToSay = HOW_TO_SAY.find(q)
+        if (q.startsWith("переведи") || q.startsWith("как переводится") || q == "переводчик" || q.contains("режим переводчика") || howToSay != null) {
             val targetLang = when {
                 q.contains("на английск") || q.contains("по-английски") || q.contains("in english") -> "en"
                 q.contains("на туркменск") || q.contains("по-туркменски") || q.contains("türkmen") -> "tk"
@@ -221,8 +247,13 @@ class FastCommandRouter @Inject constructor() {
                 else -> "ru"
             }
 
-            val textToTranslate = q.replace(Regex("^(переведи на [а-яa-z]+|переведи фразу|переведи|как переводится|переводчик)\\s*"), "").trim()
-            if (textToTranslate.isNotEmpty()) {
+            val textToTranslate = howToSay?.groupValues?.get(1)?.trim()
+                ?: q.replace(Regex("^(переведи на [а-яa-z]+|переведи фразу|переведи|как переводится|переводчик)\\s*"), "").trim()
+            // «Переведи деньги маме», «переведи дух», «переводчик нужен в Турции?» — не перевод:
+            // без названного языка переводим только «как переводится …» и чужой текст.
+            val isTranslation = (targetLang != "ru" && (howToSay != null || !q.startsWith("как "))) || q.startsWith("как переводится") ||
+                q.startsWith("переведи фразу") || textToTranslate.any { it.isLetter() && it !in CYRILLIC }
+            if (textToTranslate.isNotEmpty() && isTranslation) {
                 return FastRouteResult.HandledLocally(
                     toolCall = ToolCall(
                         toolId = "intelligence.translate",
@@ -239,6 +270,10 @@ class FastCommandRouter @Inject constructor() {
         // 2.9 Поиск песни: «найди песню X», «включи песню X», «play song X».
         // Раньше «включи песню X» уходило в media.control PLAY, а «найди песню X»
         // в web_search (скриншот владельца: «точных данных не найдено»).
+        // Стиль вместо названия: «включи восточную музыку», «поставь что-нибудь спокойное», «включи джаз».
+        // Раньше это искалось в Hiňlen дословно («восточную музыку») и OMNIX отвечал «Не нашёл».
+        MusicStyle.fromPhrase(q)?.let { return musicStyleRoute(it) }
+
         MusicRequestParser.parseExplicit(q)?.let { return musicSearchRoute(it) }
 
         // 3. Управление медиа и музыкой (через нормализацию намерения)
@@ -283,9 +318,10 @@ class FastCommandRouter @Inject constructor() {
 
         // 4. Фонарик
         // «свет» — только отдельным словом: «включи светлую тему» не про фонарик.
-        if (q.contains("фонарик") || q.contains("вспышк") || q.contains("посвети") || LIGHT_WORD.containsMatchIn(q)) {
+        if (FLASHLIGHT_WORD.containsMatchIn(q) || q.contains("вспышк") || q.contains("посвети") || LIGHT_WORD.containsMatchIn(q)) {
             val isOff = q.contains("выключ") || q.contains("погаси") || q.contains("туши") || q.contains("выруби")
-            val isToggle = q.contains("включ") || q.contains("зажги") || q.contains("посвети") || q.contains("фонарик") || q.contains("вруби")
+            // «Фонарик» без глагола — только как вся фраза: «купил новый фонарик» не команда.
+            val isToggle = q.contains("включ") || q.contains("зажги") || q.contains("посвети") || q == "фонарик" || q.contains("вруби") || q == "дай свет"
             if (isOff || isToggle) {
                 val enabled = !isOff
                 return FastRouteResult.HandledLocally(
@@ -301,7 +337,9 @@ class FastCommandRouter @Inject constructor() {
         // 5. Громкость
         // «Прибавь яркость» — это яркость (правило 5.1), а не громкость.
         val aboutBrightness = q.contains("яркост") || q.contains("ярче")
-        if (!aboutBrightness && (q.contains("громк") || q.contains("звук") || q.contains("тише") || q.contains("тиш") || q.contains("громче") || q.contains("громч") || q.contains("погромче") || q.contains("прибавь") || q.contains("убавь") || q.contains("прибав") || q.contains("убав"))) {
+        // Целыми словами и только командой: «громкое дело», «тишина», «прибавка к зарплате»,
+        // «какой звук у кота» раньше меняли громкость («Сделал громче»).
+        if (!aboutBrightness && isVolumeCommand(q)) {
             val percentMatch = Regex("""(\d+)\s*(%|процент)""").find(q)
             if (percentMatch != null) {
                 val percent = percentMatch.groupValues[1].toIntOrNull() ?: 50
@@ -319,7 +357,7 @@ class FastCommandRouter @Inject constructor() {
 
             val action = when {
                 q.contains("максимум") || q.contains("на всю") || q.contains("на полную") -> "max"
-                q.contains("без звука") || q.contains("выключи звук") || q.contains("заглуши") || q.contains("мут") -> "mute"
+                q.contains("без звука") || q.contains("выключи звук") || q.contains("заглуши") || MUTE_WORD.containsMatchIn(q) -> "mute"
                 q.contains("тише") || q.contains("убавь") || q.contains("потише") || q.contains("уменьши") -> "down"
                 q.contains("громче") || q.contains("прибавь") || q.contains("погромче") || q.contains("увеличь") -> "up"
                 else -> "up"
@@ -347,14 +385,16 @@ class FastCommandRouter @Inject constructor() {
         // NO: открыть системный экран ACTION_MANAGE_WRITE_SETTINGS.
         // Здесь определяем намерение: «до N» — абсолютный percent,
         // «на N» — относительный delta, без числа — глаголы ±10 / чтение.
-        if (q.contains("яркост") || q.contains("ярче") || q.contains("темне") || q.contains("brightness")) {
+        // «почему темнеет в 5 вечера» ставило яркость 5 %: «ярче/темнее» — только командой.
+        if (q.contains("яркост") || q.contains("brightness") || isScreenShadeCommand(q) || TOO_BRIGHT.containsMatchIn(q) || TOO_DARK.containsMatchIn(q)) {
             val percentMatch = Regex("""(\d+)\s*(%|процент)""").find(q)
             val numberMatch = Regex("""(\d+)""").find(q)
             val number = percentMatch?.groupValues?.get(1)?.toIntOrNull()
                 ?: numberMatch?.groupValues?.get(1)?.toIntOrNull()
 
-            val isDecrease = q.contains("меньш") || q.contains("пониз") ||
-                q.contains("убав") || q.contains("темне") || q.contains("тускл")
+            val isDecrease = (q.contains("меньш") || q.contains("пониз") ||
+                q.contains("убав") || q.contains("темне") || q.contains("тускл") || TOO_BRIGHT.containsMatchIn(q)) &&
+                !TOO_DARK.containsMatchIn(q)
 
             val arguments = when {
                 // «на максимум / на всю» → 100, «на минимум» → 0
@@ -373,7 +413,7 @@ class FastCommandRouter @Inject constructor() {
 
                 // Глаголы без числа: ярче/темнее ±10
                 isDecrease -> buildJsonObject { put("delta", -10) }
-                q.contains("ярче") || q.contains("увелич") || q.contains("прибав") ->
+                q.contains("ярче") || q.contains("увелич") || q.contains("прибав") || TOO_DARK.containsMatchIn(q) ->
                     buildJsonObject { put("delta", 10) }
 
                 // Просто «какая яркость» — чтение текущего значения.
@@ -392,7 +432,9 @@ class FastCommandRouter @Inject constructor() {
         //   «Погода в Берлине?»      → Geocoder → WeatherProvider
         // Город после «в/во» передаётся параметром location; без города —
         // пустые аргументы, тул сам определит местоположение.
-        if ((q.contains("погод") && !q.contains("погоди")) || q.contains("weather")) {
+        if ((((q.contains("погод") && !q.contains("погоди")) || q.contains("weather")) && !WEATHER_NOT_A_PLACE.containsMatchIn(q)) ||
+            WEATHER_ASK.containsMatchIn(q)
+        ) {
             // \p{L} — любые буквы (кириллица + латиница), \w матчит только ASCII.
             val cityMatch = Regex("""погод\p{L}*\s+(?:в|во)\s+([\p{L}\-]{2,40})""").find(q)
             val city = cityMatch?.groupValues?.get(1)?.trim()
@@ -418,7 +460,9 @@ class FastCommandRouter @Inject constructor() {
         ) {
             return FastRouteResult.ForwardToLlm
         }
-        if (q.contains("батаре") || q.contains("заряд") || q.contains("аккумулятор") || q.contains("сколько процентов")) {
+        // Только про заряд телефона: «зарядка утром», «батарея отопления»,
+        // «аккумулятор для машины» — не системный заряд.
+        if (isBatteryQuestion(q)) {
             return FastRouteResult.HandledLocally(
                 toolCall = ToolCall(toolId = "system.battery", arguments = JsonObject(emptyMap())),
                 immediateVoiceResponse = "Проверяю заряд батареи."
@@ -436,7 +480,7 @@ class FastCommandRouter @Inject constructor() {
         }
 
         // 8. Скриншот
-        if (q.contains("скриншот") || q.contains("снимок экрана")) {
+        if (SCREENSHOT_WORD.containsMatchIn(q)) {
             return FastRouteResult.HandledLocally(
                 toolCall = ToolCall(toolId = "device.screenshot", arguments = JsonObject(emptyMap())),
                 immediateVoiceResponse = "Делаю скриншот экрана."
@@ -444,7 +488,7 @@ class FastCommandRouter @Inject constructor() {
         }
 
         // 8.1 Считывание контента экрана ("Джарвис, что на экране?", "Прочитай экран")
-        if (q.contains("что на экране") || q.contains("прочитай экран") || q.contains("что написано") || q.contains("что тут написано") || q == "экран") {
+        if (q.contains("что на экране") || q.contains("прочитай экран") || SCREEN_TEXT_QUESTION.containsMatchIn(q) || q == "экран") {
             return FastRouteResult.HandledLocally(
                 toolCall = ToolCall(toolId = "accessibility.screen_reader", arguments = JsonObject(emptyMap())),
                 immediateVoiceResponse = "Считываю информацию с экрана."
@@ -487,7 +531,10 @@ class FastCommandRouter @Inject constructor() {
         }
 
         // 9. Режим «Не беспокоить» (DND)
-        if (q.contains("не беспокоить") || q.contains("режим тишины") || q.contains("без уведомлений")) {
+        // Только как режим: «не беспокоить меня этим» — просьба в разговоре.
+        if ((q.contains("не беспокоить") && (q.contains("режим") || DND_VERB.containsMatchIn(q) || q == "не беспокоить")) ||
+            q.contains("режим тишины") || q.contains("без уведомлений")
+        ) {
             val isOff = q.contains("выключ") || q.contains("отключ")
             return FastRouteResult.HandledLocally(
                 toolCall = ToolCall(toolId = "device.dnd", arguments = buildJsonObject { put("enabled", !isOff) }),
@@ -496,8 +543,9 @@ class FastCommandRouter @Inject constructor() {
         }
 
         // 10. Навигация и карты
-        if (q.startsWith("навигатор в") || q.startsWith("маршрут в") || q.startsWith("поехали в") || q.startsWith("проложи маршрут до")) {
-            val dest = stripPoliteFillers(q.replace(Regex("^(навигатор в|маршрут в|поехали в|проложи маршрут до)\\s*"), ""))
+        val navigation = NAVIGATION_START.find(q)
+        if (navigation != null) {
+            val dest = stripPoliteFillers(q.substring(navigation.range.last + 1).trim())
             if (dest.isNotEmpty()) {
                 return FastRouteResult.HandledLocally(
                     toolCall = ToolCall(toolId = "location.navigation", arguments = buildJsonObject { put("destination", dest) }),
@@ -507,11 +555,13 @@ class FastCommandRouter @Inject constructor() {
         }
 
         // 11. Телефонный звонок
-        if (q.startsWith("позвони") || q.startsWith("набери") || q.startsWith("вызови")) {
+        if (CALL_VERB.containsMatchIn(q)) {
             // «позвони маме, пожалуйста»: вежливость не часть имени контакта,
             // иначе поиск «маме пожалуйста» не находит никого.
-            val contact = stripPoliteFillers(q.replace(Regex("^(позвони|набери|вызови)\\s*"), ""))
-            if (contact.isNotEmpty()) {
+            val contact = stripPoliteFillers(q.replace(Regex("^(позвони|набери|вызови)\\s*(?:на номер\\s+|по номеру\\s+|на\\s+(?=[+\\d]))?"), ""))
+            val isNumber = contact.isNotEmpty() && contact.all { it.isDigit() || it in "+-() " }
+            // «набери воды», «вызови такси до аэропорта» — не звонок контакту.
+            if (isNumber || (contact.isNotEmpty() && !NOT_A_CONTACT.containsMatchIn(contact) && contact.split(' ').size <= MAX_CONTACT_WORDS)) {
                 return FastRouteResult.HandledLocally(
                     toolCall = ToolCall(toolId = "communication.call", arguments = buildJsonObject { put("recipient", contact) }),
                     immediateVoiceResponse = "Набираю $contact."
@@ -523,14 +573,14 @@ class FastCommandRouter @Inject constructor() {
         // Фразы про Bluetooth/Wi-Fi сюда не попадают: «открой настройки
         // блютуз» должно открыть системный экран Bluetooth (секция 13),
         // а не приложение «Настройки».
-        if (!q.contains("блютуз") && !q.contains("bluetooth") &&
+        if (!BLUETOOTH_WORD.containsMatchIn(q) &&
             !q.contains("вайфай") && !q.contains("wifi") && !q.contains("wi-fi") &&
             (q.startsWith("открой") || q.startsWith("запусти") || q.startsWith("включи") ||
                 q.startsWith("перейди в") || q.startsWith("вруби") ||
                 VoiceAppCommand.hasLaunchVerb(q))
         ) {
             val app = when {
-                q.contains("телеграм") || q.contains("telegram") || q.contains("телегу") || q.contains("тг") || q.contains("tg") -> "telegram"
+                q.contains("телеграм") || q.contains("telegram") || q.contains("телегу") || TG_WORD.containsMatchIn(q) -> "telegram"
                 VoiceAppCommand.mentionsYoutube(q) -> "youtube"
                 q.contains("ватсап") || q.contains("whatsapp") || q.contains("вацап") -> "whatsapp"
                 q.contains("камер") || q.contains("camera") || q.contains("фотк") -> "camera"
@@ -538,8 +588,8 @@ class FastCommandRouter @Inject constructor() {
                 q.contains("спотифай") || q.contains("spotify") || q.contains("плеер") -> "spotify"
                 q.contains("настройк") -> "settings"
                 q.contains("калькулятор") -> "calculator"
-                q.contains("карт") || q.contains("maps") || q.contains("навигатор") -> "maps"
-                else -> ""
+                MAPS_WORD.containsMatchIn(q) || q.contains("maps") || q.contains("навигатор") -> "maps"
+                else -> EXTRA_APPS.entries.firstOrNull { (_, word) -> word.containsMatchIn(q) }?.key.orEmpty()
             }
 
             if (app.isNotEmpty()) {
@@ -579,7 +629,7 @@ class FastCommandRouter @Inject constructor() {
         // и открывает системный экран, где переключение выполняет пользователь.
         // Роутер передаёт тулу намерение (enable/disable/toggle/status) —
         // итоговую фразу формирует тул по реальному результату.
-        if (q.contains("блютуз") || q.contains("bluetooth")) {
+        if (BLUETOOTH_WORD.containsMatchIn(q)) {
             return FastRouteResult.HandledLocally(
                 toolCall = ToolCall(
                     toolId = "device.bluetooth",
@@ -601,7 +651,9 @@ class FastCommandRouter @Inject constructor() {
         }
 
         // 14. Информация об устройстве
-        if (q.contains("модель") || q.contains("что за телефон") || q.contains("версия андроид") || q.contains("характеристики")) {
+        // «Модель» и «характеристики» — только про свой телефон: «языковая модель»,
+        // «характеристики iPhone 17» раньше отвечали данными этого телефона.
+        if (isOwnDeviceQuestion(q)) {
             return FastRouteResult.HandledLocally(
                 toolCall = ToolCall(toolId = "system.device_info", arguments = JsonObject(emptyMap())),
                 immediateVoiceResponse = "Получаю информацию об устройстве."
@@ -615,11 +667,58 @@ class FastCommandRouter @Inject constructor() {
         return FastRouteResult.ForwardToLlm
     }
 
+    private fun isVolumeCommand(q: String): Boolean {
+        // «сделай громче голос в видео», «звук моего голоса красивее» — про запись, не про телефон.
+        if (VOLUME_NOT_DEVICE.containsMatchIn(q)) return false
+        if (q.contains("звук") && q.any { it.isDigit() }) return true
+        if (MUTE_WORD.containsMatchIn(q) || q.contains("без звука")) return true
+        // «тише едешь — дальше будешь»: одно слово громкости — команда только в короткой фразе.
+        if (VOLUME_WORD.containsMatchIn(q) && (q.contains("громкост") || q.split(' ').size <= SHORT_VOLUME_WORDS || SOUND_VERB.containsMatchIn(q))) {
+            return true
+        }
+        if (q.contains("звук") && (q.contains("на полную") || q.contains("на максимум") || q.contains("до максимума"))) return true
+        if (q.startsWith("прибавь") || q.startsWith("убавь")) return true
+        return q.contains("звук") && SOUND_VERB.containsMatchIn(q)
+    }
+
+    private fun isScreenShadeCommand(q: String): Boolean {
+        if (!SHADE_WORD.containsMatchIn(q)) return false
+        if (q.contains("фото") || q.contains("картин") || q.contains("изображен") || q.contains("цвет")) return false
+        return q.startsWith("сделай") || q.contains("экран") || q.split(' ').size <= 2
+    }
+
+    private fun isBatteryQuestion(q: String): Boolean {
+        if (PERCENT_LEFT.matches(q)) return true
+        if (!(q.contains("батаре") || q.contains("заряд") || q.contains("аккумулятор"))) return false
+        if (BATTERY_NOT_PHONE.any(q::contains)) return false
+        return BATTERY_ASK.any(q::contains) || q in BATTERY_BARE
+    }
+
+    private fun isOwnDeviceQuestion(q: String): Boolean {
+        if (q.contains("что за телефон") || q.contains("версия андроид")) return true
+        if (!(q.contains("модел") || q.contains("характеристик"))) return false
+        return OWN_DEVICE.any(q::contains)
+    }
+
     /**
      * Какое действие с музыкой выполнить в правиле автоматизации: «…поставь
      * музыку на паузу» — пауза, а не воспроизведение (раньше всегда PLAY).
      * Громкость здесь не выбирается: её правило задаёт через device.volume.
      */
+    /** Громкость в протоколе: «выключи звук» — mute, «убавь/тише» — down, «звук 30» — set 30%. */
+    private fun automationVolume(q: String) = buildJsonObject {
+        val percent = AUTOMATION_PERCENT.find(q)?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(0, 100)
+        when {
+            q.contains("выключи звук") || q.contains("без звука") || q.contains("отключи звук") -> put("action", "mute")
+            percent != null -> {
+                put("action", "set")
+                put("percent", percent)
+            }
+            q.contains("тише") || q.contains("убав") || q.contains("меньше") -> put("action", "down")
+            else -> put("action", "up")
+        }
+    }
+
     private fun automationMediaIntent(q: String): MediaIntent {
         val parsed = MediaIntentParser.parse(q)
         if (parsed != null && parsed != MediaIntent.VOLUME_UP && parsed != MediaIntent.VOLUME_DOWN) return parsed
@@ -627,13 +726,25 @@ class FastCommandRouter @Inject constructor() {
         return if (stop) MediaIntent.PAUSE_MEDIA else MediaIntent.PLAY_MEDIA
     }
 
+    private fun musicStyleRoute(style: MusicStyle): FastRouteResult.HandledLocally =
+        FastRouteResult.HandledLocally(
+            toolCall = ToolCall(
+                toolId = "media.play_search",
+                arguments = buildJsonObject {
+                    put("query", style.spokenRu)
+                    put("style", style.name)
+                }
+            ),
+            immediateVoiceResponse = "Включаю ${style.spokenRu}."
+        )
+
     private fun musicSearchRoute(query: String): FastRouteResult.HandledLocally =
         FastRouteResult.HandledLocally(
             toolCall = ToolCall(
                 toolId = "media.play_search",
                 arguments = buildJsonObject { put("query", query) }
             ),
-            immediateVoiceResponse = "Ищу «$query» в Hiňlen."
+            immediateVoiceResponse = "Ищу «$query»."
         )
 
     /**
@@ -701,8 +812,8 @@ private const val SECONDS_PER_MINUTE = 60
 private val LIGHT_WORD = Regex("(?<!\\p{L})свет(?!\\p{L})")
 
 private val TIME_NOW = Regex(
-    "(?<!\\p{L})(?:который\\s+час|сколько\\s+(?:сейчас\\s+)?времени|(?:какое|точное)\\s+(?:сейчас\\s+)?время|" +
-        "время\\s+сейчас|(?:какое|какой)\\s+(?:сегодня\\s+)?(?:число|день\\s+недели)|какая\\s+(?:сегодня\\s+)?дата|" +
+    "(?<!\\p{L})(?:который\\s+(?:сейчас\\s+)?час|сколько\\s+(?:сейчас\\s+)?времени|(?:какое|точное)\\s+(?:сейчас\\s+)?время(?!\\s+(?:года|суток))|" +
+        "время\\s+сейчас|(?:какое|какой)\\s+(?:сегодня\\s+)?(?:число|день\\s+недели)|какой\\s+сегодня\\s+день$|какая\\s+(?:сегодня\\s+)?дата|" +
         "сегодняшн\\p{L}*\\s+(?:число|дата)|(?:число|дата)\\s+сегодня|what\\s+time\\s+is\\s+it|what(?:'s|\\s+is)\\s+the\\s+(?:time|date))(?!\\p{L})"
 )
 
@@ -714,7 +825,7 @@ private val TIME_NOT_NOW = Regex(
 /** Вопрос о текущем времени, дате или дне недели (правило 7). */
 internal fun isCurrentTimeQuestion(q: String): Boolean {
     val t = q.trim().trimEnd('?', '.', '!')
-    if (t == "время" || t == "дата" || t == "который час" || t == "день недели") return true
+    if (t in BARE_TIME_QUESTIONS) return true
     val match = TIME_NOW.find(t) ?: return false
     // После самого вопроса: «… займёт дорога», «… было в 1990» — не про сейчас.
     val tail = t.substring(match.range.last + 1)
@@ -730,13 +841,39 @@ private val LEADING_POLITE_FILLERS = Regex("^(?:(?:пожалуйста|сроч
 private fun stripPoliteFillers(text: String): String =
     LEADING_POLITE_FILLERS.replace(TRAILING_POLITE_FILLERS.replace(text.trim(), ""), "").trim(' ', ',', '.', '!')
 
-/** Глагол-приказ в правиле автоматизации: «…включи музыку», «…поставь на паузу». */
+/** Глагол-приказ в правиле автоматизации: «…включи музыку», «…поставь на паузу», «…скажи привет». */
 private val AUTOMATION_ACTION_VERB = Regex(
     "(?<!\\p{L})(?:включи|включай|выключи|выключай|отключи|запусти|открой|поставь|ставь|сделай|" +
-        "убавь|прибавь|вруби|выруби|останови|приостанови|зажги|погаси)(?!\\p{L})"
+        "убавь|прибавь|вруби|выруби|останови|приостанови|зажги|погаси|скажи|говори|произнеси|поздоровайся)(?!\\p{L})"
 )
 
+/** «…скажи "сэр, салам"» → фраза после глагола, с регистром как в запросе. */
+private val AUTOMATION_SAY = Regex(
+    "(?<!\\p{L})(?:скажи|говори|произнеси)(?:\\s+мне)?[\\s:,—-]+(.+)$",
+    RegexOption.IGNORE_CASE
+)
+private val AUTOMATION_GREET = Regex("(?<!\\p{L})поздоровайся(?!\\p{L})", RegexOption.IGNORE_CASE)
+
+/** Фраза для правила «скажи …»; null — в запросе нет такого действия. */
+internal fun automationPhrase(rawQuery: String): String? {
+    val text = CommandText.normalize(rawQuery)
+    AUTOMATION_SAY.find(text)?.let { match ->
+        val phrase = match.groupValues[1].trim().trim('«', '»', '"', '\'', '“', '”', ' ', '.').trim()
+        if (phrase.isNotEmpty()) return phrase.replaceFirstChar { it.uppercase() }
+    }
+    return if (AUTOMATION_GREET.containsMatchIn(text)) "Салам!" else null
+}
+
 /** Признаки вопроса: такую фразу правилом не считаем, её разберёт ИИ. */
+/** «Когда пропадёт интернет / отключится вайфай» — события отключения сети нет. */
+private val WIFI_LOST = Regex("(?:пропад|отключ|нет)\\p{L}*\\s+(?:\\p{L}+\\s+)?(?:интернет|вайфай|wifi|сет)")
+
+/** Низкий заряд, а не «поставлю на зарядку» и не «полностью зарядится». */
+private val LOW_BATTERY = Regex("(?:сядет|разрядит|низк\\p{L}*\\s+заряд|мало\\s+заряд|батаре\\p{L}*\\s+(?:сад|сел|низ|разряж))")
+
+/** «звук 30», «громкость на 40%», «сделай звук 30 процентов». */
+private val AUTOMATION_PERCENT = Regex("(?:звук|громкост\\p{L}*)\\D{0,12}?(\\d{1,3})")
+
 private val AUTOMATION_QUESTION = Regex(
     "\\?|(?<!\\p{L})(?:почему|зачем|сколько|что делать|как|ли|можно)(?!\\p{L})"
 )
@@ -748,3 +885,116 @@ private val SPLIT_VERBS: List<Pair<Regex, String>> = listOf(
     Regex("^на[\\s-]+пиши(?=\\s|$)") to "напиши",
     Regex("^от[\\s-]+крой(?=\\s|$)") to "открой"
 )
+
+/** Самая длинная фраза, которую ещё имеет смысл разбирать как быструю команду. */
+private const val MAX_COMMAND_WORDS = 18
+
+/**
+ * Вопрос о знании или просьба написать текст в начале фразы. Такие фразы
+ * не выполняются на телефоне, даже если в них есть «скриншот» или «громкость».
+ */
+private val KNOWLEDGE_REQUEST = Regex(
+    "^(?:а\\s+|и\\s+)?(?:почему|зачем|отчего|что такое|что значит|что означает|кто так\\p{L}+|расскажи|объясни|" +
+        "опиши|напиши|сочини|придумай|сколько стоит|где купить|чем отличается|в чем разница|в чём разница|" +
+        "правда ли|можно ли|стоит ли|как (?:сделать|работает|работают|правильно|устроен\\p{L}*|называется|выбрать|" +
+        "понять|починить|настроить|включить|выключить|поменять|изменить|узнать|использовать|убрать|сохранить|" +
+        "можно|лучше|часто|долго))(?!\\p{L})"
+)
+
+private val FORGET_NOT_A_TARGET = setOf("это", "об этом", "про это", "неважно", "не важно", "забей")
+
+private val BRIEFING_PHRASES = setOf(
+    "что нового", "что нового у меня", "сводка", "сводка дня", "дай сводку", "утренняя сводка", "вечерняя сводка"
+)
+
+private val VOLUME_WORD = Regex("(?<!\\p{L})(?:громкост\\p{L}*|громче|погромче|тише|потише)(?!\\p{L})")
+private val MUTE_WORD = Regex("(?<!\\p{L})(?:мут|замуть|без звука)(?!\\p{L})")
+private val SOUND_VERB = Regex(
+    "(?<!\\p{L})(?:сделай|выключи|включи|отключи|верни|убери|прибавь|убавь|уменьши|увеличь|поставь|установи)(?!\\p{L})"
+)
+private val SHADE_WORD = Regex("(?<!\\p{L})(?:ярче|поярче|темнее|потемнее)(?!\\p{L})")
+
+private val BATTERY_ASK = listOf(
+    "сколько", "какой заряд", "какая батаре", "уровень", "проверь", "покажи", "скажи", "осталось", "процент"
+)
+private val BATTERY_NOT_PHONE = listOf("отоплен", "машин", "авто", "стоит", "купить", "наушник")
+
+private val OWN_DEVICE = listOf("телефон", "устройств", "смартфон", "у меня", "мой", "моего")
+
+private val SCREEN_TEXT_QUESTION = Regex("что (?:тут |здесь |там )?написано(?: на экране)?$|что написано на экране")
+
+private val TG_WORD = Regex("(?<!\\p{L})(?:тг|tg)(?!\\p{L})")
+private val MAPS_WORD = Regex("(?<!\\p{L})карт(?:ы|у|ах|ам)?(?!\\p{L})")
+
+/** Разговор о предмете: вопрос «что это», совет о покупке, оценка. */
+private val ABOUT_A_THING = Regex(
+    "(?<!\\p{L})(?:это что|что это|что делать|как настроить|какие|какой лучше|лучший|лучшая|лучшие|хороший|купить|куплю|" +
+        "бесплатно|вредн\\p{L}*|полезн\\p{L}*|нужен ли|нужна ли|нужно ли|где|почему|не работает|не видит|" +
+        "не сохраня\\p{L}*|не проходит|не включа\\p{L}*|не грузит|сломал\\p{L}*|медленн\\p{L}*|пропал\\p{L}*|" +
+        "глючит|тормозит|мерцает)(?!\\p{L})|(?<!\\p{L})(?<!есть )ли(?!\\p{L})"
+)
+
+private val CYRILLIC: Set<Char> = ('а'..'я').toSet() + 'ё'
+
+/** «погода в доме», «погода сегодня прекрасная!» — не вопрос о погоде. */
+private val WEATHER_NOT_A_PLACE = Regex(
+    "погод\\p{L}*\\s+(?:в|во)\\s+(?:доме|семье|мире|душе|голове|отношениях)(?!\\p{L})|" +
+        "(?<!\\p{L})(?:прекрасн|чудесн|отличн|ужасн|замечательн|классн|мерзк|солнечн)\\p{L}*|" +
+        "(?<!\\p{L})(?:was|yesterday|вчера\\s+был\\p{L}*)(?!\\p{L})"
+)
+
+private val DND_VERB = Regex("(?<!\\p{L})(?:включи|выключи|отключи|поставь|активируй|сними|убери)(?!\\p{L})")
+
+private val CALL_VERB = Regex("^(?:позвони|набери|вызови)(?!\\p{L})")
+private val NOT_A_CONTACT = Regex(
+    "(?<!\\p{L})(?:воды|воду|ванну|такси|скорую|полицию|лифт|мастера|врача на дом|текст|номер|вес|скорость|очки|баллы|" +
+        "до|в|на|мне|меня|нам|себе|когда-нибудь|шучу)(?!\\p{L})"
+)
+private const val MAX_CONTACT_WORDS = 3
+private const val SHORT_VOLUME_WORDS = 3
+
+private val BATTERY_BARE = setOf("заряд", "батарея", "заряд батареи", "батарея телефона", "мой заряд", "аккумулятор")
+
+private val SCREENSHOT_WORD = Regex("(?<!\\p{L})(?:скриншот\\p{L}*|скрин|заскрин\\p{L}*)(?!\\p{L})|снимок экрана")
+private val BLUETOOTH_WORD = Regex("блютуз|блютус|bluetooth")
+
+/** Приложения сверх основного списка — те же слова, что в AppMatchCascade. */
+private val EXTRA_APPS: Map<String, Regex> = mapOf(
+    "instagram" to "instagram|инстаграмм?|инсту|инста",
+    "tiktok" to "tiktok|тикток|тик ток",
+    "imo" to "imo|имо",
+    "viber" to "viber|вайбер",
+    "gallery" to "галерею|галерея|gallery",
+    "playstore" to "плей ?маркет|play ?store|плей стор",
+    "notes" to "заметки",
+    "calendar" to "календарь",
+    "contacts" to "контакты"
+).mapValues { (_, words) -> Regex("(?<!\\p{L})(?:$words)(?!\\p{L})") }
+
+private val BARE_TIME_QUESTIONS = setOf(
+    "время", "дата", "который час", "день недели", "скажи время", "подскажи время", "скажи который час",
+    "сколько время"
+)
+
+/** «как будет спасибо по-турецки», «как сказать доброе утро на английском». */
+private val HOW_TO_SAY = Regex("^как (?:будет|сказать|говорят|по-\\p{L}+ будет)\\s+(.+?)\\s+(?:по-\\p{L}+|на \\p{L}+ском|на \\p{L}+ий)$")
+
+/** Вопрос о погоде без слова «погода»: «будет ли дождь завтра», «нужен ли зонт». */
+private val WEATHER_ASK = Regex(
+    "(?:будет|пойд[её]т|ожидается|обещают)\\s+ли\\s+(?:сегодня\\s+|завтра\\s+)?(?:дождь|снег|гроза|ветер|жара)|" +
+        "нуж(?:ен|но)\\s+ли\\s+(?:брать\\s+)?зонт|сколько\\s+градусов\\s+(?:на\\s+улице|сейчас|сегодня|завтра)|" +
+        "(?:холодно|жарко|тепло)\\s+ли\\s+(?:на\\s+улице|сегодня|завтра)"
+)
+
+private val FLASHLIGHT_WORD = Regex("(?<!\\p{L})фонар(?:ик|ь)\\p{L}*")
+private val TOO_BRIGHT = Regex("^(?:экран\\s+)?слишком\\s+ярк\\p{L}*(?:\\s+экран)?$")
+private val TOO_DARK = Regex("^(?:экран\\s+)?слишком\\s+т[её]мн\\p{L}*(?:\\s+экран)?$|^(?:экран\\s+)?плохо\\s+видно$")
+
+/** «проложи маршрут до …», «как доехать до …», «отвези меня в …». */
+private val NAVIGATION_START = Regex(
+    "^(?:навигатор\\s+(?:в|до)|маршрут\\s+(?:в|до)|поехали\\s+(?:в|до)|проложи\\s+маршрут\\s+(?:до|в)|" +
+        "как\\s+(?:доехать|добраться|проехать)\\s+(?:до|в)|отвези\\s+меня(?:\\s+(?:в|до|на))?|вези\\s+меня(?:\\s+(?:в|до|на))?)(?=\\s|$)"
+)
+
+private val VOLUME_NOT_DEVICE = Regex("(?<!\\p{L})(?:голос\\p{L}*|видео|запис\\p{L}*|красивее|чище)(?!\\p{L})")
+private val PERCENT_LEFT = Regex("^сколько\\s+(?:у\\s+меня\\s+|у\\s+телефона\\s+)?процентов(?:\\s+осталось)?$")

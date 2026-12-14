@@ -37,13 +37,13 @@ class WakeVerifier @Inject constructor(
     suspend fun verify(window: ShortArray, strict: Boolean): Result {
         val text = asr.transcribeGigaAm(window)
         val ok = text != null && WakeTextRule.matches(text, strict)
-        Log.i(TAG, "wake check: accepted=$ok strict=$strict text=\"${text.orEmpty().take(MAX_LOG_CHARS)}\"")
+        // Только длина: расшифровка окружающей речи (чужие разговоры) не пишется в лог release-сборки.
+        Log.i(TAG, "wake check: accepted=$ok strict=$strict chars=${text?.length ?: 0}")
         return Result(ok, text)
     }
 
     companion object {
         private const val TAG = "WakeVerifier"
-        private const val MAX_LOG_CHARS = 60
 
         /** Порог первой ступени: чуткий, лишнее отсекает проверка. */
         const val STAGE1_THRESHOLD = 0.2f

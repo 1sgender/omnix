@@ -108,7 +108,9 @@ class OmnixApiHandler(
         metrics = metrics,
         json = json,
         entitlementChecker = entitlementChecker,
-        speechToText = speechToText
+        speechToText = speechToText,
+        aiBudgetGate = aiBudgetGate,
+        usageRepository = usageRepository
     )
 
     private val searchHandler = SearchHttpHandler(
