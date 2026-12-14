@@ -13,7 +13,12 @@ import com.omnix.assistant.voice.service.OmnixVoiceService
 class HeadsetAssistActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!OmnixVoiceService.activate(this)) {
+        // Система шлёт голосовую команду гарнитуры без адресата. Интент, нацеленный
+        // прямо на OMNIX чужим приложением, — не нажатие кнопки: микрофон не включаем.
+        val targeted = intent?.`package` != null && referrer?.host != packageName
+        if (targeted) {
+            Log.w(TAG, "headset activation ignored: explicit intent from another app")
+        } else if (!OmnixVoiceService.activate(this)) {
             Log.w(TAG, "headset activation: voice service did not start")
         }
         finish()

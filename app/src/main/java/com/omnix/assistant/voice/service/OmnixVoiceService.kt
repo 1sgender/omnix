@@ -111,8 +111,13 @@ class OmnixVoiceService : Service() {
          * система отвергла startForegroundService — в этом случае вызывающий
          * должен уведомить пользователя, а не считать сервис поднявшимся).
          */
-        /** Вызов с кнопки наушника (HeadsetAssistActivity): то же, что «Омни». */
-        fun activate(context: Context): Boolean = start(context, rememberEnabled = true, action = ACTION_ACTIVATE)
+        /**
+         * Вызов с кнопки наушника (HeadsetAssistActivity): то же, что «Омни». Разовое
+         * прослушивание не меняет сохранённый выбор пользователя: раньше чужое приложение
+         * через ACTION_VOICE_COMMAND снова включало выключенный ассистент и его автозапуск
+         * после перезагрузки (аудит 13.12).
+         */
+        fun activate(context: Context): Boolean = start(context, rememberEnabled = false, action = ACTION_ACTIVATE)
 
         fun start(context: Context, rememberEnabled: Boolean = true, action: String = ACTION_START): Boolean {
             if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
