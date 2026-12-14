@@ -39,6 +39,7 @@ import com.omnix.assistant.core.crash.CrashCapture
 import com.omnix.assistant.core.result.Resource
 import com.omnix.assistant.domain.models.PromptExecutionResult
 import com.omnix.assistant.domain.models.VoiceAssistantState
+import com.omnix.assistant.domain.models.VoiceErrorKind
 import com.omnix.assistant.domain.usecases.GetSettingsUseCase
 import com.omnix.assistant.domain.usecases.SendPromptUseCase
 import com.omnix.assistant.voice.audio.BluetoothAudioRouter
@@ -486,7 +487,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
 
         if (isHeadsetOnlyMode && !bluetoothAudioRouter.isHeadsetConnected()) {
             _currentMode.value = OrchestratorMode.PAUSED_CALL_OR_SLEEP
-            _assistantState.value = VoiceAssistantState.Error(context.getString(R.string.podklyuchite_naushniki_dlya_raboty))
+            _assistantState.value = VoiceAssistantState.Error(context.getString(R.string.podklyuchite_naushniki_dlya_raboty), kind = VoiceErrorKind.HEADSET)
             return
         }
 
@@ -522,7 +523,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
                         if (isHeadsetOnlyMode) {
                             stopAll()
                             _currentMode.value = OrchestratorMode.PAUSED_CALL_OR_SLEEP
-                            _assistantState.value = VoiceAssistantState.Error(context.getString(R.string.naushniki_otklyucheny_ozhidanie))
+                            _assistantState.value = VoiceAssistantState.Error(context.getString(R.string.naushniki_otklyucheny_ozhidanie), kind = VoiceErrorKind.HEADSET)
                         } else {
                             // Потеря аудиопути: недетектированную до этого
                             // patience-серию сбрасываем явно (owner review
@@ -610,7 +611,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
 
         if (isHeadsetOnlyMode && !bluetoothAudioRouter.isHeadsetConnected()) {
             _currentMode.value = OrchestratorMode.PAUSED_CALL_OR_SLEEP
-            _assistantState.value = VoiceAssistantState.Error(context.getString(R.string.podklyuchite_naushniki))
+            _assistantState.value = VoiceAssistantState.Error(context.getString(R.string.podklyuchite_naushniki), kind = VoiceErrorKind.HEADSET)
             return
         }
 
@@ -1221,7 +1222,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
                         ) {
                             // После «Омни» распознавание сломалось (нет интернета, микрофона,
                             // модели языка) — говорим об этом, а не молча уходим в ожидание.
-                            announceFailure(event.errorMessage)
+                            announceFailure(event.errorMessage, SttErrorKinds.of(event.errorCode))
                         } else if (_currentMode.value == OrchestratorMode.LISTENING_USER_QUERY ||
                             _currentMode.value == OrchestratorMode.CONTINUOUS_CONVERSATION) {
                             if (wakeLabelPending && _currentMode.value == OrchestratorMode.LISTENING_USER_QUERY &&
@@ -2167,10 +2168,10 @@ class VoiceInteractionOrchestrator @Inject constructor(
      * в ожидание «Омни», сообщение на экране и голосом. Движок фразы гасится на время речи
      * self-voice guard'ом и включается снова по её окончании ([resumeWakeWordAfterSpeech]).
      */
-    private fun announceFailure(message: String) {
+    private fun announceFailure(message: String, kind: VoiceErrorKind? = null) {
         startStandbyMode()
         if (_currentMode.value != OrchestratorMode.STANDBY_WAKE_WORD) return
-        val shown = VoiceAssistantState.Error(message)
+        val shown = VoiceAssistantState.Error(message, kind = kind)
         _lastAnswer.value = message
         _assistantState.value = shown
         textToSpeechManager.speak(message, speechRate, speechPitch)

@@ -24,5 +24,16 @@ sealed interface VoiceAssistantState {
     data class Recognizing(val partialText: String = "") : VoiceAssistantState
     data object Thinking : VoiceAssistantState
     data class Speaking(val answerText: String) : VoiceAssistantState
-    data class Error(val userFriendlyMessage: String, val errorDetails: String? = null) : VoiceAssistantState
+    /**
+     * [kind] — что именно сломалось. Главная показывает по нему конкретную подсказку:
+     * угадывание по словам текста работало только для ru/en (аудит 13.12).
+     */
+    data class Error(
+        val userFriendlyMessage: String,
+        val errorDetails: String? = null,
+        val kind: VoiceErrorKind? = null
+    ) : VoiceAssistantState
 }
+
+/** Тип сбоя голоса, не зависящий от языка сообщения. */
+enum class VoiceErrorKind { HEADSET, MICROPHONE, NETWORK, NOT_UNDERSTOOD }
