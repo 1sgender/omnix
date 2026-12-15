@@ -377,6 +377,7 @@ class JdbcLicenseRepository(
             if (rows.isEmpty()) return@transaction LicenseValidationOutcome.Invalid(ValidationFailure.NO_LICENSE)
 
             var fallback = ValidationFailure.NO_LICENSE
+            var sawExpired = false
             for (row in rows) {
                 when (row.status) {
                     LicenseStatus.REVOKED, LicenseStatus.DISABLED -> {
@@ -385,6 +386,7 @@ class JdbcLicenseRepository(
                     }
                     LicenseStatus.EXPIRED -> {
                         fallback = ValidationFailure.EXPIRED
+                        sawExpired = true
                         continue
                     }
                     LicenseStatus.ISSUED -> {
@@ -414,6 +416,7 @@ class JdbcLicenseRepository(
                 if (!expiresAt.isAfter(now)) {
                     markExpired(connection, row.id, now)
                     fallback = ValidationFailure.EXPIRED
+                    sawExpired = true
                     continue
                 }
                 if (row.billingStatus !in setOf(
@@ -434,8 +437,81 @@ class JdbcLicenseRepository(
                     billingStatus = row.billingStatus
                 )
             }
-            LicenseValidationOutcome.Invalid(fallback)
+            // Платный тариф кончился (не приостановлен админом) → бесплатный.
+            val suspended = rows.any { it.status == LicenseStatus.DISABLED }
+            val free = if (sawExpired && !suspended) freeFallback(connection, accountId, deviceHash, now) else null
+            free ?: LicenseValidationOutcome.Invalid(fallback)
         }
+    }
+
+    /**
+     * Бесплатный тариф навсегда после платного: у владельца пары OMNIX Clip,
+     * привязанной к этому телефону, истёкший платный тариф не запирает
+     * приложение, а переводит на «free». Без пары (или без активного плана
+     * «free») — прежний EXPIRED. Лицензия обычная: ACTIVE, к телефону, так
+     * что и путь ИИ (hasActiveEntitlement), и квоты FREE работают как есть.
+     */
+    private fun freeFallback(
+        connection: Connection,
+        accountId: UUID,
+        deviceHash: ByteArray,
+        now: Instant
+    ): LicenseValidationOutcome.Valid? {
+        val pairOnThisPhone = connection.prepareStatement(
+            "SELECT bound_device_hash FROM clip_devices WHERE owner_account_id = ? AND status = 'ACTIVE'"
+        ).use { statement ->
+            statement.setObject(1, accountId)
+            statement.executeQuery().use { result ->
+                buildList { while (result.next()) result.getBytes(1)?.let(::add) }
+            }
+        }.any { crypto.constantTimeEquals(it, deviceHash) }
+        if (!pairOnThisPhone) return null
+        val plan = connection.prepareStatement(
+            "SELECT product_id, duration_days FROM billing_plans WHERE id = ? AND active = TRUE"
+        ).use { statement ->
+            statement.setString(1, PlanCatalog.FREE)
+            statement.executeQuery().use { result ->
+                if (result.next()) result.getString(1) to result.getInt(2) else null
+            }
+        } ?: return null
+        val id = UUID.randomUUID()
+        val expiresAt = now.plus(plan.second.toLong(), ChronoUnit.DAYS)
+        connection.prepareStatement(
+            """
+            INSERT INTO licenses(
+                id, code_hash, code_hint, status, billing_status, issued_at, starts_at, expires_at,
+                product_id, plan_id, account_id, one_time, redeemed_at, redeemed_device_hash,
+                metadata, created_at, updated_at
+            ) VALUES (?, ?, 'FREE', 'ACTIVE', 'GRANTED', ?, ?, ?, ?, ?, ?, TRUE, ?, ?,
+                      CAST('{"source":"free_fallback"}' AS jsonb), ?, ?)
+            """.trimIndent()
+        ).use {
+            it.setObject(1, id)
+            it.setBytes(2, crypto.licenseCodeHash("free-fallback:" + UUID.randomUUID()))
+            it.setInstant(3, now)
+            it.setInstant(4, now)
+            it.setInstant(5, expiresAt)
+            it.setString(6, plan.first)
+            it.setString(7, PlanCatalog.FREE)
+            it.setObject(8, accountId)
+            it.setInstant(9, now)
+            it.setBytes(10, deviceHash)
+            it.setInstant(11, now)
+            it.setInstant(12, now)
+            it.executeUpdate()
+        }
+        audit(
+            connection, "DEVICE", null, "LICENSE_FREE_FALLBACK", "LICENSE", id, null, null,
+            """{"planId":"${PlanCatalog.FREE}"}""", now
+        )
+        return LicenseValidationOutcome.Valid(
+            licenseId = id,
+            planId = PlanCatalog.FREE,
+            productId = plan.first,
+            startsAt = now,
+            expiresAt = expiresAt,
+            billingStatus = LicenseBillingStatus.GRANTED
+        )
     }
 
     fun hasActiveEntitlement(accountId: UUID, now: Instant = Instant.now()): Boolean =
