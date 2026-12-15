@@ -233,6 +233,17 @@ object NameMatch {
         }
     }
 
+    /**
+     * Строже [matches]: каждое слово совпадает с именем целиком, с точностью до
+     * окончания. «маме» ↔ «Мама» — да, «маме» ↔ «Мамедов» — нет.
+     */
+    fun matchesExactly(spoken: String, name: String): Boolean {
+        val queryWords = words(spoken).filter { it.length >= 2 }
+        val nameWords = words(name).map { stem(it) }
+        if (queryWords.isEmpty() || nameWords.isEmpty()) return false
+        return queryWords.all { q -> stem(q) in nameWords }
+    }
+
     fun words(text: String): List<String> =
         text.lowercase().replace('ё', 'е').split(SPLIT).filter { it.isNotEmpty() }
 

@@ -2,18 +2,20 @@ package com.omnix.assistant.agent.decision
 
 import android.util.Log
 import com.omnix.assistant.agent.executor.ToolExecutor
-import com.omnix.assistant.agent.fast.FastCommandRouter
 import com.omnix.assistant.agent.fast.CommandText
+import com.omnix.assistant.agent.fast.FastCommandRouter
 import com.omnix.assistant.agent.fast.SmsDialogManager
 import com.omnix.assistant.agent.journal.JournalStorage
 import com.omnix.assistant.agent.journal.JournalStore
 import com.omnix.assistant.agent.journal.JournalVoiceCommand
+import com.omnix.assistant.agent.memory.WorkingMemory
 import com.omnix.assistant.agent.messages.IncomingMessageStore
 import com.omnix.assistant.agent.messages.MessengerReplyDialog
 import com.omnix.assistant.agent.messages.MessengerReplyPlanner
 import com.omnix.assistant.agent.messages.MessengerVoiceCommand
 import com.omnix.assistant.agent.messages.ReplyTarget
-import com.omnix.assistant.agent.memory.WorkingMemory
+import com.omnix.assistant.agent.messages.sms.SmsInbox
+import com.omnix.assistant.agent.messages.sms.SmsInboxSource
 import com.omnix.assistant.agent.metrics.ExecutionRouterMetrics
 import com.omnix.assistant.agent.metrics.VoiceLatencyMetrics
 import com.omnix.assistant.agent.model.ToolExecutionStatus
@@ -21,8 +23,10 @@ import com.omnix.assistant.agent.tools.productivity.ReminderTool
 import com.omnix.assistant.core.result.Resource
 import com.omnix.assistant.data.remote.ApiErrorTexts
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -88,6 +92,8 @@ class ExecutionDecisionEngine @Inject constructor(
     private val smsDialog: SmsDialogManager = SmsDialogManager(),
     // Мессенджеры голосом: входящие из уведомлений и чат для «ответь …».
     private val messageStore: IncomingMessageStore = IncomingMessageStore(),
+    // Весь ящик SMS (READ_SMS): «что написал Ахмед», если он писал только в SMS.
+    private val smsInbox: SmsInbox = SmsInbox(SmsInboxSource.NONE),
     // Дневник дня: записи голосом, итог дня, обещания → напоминания.
     private val journal: JournalStore = JournalStore(JournalStorage.InMemory()),
     // Тексты ошибок на языке приложения; дефолт — русские (JVM-тесты).
@@ -451,7 +457,10 @@ class ExecutionDecisionEngine @Inject constructor(
             is MessengerVoiceCommand.Command.Read -> {
                 // «Что Пушкин написал о любви» — не про сообщения: такого отправителя нет.
                 // Без доступа к уведомлениям имя проверить нельзя — такая фраза тоже идёт к ИИ.
-                if (command.sender != null && command.app == null && (!knownStore || !messageStore.knowsSender(command.sender))) return null
+                if (command.sender != null && command.app == null &&
+                    (!knownStore || !messageStore.knowsSender(command.sender)) &&
+                    !withContext(Dispatchers.IO) { smsInbox.knowsSender(command.sender) }
+                ) return null
                 logRoute(ExecutionType.DEVICE_TOOL, DecisionReason.FAST_ROUTER_CONFIDENT, FastRouteConfidence.TOOL_MATCH, request.requestId)
                 metrics.noteToolExecution()
                 executeSingleToolCall(
@@ -462,6 +471,7 @@ class ExecutionDecisionEngine @Inject constructor(
                             command.app?.let { put(MessengerVoiceCommand.ARG_APP, it.name) }
                             command.sender?.let { put(MessengerVoiceCommand.ARG_SENDER, it) }
                             put(MessengerVoiceCommand.ARG_ALL, command.includeHeard)
+                            if (MessengerVoiceCommand.isImportant(request.text)) put(MessengerVoiceCommand.ARG_IMPORTANT, true)
                         }
                     ),
                     FastRouteConfidence.TOOL_MATCH

@@ -229,6 +229,13 @@ abstract class SecurityAndNetworkBindingModule {
     @Binds @IntoSet abstract fun bindMessengerReadTool(tool: MessengerReadTool): OmniTool
     @Binds @IntoSet abstract fun bindMessengerReplyTool(tool: MessengerReplyTool): OmniTool
     @Binds abstract fun bindNotificationAccess(impl: AndroidNotificationAccess): NotificationAccess
+    // Весь ящик SMS телефона (READ_SMS) и почта по IMAP с паролем приложения.
+    @Binds abstract fun bindSmsInboxSource(
+        impl: com.omnix.assistant.agent.messages.sms.AndroidSmsInboxSource
+    ): com.omnix.assistant.agent.messages.sms.SmsInboxSource
+    @Binds abstract fun bindMailAccountStore(
+        impl: com.omnix.assistant.agent.messages.mail.SecureMailAccountStore
+    ): com.omnix.assistant.agent.messages.mail.MailAccountStore
 
     // 4. Продуктивность и задачи (Productivity)
     @Binds @IntoSet abstract fun bindAlarmTimerTool(tool: AlarmTimerTool): OmniTool

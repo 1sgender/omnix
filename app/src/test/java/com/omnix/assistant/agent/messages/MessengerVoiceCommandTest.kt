@@ -84,4 +84,12 @@ class MessengerVoiceCommandTest {
         assertEquals(MessengerReplyDialog.Kind.OTHER_COMMAND, MessengerReplyDialog.classify("позвони маме", true))
         assertEquals(MessengerReplyDialog.Kind.TEXT, MessengerReplyDialog.classify("скоро буду", false))
     }
+
+    @Test
+    fun `important letters`() {
+        assertTrue(MessengerVoiceCommand.isImportant("Какие важные сообщения пришли мне на почту?"))
+        assertTrue(MessengerVoiceCommand.isImportant("any important emails"))
+        assertTrue(MessengerVoiceCommand.isImportant("möhüm hat barmy"))
+        assertEquals(false, MessengerVoiceCommand.isImportant("что пришло на почту"))
+    }
 }
