@@ -756,6 +756,12 @@ class ExecutionDecisionEngine @Inject constructor(
         if (!cloudAi.isAvailableFor(request.source)) {
             // Сеть есть, но нет подключённой пары OMNIX — своё сообщение.
             val blocked = cloudAi.unavailableMessage(request.source)
+            if (blocked == null) {
+                phoneAnswer(request)?.let {
+                    Log.i(TAG, "route=LOCAL_AI reason=OFFLINE")
+                    return phoneAnswerResult(request, it)
+                }
+            }
             Log.i(TAG, "route=BLOCKED reason=${if (blocked == null) "OFFLINE" else "NO_OMNIX_PAIR"}")
             return ExecutionResult.Error(
                 message = blocked ?: offlineMessage,
@@ -783,16 +789,7 @@ class ExecutionDecisionEngine @Inject constructor(
                     latency.nowMs() - cloudStartedAt,
                     VoiceLatencyMetrics.VoiceLane.LOCAL
                 )
-                metrics.noteLocalHandled()
-                return ExecutionResult.Success(
-                    text = "${texts.local(ApiErrorTexts.Local.CLOUD_SILENT_LOCAL_ANSWER)} ${answer.text}",
-                    executionType = ExecutionType.LOCAL_AI,
-                    metadata = mapOf(
-                        "reason" to DecisionReason.LOCAL_AI_HANDLED.name,
-                        "request_id" to request.requestId,
-                        "cloud_silent" to "true"
-                    )
-                )
+                return phoneAnswerResult(request, answer.text)
             }
         }
         latency.record(
@@ -912,21 +909,74 @@ class ExecutionDecisionEngine @Inject constructor(
     private suspend fun cloudOrLocalOnSilence(request: ExecutionRequest): SilenceOutcome = coroutineScope {
         val silenceMs = config.cloudSilenceFallbackMs
         if (silenceMs <= 0 || request.requiresWeb) {
-            return@coroutineScope SilenceOutcome.Cloud(cloudAi.complete(request))
+            return@coroutineScope localIfUnreachable(request, cloudAi.complete(request))
         }
         val cloud = async { cloudAi.complete(request) }
         val early = withTimeoutOrNull(silenceMs) { cloud.await() }
-        if (early != null) return@coroutineScope SilenceOutcome.Cloud(early)
+        if (early != null) return@coroutineScope localIfUnreachable(request, early)
         Log.w(TAG, "route=CLOUD_AI silent > ${silenceMs}ms — пробую модель на телефоне")
-        val local = runCatching { localAi.tryHandle(request.copy(localOnly = true)) }.getOrNull()
-        if (local is LocalAiOutcome.Handled && local.text.isNotBlank()) {
+        val local = phoneAnswer(request)
+        if (local != null) {
             cloud.cancel()
             Log.i(TAG, "route=LOCAL_AI reason=CLOUD_SILENT")
-            SilenceOutcome.Local(local.text)
+            SilenceOutcome.Local(local)
         } else {
             SilenceOutcome.Cloud(cloud.await())
         }
     }
+
+    /**
+     * Сервер OMNIX недоступен: сеть у телефона есть, а соединения нет
+     * (адрес заблокирован, сервер перезапускается). Вместо «ошибки сети»
+     * отвечает модель на телефоне (скриншот владельца 15.12: «Как называется
+     * фильм про Стива Джобса?» → «нет соединения с сервером»).
+     */
+    private suspend fun localIfUnreachable(request: ExecutionRequest, result: Resource<String>): SilenceOutcome {
+        if (result !is Resource.Error || !isServerUnreachable(result.exception)) return SilenceOutcome.Cloud(result)
+        Log.w(TAG, "route=CLOUD_AI unreachable (${result.exception.javaClass.simpleName}) — пробую модель на телефоне")
+        val local = phoneAnswer(request) ?: return SilenceOutcome.Cloud(result)
+        Log.i(TAG, "route=LOCAL_AI reason=CLOUD_UNREACHABLE")
+        return SilenceOutcome.Local(local)
+    }
+
+    /**
+     * Принудительный ответ модели на телефоне, когда облако ответить не может;
+     * null — модель не взялась. Вопрос «из интернета» (requiresWeb) модель
+     * сама не берёт — здесь лучше ответ по её знаниям, чем ошибка.
+     */
+    private suspend fun phoneAnswer(request: ExecutionRequest): String? {
+        val forced = request.copy(localOnly = true, preferCloud = false, requiresWeb = false)
+        val local = try {
+            localAi.tryHandle(forced)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "phone model failed: ${e.javaClass.simpleName}")
+            null
+        }
+        return (local as? LocalAiOutcome.Handled)?.text?.takeIf { it.isNotBlank() }
+    }
+
+    private fun phoneAnswerResult(request: ExecutionRequest, text: String): ExecutionResult.Success {
+        metrics.noteLocalHandled()
+        return ExecutionResult.Success(
+            text = "${texts.local(ApiErrorTexts.Local.CLOUD_SILENT_LOCAL_ANSWER)} $text",
+            executionType = ExecutionType.LOCAL_AI,
+            metadata = mapOf(
+                "reason" to DecisionReason.LOCAL_AI_HANDLED.name,
+                "request_id" to request.requestId,
+                "cloud_silent" to "true"
+            )
+        )
+    }
+
+    /** Соединение с сервером не установлено: ответа сервера не было вовсе. */
+    private fun isServerUnreachable(e: Throwable): Boolean =
+        e is java.net.ConnectException ||
+            e is java.net.UnknownHostException ||
+            e is java.net.NoRouteToHostException ||
+            e is java.net.SocketTimeoutException ||
+            e is javax.net.ssl.SSLException
 
     /** Номер созданного напоминания: по нему чат рисует карточку вместо обычного ответа. */
     private fun reminderIdMetadata(

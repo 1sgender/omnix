@@ -145,6 +145,11 @@ class AdminControlPlaneIntegrationTest : PostgresTestSupport() {
         val me = get(token, "/v1/admin/me")
         assertEquals(200, me.status)
         assertTrue(me.body.contains("SUPER_ADMIN"))
+        // Адрес, который спрашивает SPA после входа.
+        val authMe = get(token, "/v1/admin/auth/me")
+        assertEquals(200, authMe.status)
+        assertTrue(authMe.body.contains("SUPER_ADMIN"))
+        assertEquals(401, get(null, "/v1/admin/auth/me").status)
     }
 
     @Test
@@ -260,6 +265,17 @@ class AdminControlPlaneIntegrationTest : PostgresTestSupport() {
         assertEquals(200, post(token, "/v1/admin/licenses/$licenseId/enable").status)
         assertEquals("ACTIVE", statusOf(licenseId))
         assertEquals(200, post(token, "/v1/admin/licenses/$licenseId/extend", """{"days":30}""").status)
+        // Истёкшая продлевается и снова активна (владелец 15.12).
+        dataSource.connection.use { c ->
+            c.prepareStatement("UPDATE licenses SET status = 'EXPIRED', expires_at = now() - interval '1 day' WHERE id = ?").use { ps ->
+                ps.setObject(1, java.util.UUID.fromString(licenseId.toString()))
+                ps.executeUpdate()
+            }
+        }
+        val renew = post(token, "/v1/admin/licenses/$licenseId/extend", """{"days":30}""")
+        assertEquals(200, renew.status)
+        assertTrue(renew.body, renew.body.contains("true"))
+        assertEquals("ACTIVE", statusOf(licenseId))
         assertEquals(200, post(token, "/v1/admin/licenses/$licenseId/change-plan", """{"planId":"pro_yearly"}""").status)
         assertEquals("pro_yearly", planOf(licenseId))
 

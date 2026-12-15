@@ -77,7 +77,10 @@ class AdminHttpHandler(
     /* ── routing ──────────────────────────────────────────────────────────── */
 
     private fun route(request: HttpRequestContext, sub: String): HttpResponseContext? {
+        // SPA и docs/CONTROL_PLANE_API.md спрашивают /v1/admin/auth/me, сервер отвечал
+        // только на /v1/admin/me — после входа «Не найдено» (владелец 15.12).
         val parts = sub.split('/').filter { it.isNotEmpty() }
+            .let { if (it == listOf("auth", "me")) listOf("me") else it }
         val method = request.method
 
         // Аутентификация. login — единственный публичный маршрут.
