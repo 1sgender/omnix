@@ -145,6 +145,11 @@ class AdminControlPlaneIntegrationTest : PostgresTestSupport() {
         val me = get(token, "/v1/admin/me")
         assertEquals(200, me.status)
         assertTrue(me.body.contains("SUPER_ADMIN"))
+        // Адрес, который спрашивает SPA после входа.
+        val authMe = get(token, "/v1/admin/auth/me")
+        assertEquals(200, authMe.status)
+        assertTrue(authMe.body.contains("SUPER_ADMIN"))
+        assertEquals(401, get(null, "/v1/admin/auth/me").status)
     }
 
     @Test
