@@ -1071,14 +1071,17 @@ class ExecutionDecisionEngineTest {
         }
     }
 
-    /** Локальная модель отвечает только на принудительный запрос (localOnly). */
+    /**
+     * Локальная модель отвечает только на принудительный запрос (localOnly) и,
+     * как настоящая OnDeviceLocalAi, не берёт requiresWeb/preferCloud.
+     */
     private class ForcedLocalAi(private val answer: LocalAiOutcome) : LocalAiExecutor {
         override val hasWebCapability: Boolean = false
         var forcedCalls = 0
             private set
 
         override suspend fun tryHandle(request: ExecutionRequest): LocalAiOutcome {
-            if (!request.localOnly) return LocalAiOutcome.Uncertain
+            if (!request.localOnly || request.requiresWeb || request.preferCloud) return LocalAiOutcome.Uncertain
             forcedCalls++
             return answer
         }
@@ -1131,5 +1134,56 @@ class ExecutionDecisionEngineTest {
 
         assertEquals("Облачный ответ", (result as ExecutionResult.Success).text)
         assertEquals(0, local.forcedCalls)
+    }
+
+    // ------------------------------- сервер недоступен → модель на телефоне (15.12)
+
+    @Test
+    fun `unreachable server is answered by the phone model even for a web question`() = runBlocking {
+        val local = ForcedLocalAi(LocalAiOutcome.Handled("Фильм называется «Стив Джобс»."))
+        val cloud = FakeCloudAi(response = Resource.Error(java.net.ConnectException("failed to connect")))
+        val result = buildEngine(localAi = local, cloudAi = cloud)
+            .execute(request("как называется фильм про стива джобса", requiresWeb = true))
+
+        assertTrue(result.toString(), result is ExecutionResult.Success)
+        result as ExecutionResult.Success
+        assertEquals(ExecutionType.LOCAL_AI, result.executionType)
+        assertTrue(result.text, result.text.startsWith("Сеть не отвечает"))
+        assertTrue(result.text, result.text.endsWith("«Стив Джобс»."))
+        assertEquals(1, cloud.calls)
+        assertEquals(1, local.forcedCalls)
+    }
+
+    @Test
+    fun `unreachable server during a long wait still ends with the phone answer`() = runBlocking {
+        val local = ForcedLocalAi(LocalAiOutcome.Handled("Локальный ответ"))
+        val cloud = FakeCloudAi(response = Resource.Error(java.net.UnknownHostException("no host")))
+        val result = buildEngine(localAi = local, cloudAi = cloud, config = quickSilence)
+            .execute(request("расскажи что-нибудь интересное про космос"))
+
+        assertEquals(ExecutionType.LOCAL_AI, (result as ExecutionResult.Success).executionType)
+        assertTrue(result.text, result.text.endsWith("Локальный ответ"))
+    }
+
+    @Test
+    fun `server error with an answer is shown and the phone model is not asked`() = runBlocking {
+        val local = ForcedLocalAi(LocalAiOutcome.Handled("Локальный ответ"))
+        val cloud = FakeCloudAi(response = Resource.Error(IllegalStateException("QUOTA_EXCEEDED"), "Лимит исчерпан"))
+        val result = buildEngine(localAi = local, cloudAi = cloud)
+            .execute(request("как называется фильм про стива джобса", requiresWeb = true))
+
+        assertEquals("Лимит исчерпан", (result as ExecutionResult.Error).message)
+        assertEquals(0, local.forcedCalls)
+    }
+
+    @Test
+    fun `phone without network answers a web question with the phone model`() = runBlocking {
+        val local = ForcedLocalAi(LocalAiOutcome.Handled("Локальный ответ"))
+        val cloud = FakeCloudAi(available = false)
+        val result = buildEngine(localAi = local, cloudAi = cloud)
+            .execute(request("как называется фильм про стива джобса", requiresWeb = true))
+
+        assertEquals(ExecutionType.LOCAL_AI, (result as ExecutionResult.Success).executionType)
+        assertEquals(0, cloud.calls)
     }
 }
