@@ -389,10 +389,17 @@ class AdminQueries(private val dataSource: DataSource) {
     }
 
     /** Продление: expires_at += days от максимума(сейчас, текущий expires_at). */
+    /**
+     * Продление. Истёкшая лицензия (EXPIRED) снова становится ACTIVE на [days] дней
+     * от сегодняшнего дня: раньше она молча не продлевалась (changed=false), и
+     * владелец 15.12 остался с «Подписка закончилась».
+     */
     fun extendLicense(id: UUID, days: Int, now: Instant): Boolean = dataSource.connection.use { c ->
         c.prepareStatement(
-            "UPDATE licenses SET expires_at = COALESCE(expires_at, now()) + make_interval(days => ?), updated_at = ?, " +
-                "version = version + 1 WHERE id = ? AND status IN ('ACTIVE','ISSUED','DISABLED')"
+            "UPDATE licenses SET expires_at = (CASE WHEN status = 'EXPIRED' THEN now() " +
+                "ELSE COALESCE(expires_at, now()) END) + make_interval(days => ?), " +
+                "status = CASE WHEN status = 'EXPIRED' THEN 'ACTIVE' ELSE status END, updated_at = ?, " +
+                "version = version + 1 WHERE id = ? AND status IN ('ACTIVE','ISSUED','DISABLED','EXPIRED')"
         ).use { ps ->
             ps.setInt(1, days)
             ps.setTimestamp(2, Timestamp.from(now))
