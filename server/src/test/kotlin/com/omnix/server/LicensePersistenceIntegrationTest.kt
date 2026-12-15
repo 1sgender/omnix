@@ -204,6 +204,55 @@ class LicensePersistenceIntegrationTest : PostgresTestSupport() {
     }
 
     @Test
+    fun `expired paid plan falls back to free only for the phone of a bound clip pair`() {
+        val service = service()
+        service.upsertPlan(
+            BillingPlan(
+                id = "free", productId = "omnix-free", displayName = "Free",
+                durationDays = 3650, amountMinor = 0, currency = "USD"
+            )
+        )
+        val issued = issue(service)
+        val redeemed = service.redeem(issued.code, "device-abcdefgh", "redeem", null)
+            as RedeemOutcome.Success
+        val later = LicenseService(
+            JdbcLicenseRepository(dataSource, crypto),
+            crypto,
+            Clock.fixed(now.plus(31, ChronoUnit.DAYS), ZoneOffset.UTC)
+        )
+        // Без пары OMNIX Clip — по-прежнему «истекла».
+        assertEquals(
+            ValidationFailure.EXPIRED,
+            (later.validate(redeemed.accountId, "device-abcdefgh") as LicenseValidationOutcome.Invalid).reason
+        )
+
+        bindClipPair(redeemed.accountId, crypto.deviceHash("device-abcdefgh"))
+        // Чужой телефон бесплатный тариф не получает.
+        assertTrue(later.validate(redeemed.accountId, "device-ijklmnop") is LicenseValidationOutcome.Invalid)
+        val free = later.validate(redeemed.accountId, "device-abcdefgh") as LicenseValidationOutcome.Valid
+        assertEquals("free", free.planId)
+        assertTrue(later.hasActiveEntitlement(redeemed.accountId))
+        // Повторная проверка берёт ту же бесплатную лицензию, новую не выдаёт.
+        val again = later.validate(redeemed.accountId, "device-abcdefgh") as LicenseValidationOutcome.Valid
+        assertEquals(free.licenseId, again.licenseId)
+    }
+
+    private fun bindClipPair(accountId: UUID, deviceHash: ByteArray) {
+        dataSource.connection.use { connection ->
+            connection.prepareStatement(
+                "INSERT INTO clip_devices(id, clip_serial, owner_account_id, status, bound_at, created_at, " +
+                    "updated_at, bt_address, identity_mode, bound_device_hash) VALUES (?, 'OMX-TEST-0001', ?, " +
+                    "'ACTIVE', now(), now(), now(), 'AA:BB:CC:DD:EE:01', 'MAC', ?)"
+            ).use {
+                it.setObject(1, UUID.randomUUID())
+                it.setObject(2, accountId)
+                it.setBytes(3, deviceHash)
+                it.executeUpdate()
+            }
+        }
+    }
+
+    @Test
     fun `wrong device cannot validate and revocation kills access token`() {
         val service = service()
         val issued = issue(service)
