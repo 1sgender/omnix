@@ -35,4 +35,5 @@
     <string name="api_err_local_calm_reply">Let’s keep it friendly. How can I help?</string>
     <string name="api_err_local_not_understood">I didn’t quite get that. Could you say it another way?</string>
     <string name="api_err_cloud_silent_local_answer">The network isn\'t responding, so I\'ll answer myself.</string>
+    <string name="api_err_local_facts_need_cloud">Without the internet I can get names, dates and titles wrong, so I won’t guess. Switch to Auto and I’ll answer exactly.</string>
 </resources>

@@ -35,4 +35,5 @@
     <string name="api_err_local_calm_reply">Keling, qo‘pollik qilmaylik. Qanday yordam bera olaman?</string>
     <string name="api_err_local_not_understood">Unchalik tushunmadim. Boshqacha aytib bera olasizmi?</string>
     <string name="api_err_cloud_silent_local_answer">Tarmoq javob bermayapti, oʻzim javob beraman.</string>
+    <string name="api_err_local_facts_need_cloud">Internetsiz nomlar, sanalar va ismlarni adashtirishim mumkin, shuning uchun taxmin qilmayman. «Avto»ni tanlang — aniq javob beraman.</string>
 </resources>

@@ -30,4 +30,15 @@
     <string name="omnix_mail_error_auth">Poçta serweri salgyny ýa-da programma parolyny kabul etmedi. Täze programma paroly döret we gaýtadan synanyş.</string>
     <string name="omnix_mail_error_network">Poçta serweri jogap bermeýär. Interneti barla ýa-da VPN-i aç.</string>
     <string name="omnix_mail_error_protocol">Poçta serweri ýalňyşlyk bilen jogap berdi. Soňrak synanyş.</string>
+    <string name="omnix_mail_pick_google">Telefondaky Google hasabyny saýlaň</string>
+    <string name="omnix_mail_steps_body">«Parol döret» basyň — hasabyňyzyň programma parollary sahypasy açylar. OMNIX ýazyň, «Döret» basyň we paroly göçüriň. Şu ýere gaýdyp geliň — OMNIX paroly özi goýar we poçtany birikdirer.</string>
+    <string name="omnix_mail_make_password">Parol döret</string>
+    <string name="omnix_mail_two_step">«Programma parollary» bölümi ýokmy? Iki ädimli barlagy açyň</string>
+    <string name="omnix_mail_paste">Goý</string>
+    <string name="omnix_mail_pasted">Parol buferden goýuldy</string>
+    <string name="omnix_messages_connected_apps">Okaýaryn: %1$s. Tekst telefonda galýar.</string>
+    <string name="omnix_messages_found_apps">Tapyldy: %1$s. Bir basyş — sanawda OMNIX-i açyň.</string>
+    <string name="omnix_messages_restricted_title">Düwme çal reňkdemi?</string>
+    <string name="omnix_messages_restricted_body">Android faýldan gurlan programmalary şeýdip bökdeýär. «Programma barada» → ⋮ → «Çäklendirilen sazlamalara rugsat ber» açyň we elýeterliligi täzeden açyň.</string>
+    <string name="omnix_messages_open_app_info">Programma barada</string>
 </resources>

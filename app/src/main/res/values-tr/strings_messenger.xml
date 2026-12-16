@@ -30,4 +30,15 @@
     <string name="omnix_mail_error_auth">E-posta sunucusu adresi veya uygulama şifresini kabul etmedi. Yeni bir uygulama şifresi oluşturup tekrar deneyin.</string>
     <string name="omnix_mail_error_network">E-posta sunucusu yanıt vermiyor. İnterneti kontrol edin veya VPN açın.</string>
     <string name="omnix_mail_error_protocol">E-posta sunucusu hatayla yanıt verdi. Daha sonra tekrar deneyin.</string>
+    <string name="omnix_mail_pick_google">Telefondaki Google hesabını seçin</string>
+    <string name="omnix_mail_steps_body">«Şifre oluştur»a dokunun — hesabınızın uygulama şifreleri sayfası açılır. OMNIX yazın, Oluştur’a dokunun ve şifreyi kopyalayın. Buraya dönün — OMNIX şifreyi kendisi yapıştırıp postayı bağlar.</string>
+    <string name="omnix_mail_make_password">Şifre oluştur</string>
+    <string name="omnix_mail_two_step">«Uygulama şifreleri» yok mu? 2 Adımlı Doğrulamayı açın</string>
+    <string name="omnix_mail_paste">Yapıştır</string>
+    <string name="omnix_mail_pasted">Şifre panodan yapıştırıldı</string>
+    <string name="omnix_messages_connected_apps">Okuyorum: %1$s. Metin telefonda kalır.</string>
+    <string name="omnix_messages_found_apps">Bulundu: %1$s. Tek dokunuş — listede OMNIX’i açın.</string>
+    <string name="omnix_messages_restricted_title">Anahtar gri mi?</string>
+    <string name="omnix_messages_restricted_body">Android dosyadan yüklenen uygulamaları böyle engeller. «Uygulama bilgisi» → ⋮ → «Kısıtlanmış ayarlara izin ver»i açın ve erişimi yeniden açın.</string>
+    <string name="omnix_messages_open_app_info">Uygulama bilgisi</string>
 </resources>

@@ -30,4 +30,15 @@
     <string name="omnix_mail_error_auth">Пошта сервері мекенжайды немесе қолданба құпиясөзін қабылдамады. Жаңа қолданба құпиясөзін жасап, қайталап көріңіз.</string>
     <string name="omnix_mail_error_network">Пошта сервері жауап бермей тұр. Интернетті тексеріңіз немесе VPN қосыңыз.</string>
     <string name="omnix_mail_error_protocol">Пошта сервері қатемен жауап берді. Кейінірек қайталап көріңіз.</string>
+    <string name="omnix_mail_pick_google">Телефондағы Google аккаунтын таңдау</string>
+    <string name="omnix_mail_steps_body">«Құпиясөз жасау» түймесін басыңыз — аккаунтыңыздың қолданба құпиясөздері беті ашылады. OMNIX деп жазып, «Жасау» басып, құпиясөзді көшіріңіз. Осында оралыңыз — OMNIX оны өзі қойып, поштаны қосады.</string>
+    <string name="omnix_mail_make_password">Құпиясөз жасау</string>
+    <string name="omnix_mail_two_step">«Қолданба құпиясөздері» бөлімі жоқ па? Екі қадамды тексеруді қосыңыз</string>
+    <string name="omnix_mail_paste">Қою</string>
+    <string name="omnix_mail_pasted">Құпиясөз буферден қойылды</string>
+    <string name="omnix_messages_connected_apps">Оқимын: %1$s. Мәтін телефонда қалады.</string>
+    <string name="omnix_messages_found_apps">Табылды: %1$s. Бір түрту — тізімде OMNIX-ті қосыңыз.</string>
+    <string name="omnix_messages_restricted_title">Ауыстырғыш сұр ма?</string>
+    <string name="omnix_messages_restricted_body">Android файлдан орнатылған қолданбаларды осылай бұғаттайды. «Қолданба туралы» → ⋮ → «Шектелген параметрлерге рұқсат беру» ашып, рұқсатты қайта қосыңыз.</string>
+    <string name="omnix_messages_open_app_info">Қолданба туралы</string>
 </resources>
