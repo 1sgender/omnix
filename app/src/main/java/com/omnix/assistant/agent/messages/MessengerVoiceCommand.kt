@@ -45,7 +45,18 @@ object MessengerVoiceCommand {
     private val WHO_WROTE = Regex("^кто\\s+(мне\\s+)?(писала|писал|написала|написал|пишет)(\\s+(мне|в|во)(\\s+\\S+)?)?$")
     private val WHAT_WROTE_SENDER_FIRST = Regex("^что\\s+(мне\\s+)?(.+?)\\s+(написал|написала|написали|пишет|пишут|прислал|прислала|прислали|ответил|ответила)(?![\\p{L}\\p{N}]).*$")
     private val WHAT_WROTE_SENDER_LAST = Regex("^что\\s+(мне\\s+)?(написала|написали|написал|пишет|пишут|прислала|прислали|прислал|ответила|ответил)(?![\\p{L}\\p{N}])\\s*(.*)$")
-    private val WHAT_IN_APP = Regex("^что\\s+(нового\\s+)?(там\\s+)?(в|во)\\s+(\\S+)\\s*$")
+    private val WHAT_IN_APP = Regex("^что\\s+(нового\\s+|важного\\s+|интересного\\s+)?(там\\s+)?(в|во|по)\\s+(\\S+)\\s*$")
+    /** Разговорное начало: «а что по почте», «ну какие важные». */
+    private val LEADING_PARTICLE = Regex("^(?:а|ну|и|так|ладно|слушай)[,\\s]+", RegexOption.IGNORE_CASE)
+    /**
+     * «Какие важные?», «а какие важные напомни», «что важного пришло», «есть что-то важное»:
+     * про важное без названного канала — сводка по всем.
+     */
+    private val IMPORTANT_ONLY = Regex(
+        "^(?:какие|какое|какая|что|есть ли|есть|напомни|скажи|покажи)(?:\\s+(?:у меня|мне|там|ещ[её]|еще|сегодня|что-то|что-нибудь|что|" +
+            "какие|пришло|пришли|пришл[оа]|было|есть|напомни|скажи|были|новое|новые|для меня))*\\s+важн\\S*" +
+            "(?:\\s+(?:пришло|пришли|есть|было|были|напомни|скажи|сообщения|новости для меня|мне))*$"
+    )
     private val EN_NEW = Regex("^(any|do i have any|are there any)\\s+(new\\s+)?(messages|texts|emails)")
     private val EN_WHAT = Regex("^what did\\s+(.+?)\\s+(write|say|send)(?![\\p{L}\\p{N}])")
     private val TK_NEW = Regex("^(täze\\s+)?(habar|hat|sms)(lar)?\\s+(barmy|bar mi|geldimi)")
@@ -61,14 +72,15 @@ object MessengerVoiceCommand {
         "^(?:проверь|проверь-ка|посмотри|глянь|чекни|check)\\s+(?:мою\\s+|мне\\s+|my\\s+)?" +
             "(?:почту|почта|ящик|почтовый ящик|gmail|джимейл|email|e-mail|имейл|мейл|mail)(?![\\p{L}\\p{N}])"
     )
-    private val MAIL_WHATS_NEW = Regex("^что\\s+(?:нового\\s+)?(?:там\\s+)?(?:на|в)\\s+(?:почте|ящике|gmail|джимейле)(?![\\p{L}\\p{N}])")
-    private val IMPORTANT = Regex("(важн|important|möhüm|mohum)")
+    private val MAIL_WHATS_NEW = Regex("^что\\s+(?:нового\\s+|важного\\s+)?(?:там\\s+)?(?:на|в|по)\\s+(?:почте|почту|ящике|gmail|джимейле|джимейлу)(?![\\p{L}\\p{N}])")
+    // «важрые» — частая опечатка на клавиатуре.
+    private val IMPORTANT = Regex("(важн|важр|important|möhüm|mohum)")
     private val AGAIN = Regex("(последн|ещё раз|еще раз|повтори|все сообщ|all|again|last)")
     private val FILLER = setOf("мне", "новые", "новых", "последние", "там", "пожалуйста", "please", "my", "new", "the")
     private val APP_PREPOSITIONS = setOf("в", "во", "из", "через", "in", "on", "from")
 
     fun parse(rawText: String): Command? {
-        val original = rawText.trim().trimEnd('?', '.', '!').trim()
+        val original = rawText.trim().trimEnd('?', '.', '!').trim().replace(LEADING_PARTICLE, "")
         val q = original.lowercase().replace('ё', 'е')
         if (q.isEmpty()) return null
 
@@ -104,6 +116,7 @@ object MessengerVoiceCommand {
             return Command.Read(app, sender, includeHeard = sender != null)
         }
         if (WHO_WROTE.containsMatchIn(q) || TK_WHO.containsMatchIn(q)) return Command.Read(app, null, includeHeard = false)
+        if (IMPORTANT_ONLY.matches(q.replace("важр", "важн"))) return Command.Read(app, null, includeHeard = false)
         if (INCOMING_QUESTION.containsMatchIn(q) && INCOMING_HINT.containsMatchIn(q) && INCOMING_OBJECT.containsMatchIn(q)) {
             // «что мне Давут прислал на почту»: имя стоит до глагола.
             val sender = namedSender(q)
@@ -123,7 +136,8 @@ object MessengerVoiceCommand {
             return Command.Read(app, sender, includeHeard = true)
         }
         WHAT_IN_APP.find(q)?.let { m ->
-            val named = MessengerApp.fromSpoken(m.groupValues[4]) ?: return null
+            val named = MessengerApp.fromSpoken(m.groupValues[4])
+                ?: if (m.groupValues[4].startsWith("почт")) MessengerApp.GMAIL else return null
             return Command.Read(named, null, includeHeard = false)
         }
         return null

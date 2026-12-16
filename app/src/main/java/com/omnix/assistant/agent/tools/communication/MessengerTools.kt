@@ -112,7 +112,7 @@ class MessengerReadTool @Inject constructor(
             }
             putJsonObject(MessengerVoiceCommand.ARG_IMPORTANT) {
                 put("type", "boolean")
-                put("description", "true — спросили про важные письма")
+                put("description", "true — спросили про важное (в любом канале: SMS, мессенджеры, почта, или без канала — по всем сразу). Тогда читаются сообщения от людей за неделю, а реклама, банк, коды и группы только считаются. Ставь true при любом «важное/важные/важного», даже с опечаткой")
             }
         }
         put("required", buildJsonArray { })
