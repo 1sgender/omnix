@@ -342,7 +342,7 @@
     <string name="omnix_local_model_loading_screen">Loading local model…</string>
     <string name="omnix_launch_checking">Checking the licence…</string>
     <string name="omnix_launch_unreachable_title">No connection to the OMNIX server</string>
-    <string name="omnix_launch_unreachable_body">The licence could not be checked. Check the internet and try again.</string>
+    <string name="omnix_launch_unreachable_body">The licence could not be checked. Check the internet or turn on VPN and try again.</string>
     <string name="omnix_launch_retry">Try again</string>
     <string name="omnix_setup_welcome_title">A voice in your headphones</string>
     <string name="omnix_setup_welcome_body">OMNIX hears you through your headphones, answers aloud and runs your phone.</string>

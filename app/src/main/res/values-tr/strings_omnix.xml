@@ -285,7 +285,7 @@
     <string name="omnix_local_model_loading_screen">Yerel model yükleniyor…</string>
     <string name="omnix_launch_checking">Lisans kontrol ediliyor…</string>
     <string name="omnix_launch_unreachable_title">OMNIX sunucusuna bağlantı yok</string>
-    <string name="omnix_launch_unreachable_body">Lisans kontrol edilemedi. İnterneti kontrol edip tekrar deneyin.</string>
+    <string name="omnix_launch_unreachable_body">Lisans kontrol edilemedi. İnterneti kontrol edin veya VPN açın ve tekrar deneyin.</string>
     <string name="omnix_launch_retry">Tekrar dene</string>
     <string name="omnix_setup_welcome_title">Kulaklığınızda bir ses</string>
     <string name="omnix_setup_welcome_body">OMNIX sizi kulaklığınızdan duyar, sesli yanıtlar ve telefonunuzu yönetir.</string>

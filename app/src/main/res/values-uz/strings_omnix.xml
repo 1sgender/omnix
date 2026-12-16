@@ -285,7 +285,7 @@
     <string name="omnix_local_model_loading_screen">Mahalliy model yuklanmoqda…</string>
     <string name="omnix_launch_checking">Litsenziya tekshirilmoqda…</string>
     <string name="omnix_launch_unreachable_title">OMNIX serveriga ulanish yoʻq</string>
-    <string name="omnix_launch_unreachable_body">Litsenziyani tekshirib boʻlmadi. Internetni tekshirib, qayta urinib koʻring.</string>
+    <string name="omnix_launch_unreachable_body">Litsenziyani tekshirib boʻlmadi. Internetni tekshiring yoki VPNni yoqib, qayta urinib koʻring.</string>
     <string name="omnix_launch_retry">Qayta urinish</string>
     <string name="omnix_setup_welcome_title">Quloqchiningizdagi ovoz</string>
     <string name="omnix_setup_welcome_body">OMNIX sizni quloqchin orqali eshitadi, ovoz chiqarib javob beradi va telefoningizni boshqaradi.</string>
