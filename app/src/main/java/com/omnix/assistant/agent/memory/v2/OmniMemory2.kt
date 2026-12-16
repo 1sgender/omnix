@@ -76,6 +76,15 @@ class OmniMemory2(
         return changes
     }
 
+    /** Факт по ключу инструмента («user.city» = «Мары»): обновление, а не заметка. */
+    suspend fun rememberKeyed(key: String, value: String, source: FactSource = FactSource.TOOL): List<MemoryChange>? {
+        val (subject, predicate) = LegacyKeys.structured(key, value) ?: return null
+        val obj = if (predicate == Predicates.WAKE_TIME || predicate == Predicates.SLEEP_TIME) LegacyKeys.time(value) else value.trim()
+        val changes = temporal.apply(listOf(FactCandidate(subject, predicate, obj, MemoryText.language(value), 1f, source = source)))
+        onChanged()
+        return changes
+    }
+
     /** Контекст для модели под этот вопрос. */
     suspend fun contexts(query: String): MemoryContexts = retriever.retrieve(query)
 

@@ -8,6 +8,7 @@ import com.omnix.assistant.agent.memory.v2.ExtractionResult
 import com.omnix.assistant.agent.memory.v2.FactSource
 import com.omnix.assistant.agent.memory.v2.FactStatus
 import com.omnix.assistant.agent.memory.v2.FactText
+import com.omnix.assistant.agent.memory.v2.LegacyKeys
 import com.omnix.assistant.agent.memory.v2.MemoryExtractionEngine
 import com.omnix.assistant.agent.memory.v2.MemoryFact
 import com.omnix.assistant.agent.memory.v2.MemoryPrivacy
@@ -76,19 +77,9 @@ class LegacyMemoryMigrator(
         val key = m.keyName?.lowercase()
         val value = rawValue ?: valueOf(m)
         val language = MemoryText.language(m.content)
-        val known: Triple<String, String, String>? = when (key) {
-            "user.name" -> Triple(Subjects.USER, Predicates.NAME, value)
-            "user.city" -> Triple(Subjects.USER, Predicates.LIVES_IN, value)
-            "user.car" -> Triple(Subjects.USER, Predicates.OWNS, value)
-            "user.wishlist" -> Triple(Subjects.USER, Predicates.WANTS, value)
-            "sleep.time" -> Triple(Subjects.USER, Predicates.SLEEP_TIME, normalizeTime(value))
-            "wake.time" -> Triple(Subjects.USER, Predicates.WAKE_TIME, normalizeTime(value))
-            "family.mother" -> Triple(Subjects.person("mother"), Predicates.NAME, value)
-            "family.father" -> Triple(Subjects.person("father"), Predicates.NAME, value)
-            "family.wife" -> Triple(Subjects.person("wife"), Predicates.NAME, value)
-            "family.husband" -> Triple(Subjects.person("husband"), Predicates.NAME, value)
-            "macro.custom" -> Triple(Subjects.USER, Predicates.SCENARIO, value)
-            else -> null
+        val known: Triple<String, String, String>? = key?.let { LegacyKeys.structured(it, value) }?.let { (subject, predicate) ->
+            val obj = if (predicate == Predicates.SLEEP_TIME || predicate == Predicates.WAKE_TIME) LegacyKeys.time(value) else value
+            Triple(subject, predicate, obj)
         }
         val structured = known ?: parsed(value) ?: Triple(Subjects.USER, Predicates.NOTE, m.content)
         val (subject, predicate, obj) = structured
@@ -132,11 +123,6 @@ class LegacyMemoryMigrator(
             m.keyName != null && named != null -> named
             else -> content
         }.ifEmpty { content }
-    }
-
-    private fun normalizeTime(value: String): String {
-        val m = Regex("(\\d{1,2})(?:[:.](\\d{2}))?").find(value) ?: return value
-        return "${m.groupValues[1].padStart(2, '0')}:${m.groupValues[2].ifEmpty { "00" }}"
     }
 
     companion object {

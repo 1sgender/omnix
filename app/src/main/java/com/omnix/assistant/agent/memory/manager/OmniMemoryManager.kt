@@ -88,8 +88,11 @@ class OmniMemoryManager @Inject constructor(
         confidence: Float = 1.0f
     ): Long = withContext(Dispatchers.IO) {
         v2()?.let { memory ->
-            val text = if (!key.isNullOrBlank() && !value.isNullOrBlank()) "$key: $value" else content
-            val changes = memory.rememberExplicit(text.trim(), if (key != null) FactSource.TOOL else FactSource.USER_EXPLICIT)
+            val keyed = if (!key.isNullOrBlank() && !value.isNullOrBlank()) memory.rememberKeyed(key, value) else null
+            val changes = keyed ?: run {
+                val text = if (!key.isNullOrBlank() && !value.isNullOrBlank()) "$key: $value" else content
+                memory.rememberExplicit(text.trim(), if (key != null) FactSource.TOOL else FactSource.USER_EXPLICIT)
+            }
             return@withContext changes.firstNotNullOfOrNull { changedFact(it) }?.id ?: 0L
         }
         val now = System.currentTimeMillis()
