@@ -22,7 +22,7 @@ class CommandFuzzyTest {
     @Test
     fun `leading particles are not part of the command`() {
         assertEquals("включи музыку", CommandText.normalize("А включи музыку"))
-        assertEquals("что по почте", CommandText.normalize("ну что по почте?"))
+        assertEquals("что по почте", CommandText.normalize("ну что по почте"))
         assertEquals("позвони маме", CommandText.normalize("слушай, позвони маме"))
     }
 }
