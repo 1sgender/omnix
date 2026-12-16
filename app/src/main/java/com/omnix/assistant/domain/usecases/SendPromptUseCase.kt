@@ -113,7 +113,11 @@ class SendPromptUseCase @Inject constructor(
                 conversationId = conversationId
             )
         )
-        memoryManager.processTurnGovernance(resolvedPrompt)
+        // Прошлые реплики пользователя — для «я же говорил…»: проверить, звучало ли это раньше.
+        val earlierUserTexts = messageRepository.getRecentMessages(limit = 11)
+            .filter { it.role == MessageRole.USER && it.text != trimmedPrompt }
+            .map { it.text }
+        memoryManager.processTurnGovernance(resolvedPrompt, earlierUserTexts)
         memoryManager.workingMemory.updateEntityFromResponse(trimmedPrompt)
 
         // H-02 / Refactor #3: ЕДИНСТВЕННОЕ место на запросе, где вызывается
@@ -139,7 +143,8 @@ class SendPromptUseCase @Inject constructor(
         // бюджет ~800 символов). Retrieval локальный (Room + featurize) —
         // дешевле и быстрее, чем отправка всего контекста в облако, и
         // убирает round-trip «LLM просит RecallMemoryTool → второй вызов».
-        val memoryContext = memoryManager.buildPromptMemoryContext(resolvedPrompt)
+        // Memory 2.0: объём — по намерению вопроса; чувствительное — только модели на телефоне.
+        val (memoryContext, localOnlyMemoryContext) = memoryManager.buildMemoryContexts(resolvedPrompt)
 
         // Строим ExecutionRequest с единой контекстной классификацией:
         // текст + systemPrompt + тексты истории + память → один вызов classifySafely.
@@ -153,6 +158,7 @@ class SendPromptUseCase @Inject constructor(
             cloudExplicitlyAllowed = cloudExplicitlyAllowed,
             originTimestampMs = originTimestampMs,
             memoryContext = memoryContext,
+            localOnlyMemoryContext = localOnlyMemoryContext,
             requestId = requestId,
             onSentence = onSentence
         )

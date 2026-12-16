@@ -304,15 +304,28 @@ fun OmnixNavGraph(
                     LaunchedEffect(Unit) { navController.popBackStack() }
                     return@composable
                 }
-                val memoryViewModel: PrivacyPolicyViewModel = hiltViewModel()
-                val memoryState by memoryViewModel.uiState.collectAsStateWithLifecycle()
+                // OMNIX Memory 2.0: обзор, просмотр, история и связи, управление, копия памяти.
+                val memoryViewModel: com.omnix.assistant.presentation.settings.MemoryViewModel = hiltViewModel()
+                val memoryState by memoryViewModel.ui.collectAsStateWithLifecycle()
                 MemoryScreen(
                     state = memoryState,
                     onBack = navController::popBackStack,
-                    onAddMemory = memoryViewModel::addMemory,
-                    onForgetMemory = { id, key -> memoryViewModel.forgetMemory(id, key) },
-                    onRemoveFact = memoryViewModel::removeFact,
-                    onRemoveProcedure = memoryViewModel::removeProcedure
+                    onAdd = memoryViewModel::add,
+                    onQuery = memoryViewModel::setQuery,
+                    onFilter = memoryViewModel::setFilter,
+                    onShowHistory = memoryViewModel::setShowHistory,
+                    onOpen = memoryViewModel::openDetail,
+                    onCloseDetail = memoryViewModel::closeDetail,
+                    onDelete = memoryViewModel::delete,
+                    onEnabled = memoryViewModel::setEnabled,
+                    onCloudPersonal = memoryViewModel::setCloudPersonal,
+                    onDownloadModel = { memoryViewModel.downloadModel(anyNetwork = false) },
+                    onDeleteModel = memoryViewModel::deleteModel,
+                    onExport = memoryViewModel::export,
+                    onImport = memoryViewModel::import,
+                    onWipe = memoryViewModel::wipeAll,
+                    onRemoveProcedure = memoryViewModel::removeProcedure,
+                    onMessageShown = memoryViewModel::clearMessage
                 )
             }
 

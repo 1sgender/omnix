@@ -64,7 +64,9 @@ class OmniLocalPromptBuilder @Inject constructor() : LocalPromptBuilder {
             append(com.omnix.assistant.core.locale.SpeechLanguage.answerHint()).append("\n")
             append(SYSTEM_PROMPT).append("\n")
             append(styleHint)
-            val memory = request.memoryContext.trim()
+            val memory = listOf(request.memoryContext.trim(), request.localOnlyMemoryContext.trim())
+                .filter { it.isNotBlank() }
+                .joinToString("\n")
             if (memory.isNotBlank()) {
                 append("\n").append(MEMORY_INTRO).append("\n").append(memory)
             }

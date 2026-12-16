@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OMNIX Memory 2.0: memory screen. -->
+<resources>
+    <string name="omnix_mem2_semantic_progress" translatable="false">%1$d%%</string>
+    <string name="omnix_mem2_count">Records: %1$d</string>
+    <string name="omnix_mem2_history_count">Earlier values: %1$d</string>
+    <string name="omnix_mem2_size">On this phone: %1$s</string>
+    <string name="omnix_mem2_state_migrating">Moving earlier memory…</string>
+    <string name="omnix_mem2_state_unavailable">Memory is locked: the phone did not open its encryption key. Restore from a backup or clear memory.</string>
+    <string name="omnix_mem2_controls">Controls</string>
+    <string name="omnix_mem2_enabled">Remember about me</string>
+    <string name="omnix_mem2_enabled_body">OMNIX remembers facts from your conversations, by voice and in chat.</string>
+    <string name="omnix_mem2_cloud">Personal facts for cloud answers</string>
+    <string name="omnix_mem2_cloud_body">Only what the question needs. Health, money and documents always stay on the phone.</string>
+    <string name="omnix_mem2_semantic">Search by meaning</string>
+    <string name="omnix_mem2_semantic_body">A 135 MB model on the phone finds memories by meaning, not only by words. Wi-Fi download.</string>
+    <string name="omnix_mem2_semantic_download">Download</string>
+    <string name="omnix_mem2_semantic_ready">On · remove</string>
+    <string name="omnix_mem2_semantic_retry">Retry</string>
+    <string name="omnix_mem2_export">Save memory copy</string>
+    <string name="omnix_mem2_export_body">An encrypted file with your password — to move memory to a new phone.</string>
+    <string name="omnix_mem2_import">Load memory copy</string>
+    <string name="omnix_mem2_import_body">From an OMNIX memory file. Current memory is kept, duplicates are skipped.</string>
+    <string name="omnix_mem2_last_backup">Last copy: %1$s</string>
+    <string name="omnix_mem2_never">none yet</string>
+    <string name="omnix_mem2_password_title">Copy password</string>
+    <string name="omnix_mem2_password_body">At least 8 characters. Without it the file cannot be opened: OMNIX does not keep it.</string>
+    <string name="omnix_mem2_password">Password</string>
+    <string name="omnix_mem2_password_repeat">Repeat password</string>
+    <string name="omnix_mem2_password_mismatch">Passwords do not match</string>
+    <string name="omnix_mem2_continue">Continue</string>
+    <string name="omnix_mem2_close">Close</string>
+    <string name="omnix_mem2_backup_done">Records saved: %1$d</string>
+    <string name="omnix_mem2_import_done">Added: %1$d · already there: %2$d</string>
+    <string name="omnix_mem2_error_password">Wrong password or the file was changed</string>
+    <string name="omnix_mem2_error_corrupted">The file is damaged or is not an OMNIX memory copy</string>
+    <string name="omnix_mem2_error_version">The file is from a newer OMNIX. Update the app.</string>
+    <string name="omnix_mem2_error_large">The file is too large</string>
+    <string name="omnix_mem2_error_weak">The password is too short</string>
+    <string name="omnix_mem2_error_io">Could not read or write the file</string>
+    <string name="omnix_mem2_delete_all">Clear all memory</string>
+    <string name="omnix_mem2_delete_all_body">Facts, history, links and earlier memory are deleted from this phone. This cannot be undone.</string>
+    <string name="omnix_mem2_search_hint">Search memory</string>
+    <string name="omnix_mem2_filter_all">All</string>
+    <string name="omnix_mem2_show_history">Show earlier values</string>
+    <string name="omnix_mem2_status_past">earlier</string>
+    <string name="omnix_mem2_status_disputed">not confirmed</string>
+    <string name="omnix_mem2_private">on phone only</string>
+    <string name="omnix_mem2_history">History</string>
+    <string name="omnix_mem2_related">Related</string>
+    <string name="omnix_mem2_cat_identity">About you</string>
+    <string name="omnix_mem2_cat_location">Places</string>
+    <string name="omnix_mem2_cat_family">Family</string>
+    <string name="omnix_mem2_cat_people">People</string>
+    <string name="omnix_mem2_cat_work">Work</string>
+    <string name="omnix_mem2_cat_project">Projects</string>
+    <string name="omnix_mem2_cat_decision">Decisions</string>
+    <string name="omnix_mem2_cat_preference">Likes</string>
+    <string name="omnix_mem2_cat_habit">Habits</string>
+    <string name="omnix_mem2_cat_routine">Daily routine</string>
+    <string name="omnix_mem2_cat_goal">Goals</string>
+    <string name="omnix_mem2_cat_event">Events</string>
+    <string name="omnix_mem2_cat_health">Health</string>
+    <string name="omnix_mem2_cat_possession">Things</string>
+    <string name="omnix_mem2_cat_instruction">Requests</string>
+    <string name="omnix_mem2_cat_note">Notes</string>
+</resources>

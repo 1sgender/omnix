@@ -56,6 +56,8 @@ class SendPromptUseCasePrivacyGateTest {
         every { settingsRepo.systemPromptFlow } returns flowOf("")
 
         memoryManager = mockk(relaxed = true)
+        // Memory 2.0: контекст для облака и отдельно для модели на телефоне.
+        coEvery { memoryManager.buildMemoryContexts(any()) } returns ("" to "")
         every { memoryManager.workingMemory.resolveContextualQuery(any()) } answers { firstArg<String>() }
 
         // Модель на устройстве считаем нескачанной — это нейтральный фон для

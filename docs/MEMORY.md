@@ -1,5 +1,13 @@
 # Memory: три уровня и retrieval перед LLM
 
+> **С 16.12.2026 — OMNIX Memory 2.0.** Долгосрочная память: факты с историей,
+> связи, гибридный поиск (e5-small + слова + понятия RU/TK/EN), шифрование
+> AES-256-GCM с ключом из Android Keystore, переносимая копия. Описание ниже —
+> прежняя архитектура (она остаётся запасным путём). Актуально:
+> [аудит](memory2/OMNIX_MEMORY_2_AUDIT.md) ·
+> [бенчмарк](memory2/OMNIX_MEMORY_2_BENCHMARK.md) ·
+> [отчёт о реализации](memory2/OMNIX_MEMORY_2_IMPLEMENTATION_REPORT.md).
+
 **Ревизия:** `main` · Принцип: **в LLM не отправляется всё** — перед моделью
 стоит стадия retrieval: `Query → Memory retrieval → Relevant memories only →
 AI`. Это уменьшает и latency (меньше токенов, меньше round-trip «модель
