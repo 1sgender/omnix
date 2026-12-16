@@ -248,7 +248,8 @@ abstract class SecurityAndNetworkBindingModule {
     // Дневник дня: записи голосом, итог дня, удаление последней записи.
     @Binds @IntoSet abstract fun bindJournalTool(tool: com.omnix.assistant.agent.tools.productivity.JournalTool): OmniTool
     @Binds @IntoSet abstract fun bindJournalDeleteLastTool(tool: com.omnix.assistant.agent.tools.productivity.JournalDeleteLastTool): OmniTool
-    @Binds abstract fun bindJournalStorage(impl: com.omnix.assistant.agent.journal.FileJournalStorage): com.omnix.assistant.agent.journal.JournalStorage
+    // Дневник — зашифрован ключом памяти (Memory 2.0); прежний открытый файл переносится при первом чтении.
+    @Binds abstract fun bindJournalStorage(impl: com.omnix.assistant.agent.memory.v2.store.EncryptedJournalStorage): com.omnix.assistant.agent.journal.JournalStorage
 
     // 5. Локация и навигация (Location)
     @Binds @IntoSet abstract fun bindLocationNavigationTool(tool: LocationNavigationTool): OmniTool

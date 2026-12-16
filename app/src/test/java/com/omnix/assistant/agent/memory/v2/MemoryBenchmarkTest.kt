@@ -20,16 +20,22 @@ class MemoryBenchmarkTest {
         ScenariosRetrieval.register(book)
         MemoryBackupScenarios.register(book)
         val holdout = ScenarioBook().also { ScenariosHoldout.register(it) }
+        val holdout2 = ScenarioBook().also { ScenariosHoldout2.register(it) }
 
         val results = book.all.flatMap { it.run() }
         val holdoutResults = holdout.all.flatMap { it.run() }
+        val holdout2Results = holdout2.all.flatMap { it.run() }
         val perf = performance()
         val holdoutLines = listOf(
             "",
-            "Отложенный набор (фразы не использовались для настройки правил): " +
+            "Holdout-1 (первый прогон 19/30 = 63% записан в отчёт; после него правила расширены — уже не отложенный): " +
                 BenchmarkReport.summary(holdoutResults) { true },
             ""
-        ) + holdoutResults.filter { !it.passed }.map { "- ${it.scenario} [${it.language}] ${it.detail}" }
+        ) + holdoutResults.filter { !it.passed }.map { "- ${it.scenario} [${it.language}] ${it.detail}" } + listOf(
+            "",
+            "Holdout-2 (первый прогон 21/30 = 70% записан в отчёт; после него правила расширены — уже не отложенный): " + BenchmarkReport.summary(holdout2Results) { true },
+            ""
+        ) + holdout2Results.filter { !it.passed }.map { "- ${it.scenario} [${it.language}] ${it.detail}" }
         val report = BenchmarkReport.markdown(results, book.all.size, perf + holdoutLines)
         println(report)
         val dir = File("build/reports/memory2").apply { mkdirs() }

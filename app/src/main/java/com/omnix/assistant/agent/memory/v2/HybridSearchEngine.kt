@@ -103,11 +103,13 @@ class HybridSearchEngine(
         factVector: FloatArray?,
         w: RankingWeights
     ): ScoredFact? {
-        val semantic = if (queryVector != null && factVector != null) max(0f, cosine(queryVector, factVector)) else 0f
+        val rawCosine = if (queryVector != null && factVector != null) cosine(queryVector, factVector) else 0f
+        // e5 сжимает косинусы (несвязанные ≈ 0.81, связанные ≈ 0.90): сигнал растягивается на 0..1.
+        val semantic = ((rawCosine - SEMANTIC_FLOOR) / (SEMANTIC_CEILING - SEMANTIC_FLOOR)).coerceIn(0f, 1f)
         val lexical = profileOf(fact).similarity(q)
         val predicateHit = query.predicates.isNotEmpty() && fact.predicate in query.predicates
         val categoryHit = query.categories.isNotEmpty() && fact.category in query.categories
-        val relevant = predicateHit || lexical >= query.minRelevance || semantic >= SEMANTIC_MIN ||
+        val relevant = predicateHit || lexical >= query.minRelevance || rawCosine >= SEMANTIC_MIN ||
             (query.categoryIsRelevant && categoryHit) ||
             (query.subjects.isNotEmpty() && fact.subject in query.subjects)
         if (!relevant) return null
@@ -148,8 +150,15 @@ class HybridSearchEngine(
         private const val PAGE_SIZE = 200
         private const val DAY_MS = 24L * 60 * 60 * 1000
         private const val RECENCY_DAYS = 90f
-        /** Порог смысла для e5-small: ниже — шум (у e5 косинус несвязанных фраз ≈ 0.7–0.8). */
-        const val SEMANTIC_MIN = 0.83f
+        /**
+         * Калибровка по замеру e5-small int8 (RU/TK/EN, 16.12.2026, OMNIX_MEMORY_2_BENCHMARK.md):
+         * несвязанные пары — среднее 0.807, p90 0.855, p99 0.885; совпадающие — среднее 0.896.
+         * Факт «уместен по смыслу» выше p90 несвязанных с запасом; сигнал растягивается от среднего
+         * несвязанных до верха совпадающих.
+         */
+        const val SEMANTIC_MIN = 0.87f
+        const val SEMANTIC_FLOOR = 0.80f
+        const val SEMANTIC_CEILING = 0.92f
 
         fun cosine(a: FloatArray, b: FloatArray): Float {
             if (a.size != b.size || a.isEmpty()) return 0f

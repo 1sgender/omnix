@@ -153,7 +153,15 @@ class MemoryExtractionEngine(
             if (rule.group == EVENT_GROUP && result.isNotEmpty()) continue
             val haystack = if (rule.folded) folded else normalized
             val match = rule.pattern.find(haystack) ?: continue
-            val built = rule.build(match, ctx).mapNotNull { c ->
+            // «Я НЕ работаю в выходные», «больше не работаю в Belet»: отрицание прямо перед
+            // совпадением. «больше не / no longer» — прежнее значение закрывается, просто «не» — ничего не запоминаем.
+            val before = haystack.substring(0, match.range.first).trimEnd()
+            val negated = NEGATION_BEFORE.containsMatchIn(before)
+            val stopped = STOPPED_BEFORE.containsMatchIn(before)
+            val built = rule.build(match, ctx).mapNotNull { raw ->
+                val flips = raw.change != ChangeKind.NEGATION && raw.predicate !in NEGATION_SAFE
+                if (negated && flips && !stopped) return@mapNotNull null
+                val c = if (stopped && flips) raw.copy(change = ChangeKind.NEGATION) else raw
                 val obj = c.obj.trim()
                 if (obj.isEmpty()) return@mapNotNull null
                 val confidence = (if (explicit) 1.0f else c.confidence * hedge).coerceIn(0.05f, 1f)
@@ -227,6 +235,11 @@ class MemoryExtractionEngine(
     companion object {
         private const val MIN_LENGTH = 4
         private const val EVENT_GROUP = "event"
+        /** Отрицание сразу перед правилом (последние слова перед совпадением). */
+        private val NEGATION_BEFORE = Regex("(?:^|\\s)(не|ни|not|don't|doesn't|didn't|never|no longer|däl|dal)$")
+        private val STOPPED_BEFORE = Regex("(?:^|\\s)(больше не|уже не|no longer|не\\s+больше)$")
+        /** Правила, где отрицание — часть смысла («не люблю», «не предлагай»). */
+        private val NEGATION_SAFE = setOf(Predicates.DISLIKES, Predicates.INSTRUCTION, Predicates.STRUGGLES_WITH, Predicates.HEALTH)
         private const val MAX_LLM_LENGTH = 280
         private const val RULE_CONFIDENCE = 0.9f
         private const val WEAK_CONFIDENCE = 0.75f
@@ -522,6 +535,10 @@ class MemoryExtractionEngine(
             Rule("location", re("$B(?:теперь|сейчас|now)\\s+(?:я\\s+|i\\s+)?(?:живу|live)\\s+(?:в|во|на|in)\\s+(.+)")) { m, c ->
                 listOfNotNull(c.user(Predicates.LIVES_IN, place(c.raw(m, 1), c.language, 'l'), change = ChangeKind.CHANGE))
             },
+            Rule("location", re("$B(?:я\\s+)?(?:теперь\\s+|сейчас\\s+)?(?:в|во)\\s+(\\p{L}[\\p{L}-]+)\\s+(?:и\\s+)?живу$E")) { m, c ->
+                val change = if (Regex("(теперь|сейчас)").containsMatchIn(c.normalized)) ChangeKind.CHANGE else ChangeKind.STATE
+                listOfNotNull(c.user(Predicates.LIVES_IN, place(c.raw(m, 1), c.language, 'l'), change = change))
+            },
             Rule("location", re("$B(?:я\\s+)?(?:живу|проживаю)\\s+(?:в|во|на)\\s+(.+)")) { m, c ->
                 listOfNotNull(c.user(Predicates.LIVES_IN, place(c.raw(m, 1), c.language, 'l')))
             },
@@ -531,7 +548,7 @@ class MemoryExtractionEngine(
             Rule("location", re("${B}мой\\s+город\\s*[—:-]?\\s*(.+)")) { m, c ->
                 listOfNotNull(c.user(Predicates.LIVES_IN, place(c.raw(m, 1), c.language)))
             },
-            Rule("location", re("${B}(?:(?:i|we)\\s+(?:currently\\s+)?live\\s+in|(?:i'm|i am|we're|we are)\\s+(?:currently\\s+)?living\\s+in|my\\s+home\\s+is\\s+in|my\\s+city\\s+is)\\s+(.+)")) { m, c ->
+            Rule("location", re("${B}(?:(?:i|we)\\s+(?:currently\\s+)?live\\s+in|(?:i'm|i am|we're|we are|i've been|i have been|we've been)\\s+(?:currently\\s+)?living\\s+in|my\\s+home\\s+is\\s+in|my\\s+city\\s+is)\\s+(.+)")) { m, c ->
                 listOfNotNull(c.user(Predicates.LIVES_IN, place(c.raw(m, 1), c.language)))
             },
             Rule("location", re("$B(?:men\\s+)?(\\p{L}+?)(?:da|de|ta|te)\\s+yasa(?:yaryn|yan|yas)"), folded = true) { m, c ->
@@ -598,6 +615,17 @@ class MemoryExtractionEngine(
             },
             Rule("work_at", re("$B(?:men\\s+)?(\\p{L}+?)(?:da|de|ta|te)\\s+isleyarin"), folded = true) { m, c ->
                 listOfNotNull(c.user(Predicates.WORKS_AT, tkPlace(c.raw(m, 1), c.language)))
+            },
+
+            // ============ ПИТАНИЕ: «я вегетарианец» — не ест мясо
+            Rule("diet", re("${B}я\\s+(вегетарианец|вегетарианка|веган|веганка)$E")) { _, c ->
+                listOfNotNull(c.user(Predicates.DISLIKES, "мясо"))
+            },
+            Rule("diet", re("${B}i(?:'m| am)\\s+(?:a\\s+)?(vegetarian|vegan)$E")) { _, c ->
+                listOfNotNull(c.user(Predicates.DISLIKES, "meat"))
+            },
+            Rule("diet", re("${B}men\\s+(wegetarian|vegetarian)$E"), folded = true) { _, c ->
+                listOfNotNull(c.user(Predicates.DISLIKES, "et"))
             },
 
             // ============ УЧЁБА
@@ -721,6 +749,15 @@ class MemoryExtractionEngine(
             },
             Rule("goal", re("$B(?:моя\\s+цель|my\\s+goal\\s+is)\\s*[—:-]?\\s*(?:to\\s+)?(.+)")) { m, c ->
                 listOfNotNull(c.user(Predicates.GOAL, c.obj(m, 1)))
+            },
+            Rule("goal", re("$B(?:я\\s+)?(?:собираюсь|намерен|намерена)\\s+(.+)")) { m, c ->
+                listOfNotNull(c.user(Predicates.GOAL, c.obj(m, 1), WEAK_CONFIDENCE))
+            },
+            Rule("goal", re("$B(?:я\\s+)?(?:учу|изучаю)\\s+(.+)")) { m, c ->
+                listOfNotNull(c.user(Predicates.GOAL, c.obj(m, 1)?.let { "учить $it" }))
+            },
+            Rule("goal", re("${B}i(?:'m| am)\\s+(?:learning|studying)\\s+(.+)")) { m, c ->
+                listOfNotNull(c.user(Predicates.GOAL, c.obj(m, 1)?.let { "learn $it" }))
             },
             Rule("goal", re("$B(?:я\\s+)?(?:планирую|мечтаю)\\s+(.+)")) { m, c ->
                 listOfNotNull(c.user(Predicates.GOAL, c.obj(m, 1), WEAK_CONFIDENCE))

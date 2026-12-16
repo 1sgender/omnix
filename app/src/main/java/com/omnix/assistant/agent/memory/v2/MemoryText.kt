@@ -143,7 +143,7 @@ object MemoryText {
             "isle", "=isim", "=isde", "kar", "work", "job", "office", "career", "developer", "engineer"
         ),
         "food" to listOf(
-            "еда", "кофе", "чай", "плов", "кушат", "поест", "=ем", "ужин", "обед", "завтрак", "приготов", "рецепт", "пить", "напит",
+            "еда", "кофе", "чай", "плов", "кушат", "поест", "=ем", "ужин", "обед", "завтрак", "приготов", "рецепт", "пить", "выпи", "попи", "напит",
             "nahar", "kofe", "=cay", "palow", "iym", "iyse", "iyme", "agsamlyk", "ertirlik",
             "food", "=eat", "coffee", "=tea", "dinner", "lunch", "breakfast", "cook", "recipe", "drink"
         ),
