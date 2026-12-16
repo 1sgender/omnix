@@ -93,7 +93,7 @@ class OnnxEmbeddingSearchProvider @Inject constructor(
      * Фоновая индексация: векторы для новых и изменённых фактов, пачками, с паузой
      * (не греет телефон). Вызывается после реплик и когда модель стала готова.
      */
-    fun scheduleIndexing(store: MemoryStore) {
+    override fun scheduleIndexing(store: MemoryStore) {
         if (!models.isReady()) return
         indexJob?.cancel()
         indexJob = scope.launch {

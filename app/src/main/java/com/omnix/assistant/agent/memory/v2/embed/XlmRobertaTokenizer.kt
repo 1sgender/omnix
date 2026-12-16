@@ -32,9 +32,20 @@ class XlmRobertaTokenizer(
     }
 
     fun tokenize(text: String): IntArray {
-        val normalized = normalize(text)
+        val collapsed = SPACES.replace(Normalizer.normalize(text, Normalizer.Form.NFKC), " ").trimStart()
+        val normalized = collapsed.trimEnd()
         if (normalized.isEmpty()) return IntArray(0)
-        val s = SPACE_MARK + normalized.replace(' ', SPACE_MARK)
+        // Metaspace(split=true): каждое слово с «▁» впереди разбирается отдельно.
+        val out = ArrayList<Int>()
+        for (word in normalized.split(' ')) {
+            if (word.isNotEmpty()) out += viterbi(SPACE_MARK + word).asList()
+        }
+        // Пробел в конце эталон кодирует отдельным «▁».
+        if (collapsed.length > normalized.length) pieces[SPACE_MARK.toString()]?.let { out += it }
+        return out.toIntArray()
+    }
+
+    private fun viterbi(s: String): IntArray {
         val n = s.length
         val best = FloatArray(n + 1) { Float.NEGATIVE_INFINITY }
         val from = IntArray(n + 1) { -1 }

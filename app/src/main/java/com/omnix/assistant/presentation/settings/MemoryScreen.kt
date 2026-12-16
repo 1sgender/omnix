@@ -117,10 +117,11 @@ fun MemoryScreen(
                 inset = true
             )
             OmnixGroupDivider()
+            val byCategory = state.categories.entries.sortedByDescending { it.value }
+                .map { "${categoryLabel(it.key)} ${it.value}" }
             OmnixSettingRow(
                 title = stringResource(R.string.omnix_mem2_size, Formatter.formatShortFileSize(context, state.approxBytes)),
-                subtitle = state.categories.entries.sortedByDescending { it.value }
-                    .joinToString(" · ") { "${categoryLabel(it.key)} ${it.value}" }.ifEmpty { null },
+                subtitle = byCategory.joinToString(" · ").ifEmpty { null },
                 inset = true
             )
         }

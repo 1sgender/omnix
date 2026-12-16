@@ -88,14 +88,15 @@ class OnnxTextEmbedder(modelFile: File, private val tokenizer: XlmRobertaTokeniz
                 @Suppress("UNCHECKED_CAST")
                 val hidden = (result[0].value as Array<Array<FloatArray>>)[0]
                 val out = FloatArray(hidden[0].size)
-                for (row in hidden) for (d in out.indices) out[d] += row[d]
+                for (row in hidden) for (d in out.indices) out[d] = out[d] + row[d]
+                val count = hidden.size.toFloat()
                 var norm = 0f
                 for (d in out.indices) {
-                    out[d] /= hidden.size
+                    out[d] = out[d] / count
                     norm += out[d] * out[d]
                 }
                 val inv = if (norm > 0f) 1f / sqrt(norm) else 0f
-                for (d in out.indices) out[d] *= inv
+                for (d in out.indices) out[d] = out[d] * inv
                 return out
             }
         } finally {
