@@ -96,6 +96,37 @@ class OmnixDatabaseMigrationTest {
         v7.close()
     }
 
+    /**
+     * v8 (Memory 2.0): новые таблицы рядом со старыми; прежняя память не
+     * трогается — её перенос делает LegacyMemoryMigrator, а откат остаётся возможен.
+     */
+    @Test
+    fun migration7To8AddsMemory2TablesAndKeepsOldMemory() {
+        val v7 = helper.createDatabase(TEST_DB, 7)
+        v7.execSQL(
+            "INSERT INTO memories (type, key_name, content, importance, confidence, access_count, embedding_vector, " +
+                "created_at, updated_at, last_accessed_at) VALUES ('FACT', 'user.city', 'Город проживания пользователя: Мары', " +
+                "0.9, 0.95, 1, '', 1, 1, 1)"
+        )
+        v7.execSQL("INSERT INTO facts (fact_key, fact_value, confidence, updated_at) VALUES ('user.city', 'Мары', 1.0, 1)")
+        v7.close()
+
+        val v8 = helper.runMigrationsAndValidate(TEST_DB, 8, true, OmnixMigrations.MIGRATION_7_8)
+        v8.query("SELECT content FROM memories").use { cursor ->
+            assertTrue("Старая память должна пережить миграцию", cursor.moveToFirst())
+            assertEquals("Город проживания пользователя: Мары", cursor.getString(0))
+        }
+        v8.query("SELECT fact_value FROM facts").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("Мары", cursor.getString(0))
+        }
+        v8.query("SELECT COUNT(*) FROM memory_facts").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(0, cursor.getInt(0))
+        }
+        v8.close()
+    }
+
     /** Полная цепочка через настоящую Room: схема после миграций совпадает с кодом. */
     @Test
     fun roomOpensV5DatabaseThroughAllMigrations() {

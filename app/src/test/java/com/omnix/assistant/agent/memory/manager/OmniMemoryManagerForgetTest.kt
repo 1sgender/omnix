@@ -47,7 +47,9 @@ class OmniMemoryManagerForgetTest {
         preferenceDao = preferenceDao,
         procedureDao = procedureDao,
         featureEngine = SemanticTextMatcher(),
-        memoryExtractor = memoryExtractor
+        memoryExtractor = memoryExtractor,
+        // Прежний путь: Memory 2.0 недоступна (ключ шифрования не открылся).
+        memory2 = Memory2Access { null }
     )
 
     private fun memoriesDao(): MemoryDao {
