@@ -1,5 +1,7 @@
 package com.omnix.assistant.presentation.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,7 +25,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import android.Manifest
+import android.app.Activity
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import java.text.DateFormat
@@ -76,12 +83,31 @@ fun SettingsSectionRoute(
             var messagesAccess by remember { mutableStateOf(OmnixNotificationListener.isEnabled(context)) }
             val messengerViewModel: MessengerSettingsViewModel = hiltViewModel()
             val announceMessages by messengerViewModel.announce.collectAsState()
+            val mailState by messengerViewModel.mail.collectAsState()
+            var mailDialog by remember { mutableStateOf(false) }
+            var smsAccess by remember { mutableStateOf(hasReadSms(context)) }
+            // Отказ «больше не спрашивать»: системный диалог не появится — ведём в настройки приложения.
+            val smsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                smsAccess = granted
+                val activity = context as? Activity
+                if (!granted && activity != null &&
+                    !activity.shouldShowRequestPermissionRationale(Manifest.permission.READ_SMS)
+                ) {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                }
+            }
             val lifecycleOwner = LocalLifecycleOwner.current
             DisposableEffect(lifecycleOwner) {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) {
                         backgroundAllowed = BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context)
                         messagesAccess = OmnixNotificationListener.isEnabled(context)
+                        smsAccess = hasReadSms(context)
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
@@ -116,8 +142,23 @@ fun SettingsSectionRoute(
                 messagesAccess = messagesAccess,
                 announceMessages = announceMessages,
                 onOpenNotificationAccess = { OmnixNotificationListener.openSettings(context) },
-                onAnnounceMessagesChange = messengerViewModel::setAnnounce
+                onAnnounceMessagesChange = messengerViewModel::setAnnounce,
+                smsAccess = smsAccess,
+                onRequestSmsAccess = { smsPermission.launch(Manifest.permission.READ_SMS) },
+                mailEmail = mailState.connectedEmail,
+                onOpenMail = {
+                    messengerViewModel.clearMailError()
+                    mailDialog = true
+                }
             )
+            if (mailDialog) {
+                MailConnectDialog(
+                    state = mailState,
+                    onConnect = messengerViewModel::connectMail,
+                    onDisconnect = messengerViewModel::disconnectMail,
+                    onDismiss = { mailDialog = false }
+                )
+            }
         }
 
         SECTION_AI -> {
@@ -450,3 +491,8 @@ private fun AdvancedSettingsScreen(
         }
     }
 }
+
+/** Выдан ли доступ к SMS (весь ящик голосом). */
+private fun hasReadSms(context: Context): Boolean =
+    androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) ==
+        PackageManager.PERMISSION_GRANTED

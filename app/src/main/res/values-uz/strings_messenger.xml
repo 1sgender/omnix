@@ -8,4 +8,26 @@
     <string name="omnix_messages_access_off">Yoqish</string>
     <string name="omnix_messages_announce">Yangi xabarlarni ovoz chiqarib o‘qish</string>
     <string name="omnix_messages_announce_body">Faqat quloqchinda va OMNIX bo‘sh bo‘lganda. Keyin javobingizni ayting.</string>
+    <!-- Whole SMS inbox (READ_SMS) and mailbox over IMAP with an app password. -->
+    <string name="omnix_messages_sms">Barcha SMS</string>
+    <string name="omnix_messages_sms_body">OMNIX faqat yangi bildirishnomalarni emas, barcha SMSlarni ovoz chiqarib o‘qiydi. SMS telefonda qoladi.</string>
+    <string name="omnix_mail_title">Pochta</string>
+    <string name="omnix_mail_body">Butun pochta qutisi ovoz bilan: Gmail, Mail.ru, Yandex va boshqalar, ilova paroli bilan.</string>
+    <string name="omnix_mail_on">Ulangan</string>
+    <string name="omnix_mail_connect">Ulash</string>
+    <string name="omnix_mail_dialog_title">Pochtani ulash</string>
+    <string name="omnix_mail_dialog_body">Manzilingiz va ilova parolini kiriting, oddiy pochta parolini emas. Gmail: myaccount.google.com/apppasswords (ikki bosqichli tekshiruv yoqilgan bo‘lishi kerak). Mail.ru: Sozlamalar → Xavfsizlik → Tashqi ilovalar uchun parollar. Yandex: id.yandex.ru → Xavfsizlik → Ilova parollari, pochta sozlamalarida IMAPni yoqing. Parol faqat shu telefonda shifrlangan holda saqlanadi va faqat pochta serveringizga yuboriladi. Xatlar o‘qilmagan bo‘lib qoladi.</string>
+    <string name="omnix_mail_email">Pochta manzili</string>
+    <string name="omnix_mail_password">Ilova paroli</string>
+    <string name="omnix_mail_server">IMAP server</string>
+    <string name="omnix_mail_checking">Tekshirilmoqda…</string>
+    <string name="omnix_mail_done">Tayyor</string>
+    <string name="omnix_mail_disconnect">Uzish</string>
+    <string name="omnix_mail_connected_body">OMNIX so‘raganingizda %1$s xatlarini o‘qiydi: «pochtamga nima keldi?». Xatlar o‘qilmagan bo‘lib qoladi.</string>
+    <string name="omnix_mail_error_email">name@gmail.com kabi manzil kiriting</string>
+    <string name="omnix_mail_error_password">Ilova parolini kiriting</string>
+    <string name="omnix_mail_error_server">IMAP serverni kiriting, masalan imap.example.com</string>
+    <string name="omnix_mail_error_auth">Pochta serveri manzil yoki ilova parolini qabul qilmadi. Yangi ilova paroli yarating va qayta urinib ko‘ring.</string>
+    <string name="omnix_mail_error_network">Pochta serveri javob bermayapti. Internetni tekshiring yoki VPNni yoqing.</string>
+    <string name="omnix_mail_error_protocol">Pochta serveri xato bilan javob berdi. Keyinroq urinib ko‘ring.</string>
 </resources>

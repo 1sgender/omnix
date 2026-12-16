@@ -60,7 +60,11 @@ fun VoiceSettingsScreen(
     messagesAccess: Boolean = false,
     announceMessages: Boolean = true,
     onOpenNotificationAccess: () -> Unit = {},
-    onAnnounceMessagesChange: (Boolean) -> Unit = {}
+    onAnnounceMessagesChange: (Boolean) -> Unit = {},
+    smsAccess: Boolean = false,
+    onRequestSmsAccess: () -> Unit = {},
+    mailEmail: String? = null,
+    onOpenMail: () -> Unit = {}
 ) {
     SectionScaffold(stringResource(R.string.omnix_voice_title), modifier, onBack) {
         OmnixSettingsSectionHeader(stringResource(R.string.omnix_voice_listening))
@@ -159,6 +163,28 @@ fun VoiceSettingsScreen(
                     inset = true
                 )
             }
+            // Весь ящик SMS (READ_SMS) — не только новые уведомления.
+            OmnixGroupDivider()
+            OmnixSettingRow(
+                title = stringResource(R.string.omnix_messages_sms),
+                subtitle = stringResource(R.string.omnix_messages_sms_body),
+                value = stringResource(
+                    if (smsAccess) R.string.omnix_messages_access_on else R.string.omnix_messages_access_off
+                ),
+                inset = true,
+                chevron = !smsAccess,
+                onClick = if (smsAccess) null else onRequestSmsAccess
+            )
+            // Весь почтовый ящик по паролю приложения (IMAP).
+            OmnixGroupDivider()
+            OmnixSettingRow(
+                title = stringResource(R.string.omnix_mail_title),
+                subtitle = mailEmail ?: stringResource(R.string.omnix_mail_body),
+                value = stringResource(if (mailEmail != null) R.string.omnix_mail_on else R.string.omnix_mail_connect),
+                inset = true,
+                chevron = true,
+                onClick = onOpenMail
+            )
         }
 
         OmnixSettingsSectionHeader(stringResource(R.string.omnix_voice_automations))

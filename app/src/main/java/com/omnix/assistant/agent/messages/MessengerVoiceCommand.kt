@@ -20,6 +20,8 @@ object MessengerVoiceCommand {
     const val ARG_MESSAGE = "message"
     const val ARG_APP_LABEL = "app_label"
     const val ARG_TARGET_KEY = "target_key"
+    /** «Какие важные письма пришли» — в Gmail только важные. */
+    const val ARG_IMPORTANT = "important"
 
     private const val REPLY_HEAD_WORDS = 4
 
@@ -55,6 +57,7 @@ object MessengerVoiceCommand {
     private val REPLY_NOT_CHAT = Regex("^(мне|на |пожалуйста на |честно|me |to me|the question|on )")
 
     private val SCREEN = Regex("(экран|screen|ekran)")
+    private val IMPORTANT = Regex("(важн|important|möhüm|mohum)")
     private val AGAIN = Regex("(последн|ещё раз|еще раз|повтори|все сообщ|all|again|last)")
     private val FILLER = setOf("мне", "новые", "новых", "последние", "там", "пожалуйста", "please", "my", "new", "the")
     private val APP_PREPOSITIONS = setOf("в", "во", "из", "через", "in", "on", "from")
@@ -111,6 +114,9 @@ object MessengerVoiceCommand {
         }
         return null
     }
+
+    /** Спрашивают про важные сообщения или письма. */
+    fun isImportant(rawText: String): Boolean = IMPORTANT.containsMatchIn(rawText.lowercase())
 
     /** Убирает название мессенджера с предлогом: «маме в телеграме скоро буду» → «маме скоро буду». */
     fun stripApp(text: String, headWords: Int = Int.MAX_VALUE): String {

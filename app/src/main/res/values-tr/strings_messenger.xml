@@ -8,4 +8,26 @@
     <string name="omnix_messages_access_off">Aç</string>
     <string name="omnix_messages_announce">Yeni mesajları sesli oku</string>
     <string name="omnix_messages_announce_body">Yalnızca kulaklıkta ve OMNIX boştayken. Sonra yanıtınızı söyleyin.</string>
+    <!-- Whole SMS inbox (READ_SMS) and mailbox over IMAP with an app password. -->
+    <string name="omnix_messages_sms">Tüm SMS</string>
+    <string name="omnix_messages_sms_body">OMNIX yalnızca yeni bildirimleri değil, tüm SMS kutunuzu sesli okur. SMS telefonda kalır.</string>
+    <string name="omnix_mail_title">E-posta</string>
+    <string name="omnix_mail_body">Tüm posta kutunuz sesli: Gmail, Mail.ru, Yandex ve diğerleri, uygulama şifresiyle.</string>
+    <string name="omnix_mail_on">Bağlı</string>
+    <string name="omnix_mail_connect">Bağla</string>
+    <string name="omnix_mail_dialog_title">E-postayı bağla</string>
+    <string name="omnix_mail_dialog_body">Adresinizi ve uygulama şifresini girin, normal e-posta şifrenizi değil. Gmail: myaccount.google.com/apppasswords (2 adımlı doğrulama açık olmalı). Mail.ru: Ayarlar → Güvenlik → Harici uygulama şifreleri. Yandex: id.yandex.ru → Güvenlik → Uygulama şifreleri ve posta ayarlarında IMAP özelliğini açın. Şifre yalnızca bu telefonda şifrelenmiş olarak saklanır ve yalnızca e-posta sunucunuza gönderilir. E-postalar okunmamış kalır.</string>
+    <string name="omnix_mail_email">E-posta adresi</string>
+    <string name="omnix_mail_password">Uygulama şifresi</string>
+    <string name="omnix_mail_server">IMAP sunucusu</string>
+    <string name="omnix_mail_checking">Kontrol ediliyor…</string>
+    <string name="omnix_mail_done">Tamam</string>
+    <string name="omnix_mail_disconnect">Bağlantıyı kes</string>
+    <string name="omnix_mail_connected_body">OMNIX, sorduğunuzda %1$s adresindeki e-postaları okur: «e-postama ne geldi?». E-postalar okunmamış kalır.</string>
+    <string name="omnix_mail_error_email">name@gmail.com gibi bir adres girin</string>
+    <string name="omnix_mail_error_password">Uygulama şifresini girin</string>
+    <string name="omnix_mail_error_server">IMAP sunucusunu girin, örneğin imap.example.com</string>
+    <string name="omnix_mail_error_auth">E-posta sunucusu adresi veya uygulama şifresini kabul etmedi. Yeni bir uygulama şifresi oluşturup tekrar deneyin.</string>
+    <string name="omnix_mail_error_network">E-posta sunucusu yanıt vermiyor. İnterneti kontrol edin veya VPN açın.</string>
+    <string name="omnix_mail_error_protocol">E-posta sunucusu hatayla yanıt verdi. Daha sonra tekrar deneyin.</string>
 </resources>
