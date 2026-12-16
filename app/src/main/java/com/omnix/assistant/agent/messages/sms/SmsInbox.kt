@@ -27,6 +27,9 @@ data class SmsEntry(
     val read: Boolean
 )
 
+/** SMS от людей и число пропущенных сервисных (баланс, банк, коды). */
+data class ImportantSms(val messages: List<SmsEntry>, val skippedService: Int)
+
 /** Входящие SMS телефона (за интерфейсом — для JVM-тестов). */
 interface SmsInboxSource {
     /** Выдано ли разрешение READ_SMS. */
@@ -159,6 +162,17 @@ class SmsInbox @Inject constructor(private val source: SmsInboxSource) {
     fun recent(sender: String? = null, limit: Int = RECENT_LIMIT): List<SmsEntry> =
         bySender(source.latest(SCAN_LIMIT), sender).take(limit).reversed()
 
+    /**
+     * «Какие важные SMS пришли»: SMS от людей за последние [days] дней (прочитанные тоже),
+     * старые первыми, и сколько сервисных SMS за то же время пропущено.
+     */
+    fun important(nowMs: Long, days: Int = IMPORTANT_DAYS, limit: Int = RECENT_LIMIT): ImportantSms {
+        val since = nowMs - days * DAY_MS
+        val window = source.latest(SCAN_LIMIT).filter { it.dateMs >= since }
+        val (personal, service) = window.partition { SmsPriority.isPersonal(it) }
+        return ImportantSms(personal.take(limit).reversed(), service.size)
+    }
+
     /** Есть ли SMS от человека с таким именем (или номером). */
     fun knowsSender(who: String): Boolean =
         source.hasAccess() && source.latest(SCAN_LIMIT).any { matches(it, who) }
@@ -187,6 +201,8 @@ class SmsInbox @Inject constructor(private val source: SmsInboxSource) {
         const val SCAN_LIMIT = 300
         const val MAX_UNREAD = 20
         const val RECENT_LIMIT = 3
+        const val IMPORTANT_DAYS = 7
+        private const val DAY_MS = 24L * 60 * 60 * 1000
         const val MAX_HEARD = 1_000
         private const val MIN_NUMBER_DIGITS = 4
 

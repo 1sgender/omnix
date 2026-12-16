@@ -19,6 +19,26 @@ object MessageSpeech {
     }
 
     /** Озвучка списка (старые первыми). */
+    /** Важные из мессенджеров: личные чаты; группы и каналы только считаются. */
+    fun importantChats(messages: List<IncomingMessage>, skippedGroups: Int): String {
+        val groups = if (skippedGroups > 0) {
+            "Ещё $skippedGroups ${plural(skippedGroups, "сообщение", "сообщения", "сообщений")} в группах — не читаю."
+        } else ""
+        if (messages.isEmpty()) return listOf("Важных сообщений нет.", groups).filter { it.isNotEmpty() }.joinToString(" ")
+        val head = if (messages.size == 1) "Важное сообщение." else "Важные сообщения: ${messages.size}."
+        return listOf(head, describe(messages, announceCount = false), groups).filter { it.isNotEmpty() }.joinToString(" ")
+    }
+
+    /** Важные SMS за неделю: от людей; сервисные (баланс, банк, коды) только считаются. */
+    fun importantSms(messages: List<IncomingMessage>, skippedService: Int): String {
+        val service = if (skippedService > 0) {
+            "$skippedService ${plural(skippedService, "сервисное", "сервисных", "сервисных")} — от банка, оператора и коды — не читаю."
+        } else ""
+        if (messages.isEmpty()) return listOf("Важных SMS за неделю нет.", service).filter { it.isNotEmpty() }.joinToString(" ")
+        val head = if (messages.size == 1) "Важное SMS." else "Важные SMS: ${messages.size}."
+        return listOf(head, describe(messages, announceCount = false), service).filter { it.isNotEmpty() }.joinToString(" ")
+    }
+
     fun describe(messages: List<IncomingMessage>, announceCount: Boolean = true): String {
         if (messages.isEmpty()) return noNew(null, null)
         val spoken = messages.takeLast(MAX_SPOKEN)

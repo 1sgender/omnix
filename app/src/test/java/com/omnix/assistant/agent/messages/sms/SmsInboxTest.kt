@@ -26,6 +26,31 @@ class SmsInboxTest {
     )
 
     @Test
+    fun `important sms are from people, service and codes are only counted`() {
+        val day = 24L * 60 * 60 * 1000
+        val list = entries + listOf(
+            SmsEntry(5, "Halkbank", "Halkbank", "Списано 120 TMT", now - 10_000, read = true),
+            SmsEntry(6, "+99365000003", "Gmail", "Ваш код: 482913", now - 5_000, read = true),
+            SmsEntry(7, "0800", "0800", "Акция!", now - 4_000, read = true),
+            SmsEntry(8, "+99365000004", "Давут", "Директор ждёт в 15:00", now - 3_000, read = true),
+            SmsEntry(9, "+99365000005", "Батыр", "Старое", now - 9 * day, read = true)
+        )
+        val found = SmsInbox(FakeSmsSource(entries = list)).important(now)
+        // Последние три от людей за неделю, старые первыми; прочитанные тоже.
+        assertEquals(listOf(3L, 4L, 8L), found.messages.map { it.id })
+        assertEquals(4, found.skippedService)
+        val speech = MessageSpeech.importantSms(SmsInbox.toSpoken(found.messages), found.skippedService)
+        assertTrue(speech, speech.startsWith("Важные SMS: 3."))
+        assertTrue(speech, speech.contains("Давут"))
+        assertTrue(speech, speech.endsWith("4 сервисных — от банка, оператора и коды — не читаю."))
+        assertFalse(speech, speech.contains("482913"))
+
+        val none = SmsInbox(FakeSmsSource(entries = list.filter { !SmsPriority.isPersonal(it) })).important(now)
+        assertEquals("Важных SMS за неделю нет. 4 сервисных — от банка, оператора и коды — не читаю.",
+            MessageSpeech.importantSms(SmsInbox.toSpoken(none.messages), none.skippedService))
+    }
+
+    @Test
     fun `unread and not yet heard, oldest first`() {
         val inbox = SmsInbox(FakeSmsSource(entries = entries))
         assertEquals(listOf(1L, 3L), inbox.unheard().map { it.id })

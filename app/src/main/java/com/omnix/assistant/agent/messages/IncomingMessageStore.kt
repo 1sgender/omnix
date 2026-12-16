@@ -20,6 +20,12 @@ data class IncomingMessage(
     val heard: Boolean = false
 )
 
+/** Важные сообщения из личных чатов и сколько сообщений в группах пропущено. */
+data class ImportantMessages(val messages: List<IncomingMessage>, val skippedGroups: Int)
+
+/** Сколько важных сообщений читать вслух из одного канала. */
+const val IMPORTANT_LIMIT = 3
+
 /** Сообщение, как его разобрал слушатель уведомлений, до записи в хранилище. */
 data class ParsedMessage(val sender: String, val text: String, val timestampMs: Long = 0L)
 
@@ -113,6 +119,17 @@ class IncomingMessageStore @Inject constructor() {
     /** Ещё не озвученные сообщения, старые первыми. */
     fun unheard(app: MessengerApp? = null, sender: String? = null): List<IncomingMessage> =
         synchronized(lock) { messages.filter { !it.heard && matches(it, app, sender) } }
+
+    /**
+     * «Какие важные сообщения»: из личных чатов начиная с [sinceMs] (озвученные тоже),
+     * последние [limit], старые первыми. Сообщения в группах и каналах только считаются.
+     */
+    fun important(app: MessengerApp? = null, sinceMs: Long, limit: Int = IMPORTANT_LIMIT): ImportantMessages =
+        synchronized(lock) {
+            val window = messages.filter { matches(it, app, null) && it.postedAt >= sinceMs }
+            val (personal, groups) = window.partition { it.conversation == null }
+            ImportantMessages(personal.takeLast(limit), groups.size)
+        }
 
     /** Последние сообщения, в том числе уже озвученные, старые первыми. */
     fun recent(app: MessengerApp? = null, sender: String? = null, limit: Int = 5): List<IncomingMessage> =
