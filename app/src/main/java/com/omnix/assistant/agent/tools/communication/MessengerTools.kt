@@ -112,7 +112,7 @@ class MessengerReadTool @Inject constructor(
             }
             putJsonObject(MessengerVoiceCommand.ARG_IMPORTANT) {
                 put("type", "boolean")
-                put("description", "true — спросили про важные письма")
+                put("description", "true — спросили про важное (в любом канале: SMS, мессенджеры, почта, или без канала — по всем сразу). Тогда читаются сообщения от людей за неделю, а реклама, банк, коды и группы только считаются. Ставь true при любом «важное/важные/важного», даже с опечаткой")
             }
         }
         put("required", buildJsonArray { })
@@ -124,7 +124,10 @@ class MessengerReadTool @Inject constructor(
         val includeHeard = (arguments[MessengerVoiceCommand.ARG_ALL] as? JsonPrimitive)?.booleanOrNull == true
         val important = (arguments[MessengerVoiceCommand.ARG_IMPORTANT] as? JsonPrimitive)?.booleanOrNull == true
 
-        if (app == MessengerApp.SMS) return readSms(sender, includeHeard)
+        // «Какие важные сообщения пришли» без названного канала — сводка по всем:
+        // мессенджеры, SMS и почта, в каждом только письма и сообщения от людей.
+        if (important && sender == null && app == null) return readImportantEverywhere()
+        if (app == MessengerApp.SMS) return readSms(sender, includeHeard, important)
         if (app == MessengerApp.GMAIL && mail.isConnected()) return readMail(sender, includeHeard, important)
         if (!access.isGranted()) {
             // «Что написал Ахмед» без доступа к уведомлениям: SMS от него всё равно прочитаем.
@@ -132,6 +135,15 @@ class MessengerReadTool @Inject constructor(
             return MessengerToolText.accessNeeded(access)
         }
 
+        if (important && sender == null) {
+            val found = store.important(app, sinceMs = System.currentTimeMillis() - IMPORTANT_WINDOW_MS)
+            store.markHeard(found.messages.map { it.id })
+            found.messages.lastOrNull()?.let { store.rememberTarget(it) }
+            return ToolExecutionResult.success(
+                summary = MessageSpeech.importantChats(found.messages, found.skippedGroups),
+                data = buildJsonObject { put("count", found.messages.size) }
+            )
+        }
         var list = store.unheard(app, sender)
         if (list.isEmpty() && (includeHeard || sender != null)) list = store.recent(app, sender, limit = HISTORY_LIMIT)
         if (list.isEmpty()) {
@@ -151,12 +163,56 @@ class MessengerReadTool @Inject constructor(
         )
     }
 
+    /** Сводка важного по всем каналам; канал без доступа просто пропускается. */
+    private suspend fun readImportantEverywhere(): ToolExecutionResult {
+        val now = System.currentTimeMillis()
+        val parts = mutableListOf<String>()
+        var count = 0
+        if (access.isGranted()) {
+            val chats = store.important(null, sinceMs = now - IMPORTANT_WINDOW_MS)
+            val personal = chats.messages.filter { it.app != MessengerApp.GMAIL || !mail.isConnected() }
+            if (personal.isNotEmpty()) {
+                store.markHeard(personal.map { it.id })
+                store.rememberTarget(personal.last())
+                parts += MessageSpeech.importantChats(personal, chats.skippedGroups)
+                count += personal.size
+            }
+        }
+        if (sms.hasAccess()) {
+            val found = sms.important(now)
+            if (found.messages.isNotEmpty()) {
+                sms.markHeard(found.messages.map { it.id })
+                parts += MessageSpeech.importantSms(SmsInbox.toSpoken(found.messages), found.skippedService)
+                count += found.messages.size
+            }
+        }
+        if (mail.isConnected()) {
+            val letters = mail.read(newOnly = true)
+            if (letters is MailReadResult.Messages && letters.messages.isNotEmpty()) {
+                mail.markHeard(letters.messages.map { it.key })
+                parts += MailSpeech.describe(letters.messages, letters.newOnly, skippedBulk = letters.skippedBulk)
+                count += letters.messages.size
+            }
+        }
+        val summary = parts.joinToString(" ").ifEmpty { "Важного ничего нет: ни в мессенджерах, ни в SMS, ни в почте." }
+        return ToolExecutionResult.success(summary = summary, data = buildJsonObject { put("count", count) })
+    }
+
     /** Весь ящик SMS телефона; без доступа — системный запрос READ_SMS и повтор команды. */
-    private fun readSms(sender: String?, includeHeard: Boolean): ToolExecutionResult {
+    private fun readSms(sender: String?, includeHeard: Boolean, important: Boolean = false): ToolExecutionResult {
         if (!sms.hasAccess()) {
             return ToolExecutionResult.permissionRequired(
                 summary = MessengerToolText.SMS_ACCESS_NEEDED,
                 permissions = listOf(Manifest.permission.READ_SMS)
+            )
+        }
+        // «Какие важные SMS пришли»: SMS от людей за неделю, сервисные только считаем.
+        if (important && sender == null) {
+            val found = sms.important(System.currentTimeMillis())
+            sms.markHeard(found.messages.map { it.id })
+            return ToolExecutionResult.success(
+                summary = MessageSpeech.importantSms(SmsInbox.toSpoken(found.messages), found.skippedService),
+                data = buildJsonObject { put("count", found.messages.size) }
             )
         }
         var list = sms.unheard(sender)
@@ -195,7 +251,7 @@ class MessengerReadTool @Inject constructor(
                 // Те же письма из уведомлений Gmail больше не «новые».
                 store.markHeard(store.unheard(MessengerApp.GMAIL).map { it.id })
                 ToolExecutionResult.success(
-                    summary = MailSpeech.describe(result.messages, result.newOnly, important),
+                    summary = MailSpeech.describe(result.messages, result.newOnly, important, result.skippedBulk),
                     data = buildJsonObject { put("count", result.messages.size) }
                 )
             }
@@ -206,6 +262,8 @@ class MessengerReadTool @Inject constructor(
 
     private companion object {
         const val HISTORY_LIMIT = 3
+        /** «Важное» — за последнюю неделю. */
+        const val IMPORTANT_WINDOW_MS = 7L * 24 * 60 * 60 * 1000
     }
 }
 

@@ -2,6 +2,7 @@ package com.omnix.assistant.agent.decision
 
 import android.util.Log
 import com.omnix.assistant.agent.executor.ToolExecutor
+import com.omnix.assistant.agent.fast.CommandFuzzy
 import com.omnix.assistant.agent.fast.CommandText
 import com.omnix.assistant.agent.fast.FastCommandRouter
 import com.omnix.assistant.agent.fast.SmsDialogManager
@@ -97,7 +98,8 @@ class ExecutionDecisionEngine @Inject constructor(
     // Дневник дня: записи голосом, итог дня, обещания → напоминания.
     private val journal: JournalStore = JournalStore(JournalStorage.InMemory()),
     // Тексты ошибок на языке приложения; дефолт — русские (JVM-тесты).
-    private val texts: ApiErrorTexts = ApiErrorTexts.Russian
+    private val texts: ApiErrorTexts = ApiErrorTexts.Russian,
+    private val missLog: RouterMissLog = RouterMissLog.NONE
 ) {
 
     private fun recordLaneStage(lane: VoiceLatencyMetrics.VoiceLane, stage: VoiceLatencyMetrics.VoiceStage, fromMs: Long) {
@@ -119,6 +121,12 @@ class ExecutionDecisionEngine @Inject constructor(
         private const val TAG = "DecisionEngine"
 
         private const val JOURNAL_PREVIEW_CHARS = 60
+
+        /** Вид записи в журнале промахов: фраза понялась только после исправления опечаток. */
+        const val KIND_TYPO_FIXED = "typo-fixed"
+
+        /** Исправлять опечатки только в коротких вопросах. */
+        private const val MAX_TYPO_FIX_WORDS = 10
 
         /** Ключ metadata: номер созданного напоминания (см. AgentPipeline). */
         const val REMINDER_ID_KEY = "reminder_id"
@@ -197,11 +205,17 @@ class ExecutionDecisionEngine @Inject constructor(
         // в конце и с числами цифрами («разбуди в семь»). ИИ получает фразу как есть.
         val command = request.copy(text = CommandText.normalize(request.text))
         val routing = FastRouteConfidence.from(fastCommandRouter.route(command.text))
-        tryJournal(command, routing)?.let { return it }
-        tryMessenger(command, routing)?.let { return it }
-        trySmsDialog(command, routing)?.let { return it }
-        val deviceResult = tryDeviceTool(command, routing, decidedAt)
-        if (deviceResult != null) return deviceResult
+        tryFastLane(command, routing, decidedAt)?.let { return it }
+        // Вторая попытка для вопросов о сообщениях с исправленными опечатками («важрые смс»).
+        // Только чтение сообщений: команды телефона по исправленной фразе не выполняются —
+        // «установи» в шаге от «останови». Длинный текст — не команда.
+        val fixedText = CommandFuzzy.correct(command.text)
+        if (fixedText != command.text && command.text.split(' ').size <= MAX_TYPO_FIX_WORDS) {
+            tryMessenger(command.copy(text = fixedText), routing)?.let {
+                missLog.record(request.text, KIND_TYPO_FIXED, fixedText)
+                return it
+            }
+        }
 
         // ------------------------------------------------ PRIORITY 4*: AGENT
         // Проверяется раньше локального слоя: многошаговый запрос не должен
@@ -630,11 +644,40 @@ class ExecutionDecisionEngine @Inject constructor(
      * policy ToolExecutor'а (подтверждения), честный итог вместо оптимистичной
      * реплики.
      */
+    /** Все быстрые команды по одной фразе: журнал, мессенджеры, SMS-диалог, команды телефона. */
+    private suspend fun tryFastLane(
+        command: ExecutionRequest,
+        routing: CommandRoutingResult,
+        decidedAt: Long
+    ): ExecutionResult? {
+        tryJournal(command, routing)?.let { return it }
+        tryMessenger(command, routing)?.let { return it }
+        trySmsDialog(command, routing)?.let { return it }
+        return tryDeviceTool(command, routing, decidedAt)
+    }
+
+    /**
+     * Смысл, который не зависит от того, кто собрал вызов (быстрый разбор или облачный ИИ):
+     * «какие важные…» всегда читает только важное.
+     */
+    private fun withMeaningFromText(
+        request: ExecutionRequest,
+        call: com.omnix.assistant.agent.model.ToolCall
+    ): com.omnix.assistant.agent.model.ToolCall {
+        if (call.toolId != MessengerVoiceCommand.READ_TOOL_ID) return call
+        if (call.arguments.containsKey(MessengerVoiceCommand.ARG_IMPORTANT)) return call
+        if (!MessengerVoiceCommand.isImportant(request.text)) return call
+        return call.copy(arguments = kotlinx.serialization.json.JsonObject(
+            call.arguments + (MessengerVoiceCommand.ARG_IMPORTANT to kotlinx.serialization.json.JsonPrimitive(true))
+        ))
+    }
+
     private suspend fun executeSingleToolCall(
         request: ExecutionRequest,
-        call: com.omnix.assistant.agent.model.ToolCall,
+        rawCall: com.omnix.assistant.agent.model.ToolCall,
         confidence: Float
     ): ExecutionResult {
+        val call = withMeaningFromText(request, rawCall)
         // CR-18: явное разрешение Boolean? — fail-closed на null.
         val disclosesExternally = when (toolExecutor.mayDiscloseExternally(call.toolId)) {
             true -> true
@@ -836,6 +879,9 @@ class ExecutionDecisionEngine @Inject constructor(
                         )
                         metrics.noteToolExecution()
                         val singleStartedAt = latency.nowMs()
+                        // Быстрый разбор эту фразу не понял, а ИИ понял как команду телефона —
+                        // в журнал промахов, чтобы научить быстрый разбор всей группе таких фраз.
+                        llmPlan.steps.first().toolCall.let { missLog.record(request.text, it.toolId, it.arguments.toString()) }
                         val singleResult = executeSingleToolCall(
                             request,
                             llmPlan.steps.first().toolCall,

@@ -19,6 +19,8 @@ object CommandText {
     fun normalize(raw: String): String {
         var t = raw.trim().replace(SPACES, " ")
         t = WAKE_PREFIX.replace(t, "").trim()
+        // «А включи музыку», «ну что по почте», «слушай, позвони маме» — частица не часть команды.
+        t = LEADING_PARTICLE.replace(t, "").trim()
         t = t.trimEnd('.', '!', '…', ' ')
         if (TIME_CONTEXT.containsMatchIn(t)) {
             t = numbersToDigits(t)
@@ -41,6 +43,7 @@ object CommandText {
     }
 
     private val SPACES = Regex("\\s+")
+    private val LEADING_PARTICLE = Regex("^(?:(?:а|ну|так|ладно|слушай|эй)(?:[,\\s]+|$))+", RegexOption.IGNORE_CASE)
 
     private val WAKE_PREFIX = Regex(
         "^(?:эй\\s+|hey\\s+)?(?:омни|омникс|омнекс|omni|omnix|джарвис|жарвис)(?!\\p{L})[\\s,.!:—-]*",

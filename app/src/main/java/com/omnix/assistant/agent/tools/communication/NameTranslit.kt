@@ -52,6 +52,14 @@ object NameTranslit {
         "а", "я", "у", "ю", "е", "ы", "и", "о"
     )
 
+    /** Падежи мужской фамилии-прилагательного: кому, кого, кем, о ком. */
+    private val ADJ_MASC_ENDINGS = listOf("ому", "ого", "ым", "им", "ом")
+
+    /** Женская фамилия на -ская/-цкая в косвенном падеже: «Майковской», «Майковскую». */
+    private val ADJ_FEM = Regex("(?:ск|цк)(?:ой|ую)$")
+
+    private const val MIN_ADJ_STEM_LEN = 4
+
     /** Тюркские падежные суффиксы в латинской записи: «Osman'a», «Osmanga», «Osmana». */
     private val LATIN_ENDINGS = listOf("ga", "ka", "qa", "na", "ne", "ya", "ye", "da", "de", "a", "e")
 
@@ -105,7 +113,25 @@ object NameTranslit {
                 stems += token.dropLast(ending.length)
             }
         }
+        stems += adjectiveSurnameBases(token)
         return stems.distinct()
+    }
+
+    /**
+     * Фамилии-прилагательные склоняются не как имена: «Майковскому» → «Майковский»,
+     * «Толстого» → «Толстой», «Майковской» → «Майковская». Срез окончания дал бы
+     * «майковск», а это не совпадает с «Maykovskiy» в контакте.
+     */
+    private fun adjectiveSurnameBases(token: String): List<String> {
+        val bases = mutableListOf<String>()
+        for (ending in ADJ_MASC_ENDINGS) {
+            if (token.endsWith(ending) && token.length - ending.length >= MIN_ADJ_STEM_LEN) {
+                val stem = token.dropLast(ending.length)
+                bases += listOf(stem + "ий", stem + "ый", stem + "ой")
+            }
+        }
+        if (ADJ_FEM.containsMatchIn(token) && token.length - 2 >= MIN_ADJ_STEM_LEN) bases += token.dropLast(2) + "ая"
+        return bases
     }
 
     /** Ключи слова вместе с ключами всех его падежных основ. */

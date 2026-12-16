@@ -26,6 +26,16 @@ class MessengerVoiceCommandTest {
         assertEquals(MessengerApp.GMAIL, read("прочитай почту")?.app)
         assertEquals(Command.Read(null, null, false), read("read my messages"))
         assertEquals(Command.Read(null, null, false), read("täze habar barmy"))
+        // Имя в вопросе о почте — письма этого человека.
+        assertEquals(Command.Read(MessengerApp.GMAIL, "давута", true), read("есть письмо от Давута"))
+        assertEquals(Command.Read(MessengerApp.GMAIL, "давут", true), read("что мне Давут прислал на почту"))
+        assertEquals(Command.Read(MessengerApp.GMAIL, "давут", true), read("что прислал Давут на почту"))
+        assertEquals(Command.Read(MessengerApp.GMAIL, null, false), read("что мне прислали на почту"))
+        // «Проверь почту» — без облака: OMNIX сам выбирает письма от людей.
+        for (phrase in listOf("проверь почту", "проверь мою почту", "посмотри почту", "глянь почту", "что на почте", "check my email", "проверь gmail")) {
+            assertEquals(phrase, Command.Read(MessengerApp.GMAIL, null, false), read(phrase))
+        }
+        assertEquals(Command.Read(MessengerApp.GMAIL, "данила", true), read("проверь почту от Данила"))
     }
 
     @Test
@@ -91,5 +101,20 @@ class MessengerVoiceCommandTest {
         assertTrue(MessengerVoiceCommand.isImportant("any important emails"))
         assertTrue(MessengerVoiceCommand.isImportant("möhüm hat barmy"))
         assertEquals(false, MessengerVoiceCommand.isImportant("что пришло на почту"))
+    }
+
+    @Test
+    fun `important questions in any channel or across all`() {
+        fun read(app: MessengerApp?) = MessengerVoiceCommand.Command.Read(app, null, false)
+        assertEquals(read(MessengerApp.SMS), MessengerVoiceCommand.parse("Что важного по смс?"))
+        assertEquals(read(MessengerApp.TELEGRAM), MessengerVoiceCommand.parse("что важного в телеграме"))
+        assertEquals(read(MessengerApp.WHATSAPP), MessengerVoiceCommand.parse("что важного в ватсапе"))
+        assertEquals(read(MessengerApp.GMAIL), MessengerVoiceCommand.parse("А что по почте?"))
+        listOf("А какие важные напомни", "есть что-то важное?", "что важного пришло", "какие важные?")
+            .forEach { assertEquals(it, read(null), MessengerVoiceCommand.parse(it)) }
+        assertTrue(MessengerVoiceCommand.isImportant("Какие важрые смс пришли?"))
+        listOf("что важного в мире", "какие важные новости", "напомни что важно позвонить маме", "что такое важно",
+            "какие важные события сегодня в мире")
+            .forEach { assertNull(it, MessengerVoiceCommand.parse(it)) }
     }
 }

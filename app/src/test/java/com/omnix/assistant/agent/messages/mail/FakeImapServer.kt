@@ -11,7 +11,8 @@ import java.util.Collections
 import kotlin.concurrent.thread
 
 /** Письмо в почтовом ящике тестового сервера. */
-data class FakeMail(val uid: Long, val header: String, val text: String, val seen: Boolean = false)
+/** [gmailImportant] — попадает ли письмо в поиск Gmail «is:important». */
+data class FakeMail(val uid: Long, val header: String, val text: String, val seen: Boolean = false, val gmailImportant: Boolean = true)
 
 /**
  * Тестовый сервер IMAP на 127.0.0.1 без TLS: отвечает как Gmail (литералы,
@@ -59,7 +60,7 @@ class FakeImapServer(
                 command.startsWith("EXAMINE") ->
                     out.send("* ${mails.size} EXISTS\r\n* OK [UIDVALIDITY 42] UIDs valid.\r\n$tag OK [READ-ONLY] EXAMINE completed\r\n")
                 command.startsWith("UID SEARCH") -> {
-                    val uids = mails.filter { !command.contains("UNSEEN") || !it.seen }.map { it.uid }
+                    val uids = mails.filter { (!command.contains("UNSEEN") || !it.seen) && (!command.contains("is:important") || it.gmailImportant) }.map { it.uid }
                     out.send("* SEARCH ${uids.joinToString(" ")}\r\n$tag OK SEARCH completed\r\n")
                 }
                 command.startsWith("UID FETCH") -> {

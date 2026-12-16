@@ -1,5 +1,6 @@
 package com.omnix.assistant.agent.messages
 
+import com.omnix.assistant.agent.tools.communication.NameTranslit
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -18,6 +19,12 @@ data class IncomingMessage(
     val postedAt: Long,
     val heard: Boolean = false
 )
+
+/** Важные сообщения из личных чатов и сколько сообщений в группах пропущено. */
+data class ImportantMessages(val messages: List<IncomingMessage>, val skippedGroups: Int)
+
+/** Сколько важных сообщений читать вслух из одного канала. */
+const val IMPORTANT_LIMIT = 3
 
 /** Сообщение, как его разобрал слушатель уведомлений, до записи в хранилище. */
 data class ParsedMessage(val sender: String, val text: String, val timestampMs: Long = 0L)
@@ -112,6 +119,17 @@ class IncomingMessageStore @Inject constructor() {
     /** Ещё не озвученные сообщения, старые первыми. */
     fun unheard(app: MessengerApp? = null, sender: String? = null): List<IncomingMessage> =
         synchronized(lock) { messages.filter { !it.heard && matches(it, app, sender) } }
+
+    /**
+     * «Какие важные сообщения»: из личных чатов начиная с [sinceMs] (озвученные тоже),
+     * последние [limit], старые первыми. Сообщения в группах и каналах только считаются.
+     */
+    fun important(app: MessengerApp? = null, sinceMs: Long, limit: Int = IMPORTANT_LIMIT): ImportantMessages =
+        synchronized(lock) {
+            val window = messages.filter { matches(it, app, null) && it.postedAt >= sinceMs }
+            val (personal, groups) = window.partition { it.conversation == null }
+            ImportantMessages(personal.takeLast(limit), groups.size)
+        }
 
     /** Последние сообщения, в том числе уже озвученные, старые первыми. */
     fun recent(app: MessengerApp? = null, sender: String? = null, limit: Int = 5): List<IncomingMessage> =
@@ -229,9 +247,29 @@ object NameMatch {
         if (queryWords.isEmpty() || nameWords.isEmpty()) return false
         return queryWords.all { q ->
             val stem = stem(q)
-            nameWords.any { n -> n.startsWith(stem) || stem(n) == stem }
+            nameWords.any { n -> n.startsWith(stem) || stem(n) == stem || sameAcrossAlphabets(q, n) }
         }
     }
+
+    /**
+     * «Давута» ↔ «Dawut», «Сердару» ↔ «Serdar»: имя из речи всегда кириллицей,
+     * а в почте и мессенджерах отправитель часто записан латиницей.
+     * Сравнивается основа слова по ключам транслита; основа короче
+     * [MIN_TRANSLIT_STEM] букв не сравнивается, чтобы «Ан» не находил «Anna».
+     */
+    private fun sameAcrossAlphabets(spoken: String, nameWord: String): Boolean {
+        val nameKeys = NameTranslit.stemKeys(nameWord)
+        val spokenKeys = NameTranslit.stemKeys(spoken).filter { it.length >= MIN_TRANSLIT_STEM }
+        if (spokenKeys.any { it in nameKeys }) return true
+        // «Айны» ↔ «Aýna»: основа «айн» + одна гласная окончания.
+        val stemKeys = NameTranslit.keys(stem(spoken)).filter { it.length >= MIN_TRANSLIT_STEM - 1 }
+        return stemKeys.any { s ->
+            nameKeys.any { k -> k.length == s.length + 1 && k.startsWith(s) && k.last() in LATIN_VOWELS }
+        }
+    }
+
+    private const val MIN_TRANSLIT_STEM = 4
+    private const val LATIN_VOWELS = "aeiouy"
 
     /**
      * Строже [matches]: каждое слово совпадает с именем целиком, с точностью до
@@ -239,9 +277,10 @@ object NameMatch {
      */
     fun matchesExactly(spoken: String, name: String): Boolean {
         val queryWords = words(spoken).filter { it.length >= 2 }
-        val nameWords = words(name).map { stem(it) }
+        val rawNameWords = words(name)
+        val nameWords = rawNameWords.map { stem(it) }
         if (queryWords.isEmpty() || nameWords.isEmpty()) return false
-        return queryWords.all { q -> stem(q) in nameWords }
+        return queryWords.all { q -> stem(q) in nameWords || rawNameWords.any { sameAcrossAlphabets(q, it) } }
     }
 
     fun words(text: String): List<String> =
