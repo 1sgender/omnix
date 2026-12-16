@@ -33,8 +33,14 @@ object MailSpeech {
     }
 
     /** Письма старые первыми. */
-    fun describe(messages: List<MailMessage>, newOnly: Boolean, important: Boolean = false): String {
+    fun describe(messages: List<MailMessage>, newOnly: Boolean, important: Boolean = false, skippedBulk: Int = 0): String {
         if (messages.isEmpty()) return noNew(null, important)
+        // Рассылки пропущены — значит, прочитанное выбрано как важное.
+        if (skippedBulk > 0) {
+            val n = skippedBulk
+            val rest = "Ещё $n ${MessageSpeech.plural(n, "рассылка", "рассылки", "рассылок")} — их не читаю."
+            return describe(messages, newOnly, important = true) + " " + rest
+        }
         val n = messages.size
         val head = when {
             n == 1 && newOnly -> if (important) "Новое важное письмо." else "Новое письмо."

@@ -199,7 +199,7 @@ internal class ImapClient private constructor(
         const val PORT = 993
         const val TIMEOUT_MS = 15_000
         private const val MAX_UNTAGGED = 2_000
-        private const val HEADER_FIELDS = "FROM SUBJECT DATE CONTENT-TYPE CONTENT-TRANSFER-ENCODING"
+        private const val HEADER_FIELDS = "FROM SUBJECT DATE CONTENT-TYPE CONTENT-TRANSFER-ENCODING ${MailPriority.HEADER_FIELDS}"
         private val UIDVALIDITY = Regex("\\[UIDVALIDITY (\\d+)]", RegexOption.IGNORE_CASE)
         private val CAPABILITY_CODE = Regex("\\[CAPABILITY ([^\\]]*)]", RegexOption.IGNORE_CASE)
 

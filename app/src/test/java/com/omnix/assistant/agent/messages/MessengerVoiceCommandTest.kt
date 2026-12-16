@@ -31,6 +31,11 @@ class MessengerVoiceCommandTest {
         assertEquals(Command.Read(MessengerApp.GMAIL, "давут", true), read("что мне Давут прислал на почту"))
         assertEquals(Command.Read(MessengerApp.GMAIL, "давут", true), read("что прислал Давут на почту"))
         assertEquals(Command.Read(MessengerApp.GMAIL, null, false), read("что мне прислали на почту"))
+        // «Проверь почту» — без облака: OMNIX сам выбирает письма от людей.
+        for (phrase in listOf("проверь почту", "проверь мою почту", "посмотри почту", "глянь почту", "что на почте", "check my email", "проверь gmail")) {
+            assertEquals(phrase, Command.Read(MessengerApp.GMAIL, null, false), read(phrase))
+        }
+        assertEquals(Command.Read(MessengerApp.GMAIL, "данила", true), read("проверь почту от Данила"))
     }
 
     @Test

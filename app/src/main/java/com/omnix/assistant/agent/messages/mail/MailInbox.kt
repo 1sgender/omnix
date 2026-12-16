@@ -24,8 +24,11 @@ data class MailMessage(
 
 /** Итог чтения ящика. */
 sealed interface MailReadResult {
-    /** Письма, старые первыми. [newOnly] — только новые (непрочитанные). */
-    data class Messages(val messages: List<MailMessage>, val newOnly: Boolean) : MailReadResult
+    /**
+     * Письма, старые первыми. [newOnly] — только новые (непрочитанные).
+     * [skippedBulk] — сколько новых рассылок не прочитано, потому что есть письма от людей.
+     */
+    data class Messages(val messages: List<MailMessage>, val newOnly: Boolean, val skippedBulk: Int = 0) : MailReadResult
     data object NotConnected : MailReadResult
     data class Failed(val kind: MailException.Kind) : MailReadResult
 }
@@ -65,7 +68,8 @@ class MailInbox(
         val account = accounts.load() ?: return@withContext MailReadResult.NotConnected
         try {
             session(account) { client ->
-                MailReadResult.Messages(fetchMessages(client, account, newOnly, important, sender, limit), newOnly)
+                val fetched = fetchMessages(client, account, newOnly, important, sender, limit)
+                MailReadResult.Messages(fetched.messages, newOnly, fetched.skippedBulk)
             }
         } catch (e: MailException) {
             MailReadResult.Failed(e.kind)
@@ -107,7 +111,7 @@ class MailInbox(
         important: Boolean,
         sender: String?,
         limit: Int
-    ): List<MailMessage> {
+    ): Fetched {
         val days = if (newOnly) NEW_DAYS else RECENT_DAYS
         val criteria = buildString {
             if (newOnly) append("UNSEEN ")
@@ -126,11 +130,31 @@ class MailInbox(
         // Номер письма верен, пока у ящика та же UIDVALIDITY: она входит в ключ.
         val prefix = "${account.host}|${account.email}|${client.uidValidity}|"
         val skip = synchronized(heard) { heard.toSet() }
-        val candidates = if (newOnly) uids.filter { "$prefix$it" !in skip } else uids
-        return client.fetch(candidates.takeLast(limit), TEXT_BYTES)
+        var candidates = if (newOnly) uids.filter { "$prefix$it" !in skip } else uids
+        var skippedBulk = 0
+        // «Проверь почту»: сначала письма от людей, рассылки только считаем.
+        // Если писем от людей нет — читаем то, что есть, чтобы не молчать.
+        if (newOnly && sender.isNullOrBlank() && !important && candidates.isNotEmpty()) {
+            val heads = client.fetch(candidates.takeLast(SENDER_SCAN), textBytes = 0)
+            val gmailImportant = if (client.isGmail) {
+                client.uidSearch("$criteria X-GM-RAW ${ImapQuote.quote("is:important")}").toSet()
+            } else emptySet()
+            val personal = heads
+                .filter { it.uid in gmailImportant || !MailPriority.isBulk(MimeText.headers(it.header)) }
+                .map { it.uid }
+                .toSet()
+            if (personal.isNotEmpty()) {
+                skippedBulk = heads.size - personal.size
+                candidates = candidates.filter { it in personal }
+            }
+        }
+        val messages = client.fetch(candidates.takeLast(limit), TEXT_BYTES)
             .map { toMessage(it, "$prefix${it.uid}") }
             .sortedBy { it.dateMs }
+        return Fetched(messages, skippedBulk)
     }
+
+    private class Fetched(val messages: List<MailMessage>, val skippedBulk: Int)
 
     private fun matchesSender(mail: FetchedMail, who: String): Boolean {
         val from = MimeText.headers(mail.header)["from"].orEmpty()

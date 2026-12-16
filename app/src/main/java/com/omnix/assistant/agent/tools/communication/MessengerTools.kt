@@ -195,7 +195,7 @@ class MessengerReadTool @Inject constructor(
                 // Те же письма из уведомлений Gmail больше не «новые».
                 store.markHeard(store.unheard(MessengerApp.GMAIL).map { it.id })
                 ToolExecutionResult.success(
-                    summary = MailSpeech.describe(result.messages, result.newOnly, important),
+                    summary = MailSpeech.describe(result.messages, result.newOnly, important, result.skippedBulk),
                     data = buildJsonObject { put("count", result.messages.size) }
                 )
             }

@@ -57,6 +57,11 @@ object MessengerVoiceCommand {
     private val REPLY_NOT_CHAT = Regex("^(мне|на |пожалуйста на |честно|me |to me|the question|on )")
 
     private val SCREEN = Regex("(экран|screen|ekran)")
+    private val CHECK_MAIL = Regex(
+        "^(?:проверь|проверь-ка|посмотри|глянь|чекни|check)\\s+(?:мою\\s+|мне\\s+|my\\s+)?" +
+            "(?:почту|почта|ящик|почтовый ящик|gmail|джимейл|email|e-mail|имейл|мейл|mail)(?![\\p{L}\\p{N}])"
+    )
+    private val MAIL_WHATS_NEW = Regex("^что\\s+(?:нового\\s+)?(?:там\\s+)?(?:на|в)\\s+(?:почте|ящике|gmail|джимейле)(?![\\p{L}\\p{N}])")
     private val IMPORTANT = Regex("(важн|important|möhüm|mohum)")
     private val AGAIN = Regex("(последн|ещё раз|еще раз|повтори|все сообщ|all|again|last)")
     private val FILLER = setOf("мне", "новые", "новых", "последние", "там", "пожалуйста", "please", "my", "new", "the")
@@ -87,6 +92,11 @@ object MessengerVoiceCommand {
         if (READ_VERB.containsMatchIn(q) && (READ_OBJECT.containsMatchIn(q) || app != null)) {
             val sender = FROM.find(q)?.groupValues?.get(2)?.let { cleanName(it) }
             return Command.Read(app, sender, includeHeard = again || sender != null)
+        }
+        // «Проверь почту», «посмотри почту», «что на почте»: OMNIX сам выбирает письма от людей.
+        if (CHECK_MAIL.containsMatchIn(q) || MAIL_WHATS_NEW.containsMatchIn(q)) {
+            val sender = namedSender(q)
+            return Command.Read(MessengerApp.GMAIL, sender, includeHeard = sender != null)
         }
         if (HAS_NEW.containsMatchIn(q) || EN_NEW.containsMatchIn(q) || TK_NEW.containsMatchIn(q)) {
             // «есть письмо от Давута» — письма этого человека, а не все новые.
