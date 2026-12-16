@@ -20,6 +20,8 @@ import javax.inject.Singleton
 class ServerHealthProbe @Inject constructor() {
 
     private val client = OkHttpClient.Builder()
+        // Адрес из имени sslip.io: роутер может подменять DNS (127.0.0.1), VPN его часто не перехватывает.
+        .dns(com.omnix.assistant.core.network.EmbeddedIpDns)
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
         .callTimeout(10, TimeUnit.SECONDS)

@@ -285,7 +285,7 @@
     <string name="omnix_local_model_loading_screen">Жергілікті модель жүктелуде…</string>
     <string name="omnix_launch_checking">Лицензия тексерілуде…</string>
     <string name="omnix_launch_unreachable_title">OMNIX серверіне байланыс жоқ</string>
-    <string name="omnix_launch_unreachable_body">Лицензияны тексеру мүмкін болмады. Интернетті тексеріп, қайталап көріңіз.</string>
+    <string name="omnix_launch_unreachable_body">Лицензияны тексеру мүмкін болмады. Интернетті тексеріңіз немесе VPN қосып, қайталап көріңіз.</string>
     <string name="omnix_launch_retry">Қайталау</string>
     <string name="omnix_setup_welcome_title">Құлаққабыңыздағы дауыс</string>
     <string name="omnix_setup_welcome_body">OMNIX сізді құлаққап арқылы естиді, дауыстап жауап береді және телефоныңызды басқарады.</string>

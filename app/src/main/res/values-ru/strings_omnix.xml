@@ -340,7 +340,7 @@
     <string name="omnix_local_model_loading_screen">Локальная модель загружается в память…</string>
     <string name="omnix_launch_checking">Проверяю лицензию…</string>
     <string name="omnix_launch_unreachable_title">Нет связи с сервером OMNIX</string>
-    <string name="omnix_launch_unreachable_body">Не получилось проверить лицензию. Проверьте интернет и попробуйте снова.</string>
+    <string name="omnix_launch_unreachable_body">Не получилось проверить лицензию. Проверьте интернет или включите VPN и попробуйте снова.</string>
     <string name="omnix_launch_retry">Повторить</string>
     <string name="omnix_setup_welcome_title">Голос в ваших наушниках</string>
     <string name="omnix_setup_welcome_body">OMNIX слышит вас через наушники, отвечает голосом и управляет телефоном.</string>

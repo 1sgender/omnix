@@ -135,6 +135,8 @@ class HttpClipAttestationApi(
     private val json = Json { ignoreUnknownKeys = true; isLenient = false }
     private val mediaType = "application/json; charset=utf-8".toMediaType()
     private val client = OkHttpClient.Builder()
+        // Адрес из имени sslip.io: роутер может подменять DNS (127.0.0.1), VPN его часто не перехватывает.
+        .dns(com.omnix.assistant.core.network.EmbeddedIpDns)
         .connectTimeout(3, TimeUnit.SECONDS)
         .readTimeout(5, TimeUnit.SECONDS)
         .callTimeout(8, TimeUnit.SECONDS)
