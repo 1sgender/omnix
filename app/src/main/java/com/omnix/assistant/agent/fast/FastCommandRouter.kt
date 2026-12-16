@@ -555,10 +555,14 @@ class FastCommandRouter @Inject constructor() {
         }
 
         // 11. Телефонный звонок
-        if (CALL_VERB.containsMatchIn(q)) {
-            // «позвони маме, пожалуйста»: вежливость не часть имени контакта,
-            // иначе поиск «маме пожалуйста» не находит никого.
-            val contact = stripPoliteFillers(q.replace(Regex("^(позвони|набери|вызови)\\s*(?:на номер\\s+|по номеру\\s+|на\\s+(?=[+\\d]))?"), ""))
+        // «срочно позвони Мердану», «пожалуйста, позвони маме» — то же, что «позвони …».
+        val callQ = q.replace(CALL_LEADING_FILLER, "")
+        if (CALL_VERB.containsMatchIn(callQ)) {
+            // «позвони маме, пожалуйста», «позвони, пожалуйста, маме», «позвони-ка маме»:
+            // вежливость не часть имени контакта, иначе поиск никого не находит.
+            val contact = stripPoliteFillers(
+                callQ.replace(Regex("^(позвони|набери|вызови)(?:-ка)?[\\s,]*(?:на номер\\s+|по номеру\\s+|на\\s+(?=[+\\d]))?"), "")
+            )
             val isNumber = contact.isNotEmpty() && contact.all { it.isDigit() || it in "+-() " }
             // «набери воды», «вызови такси до аэропорта» — не звонок контакту.
             if (isNumber || (contact.isNotEmpty() && !NOT_A_CONTACT.containsMatchIn(contact) && contact.split(' ').size <= MAX_CONTACT_WORDS)) {
@@ -839,7 +843,7 @@ private val TRAILING_POLITE_FILLERS = Regex(
 private val LEADING_POLITE_FILLERS = Regex("^(?:(?:пожалуйста|срочно|please)(?:[,\\s]+|$))+")
 
 private fun stripPoliteFillers(text: String): String =
-    LEADING_POLITE_FILLERS.replace(TRAILING_POLITE_FILLERS.replace(text.trim(), ""), "").trim(' ', ',', '.', '!')
+    LEADING_POLITE_FILLERS.replace(TRAILING_POLITE_FILLERS.replace(text.trim().trimStart(',', ' '), ""), "").trim(' ', ',', '.', '!')
 
 /** Глагол-приказ в правиле автоматизации: «…включи музыку», «…поставь на паузу», «…скажи привет». */
 private val AUTOMATION_ACTION_VERB = Regex(
@@ -945,6 +949,8 @@ private val WEATHER_NOT_A_PLACE = Regex(
 
 private val DND_VERB = Regex("(?<!\\p{L})(?:включи|выключи|отключи|поставь|активируй|сними|убери)(?!\\p{L})")
 
+/** «срочно позвони …», «пожалуйста, позвони …»: слово перед глаголом звонка. */
+private val CALL_LEADING_FILLER = Regex("^(?:(?:срочно|пожалуйста|быстро|please)[,\\s]+)+(?=(?:позвони|набери|вызови)(?!\\p{L}))")
 private val CALL_VERB = Regex("^(?:позвони|набери|вызови)(?!\\p{L})")
 private val NOT_A_CONTACT = Regex(
     "(?<!\\p{L})(?:воды|воду|ванну|такси|скорую|полицию|лифт|мастера|врача на дом|текст|номер|вес|скорость|очки|баллы|" +

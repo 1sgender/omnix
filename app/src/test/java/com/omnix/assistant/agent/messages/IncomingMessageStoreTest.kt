@@ -100,6 +100,14 @@ class IncomingMessageStoreTest {
         assertTrue(NameMatch.matches("мамой", "Мамочка"))
         assertTrue(NameMatch.matches("сердару", "Сердар Мамедов"))
         assertFalse(NameMatch.matches("папе", "Мама"))
+        // Имя из речи кириллицей, отправитель письма — латиницей.
+        assertTrue(NameMatch.matches("давута", "Dawut"))
+        assertTrue(NameMatch.matches("давута", "Davut Annayev"))
+        assertTrue(NameMatch.matches("мердана", "merdan.a"))
+        assertTrue(NameMatch.matchesExactly("сердара", "Serdar"))
+        assertFalse(NameMatch.matches("давута", "David Smith"))
+        assertFalse(NameMatch.matches("давута", "Dawlet"))
+        assertFalse(NameMatch.matches("мердана", "Merjen"))
         assertEquals("Привет как дела", MessageText.clean("Привет 👋  как дела 😊"))
     }
 

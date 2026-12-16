@@ -26,6 +26,11 @@ class MessengerVoiceCommandTest {
         assertEquals(MessengerApp.GMAIL, read("прочитай почту")?.app)
         assertEquals(Command.Read(null, null, false), read("read my messages"))
         assertEquals(Command.Read(null, null, false), read("täze habar barmy"))
+        // Имя в вопросе о почте — письма этого человека.
+        assertEquals(Command.Read(MessengerApp.GMAIL, "давута", true), read("есть письмо от Давута"))
+        assertEquals(Command.Read(MessengerApp.GMAIL, "давут", true), read("что мне Давут прислал на почту"))
+        assertEquals(Command.Read(MessengerApp.GMAIL, "давут", true), read("что прислал Давут на почту"))
+        assertEquals(Command.Read(MessengerApp.GMAIL, null, false), read("что мне прислали на почту"))
     }
 
     @Test

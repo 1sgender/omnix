@@ -89,11 +89,15 @@ object MessengerVoiceCommand {
             return Command.Read(app, sender, includeHeard = again || sender != null)
         }
         if (HAS_NEW.containsMatchIn(q) || EN_NEW.containsMatchIn(q) || TK_NEW.containsMatchIn(q)) {
-            return Command.Read(app, null, includeHeard = false)
+            // «есть письмо от Давута» — письма этого человека, а не все новые.
+            val sender = namedSender(q)
+            return Command.Read(app, sender, includeHeard = sender != null)
         }
         if (WHO_WROTE.containsMatchIn(q) || TK_WHO.containsMatchIn(q)) return Command.Read(app, null, includeHeard = false)
         if (INCOMING_QUESTION.containsMatchIn(q) && INCOMING_HINT.containsMatchIn(q) && INCOMING_OBJECT.containsMatchIn(q)) {
-            return Command.Read(app, null, includeHeard = again)
+            // «что мне Давут прислал на почту»: имя стоит до глагола.
+            val sender = namedSender(q)
+            return Command.Read(app, sender, includeHeard = again || sender != null)
         }
 
         WHAT_WROTE_SENDER_LAST.find(q)?.let { m ->
@@ -153,6 +157,16 @@ object MessengerVoiceCommand {
     }
 
     private fun isPronoun(raw: String): Boolean = raw.trim() in PRONOUNS
+
+    /** Имя отправителя в вопросе о новых письмах: «от Давута» или «что Давут прислал». */
+    private fun namedSender(q: String): String? =
+        FROM.find(q)?.groupValues?.get(2)?.let { cleanName(stripObjectTail(it)) }
+            ?: WHAT_WROTE_SENDER_FIRST.find(q)?.groupValues?.get(2)?.let { cleanName(it) }
+            ?: WHAT_WROTE_SENDER_LAST.find(q)?.groupValues?.get(3)?.let { cleanName(stripObjectTail(it)) }
+
+    /** «от давута на почту» → «давута»: хвост про почту или мессенджер — не часть имени. */
+    private fun stripObjectTail(raw: String): String =
+        raw.replace(Regex("(?:^|\\s+)(на|в|во|по)\\s+\\S+$"), "").trim()
 
     private val PRONOUNS = setOf("он", "она", "они", "ты", "вы", "ей", "ему", "им", "he", "she", "they", "ol")
 }
