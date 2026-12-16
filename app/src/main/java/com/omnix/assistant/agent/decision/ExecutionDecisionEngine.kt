@@ -125,6 +125,9 @@ class ExecutionDecisionEngine @Inject constructor(
         /** Вид записи в журнале промахов: фраза понялась только после исправления опечаток. */
         const val KIND_TYPO_FIXED = "typo-fixed"
 
+        /** Исправлять опечатки только в коротких вопросах. */
+        private const val MAX_TYPO_FIX_WORDS = 10
+
         /** Ключ metadata: номер созданного напоминания (см. AgentPipeline). */
         const val REMINDER_ID_KEY = "reminder_id"
 
@@ -203,13 +206,12 @@ class ExecutionDecisionEngine @Inject constructor(
         val command = request.copy(text = CommandText.normalize(request.text))
         val routing = FastRouteConfidence.from(fastCommandRouter.route(command.text))
         tryFastLane(command, routing, decidedAt)?.let { return it }
-        // Вторая попытка с исправленными опечатками в словах команд («важрые смс»):
-        // вместо отдельного шаблона на каждую опечатку. Правильные фразы сюда не доходят.
+        // Вторая попытка для вопросов о сообщениях с исправленными опечатками («важрые смс»).
+        // Только чтение сообщений: команды телефона по исправленной фразе не выполняются —
+        // «установи» в шаге от «останови». Длинный текст — не команда.
         val fixedText = CommandFuzzy.correct(command.text)
-        if (fixedText != command.text) {
-            val fixed = command.copy(text = fixedText)
-            val fixedRouting = FastRouteConfidence.from(fastCommandRouter.route(fixedText))
-            tryFastLane(fixed, fixedRouting, decidedAt)?.let {
+        if (fixedText != command.text && command.text.split(' ').size <= MAX_TYPO_FIX_WORDS) {
+            tryMessenger(command.copy(text = fixedText), routing)?.let {
                 missLog.record(request.text, KIND_TYPO_FIXED, fixedText)
                 return it
             }

@@ -8,14 +8,18 @@ class CommandFuzzyTest {
     @Test
     fun `typos in command words are fixed`() {
         assertEquals("какие важные смс пришли", CommandFuzzy.correct("какие важрые смс пришли"))
-        assertEquals("позвони маме", CommandFuzzy.correct("пазвони маме"))
         assertEquals("прочитай сообщения", CommandFuzzy.correct("прочитй сообщения"))
-        assertEquals("включи музыку", CommandFuzzy.correct("включи музку"))
+        assertEquals("что нового в телеграме", CommandFuzzy.correct("что новго в телеграмме"))
     }
 
     @Test
     fun `real words close to commands stay`() {
-        listOf("напиши маме почти дома", "мама позвонила", "мы прошли", "я позвонил", "что такое тоже")
+        listOf(
+            "напиши маме почти дома", "мама позвонила", "мы прошли", "я позвонил", "что такое тоже",
+            // Бенчмарк 16.12: настоящие слова рядом с командами телефона.
+            "установи громкость 50 процентов", "составь подробный план", "предложи улучшения",
+            "запомни мой пароль", "постав таймер на 10 мин"
+        )
             .forEach { assertEquals(it, CommandFuzzy.correct(it)) }
     }
 
