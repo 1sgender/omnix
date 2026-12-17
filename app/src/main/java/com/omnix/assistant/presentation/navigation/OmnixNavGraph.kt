@@ -94,6 +94,12 @@ fun OmnixNavGraph(
 
 
     // Уведомление о заблокированном запуске приложения просит открыть мастер службы.
+    // «Омни, переводчик» открывает экран переводчика; запускает его сам экран.
+    val translatorRequested by com.omnix.assistant.voice.conversation.TranslatorScreenRequest.pending.collectAsState()
+    LaunchedEffect(translatorRequested) {
+        if (translatorRequested != null) navController.navigateSingleTop(OmnixDestination.Translator)
+    }
+
     val a11yWizardRequested by AccessibilityWizardRequest.pending.collectAsState()
     LaunchedEffect(a11yWizardRequested) {
         if (a11yWizardRequested) {

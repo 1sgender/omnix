@@ -25,6 +25,16 @@ class LiveInterpretCommandTest {
     }
 
     @Test
+    fun `turkmen kazakh and uzbek are named and an unnamed language stays as chosen`() {
+        assertEquals("tk", LiveInterpretCommand.namedLanguage("переводчик с туркменским"))
+        assertEquals("tk", LiveInterpretCommand.namedLanguage("türkmen dilinden terjime et"))
+        assertEquals("kk", LiveInterpretCommand.namedLanguage("переводи с казахского"))
+        assertEquals("uz", LiveInterpretCommand.namedLanguage("переводи с узбекского"))
+        assertEquals("tr", LiveInterpretCommand.namedLanguage("переводи с турецкого"))
+        assertNull(LiveInterpretCommand.namedLanguage("переводчик"))
+    }
+
+    @Test
     fun `one-off translation and other phrases are not the mode`() {
         assertNull(LiveInterpretCommand.parse("переведи фразу доброе утро на английский"))
         assertNull(LiveInterpretCommand.parse("какая погода"))

@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -12,6 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.omnix.assistant.agent.translator.LiveTranslatorEngine
+import com.omnix.assistant.voice.conversation.TranslatorScreenRequest
 
 /**
  * Translation is a mode of OMNIX, not a separate app (§25).
@@ -34,6 +36,22 @@ fun TranslatorRoute(
     // После ответа start() сам проверит разрешение: без него экран скажет, что микрофона нет.
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         viewModel.start()
+    }
+
+    // «Омни, переводчик [с турецким]»: экран открыт командой — сразу слушаем.
+    val voiceRequest by TranslatorScreenRequest.pending.collectAsState()
+    LaunchedEffect(voiceRequest) {
+        val request = voiceRequest ?: return@LaunchedEffect
+        TranslatorScreenRequest.consume()
+        request.theirLanguage?.let(viewModel::setTheirLanguage)
+        if (state.running) return@LaunchedEffect
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            viewModel.start()
+        } else {
+            micPermission.launch(Manifest.permission.RECORD_AUDIO)
+        }
     }
 
     TranslatorScreen(

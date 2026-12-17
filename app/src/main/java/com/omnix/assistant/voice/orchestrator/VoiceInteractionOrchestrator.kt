@@ -30,6 +30,7 @@ import com.omnix.assistant.voice.live.LiveAudioCapture
 import com.omnix.assistant.voice.live.LiveMicMode
 import com.omnix.assistant.voice.live.LiveMicSettings
 import com.omnix.assistant.voice.live.PcmPipeFeeder
+import com.omnix.assistant.voice.conversation.TranslatorScreenRequest
 import com.omnix.assistant.voice.bargein.BargeInListener
 import com.omnix.assistant.voice.bargein.BargeInPhrases
 import com.omnix.assistant.voice.bargein.ResumePoint
@@ -697,6 +698,8 @@ class VoiceInteractionOrchestrator @Inject constructor(
      * музыка — обычный режим: звук в наушниках в полном качестве, слушает микрофон телефона.
      */
     private fun routeForStandby(media: Boolean) {
+        // Переводчик сам выбрал маршрут (обычный звук, микрофон телефона) — не трогаем.
+        if (com.omnix.assistant.voice.conversation.TranslatorMicHold.held) return
         if (!media && bluetoothAudioRouter.checkHeadsetConnection()) {
             bluetoothAudioRouter.routeAudioToEarbud()
         } else {
@@ -1320,8 +1323,12 @@ class VoiceInteractionOrchestrator @Inject constructor(
         _privacyClassification.value = quickClassification
 
         // Команда активации режима синхронного переводчика
-        LiveInterpretCommand.parse(clean)?.let { source ->
-            startLiveEarInterpreter(source, LiveInterpretCommand.parseMic(clean))
+        // Команда переводчика открывает экран переводчика (распознавание сервером, перевод
+        // собеседника в наушник, «стоп» — выход). Старый режим со своим распознавателем
+        // на телефоне владельца не слышал речь (17.12).
+        if (LiveInterpretCommand.parse(clean) != null) {
+            TranslatorScreenRequest.open(context, LiveInterpretCommand.namedLanguage(clean))
+            startStandbyMode()
             return
         }
 

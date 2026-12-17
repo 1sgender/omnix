@@ -16,6 +16,9 @@ object LiveInterpretCommand {
 
     /** Корни названий языков на ru/en/tk → код языка распознавания. */
     private val LANGUAGES = listOf(
+        "туркменск" to "tk", "turkmen" to "tk", "türkmen" to "tk",
+        "казахск" to "kk", "kazakh" to "kk", "gazak" to "kk",
+        "узбекск" to "uz", "uzbek" to "uz", "özbek" to "uz",
         "английск" to "en", "english" to "en", "iňlis" to "en", "inlis" to "en",
         "турецк" to "tr", "turkish" to "tr", "türk dil" to "tr",
         "немецк" to "de", "german" to "de", "nemes" to "de",
@@ -32,7 +35,13 @@ object LiveInterpretCommand {
         if (TRIGGERS.none { q.contains(it) }) return null
         // «переведи фразу…» — разовый перевод, не режим.
         if (q.startsWith("переведи ")) return null
-        return LANGUAGES.firstOrNull { (root, _) -> q.contains(root) }?.second ?: DEFAULT_SOURCE
+        return namedLanguage(q) ?: DEFAULT_SOURCE
+    }
+
+    /** Язык собеседника, если он назван в команде («переводчик с турецким»), иначе null. */
+    fun namedLanguage(text: String): String? {
+        val q = text.lowercase()
+        return LANGUAGES.firstOrNull { (root, _) -> q.contains(root) }?.second
     }
 
     /**

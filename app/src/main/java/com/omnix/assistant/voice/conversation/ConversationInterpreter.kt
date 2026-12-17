@@ -10,6 +10,7 @@ import android.media.MediaRecorder
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.omnix.assistant.agent.translator.InterpreterContext
+import com.omnix.assistant.agent.translator.LiveInterpretCommand
 import com.omnix.assistant.agent.translator.LiveTranslatorEngine
 import com.omnix.assistant.agent.translator.TranslationResult
 import com.omnix.assistant.core.result.Resource
@@ -237,6 +238,12 @@ class ConversationInterpreter @Inject constructor(
             }
             val text = stt.data.text.trim()
             if (text.length < 2) return
+            // «Стоп», «хватит», «bes» на своём языке выключают переводчик голосом.
+            val language = stt.data.language
+            if (LiveInterpretCommand.isStop(text) && (language == null || language == resolver.mine)) {
+                stop()
+                return
+            }
             val resolution = resolver.resolve(stt.data.language)
             if (resolution == null) {
                 // Моя фраза, пока язык собеседника неизвестен: показываем без перевода.
