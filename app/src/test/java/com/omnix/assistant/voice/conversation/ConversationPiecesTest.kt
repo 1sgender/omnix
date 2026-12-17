@@ -104,6 +104,14 @@ class ConversationPiecesTest {
         assertEquals(1, out.size)
     }
 
+    @Test
+    fun `a quiet voice in a noisy cafe is still heard`() {
+        val s = UtteranceSegmenter()
+        // Голос в 3.2 раза громче фона (около 10 дБ): с порогом 3.0 такая фраза терялась.
+        val out = feed(s, frames(1_000, 1500) + frames(900, 4800) + frames(900, 1500))
+        assertEquals(1, out.size)
+    }
+
     // ------------------------------------------------------------ speakers
 
     @Test

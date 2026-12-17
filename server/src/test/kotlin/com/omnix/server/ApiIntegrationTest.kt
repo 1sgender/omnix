@@ -583,6 +583,21 @@ class ApiIntegrationTest {
         assertEquals("low", sent.reasoningEffort)
     }
 
+    /** Перевод не тратит суточный лимит Groq: первым идёт Gemini Flash-Lite. */
+    @Test
+    fun `translate goes to gemini lite first and groq stays a fallback`() = runBlocking {
+        val groq = FakeAiProvider.ok(ProviderId.GROQ, "groq")
+        val gemini = FakeAiProvider.ok(ProviderId.GEMINI, "Как дела?")
+        val h = harness(providers = listOf(groq, gemini))
+        val body = """{"text":"How are you?","source":"TRANSLATE","privacyLevel":"NORMAL","requiresWeb":false}"""
+
+        val response = h.handler.handle(post(body))
+
+        assertEquals(200, response.status)
+        assertEquals(0, groq.calls.get())
+        assertEquals(AiGenerationConfig().freeTierGeminiModel, gemini.lastRequest!!.modelOverride)
+    }
+
     /** PDF без текста (скан) уходит только модели, которая читает документы. */
     @Test
     fun `scanned pdf goes only to document provider`() = runBlocking {

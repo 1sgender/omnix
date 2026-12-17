@@ -1,6 +1,7 @@
 package com.omnix.assistant.agent.translator
 
 import android.util.Log
+import com.omnix.assistant.agent.decision.PrivacyLevel
 import com.omnix.assistant.core.license.ClientPlanGate
 import com.omnix.assistant.core.license.ClientQuotaFeature
 import com.omnix.assistant.core.network.NetworkMonitor
@@ -103,7 +104,9 @@ class LlmTranslationProvider @Inject constructor(
             prompt = text,
             systemPrompt = context,
             source = SOURCE_TRANSLATE,
-            privacyLevel = "NORMAL",
+            // Как и прежний упрощённый вход: перевод — облачная функция, которую
+            // пользователь включил сам на экране переводчика.
+            privacyLevel = PrivacyLevel.NORMAL.name,
             requiresWeb = false,
             cloudExplicitlyAllowed = true
         )

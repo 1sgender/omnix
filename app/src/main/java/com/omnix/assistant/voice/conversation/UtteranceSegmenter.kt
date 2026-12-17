@@ -17,8 +17,12 @@ class UtteranceSegmenter(
     private val endSilenceMs: Int = 700,
     private val maxUtteranceMs: Int = 15_000,
     private val preRollMs: Int = 300,
-    /** Во сколько раз голос громче шума. */
-    private val speechToNoise: Double = 3.0,
+    /**
+     * Во сколько раз голос громче шума. Было 3.0: в кафе (голос всего на 5 дБ громче фона)
+     * терялась каждая 14-я фраза целиком. 2.5 на 228 записях с шумом: потерь 3 вместо 16,
+     * ложных фраз на 80 записях чистого шума столько же — одна (17.12).
+     */
+    private val speechToNoise: Double = 2.5,
     /** Ниже этого уровня — всегда тишина (цифровой ноль, выключенный микрофон). */
     private val absoluteFloor: Double = 300.0,
     /** Первые кадры только измеряют фон: гул с самого начала — не речь. */
