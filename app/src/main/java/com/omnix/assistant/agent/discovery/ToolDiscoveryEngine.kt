@@ -1,6 +1,7 @@
 package com.omnix.assistant.agent.discovery
 
 import com.omnix.assistant.agent.core.OmniTool
+import com.omnix.assistant.agent.fast.CommandFuzzy
 import com.omnix.assistant.agent.memory.semantic.SemanticTextMatcher
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -39,7 +40,7 @@ class ToolDiscoveryEngine @Inject constructor(
         val queryVector = featureEngine.featurize(q)
         // Служебные слова («да», «на», «мне», «можешь») совпадали с кусками описаний
         // чужих инструментов и вытесняли нужный: на «да» облако получало календарь.
-        val queryWords = q.split(Regex("[\\s,?.!]+")).filter { it.length >= MIN_QUERY_WORD && it !in STOP_WORDS }
+        val typedWords = q.split(Regex("[\\s,?.!]+")).filter { it.length >= MIN_QUERY_WORD && it !in STOP_WORDS }
 
         // 3. Подготовка корпуса документов для BM25
         val toolCorpus = allTools.map { tool ->
@@ -47,6 +48,11 @@ class ToolDiscoveryEngine @Inject constructor(
             val tokens = text.split(Regex("[\\s,?.!_:-]+")).filter { it.length >= 2 }
             tool to tokens
         }
+
+        // Опечатки («будилник», «фанарик», 17.12): к слову запроса добавляется ближайшее слово
+        // описаний инструментов (на букву, у длинных — на две). Это только подбор инструментов,
+        // выполняет команду по-прежнему модель.
+        val queryWords = withTypoFixes(typedWords, toolCorpus.flatMapTo(HashSet()) { it.second })
 
         val avgDocLen = toolCorpus.map { it.second.size }.average().coerceAtLeast(1.0)
         val totalDocs = toolCorpus.size.toDouble()
@@ -137,6 +143,19 @@ class ToolDiscoveryEngine @Inject constructor(
             .take(maxTools)
 
         return filtered
+    }
+
+    private fun withTypoFixes(words: List<String>, vocabulary: Set<String>): List<String> {
+        val fixes = words.mapNotNull { word ->
+            if (word.length < MIN_FUZZY_WORD || word in vocabulary) return@mapNotNull null
+            val limit = if (word.length >= LONG_FUZZY_WORD) 2 else 1
+            val close = vocabulary.filter { v ->
+                v.length >= MIN_FUZZY_WORD && kotlin.math.abs(v.length - word.length) <= limit &&
+                    CommandFuzzy.distance(word, v, limit) <= limit
+            }
+            close.minByOrNull { CommandFuzzy.distance(word, it, limit) }
+        }
+        return (words + fixes).distinct()
     }
 
     private fun isConversationalQuery(query: String): Boolean {
@@ -274,6 +293,8 @@ class ToolDiscoveryEngine @Inject constructor(
 
     private companion object {
         const val MIN_QUERY_WORD = 3
+        private const val MIN_FUZZY_WORD = 4
+        private const val LONG_FUZZY_WORD = 8
         const val CATALOG_DESCRIPTION_CHARS = 120
         const val SHORT_DESCRIPTION_CHARS = 50
         const val CATALOG_FOOTER = "\nЕсли требуется действие, верни JSON:\n" +

@@ -151,4 +151,13 @@ class ToolDiscoveryEngineTest {
     fun `a bare yes discovers nothing instead of random tools`() {
         assertTrue(engine.discoverTools("да", mockTools).isEmpty())
     }
+
+    @Test
+    fun `typo in a tool word still finds the tool`() {
+        // 17.12: «батарии», «громкасть» — опечатки, нужный инструмент всё равно отбирается.
+        val volume = engine.discoverTools("громкасть звука", mockTools)
+        assertTrue(volume.any { it.toolId == "device.volume" })
+        val battery = engine.discoverTools("сколько заряда батарии", mockTools)
+        assertTrue(battery.any { it.toolId == "system.battery" })
+    }
 }

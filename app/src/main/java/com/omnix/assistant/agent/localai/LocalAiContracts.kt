@@ -30,6 +30,12 @@ import com.omnix.assistant.agent.decision.ExecutionRequest
 interface LocalAi {
 
     suspend fun execute(request: ExecutionRequest): LocalAiResult
+
+    /**
+     * Исправляет опечатки в короткой команде моделью на телефоне (17.12): без облака быстрые
+     * правила узнают только точные слова. null — модели нет или исправлять нечего.
+     */
+    suspend fun repairSpelling(text: String): String? = null
 }
 
 /**

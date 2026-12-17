@@ -130,6 +130,9 @@ class ExecutionDecisionEngine @Inject constructor(
 
         /** Вид записи в журнале промахов: фраза понялась только после исправления опечаток. */
         const val KIND_TYPO_FIXED = "typo-fixed"
+        const val KIND_LOCAL_REPAIR = "local-repair"
+        private const val MAX_REPAIR_SHARE = 0.25f
+        private const val MIN_REPAIR_EDITS = 2
 
         /** Исправлять опечатки только в коротких вопросах. */
         private const val MAX_TYPO_FIX_WORDS = 10
@@ -221,6 +224,12 @@ class ExecutionDecisionEngine @Inject constructor(
                 missLog.record(request.text, KIND_TYPO_FIXED, fixedText)
                 return it
             }
+        }
+        // Без облака (нет сети или выбрано «На телефоне») опечатку в команде исправляет модель
+        // на телефоне, и команда идёт по исправленной фразе (17.12: «ошибся на букву — команда
+        // не выполнилась»). С облаком опечатки понимает облачная модель.
+        if (modelChoice.current() == AiModelChoice.ON_DEVICE || !cloudAi.isAvailableFor(request.source)) {
+            repairedCommand(command, decidedAt)?.let { return it }
         }
 
         // ------------------------------------------------ PRIORITY 4*: AGENT
@@ -850,6 +859,7 @@ class ExecutionDecisionEngine @Inject constructor(
                 )
                 return phoneAnswerResult(request, answer.text)
             }
+            is SilenceOutcome.Command -> return answer.result
         }
         latency.record(
             VoiceLatencyMetrics.VoiceStage.AI,
@@ -960,6 +970,31 @@ class ExecutionDecisionEngine @Inject constructor(
     private sealed interface SilenceOutcome {
         data class Cloud(val result: Resource<String>) : SilenceOutcome
         data class Local(val text: String) : SilenceOutcome
+        /** Сервер недоступен, а фраза — команда с опечаткой: выполнена по исправленной. */
+        data class Command(val result: ExecutionResult) : SilenceOutcome
+    }
+
+    /**
+     * Опечатка в команде, облака нет: модель на телефоне исправляет фразу, быстрые правила
+     * разбирают исправленную. Принимается только исправление, а не пересказ: фраза должна
+     * остаться почти той же (не больше четверти букв).
+     */
+    private suspend fun repairedCommand(command: ExecutionRequest, decidedAt: Long): ExecutionResult? {
+        val original = command.text
+        if (original.isBlank() || original.split(' ').size > MAX_TYPO_FIX_WORDS) return null
+        val fixed = localAi.repairSpelling(original)?.let { CommandText.normalize(it) }
+            ?.takeIf { it.isNotBlank() && !it.equals(original, ignoreCase = true) }
+            ?: return null
+        val limit = (original.length * MAX_REPAIR_SHARE).toInt().coerceAtLeast(MIN_REPAIR_EDITS)
+        if (CommandFuzzy.distance(original.lowercase(), fixed.lowercase(), limit) > limit) {
+            Log.i(TAG, "spelling repair rejected: rewritten, not corrected")
+            return null
+        }
+        val routing = FastRouteConfidence.from(fastCommandRouter.route(fixed))
+        val result = tryFastLane(command.copy(text = fixed), routing, decidedAt) ?: return null
+        Log.i(TAG, "route=FAST reason=LOCAL_SPELLING_REPAIR")
+        missLog.record(original, KIND_LOCAL_REPAIR, fixed)
+        return result
     }
 
     /**
@@ -977,6 +1012,10 @@ class ExecutionDecisionEngine @Inject constructor(
         val early = withTimeoutOrNull(silenceMs) { cloud.await() }
         if (early != null) return@coroutineScope localIfUnreachable(request, early)
         Log.w(TAG, "route=CLOUD_AI silent > ${silenceMs}ms — пробую модель на телефоне")
+        repairedCommand(request.copy(text = CommandText.normalize(request.text)), latency.nowMs())?.let {
+            cloud.cancel()
+            return@coroutineScope SilenceOutcome.Command(it)
+        }
         val local = phoneAnswer(request)
         if (local != null) {
             cloud.cancel()
@@ -996,6 +1035,9 @@ class ExecutionDecisionEngine @Inject constructor(
     private suspend fun localIfUnreachable(request: ExecutionRequest, result: Resource<String>): SilenceOutcome {
         if (result !is Resource.Error || !isServerUnreachable(result.exception)) return SilenceOutcome.Cloud(result)
         Log.w(TAG, "route=CLOUD_AI unreachable (${result.exception.javaClass.simpleName}) — пробую модель на телефоне")
+        repairedCommand(request.copy(text = CommandText.normalize(request.text)), latency.nowMs())?.let {
+            return SilenceOutcome.Command(it)
+        }
         val local = phoneAnswer(request) ?: return SilenceOutcome.Cloud(result)
         Log.i(TAG, "route=LOCAL_AI reason=CLOUD_UNREACHABLE")
         return SilenceOutcome.Local(local)
