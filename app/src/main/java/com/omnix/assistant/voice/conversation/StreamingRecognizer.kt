@@ -46,6 +46,12 @@ class StreamingRecognizer(context: Context, private val listener: Listener) {
     private var failures = 0
     private var listenStartedAt = 0L
 
+    /** Громкость в сессии и был ли текст: звук есть, а текста нет — распознаватель «глухой». */
+    private var loudest = 0f
+    private var heardText = false
+    private var deafSessions = 0
+    private var lastIntent: Intent? = null
+
     fun start(languageTag: String) {
         main.post {
             this.languageTag = languageTag
@@ -99,6 +105,7 @@ class StreamingRecognizer(context: Context, private val listener: Listener) {
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, appContext.packageName)
+            // Числа — Int: распознаватель Google читает их как Integer, Long молча игнорирует (проверка 17.12).
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, END_SILENCE_MS)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, END_SILENCE_MS)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -108,6 +115,9 @@ class StreamingRecognizer(context: Context, private val listener: Listener) {
             }
         }
         listenStartedAt = SystemClock.elapsedRealtime()
+        loudest = 0f
+        heardText = false
+        lastIntent = intent
         runCatching { current.startListening(intent) }.onFailure {
             Log.w(TAG, "start failed: ${it.javaClass.simpleName}")
             retry(SpeechRecognizer.ERROR_CLIENT)
@@ -123,19 +133,30 @@ class StreamingRecognizer(context: Context, private val listener: Listener) {
         }
 
         override fun onBeginningOfSpeech() = Unit
-        override fun onRmsChanged(rmsdB: Float) = Unit
+        override fun onRmsChanged(rmsdB: Float) {
+            if (rmsdB > loudest) loudest = rmsdB
+        }
         override fun onBufferReceived(buffer: ByteArray?) = Unit
         override fun onEndOfSpeech() = Unit
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
 
         override fun onPartialResults(partialResults: Bundle?) {
-            if (running) first(partialResults)?.let(listener::onPartial)
+            if (!running) return
+            first(partialResults)?.let {
+                heardText = true
+                deafSessions = 0
+                listener.onPartial(it)
+            }
         }
 
         override fun onSegmentResults(segmentResults: Bundle) {
             if (!running) return
             failures = 0
-            first(segmentResults)?.let(listener::onSegment)
+            first(segmentResults)?.let {
+                heardText = true
+                deafSessions = 0
+                listener.onSegment(it)
+            }
         }
 
         override fun onEndOfSegmentedSession() {
@@ -145,7 +166,11 @@ class StreamingRecognizer(context: Context, private val listener: Listener) {
         override fun onResults(results: Bundle?) {
             if (!running) return
             failures = 0
-            first(results)?.let(listener::onSegment)
+            first(results)?.let {
+                heardText = true
+                deafSessions = 0
+                listener.onSegment(it)
+            }
             // Распознаватель без длинных сессий останавливается после фразы — слушаем дальше.
             main.post { listen() }
         }
@@ -161,10 +186,18 @@ class StreamingRecognizer(context: Context, private val listener: Listener) {
         when (error) {
             // Тишина или неразборчиво — обычное дело в разговоре: слушаем дальше.
             SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> if (!quick) {
+                // Речь звучала, а текста нет: распознаватель не работает (нет пакета языка, а до
+                // Google без VPN не достучаться — проверка 17.12). Дважды так — переходим на сервер.
+                if (loudest >= SPEECH_RMS_DB && !heardText && ++deafSessions >= MAX_DEAF_SESSIONS) {
+                    fallBack("speech but no text")
+                    return
+                }
                 main.post { listen() }
                 return
             }
             ERROR_LANGUAGE_NOT_SUPPORTED, ERROR_LANGUAGE_UNAVAILABLE, SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
+                // Пакета языка на телефоне нет — просим скачать: со следующего разговора заработает офлайн.
+                if (onDevice && error == ERROR_LANGUAGE_UNAVAILABLE) requestLanguagePack()
                 fallBack("error $error")
                 return
             }
@@ -178,6 +211,14 @@ class StreamingRecognizer(context: Context, private val listener: Listener) {
         main.postDelayed({ listen() }, RETRY_DELAY_MS)
     }
 
+    private fun requestLanguagePack() {
+        val intent = lastIntent ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            runCatching { recognizer?.triggerModelDownload(intent) }
+                .onSuccess { Log.i(TAG, "language pack download requested: $languageTag") }
+        }
+    }
+
     /** Распознаватель на устройстве не справился — пробуем системный, потом сдаёмся. */
     private fun fallBack(reason: String) {
         destroy()
@@ -185,6 +226,7 @@ class StreamingRecognizer(context: Context, private val listener: Listener) {
             Log.i(TAG, "on-device recognizer failed ($reason), trying system one")
             onDevice = false
             failures = 0
+            deafSessions = 0
             main.postDelayed({ listen() }, RETRY_DELAY_MS)
             return
         }
@@ -200,11 +242,13 @@ class StreamingRecognizer(context: Context, private val listener: Listener) {
 
     companion object {
         private const val TAG = "StreamingRecognizer"
-        private const val END_SILENCE_MS = 500L
-        private const val SESSION_MS = 10 * 60_000L
+        private const val END_SILENCE_MS = 500
+        private const val SESSION_MS = 10 * 60_000
         private const val MAX_FAILURES = 4
         private const val RETRY_DELAY_MS = 300L
         private const val QUICK_ERROR_MS = 400L
+        private const val SPEECH_RMS_DB = 6f
+        private const val MAX_DEAF_SESSIONS = 2
 
         // Коды из API 31+, своими числами: minSdk 29.
         private const val ERROR_LANGUAGE_NOT_SUPPORTED = 12
