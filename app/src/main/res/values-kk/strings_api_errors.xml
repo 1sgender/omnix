@@ -35,4 +35,5 @@
     <string name="api_err_local_calm_reply">Дөрекі сөзсіз сөйлесейік. Қалай көмектесе аламын?</string>
     <string name="api_err_local_not_understood">Толық түсінбедім. Басқаша айтып бере аласыз ба?</string>
     <string name="api_err_cloud_silent_local_answer">Желі жауап бермейді, өзім жауап беремін.</string>
+    <string name="api_err_local_facts_need_cloud">Интернетсіз атауларды, есімдер мен күндерді шатастыруым мүмкін, сондықтан болжамаймын. «Авто» таңдаңыз — нақты жауап беремін.</string>
 </resources>

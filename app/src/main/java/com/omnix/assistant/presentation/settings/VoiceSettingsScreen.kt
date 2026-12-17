@@ -64,7 +64,12 @@ fun VoiceSettingsScreen(
     smsAccess: Boolean = false,
     onRequestSmsAccess: () -> Unit = {},
     mailEmail: String? = null,
-    onOpenMail: () -> Unit = {}
+    onOpenMail: () -> Unit = {},
+    /** Установленные мессенджеры, которые OMNIX будет читать («Telegram, WhatsApp»). */
+    installedMessengers: String? = null,
+    /** Доступ открывали, а он так и не включился: Android 13+ серым прячет переключатель. */
+    showRestrictedHint: Boolean = false,
+    onOpenAppInfo: () -> Unit = {}
 ) {
     SectionScaffold(stringResource(R.string.omnix_voice_title), modifier, onBack) {
         OmnixSettingsSectionHeader(stringResource(R.string.omnix_voice_listening))
@@ -145,7 +150,11 @@ fun VoiceSettingsScreen(
         OmnixSettingsGroup {
             OmnixSettingRow(
                 title = stringResource(R.string.omnix_messages_access),
-                subtitle = stringResource(R.string.omnix_messages_access_body),
+                subtitle = when {
+                    installedMessengers == null -> stringResource(R.string.omnix_messages_access_body)
+                    messagesAccess -> stringResource(R.string.omnix_messages_connected_apps, installedMessengers)
+                    else -> stringResource(R.string.omnix_messages_found_apps, installedMessengers)
+                },
                 value = stringResource(
                     if (messagesAccess) R.string.omnix_messages_access_on else R.string.omnix_messages_access_off
                 ),
@@ -153,6 +162,17 @@ fun VoiceSettingsScreen(
                 chevron = true,
                 onClick = onOpenNotificationAccess
             )
+            if (!messagesAccess && showRestrictedHint) {
+                OmnixGroupDivider()
+                OmnixSettingRow(
+                    title = stringResource(R.string.omnix_messages_restricted_title),
+                    subtitle = stringResource(R.string.omnix_messages_restricted_body),
+                    value = stringResource(R.string.omnix_messages_open_app_info),
+                    inset = true,
+                    chevron = true,
+                    onClick = onOpenAppInfo
+                )
+            }
             if (messagesAccess) {
                 OmnixGroupDivider()
                 OmnixToggleRow(

@@ -122,6 +122,12 @@ class ExecutionDecisionEngine @Inject constructor(
 
         private const val JOURNAL_PREVIEW_CHARS = 60
 
+        /** Точка в конце итога, если её ещё нет: «Почта..» и «нет..» были в чате (16.12). */
+        fun withFinalStop(text: String): String {
+            val t = text.trimEnd()
+            return if (t.isEmpty() || t.last() in ".!?…»\")") t else "$t."
+        }
+
         /** Вид записи в журнале промахов: фраза понялась только после исправления опечаток. */
         const val KIND_TYPO_FIXED = "typo-fixed"
 
@@ -715,7 +721,7 @@ class ExecutionDecisionEngine @Inject constructor(
         // итогом (существующее правило проекта).
         return when {
             result.isSuccess -> ExecutionResult.Success(
-                text = "${result.summary}.",
+                text = withFinalStop(result.summary),
                 executionType = ExecutionType.DEVICE_TOOL,
                 // Accessibility Lockdown: summary screen_reader — экральный
                 // контент, в историю чата пойдёт placeholder.

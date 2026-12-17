@@ -30,4 +30,15 @@
     <string name="omnix_mail_error_auth">Pochta serveri manzil yoki ilova parolini qabul qilmadi. Yangi ilova paroli yarating va qayta urinib ko‘ring.</string>
     <string name="omnix_mail_error_network">Pochta serveri javob bermayapti. Internetni tekshiring yoki VPNni yoqing.</string>
     <string name="omnix_mail_error_protocol">Pochta serveri xato bilan javob berdi. Keyinroq urinib ko‘ring.</string>
+    <string name="omnix_mail_pick_google">Telefondagi Google hisobini tanlang</string>
+    <string name="omnix_mail_steps_body">«Parol yaratish»ni bosing — hisobingizning ilova parollari sahifasi ochiladi. OMNIX deb yozing, «Yaratish»ni bosing va parolni nusxalang. Bu yerga qayting — OMNIX parolni o‘zi qo‘yib, pochtani ulaydi.</string>
+    <string name="omnix_mail_make_password">Parol yaratish</string>
+    <string name="omnix_mail_two_step">«Ilova parollari» bo‘limi yo‘qmi? Ikki bosqichli tekshiruvni yoqing</string>
+    <string name="omnix_mail_paste">Qo‘yish</string>
+    <string name="omnix_mail_pasted">Parol buferdan qo‘yildi</string>
+    <string name="omnix_messages_connected_apps">O‘qiyman: %1$s. Matn telefonda qoladi.</string>
+    <string name="omnix_messages_found_apps">Topildi: %1$s. Bir bosish — ro‘yxatda OMNIXni yoqing.</string>
+    <string name="omnix_messages_restricted_title">Tugma kulrangmi?</string>
+    <string name="omnix_messages_restricted_body">Android fayldan o‘rnatilgan ilovalarni shunday bloklaydi. «Ilova haqida» → ⋮ → «Cheklangan sozlamalarga ruxsat berish»ni oching va ruxsatni qayta yoqing.</string>
+    <string name="omnix_messages_open_app_info">Ilova haqida</string>
 </resources>

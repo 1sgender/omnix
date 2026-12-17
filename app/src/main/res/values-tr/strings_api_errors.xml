@@ -35,4 +35,5 @@
     <string name="api_err_local_calm_reply">Kibar kalalım. Nasıl yardımcı olabilirim?</string>
     <string name="api_err_local_not_understood">Tam anlayamadım. Başka bir şekilde söyler misiniz?</string>
     <string name="api_err_cloud_silent_local_answer">Ağ yanıt vermiyor, kendim yanıtlıyorum.</string>
+    <string name="api_err_local_facts_need_cloud">İnternet olmadan isimleri, tarihleri ve başlıkları karıştırabilirim, bu yüzden tahmin etmeyeceğim. «Otomatik»i seçin, doğru cevap vereyim.</string>
 </resources>

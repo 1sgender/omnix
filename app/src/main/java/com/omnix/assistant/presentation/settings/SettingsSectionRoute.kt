@@ -19,6 +19,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -81,6 +82,10 @@ fun SettingsSectionRoute(
                 mutableStateOf(BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context))
             }
             var messagesAccess by remember { mutableStateOf(OmnixNotificationListener.isEnabled(context)) }
+            // Открывали доступ, вернулись — а он выключен: показываем, как снять ограничение Android.
+            var askedMessagesAccess by rememberSaveable { mutableStateOf(false) }
+            var restrictedHint by rememberSaveable { mutableStateOf(false) }
+            val installedMessengers = remember { installedMessengerNames(context) }
             val messengerViewModel: MessengerSettingsViewModel = hiltViewModel()
             val announceMessages by messengerViewModel.announce.collectAsState()
             val mailState by messengerViewModel.mail.collectAsState()
@@ -107,6 +112,7 @@ fun SettingsSectionRoute(
                     if (event == Lifecycle.Event.ON_RESUME) {
                         backgroundAllowed = BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context)
                         messagesAccess = OmnixNotificationListener.isEnabled(context)
+                        if (askedMessagesAccess && !messagesAccess) restrictedHint = true
                         smsAccess = hasReadSms(context)
                     }
                 }
@@ -141,7 +147,20 @@ fun SettingsSectionRoute(
                 onOpenAutomations = onOpenAutomations,
                 messagesAccess = messagesAccess,
                 announceMessages = announceMessages,
-                onOpenNotificationAccess = { OmnixNotificationListener.openSettings(context) },
+                onOpenNotificationAccess = {
+                    askedMessagesAccess = true
+                    OmnixNotificationListener.openSettings(context)
+                },
+                installedMessengers = installedMessengers,
+                showRestrictedHint = restrictedHint,
+                onOpenAppInfo = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                },
                 onAnnounceMessagesChange = messengerViewModel::setAnnounce,
                 smsAccess = smsAccess,
                 onRequestSmsAccess = { smsPermission.launch(Manifest.permission.READ_SMS) },
@@ -490,6 +509,18 @@ private fun AdvancedSettingsScreen(
             }
         }
     }
+}
+
+/** Установленные мессенджеры, которые OMNIX читает по уведомлениям: «Telegram, WhatsApp». */
+private fun installedMessengerNames(context: android.content.Context): String? {
+    val pm = context.packageManager
+    val names = com.omnix.assistant.agent.messages.MessengerApp.values()
+        .filter { it != com.omnix.assistant.agent.messages.MessengerApp.SMS }
+        .filter { app ->
+            app.packages.any { pkg -> runCatching { pm.getPackageInfo(pkg, 0) }.isSuccess }
+        }
+        .map { it.label }
+    return names.takeIf { it.isNotEmpty() }?.joinToString(", ")
 }
 
 /** Выдан ли доступ к SMS (весь ящик голосом). */

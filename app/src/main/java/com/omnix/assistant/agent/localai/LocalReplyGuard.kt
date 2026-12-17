@@ -48,6 +48,34 @@ object LocalReplyGuard {
         "merhaba", "assalomu alaykum", "сәлем", "сәлеметсіз бе"
     )
 
+    /**
+     * Вопрос о фактах мира: названия, имена, даты, числа. 0.5B-модель на такие вопросы
+     * уверенно выдумывает («фильм про Стива Джобса называется „История о том, как…“»,
+     * скриншот владельца 16.12), поэтому без облака она на них не отвечает.
+     */
+    private val FACT_QUESTION = Regex(
+        "как\\s+называ|как\\s+звали|как\\s+зовут\\s+(?!тебя|вас|меня)|" +
+            "кто\\s+(?:так(?:ой|ая|ие)|написал|снял|сыграл|играл|изобр[её]л|основал|придумал|открыл|был|была|победил|выиграл|" +
+            "президент|автор|режисс[её]р|главный)|" +
+            "когда\\s+(?:был|была|было|были|родил|умер|умерла|вышел|вышла|вышло|основ|началась|начал|закончил|появил|изобрел|открыли)|" +
+            "в\\s+каком\\s+году|какого\\s+года|сколько\\s+(?:лет|стоит|людей|жителей|человек|километров|метров|раз)|" +
+            "столиц|население|что\\s+за\\s+(?:фильм|книг|песн)|какой\\s+(?:фильм|год)|где\\s+(?:находится|родился|родилась)|" +
+            "who\\s+(?:is|was|wrote|directed|invented|founded|won)|when\\s+(?:was|did|is)|what\\s+is\\s+the\\s+(?:name|capital|population)|" +
+            "how\\s+many|in\\s+what\\s+year|what\\s+year|" +
+            "haçan|näçe\\s+ýyl|paýtagt|nähili\\s+atlan|kim\\s+(?:ýazdy|döretdi|tapdy)",
+        setOf(RegexOption.IGNORE_CASE)
+    )
+
+    /** Вопрос о фактах мира, на который офлайн-модель отвечать не должна. */
+    fun isFactQuestion(text: String): Boolean =
+        FACT_QUESTION.containsMatchIn(text) && !ABOUT_ASSISTANT.containsMatchIn(text)
+
+    /** «Кто тебя создал», «как тебя зовут» — про самого ассистента, это не факт мира. */
+    private val ABOUT_ASSISTANT = Regex(
+        "(?<![\\p{L}])(ты|тебя|тебе|тобой|omnix|омникс|омни|you|your|sen|seni|saňa)(?![\\p{L}])",
+        setOf(RegexOption.IGNORE_CASE)
+    )
+
     fun containsProfanity(text: String): Boolean = PROFANITY.containsMatchIn(text)
 
     fun check(userText: String, reply: String): Verdict {

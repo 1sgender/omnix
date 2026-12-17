@@ -99,6 +99,16 @@ class OnDeviceLocalAi @Inject constructor(
             return LocalAiResult.Unsupported("Cloud model preferred while online")
         }
 
+        // Факты мира (названия, имена, даты) маленькая модель выдумывает. С облаком — пусть
+        // ответит облако; «только на телефоне» — честно, что угадывать не будем.
+        if (LocalReplyGuard.isFactQuestion(request.text)) {
+            Log.d(TAG, "fact question: local model skipped")
+            if (!request.localOnly) return LocalAiResult.Unsupported("Fact question: cloud answers")
+            val reply = texts.local(ApiErrorTexts.Local.LOCAL_FACTS_NEED_CLOUD)
+            request.onSentence?.invoke(reply)
+            return LocalAiResult.Success(text = reply, metrics = InferenceMetrics())
+        }
+
         if (request.text.length > MAX_LOCAL_INPUT_CHARS) {
             Log.d(TAG, "unsupported: слишком длинный вход (${request.text.length} символов)")
             return LocalAiResult.Unsupported("Request too long for local model")
