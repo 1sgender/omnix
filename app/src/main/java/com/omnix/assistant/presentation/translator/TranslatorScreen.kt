@@ -53,7 +53,6 @@ import com.omnix.assistant.presentation.components.OmnixBackLineIcon
 import com.omnix.assistant.presentation.components.OmnixCloseLineIcon
 import com.omnix.assistant.presentation.components.OmnixMicLineIcon
 import com.omnix.assistant.presentation.components.OmnixPauseLineIcon
-import com.omnix.assistant.presentation.components.OmnixSwapLineIcon
 import com.omnix.assistant.presentation.components.omnixPressScale
 import com.omnix.assistant.presentation.design.OmnixMonoLabelStyle
 import com.omnix.assistant.presentation.design.OmnixSans
@@ -61,14 +60,15 @@ import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.voice.conversation.ConversationLine
 import com.omnix.assistant.voice.conversation.ConversationProblem
 import com.omnix.assistant.voice.conversation.ConversationState
-import com.omnix.assistant.voice.conversation.Ear
 import com.omnix.assistant.voice.conversation.Speaker
 
 /**
- * Переводчик «по наушнику на каждого» (отзыв владельца на v344).
+ * Переводчик «один наушник» (17.12: перевод на два наушника без прошивки работает плохо).
+ * Наушник у владельца: речь собеседника переводится ему в наушник, слова владельца
+ * телефон произносит вслух.
  *
  * Сверху — язык владельца и язык собеседника («Определю сам» — по его первой
- * фразе), под ними — чей наушник левый, чей правый. Ниже разговор: мои
+ * фразе). Ниже разговор: мои
  * реплики справа, собеседника слева; у каждой — оригинал и перевод. Внизу —
  * куда звучит перевод, «Начать/Пауза» и «Завершить».
  *
@@ -84,7 +84,6 @@ fun TranslatorScreen(
     onBack: () -> Unit = {},
     onMyLanguage: (String) -> Unit = {},
     onTheirLanguage: (String?) -> Unit = {},
-    onSwapEars: () -> Unit = {},
     onOutputToPhone: (Boolean) -> Unit = {},
     onToggle: () -> Unit = {},
     onEnd: () -> Unit = {}
@@ -114,10 +113,6 @@ fun TranslatorScreen(
                 onPick = onTheirLanguage,
                 modifier = Modifier.weight(1f)
             )
-        }
-
-        if (!outputToPhone) {
-            EarsRow(theirEar = state.theirEar, onSwap = onSwapEars)
         }
 
         Conversation(
@@ -265,43 +260,6 @@ private fun LanguageButton(
                     }
                 )
             }
-        }
-    }
-}
-
-/** «Ваш наушник: левый · собеседника: правый» и кнопка «Поменять». */
-@Composable
-private fun EarsRow(theirEar: Ear, onSwap: () -> Unit) {
-    val colors = OmnixTheme.colors
-    val left = stringResource(R.string.omnix_translator_ear_left)
-    val right = stringResource(R.string.omnix_translator_ear_right)
-    val mine = if (theirEar == Ear.RIGHT) left else right
-    val theirs = if (theirEar == Ear.RIGHT) right else left
-    val swapLabel = stringResource(R.string.omnix_translator_swap_ears)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, top = 10.dp, end = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = stringResource(R.string.omnix_translator_ears, mine, theirs),
-            style = TextStyle(fontFamily = OmnixSans, fontSize = 13.sp),
-            color = colors.textSecondary,
-            modifier = Modifier.weight(1f)
-        )
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onSwap)
-                .clearAndSetSemantics {
-                    contentDescription = swapLabel
-                    role = Role.Button
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(OmnixSwapLineIcon, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp))
         }
     }
 }

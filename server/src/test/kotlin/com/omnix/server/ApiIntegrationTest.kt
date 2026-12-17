@@ -563,6 +563,26 @@ class ApiIntegrationTest {
         assertEquals("a.docx", p.lastRequest!!.attachments[0].name)
     }
 
+    /** Переводчик получает роль переводчика, а не ассистента, и не урезанный бюджет ответа. */
+    @Test
+    fun `translate request uses interpreter role not assistant`() = runBlocking {
+        val p = FakeAiProvider.ok(ProviderId.GROQ, "Как дела?")
+        val h = harness(providers = listOf(p))
+        val body = """{"text":"How are you?","source":"TRANSLATE","privacyLevel":"NORMAL","requiresWeb":false,""" +
+            """"systemContext":"Source language: English. Target language: Russian."}"""
+
+        val response = h.handler.handle(post(body))
+
+        assertEquals(200, response.status)
+        val sent = p.lastRequest!!
+        assertTrue(sent.systemPrompt.startsWith("You are a professional conference and diplomatic interpreter"))
+        assertTrue(sent.systemPrompt.endsWith("Source language: English. Target language: Russian."))
+        assertFalse("роль ассистента не должна попадать в перевод", sent.systemPrompt.contains("Ты OMNIX"))
+        assertEquals(AiGenerationConfig().translateMaxTokens, sent.maxTokens)
+        assertEquals(0.2, sent.temperature, 1e-9)
+        assertEquals("low", sent.reasoningEffort)
+    }
+
     /** PDF без текста (скан) уходит только модели, которая читает документы. */
     @Test
     fun `scanned pdf goes only to document provider`() = runBlocking {

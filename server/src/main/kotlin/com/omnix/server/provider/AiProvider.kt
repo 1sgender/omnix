@@ -149,6 +149,11 @@ data class ProviderRequest(
     val maxTokens: Int,
     val temperature: Double,
     /**
+     * Глубина рассуждения для моделей с reasoning (gpt-oss на Groq): "low" — переводчик,
+     * где важна скорость. null — по умолчанию модели. Остальные провайдеры поле игнорируют.
+     */
+    val reasoningEffort: String? = null,
+    /**
      * CR-06: wall-clock deadline (epoch ms) до которого должен завершиться
      * ВЕСЬ orchestration (включая retries/fallbacks). Если null — менеджер
      * полагается только на per-provider requestTimeoutMs.

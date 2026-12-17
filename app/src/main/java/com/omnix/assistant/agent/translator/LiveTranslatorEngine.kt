@@ -59,29 +59,16 @@ class LlmTranslationProvider @Inject constructor(
         text: String,
         sourceLang: String,
         targetLang: String
+    ): TranslationResult = translateInContext(text, sourceLang, targetLang, emptyList())
+
+    override suspend fun translateInContext(
+        text: String,
+        sourceLang: String,
+        targetLang: String,
+        context: List<String>
     ): TranslationResult = withContext(Dispatchers.IO) {
-        if (!supports(sourceLang, targetLang)) {
-            return@withContext TranslationResult.Unsupported(sourceLang, targetLang)
-        }
-        if (!networkMonitor.isCurrentlyOnline()) {
-            return@withContext TranslationResult.NetworkRequired(NO_NETWORK)
-        }
-        pairBlocked()?.let { return@withContext TranslationResult.Error(it) }
-
-        val targetName = TranslationLanguages.displayName(targetLang)
-        val sourceName = if (sourceLang == "auto") "исходного языка" else TranslationLanguages.displayName(sourceLang)
-
-        val systemPrompt = """
-            Ты — высокоскоростной синхронный переводчик OMNIX Clip.
-            Твоя единственная задача: перевести следующий текст с $sourceName на язык $targetName.
-
-            Строгие правила:
-            1. Верни ТОЛЬКО готовый перевод текста.
-            2. Запрещено добавлять любые пояснения, комментарии, вводные слова, кавычки и мета-информацию.
-            3. Сохраняй исходный разговорный тон и смысл для мгновенного озвучивания в наушник.
-        """.trimIndent()
-
-        ask(text, systemPrompt, sourceLang, targetLang)
+        checkReady(sourceLang, targetLang)?.let { return@withContext it }
+        ask(text, InterpreterContext.utterance(sourceLang, targetLang, context), sourceLang, targetLang)
     }
 
     override suspend fun translateFragment(
@@ -91,45 +78,45 @@ class LlmTranslationProvider @Inject constructor(
         targetLang: String
     ): TranslationResult = withContext(Dispatchers.IO) {
         if (previous.isBlank()) return@withContext translate(fragment, sourceLang, targetLang)
-        if (!supports(sourceLang, targetLang)) {
-            return@withContext TranslationResult.Unsupported(sourceLang, targetLang)
-        }
-        if (!networkMonitor.isCurrentlyOnline()) {
-            return@withContext TranslationResult.NetworkRequired(NO_NETWORK)
-        }
-        pairBlocked()?.let { return@withContext TranslationResult.Error(it) }
-        val targetName = TranslationLanguages.displayName(targetLang)
-        val sourceName = if (sourceLang == "auto") "исходного языка" else TranslationLanguages.displayName(sourceLang)
-        val systemPrompt = """
-            Ты — синхронный переводчик OMNIX: человек ещё говорит, перевод звучит в наушник по кускам.
-            Язык речи: $sourceName. Язык перевода: $targetName.
-            Начало речи (оригинал, уже переведено и озвучено): «$previous».
-            Переведи ТОЛЬКО новый кусок речи так, чтобы он естественно продолжал уже сказанный перевод.
-
-            Строгие правила:
-            1. Верни ТОЛЬКО перевод нового куска, без повторения уже переведённого.
-            2. Кусок может обрываться на середине мысли — переводи то, что есть, ничего не додумывай.
-            3. Без пояснений, кавычек и комментариев; разговорный тон, коротко.
-        """.trimIndent()
-        ask(fragment, systemPrompt, sourceLang, targetLang)
+        checkReady(sourceLang, targetLang)?.let { return@withContext it }
+        ask(fragment, InterpreterContext.fragment(sourceLang, targetLang, previous), sourceLang, targetLang)
     }
 
+    private suspend fun checkReady(sourceLang: String, targetLang: String): TranslationResult? {
+        if (!supports(sourceLang, targetLang)) return TranslationResult.Unsupported(sourceLang, targetLang)
+        if (!networkMonitor.isCurrentlyOnline()) return TranslationResult.NetworkRequired(NO_NETWORK)
+        return pairBlocked()?.let { TranslationResult.Error(it) }
+    }
+
+    /**
+     * Роль переводчика задаёт сервер (source = TRANSLATE): раньше перевод шёл как запрос
+     * чата, и модель с ролью ассистента отвечала на фразу, пересказывала её и добавляла
+     * markdown (17.12). Отсюда уходят только языки и уже сказанное.
+     */
     private suspend fun ask(
         text: String,
-        systemPrompt: String,
+        context: String,
         sourceLang: String,
         targetLang: String
     ): TranslationResult {
-        return when (val result = aiRepository.generateResponse(text, systemPrompt, emptyList())) {
+        val response = aiRepository.generateResponse(
+            prompt = text,
+            systemPrompt = context,
+            source = SOURCE_TRANSLATE,
+            privacyLevel = "NORMAL",
+            requiresWeb = false,
+            cloudExplicitlyAllowed = true
+        )
+        return when (response) {
             is Resource.Success -> {
-                val cleaned = result.data.trim().replace(Regex("^[\"']|[\"']$"), "")
+                val cleaned = InterpreterContext.clean(response.data)
                 if (cleaned.isBlank()) {
                     TranslationResult.Error("Пустой ответ переводчика")
                 } else {
                     TranslationResult.Success(cleaned, sourceLang, targetLang, providerId)
                 }
             }
-            is Resource.Error -> TranslationResult.Error(result.message ?: "Ошибка перевода")
+            is Resource.Error -> TranslationResult.Error(response.message ?: "Ошибка перевода")
             is Resource.Loading -> TranslationResult.Error("Перевод не завершён")
             // C-02: приватный запрос не уходит в облако без согласия.
             // Синхронный переводчик не умеет показывать consent-карточку,
@@ -140,6 +127,7 @@ class LlmTranslationProvider @Inject constructor(
 
     private companion object {
         const val NO_NETWORK = "нет подключения к интернету"
+        const val SOURCE_TRANSLATE = "TRANSLATE"
     }
 }
 
@@ -174,9 +162,15 @@ class LiveTranslatorEngine @Inject constructor(
     suspend fun translateStructured(
         text: String,
         sourceLang: String = "auto",
-        targetLang: String = "ru"
+        targetLang: String = "ru",
+        /** Последние реплики разговора («оригинал → перевод»): перевод держит нить. */
+        context: List<String> = emptyList()
     ): TranslationResult = runProviders(text, sourceLang, targetLang) { provider, clean ->
-        provider.translate(clean, sourceLang, targetLang)
+        if (context.isEmpty()) {
+            provider.translate(clean, sourceLang, targetLang)
+        } else {
+            provider.translateInContext(clean, sourceLang, targetLang, context)
+        }
     }
 
     /**

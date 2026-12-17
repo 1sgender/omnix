@@ -393,12 +393,22 @@ class AiRouter(
             },
             // Cost Control: SIMPLE-класс получает урезанный бюджет ответа —
             // короткая реплика не должна платить за длинный вывод.
-            maxTokens = if (request.source == ApiRequestSource.CHAT) {
-                com.omnix.server.cost.RequestCostEstimator.chatOutputBudget(costClass, generation.chatMaxTokens)
-            } else {
-                com.omnix.server.cost.RequestCostEstimator.outputBudget(costClass, generation.maxTokens)
+            maxTokens = when (request.source) {
+                ApiRequestSource.CHAT ->
+                    com.omnix.server.cost.RequestCostEstimator.chatOutputBudget(costClass, generation.chatMaxTokens)
+                // Перевод не урезается по «простоте» фразы: рассуждение gpt-oss тратит те же токены,
+                // и урезанный бюджет давал пустой перевод длинной фразы.
+                ApiRequestSource.TRANSLATE -> generation.translateMaxTokens
+                ApiRequestSource.VOICE ->
+                    com.omnix.server.cost.RequestCostEstimator.outputBudget(costClass, generation.maxTokens)
             },
-            temperature = generation.temperature,
+            temperature = if (request.source == ApiRequestSource.TRANSLATE) {
+                generation.translateTemperature
+            } else {
+                generation.temperature
+            },
+            // Переводчику важна скорость: рассуждение — минимальное.
+            reasoningEffort = if (request.source == ApiRequestSource.TRANSLATE) "low" else null,
             // Бесплатный тариф отвечает на Gemini Flash-Lite (в 4 раза дешевле Flash).
             modelOverride = generation.freeTierGeminiModel
                 ?.takeIf { pinned == null && !servePro && PlanCatalog.forPlanId(client.planId ?: PlanCatalog.FREE).monthlyProAi == 0 },
@@ -603,7 +613,13 @@ class AiRouter(
     private fun buildSystemPrompt(request: AiExecutionRequest): String {
         // Голос и чат — разные правила ответа: голос короткий и без разметки,
         // чат развёрнутый и с markdown.
-        val base = if (request.source == ApiRequestSource.CHAT) generation.chatSystemPrompt else generation.systemPrompt
+        // Переводчик получает роль переводчика, а не ассистента: с ролью ассистента модель
+        // отвечала на фразу вместо перевода, пересказывала и добавляла markdown (17.12).
+        val base = when (request.source) {
+            ApiRequestSource.CHAT -> generation.chatSystemPrompt
+            ApiRequestSource.TRANSLATE -> generation.translateSystemPrompt
+            ApiRequestSource.VOICE -> generation.systemPrompt
+        }
         val parts = mutableListOf(base)
 
         val clientContext = request.systemContext?.trim()
