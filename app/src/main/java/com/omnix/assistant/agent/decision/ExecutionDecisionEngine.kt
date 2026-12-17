@@ -1002,10 +1002,11 @@ class ExecutionDecisionEngine @Inject constructor(
      * спрашиваем модель на телефоне. Ответила — облачный запрос отменяем; не
      * смогла (модели нет, не уверена) — ждём облако дальше, как раньше.
      * Веб-запросы (погода, новости) не подменяем: локальная модель их выдумает.
+     * Только в «Авто» (17.12, владелец): выбран Flash или Pro — отвечает только облако.
      */
     private suspend fun cloudOrLocalOnSilence(request: ExecutionRequest): SilenceOutcome = coroutineScope {
         val silenceMs = config.cloudSilenceFallbackMs
-        if (silenceMs <= 0 || request.requiresWeb) {
+        if (silenceMs <= 0 || request.requiresWeb || modelChoice.current().cloudOnly) {
             return@coroutineScope localIfUnreachable(request, cloudAi.complete(request))
         }
         val cloud = async { cloudAi.complete(request) }
@@ -1038,6 +1039,8 @@ class ExecutionDecisionEngine @Inject constructor(
         repairedCommand(request.copy(text = CommandText.normalize(request.text)), latency.nowMs())?.let {
             return SilenceOutcome.Command(it)
         }
+        // Flash и Pro — только облако: без связи честная ошибка, а не ответ модели на телефоне.
+        if (modelChoice.current().cloudOnly) return SilenceOutcome.Cloud(result)
         val local = phoneAnswer(request) ?: return SilenceOutcome.Cloud(result)
         Log.i(TAG, "route=LOCAL_AI reason=CLOUD_UNREACHABLE")
         return SilenceOutcome.Local(local)
