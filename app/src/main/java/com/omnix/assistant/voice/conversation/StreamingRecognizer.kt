@@ -52,6 +52,20 @@ class StreamingRecognizer(context: Context, private val listener: Listener) {
     private var deafSessions = 0
     private var lastIntent: Intent? = null
 
+    /**
+     * Последний промежуточный текст, ещё не отданный как фраза. Распознаватель Google на телефоне
+     * (проверка 17.12, S24, en-US) после фразы часто шлёт не итог, а ERROR_NO_MATCH — без этого
+     * услышанное терялось и перевод не начинался.
+     */
+    private var pendingPartial: String? = null
+
+    /** Отдать недоговорённую фразу как готовую. */
+    private fun flushPartial() {
+        val text = pendingPartial ?: return
+        pendingPartial = null
+        if (running) listener.onSegment(text)
+    }
+
     fun start(languageTag: String) {
         main.post {
             this.languageTag = languageTag
@@ -145,6 +159,7 @@ class StreamingRecognizer(context: Context, private val listener: Listener) {
             first(partialResults)?.let {
                 heardText = true
                 deafSessions = 0
+                pendingPartial = it
                 listener.onPartial(it)
             }
         }
@@ -152,7 +167,9 @@ class StreamingRecognizer(context: Context, private val listener: Listener) {
         override fun onSegmentResults(segmentResults: Bundle) {
             if (!running) return
             failures = 0
-            first(segmentResults)?.let {
+            val segment = first(segmentResults)
+            if (segment == null) flushPartial() else pendingPartial = null
+            segment?.let {
                 heardText = true
                 deafSessions = 0
                 listener.onSegment(it)
@@ -160,13 +177,16 @@ class StreamingRecognizer(context: Context, private val listener: Listener) {
         }
 
         override fun onEndOfSegmentedSession() {
+            flushPartial()
             if (running) main.post { listen() }
         }
 
         override fun onResults(results: Bundle?) {
             if (!running) return
             failures = 0
-            first(results)?.let {
+            val result = first(results)
+            if (result == null) flushPartial() else pendingPartial = null
+            result?.let {
                 heardText = true
                 deafSessions = 0
                 listener.onSegment(it)
@@ -183,6 +203,8 @@ class StreamingRecognizer(context: Context, private val listener: Listener) {
     private fun retry(error: Int) {
         val quick = SystemClock.elapsedRealtime() - listenStartedAt < QUICK_ERROR_MS
         Log.i(TAG, "recognizer error $error${if (quick) " (at once)" else ""}")
+        // Фраза оборвалась ошибкой, но текст уже был — переводим его, а не теряем.
+        flushPartial()
         when (error) {
             // Тишина или неразборчиво — обычное дело в разговоре: слушаем дальше.
             SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> if (!quick) {
