@@ -33,6 +33,14 @@ class OfflinePack @Inject constructor(
     val totalSizeMb: Int
         get() = localSpec.approxSizeMb + speechParts.sumOf { it.approxSizeMb }
 
+    /**
+     * Сколько ещё скачать, МБ: только недостающие части (17.12: модель уже была на телефоне,
+     * а вопрос при запуске называл полный размер пакета — 1848 МБ).
+     */
+    suspend fun missingSizeMb(): Int =
+        (if (localModel.isModelInstalled()) 0 else localSpec.approxSizeMb) +
+            speechParts.filterNot { speech.isInstalled(it) }.sumOf { it.approxSizeMb }
+
     /** Все части на телефоне. */
     suspend fun isInstalled(): Boolean =
         localModel.isModelInstalled() && speechParts.all { speech.isInstalled(it) }
