@@ -250,6 +250,11 @@ android {
         disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "OldTargetApi")
     }
 
+    // Встроенные офлайн-модели (assets/bundled-models/*.zip) уже сжаты: второй раз не сжимаем.
+    androidResources {
+        noCompress += "zip"
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"

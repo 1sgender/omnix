@@ -71,3 +71,6 @@ training/*.wav
 training/**/*.wav
 training/v0.2-package.zip
 training/model_*
+
+# Офлайн-модели речи кладёт в APK релизная сборка (scripts/offline-models.sh), в git их нет.
+app/src/main/assets/bundled-models/

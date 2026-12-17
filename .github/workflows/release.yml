@@ -163,6 +163,14 @@ jobs:
           bash scripts/ci-gradle-retry.sh bash ./gradlew :app:dependencies --write-locks --no-daemon
           git diff --exit-code -- '**/gradle.lockfile' 'gradle/verification-metadata.xml'
 
+      # Туркменские офлайн-модели — внутри APK, все модели — в зеркале на GitHub (17.12):
+      # сервер OMNIX из Туркменистана без VPN недоступен, модели оттуда не докачивались.
+      - name: Offline speech models (GitHub mirror + bundled Turkmen)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/offline-models.sh app/src/main/assets
+
       - name: Build signed ${{ env.RELEASE_ENV }} release
         shell: bash
         env:
