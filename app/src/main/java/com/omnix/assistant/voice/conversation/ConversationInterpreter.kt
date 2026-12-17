@@ -20,14 +20,20 @@ import com.omnix.assistant.voice.offline.OfflineSpeechModelStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 
 /** Одна реплика разговора: кто сказал, что и как это перевели. */
@@ -94,9 +100,6 @@ class ConversationInterpreter @Inject constructor(
     private var player: EarSplitPlayer? = null
     private var resolver = SpeakerResolver(_state.value.myLanguage, _state.value.theirLanguage)
 
-    @Volatile
-    private var muted = false
-
     /** «Перевод в наушники» включён; без наушников перевод всё равно звучит вслух. */
     @Volatile
     private var splitEars = true
@@ -131,12 +134,12 @@ class ConversationInterpreter @Inject constructor(
         // Прошлый запуск мог закончиться сам (микрофон отказал) без stop().
         player?.release()
         player = EarSplitPlayer(context, TranslatorOwnVoice(speechModels))
-        val utterances = Channel<ShortArray>(capacity = 4)
+        // Без предела: при речи без пауз фразы не выбрасываются, а ждут своей очереди.
+        val utterances = Channel<ShortArray>(Channel.UNLIMITED)
+        busy.set(0)
         _state.update { it.copy(running = true, problem = null, problemDetail = null) }
         captureJob = scope.launch(Dispatchers.IO) { capture(utterances) }
-        workJob = scope.launch(Dispatchers.IO) {
-            for (utterance in utterances) handle(utterance)
-        }
+        workJob = scope.launch(Dispatchers.IO) { work(utterances) }
     }
 
     fun stop() {
@@ -146,7 +149,6 @@ class ConversationInterpreter @Inject constructor(
         workJob = null
         player?.release()
         player = null
-        muted = false
         _state.update { it.copy(running = false, hearing = false, working = false) }
     }
 
@@ -178,7 +180,14 @@ class ConversationInterpreter @Inject constructor(
             return
         }
         val effects = com.omnix.assistant.voice.audio.MicEffects.attach(record.audioSessionId)
-        val segmenter = UtteranceSegmenter(SAMPLE_RATE)
+        // Длинная фраза режется на вдохе: перевод не ждёт, пока собеседник замолчит.
+        val segmenter = UtteranceSegmenter(
+            SAMPLE_RATE,
+            endSilenceMs = END_SILENCE_MS,
+            maxUtteranceMs = MAX_UTTERANCE_MS,
+            quickEndAfterMs = QUICK_END_AFTER_MS,
+            quickEndSilenceMs = QUICK_END_SILENCE_MS
+        )
         val frame = ShortArray(FRAME)
         try {
             runCatching { record.startRecording() }
@@ -195,10 +204,6 @@ class ConversationInterpreter @Inject constructor(
                     Log.w(TAG, "microphone read error $read")
                     microphoneFailed()
                     break
-                }
-                if (muted) {
-                    segmenter.reset()
-                    continue
                 }
                 val utterance = segmenter.accept(if (read == FRAME) frame.copyOf() else frame.copyOf(read))
                 _state.update { if (it.hearing != segmenter.isCapturing) it.copy(hearing = segmenter.isCapturing) else it }
@@ -221,8 +226,66 @@ class ConversationInterpreter @Inject constructor(
         _state.update { it.copy(running = false, hearing = false, problem = ConversationProblem.MICROPHONE) }
     }
 
-    private suspend fun handle(utterance: ShortArray) {
-        _state.update { it.copy(working = true) }
+    /** Распознанная и переведённая фраза собеседника. */
+    private class Heard(val text: String, val translated: String, val source: String, val target: String, val ok: Boolean)
+
+    /** Строка на экране и её озвучка, которая синтезируется заранее. */
+    private class Voiced(val lineId: Long, val audio: Deferred<EarSplitPlayer.Prepared?>)
+
+    /** Сколько фраз распознаётся и переводится сейчас: экран показывает «перевожу». */
+    private val busy = AtomicInteger(0)
+
+    /**
+     * Фразы идут внахлёст (17.12): пока звучит перевод одной, следующие уже распознаются,
+     * переводятся и синтезируются. Раньше всё шло строго по одной, очередь на 4 фразы
+     * переполнялась, и при речи без пауз фразы молча терялись, а перевод отставал всё больше.
+     * Порядок на экране и в звуке — порядок речи.
+     */
+    private suspend fun work(utterances: Channel<ShortArray>) = coroutineScope {
+        val heard = Channel<Deferred<Heard?>>(Channel.UNLIMITED)
+        val voiced = Channel<Voiced>(Channel.UNLIMITED)
+        val inFlight = Semaphore(MAX_IN_FLIGHT)
+        val backlog = AtomicInteger(0)
+        launch {
+            for (utterance in utterances) heard.send(async { inFlight.withPermit { recognize(utterance) } })
+            heard.close()
+        }
+        launch {
+            for (next in heard) {
+                val phrase = next.await() ?: continue
+                // Строка на экране сразу, не после озвучки предыдущих: перевод видно, пока они звучат.
+                val lineId = addLine(Speaker.THEM, phrase.text, phrase.translated, phrase.source, phrase.target, phrase.ok, spoken = phrase.ok)
+                val voice = player
+                if (!phrase.ok || voice == null) continue
+                // Собеседник говорит без пауз и перевод отстаёт — говорим быстрее, чтобы догнать.
+                val speed = speedFor(backlog.getAndIncrement())
+                voiced.send(Voiced(lineId, async { voice.prepare(phrase.translated, phrase.target, ear = null, speed = speed) }))
+            }
+            voiced.close()
+        }
+        for (item in voiced) {
+            val audio = item.audio.await()
+            // Один наушник (17.12): он у владельца — перевод в наушник.
+            // «Вслух на телефоне» или без наушника — из динамика.
+            val spoken = audio != null &&
+                player?.play(audio, phoneSpeaker = !splitEars && audioRouter.isHeadsetConnected()) == true
+            backlog.decrementAndGet()
+            if (!spoken) {
+                _state.update { st -> st.copy(lines = st.lines.map { if (it.id == item.lineId) it.copy(spoken = false) else it }) }
+            }
+        }
+    }
+
+    private fun speedFor(waiting: Int): Float = when {
+        waiting <= 0 -> 1f
+        waiting == 1 -> 1.15f
+        else -> 1.3f
+    }
+
+    /** Распознаёт и переводит фразу; null — фраза не собеседника, пустая или не распозналась. */
+    private suspend fun recognize(utterance: ShortArray): Heard? {
+        val now = busy.incrementAndGet()
+        _state.update { it.copy(working = now > 0) }
         try {
             val wav = PcmWav.encode(utterance, SAMPLE_RATE)
             var stt = api.transcribe(wav)
@@ -235,15 +298,15 @@ class ConversationInterpreter @Inject constructor(
                 _state.update {
                     it.copy(problem = ConversationProblem.RECOGNITION, problemDetail = (stt as? Resource.Error)?.message)
                 }
-                return
+                return null
             }
             val text = stt.data.text.trim()
-            if (text.length < 2) return
+            if (text.length < 2) return null
             // «Стоп», «хватит», «bes» на своём языке выключают переводчик голосом.
             val language = stt.data.language
             if (LiveInterpretCommand.isStop(text) && (language == null || language == resolver.mine)) {
                 stop()
-                return
+                return null
             }
             // Только в одну сторону (17.12, решение владельца): всё, что сказано не на моём
             // языке, — собеседник, и переводится мне. Раньше фраза с языком не из пары или
@@ -252,34 +315,25 @@ class ConversationInterpreter @Inject constructor(
             val resolution = resolver.resolve(language)
             if (language == mine || resolution?.speaker == Speaker.ME) {
                 // Моя речь или эхо своего же перевода из динамика — не переводится и не мешает.
-                return
+                return null
             }
             if (_state.value.theirLanguage == null && resolver.theirs != null) {
                 _state.update { it.copy(theirLanguage = resolver.theirs) }
             }
             val source = resolver.theirs ?: language ?: AUTO
             val result = translator.translateStructured(text, source, mine, conversationContext())
-            val ok = result is TranslationResult.Success
-            val translated = translator.describeFailure(result)
-            // Строка на экране сразу, не после озвучки: перевод видно, пока он звучит.
-            val lineId = addLine(Speaker.THEM, text, translated, source, mine, ok, spoken = ok)
-            // Один наушник (17.12): он у владельца, собеседника слышу я — в наушник.
-            // «Вслух на телефоне» или без наушника — из динамика.
-            if (ok) {
-                val spoken = player?.speak(
-                    translated,
-                    mine,
-                    ear = null,
-                    phoneSpeaker = !splitEars && audioRouter.isHeadsetConnected()
-                ) == true
-                if (!spoken) {
-                    _state.update { st -> st.copy(lines = st.lines.map { if (it.id == lineId) it.copy(spoken = false) else it }) }
-                }
-            }
             // Отказ микрофона остаётся на экране: он и остановил разговор.
             _state.update { if (it.problem == ConversationProblem.RECOGNITION) it.copy(problem = null, problemDetail = null) else it }
+            return Heard(text, translator.describeFailure(result), source, mine, result is TranslationResult.Success)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Сбой одной фразы не останавливает разговор.
+            Log.w(TAG, "phrase failed: ${e.javaClass.simpleName}")
+            return null
         } finally {
-            _state.update { it.copy(working = false) }
+            val left = busy.decrementAndGet()
+            _state.update { it.copy(working = left > 0) }
         }
     }
 
@@ -310,5 +364,11 @@ class ConversationInterpreter @Inject constructor(
         const val AUTO = "auto"
         const val SAMPLE_RATE = 16_000
         const val FRAME = 320
+        const val END_SILENCE_MS = 600
+        const val MAX_UTTERANCE_MS = 9_000
+        const val QUICK_END_AFTER_MS = 3_500
+        const val QUICK_END_SILENCE_MS = 250
+        /** Сколько фраз распознаётся и переводится одновременно. */
+        const val MAX_IN_FLIGHT = 3
     }
 }

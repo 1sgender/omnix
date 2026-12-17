@@ -33,7 +33,14 @@ class UtteranceSegmenter(
     /** Ниже этого уровня — всегда тишина (цифровой ноль, выключенный микрофон). */
     private val absoluteFloor: Double = 300.0,
     /** Первые кадры только измеряют фон: гул с самого начала — не речь. */
-    private val warmupMs: Int = 300
+    private val warmupMs: Int = 300,
+    /**
+     * Фраза длиннее этого режется уже на коротком вдохе ([quickEndSilenceMs]), а не только
+     * на настоящей паузе. Переводчик (17.12): собеседник говорит без пауз — без этого фраза
+     * копилась до [maxUtteranceMs], и перевод отставал на 15 секунд. null — не резать.
+     */
+    private val quickEndAfterMs: Int? = null,
+    private val quickEndSilenceMs: Int = 250
 ) {
     private var noiseLevel = absoluteFloor
     private var warmupLeft = ms(warmupMs)
@@ -87,7 +94,8 @@ class UtteranceSegmenter(
             silenceSamples += frame.size
         }
 
-        val ended = silenceSamples >= ms(endSilenceMs)
+        val longEnough = quickEndAfterMs != null && utteranceSamples >= ms(quickEndAfterMs)
+        val ended = silenceSamples >= ms(if (longEnough) quickEndSilenceMs else endSilenceMs)
         val tooLong = utteranceSamples >= ms(maxUtteranceMs)
         if (!ended && !tooLong) return null
 
