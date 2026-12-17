@@ -71,8 +71,9 @@ enum class ConversationProblem { MICROPHONE, PERMISSION, RECOGNITION }
  * и переводит только собеседника — владельцу в наушник. Речь владельца не переводится
  * (двусторонний режим выключен 17.12 до прошивки наушников).
  *
- * Пока перевод звучит, микрофон не слушает: иначе перевод, услышанный
- * телефоном, перевёлся бы обратно.
+ * Микрофон слушает и пока звучит перевод: собеседник не ждёт, пока OMNIX договорит, и раньше
+ * его следующая фраза терялась целиком (проверка 17.12). Перевод, услышанный телефоном, звучит
+ * на моём языке — такую фразу переводчик пропускает, обратно она не переводится.
  */
 class ConversationInterpreter @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -250,7 +251,7 @@ class ConversationInterpreter @Inject constructor(
             val mine = resolver.mine
             val resolution = resolver.resolve(language)
             if (language == mine || resolution?.speaker == Speaker.ME) {
-                addLine(Speaker.ME, text, "", mine, mine, translatedOk = false, spoken = false)
+                // Моя речь или эхо своего же перевода из динамика — не переводится и не мешает.
                 return
             }
             if (_state.value.theirLanguage == null && resolver.theirs != null) {
@@ -260,23 +261,21 @@ class ConversationInterpreter @Inject constructor(
             val result = translator.translateStructured(text, source, mine, conversationContext())
             val ok = result is TranslationResult.Success
             val translated = translator.describeFailure(result)
+            // Строка на экране сразу, не после озвучки: перевод видно, пока он звучит.
+            val lineId = addLine(Speaker.THEM, text, translated, source, mine, ok, spoken = ok)
             // Один наушник (17.12): он у владельца, собеседника слышу я — в наушник.
             // «Вслух на телефоне» или без наушника — из динамика.
-            var spoken = false
             if (ok) {
-                muted = true
-                try {
-                    spoken = player?.speak(
-                        translated,
-                        mine,
-                        ear = null,
-                        phoneSpeaker = !splitEars && audioRouter.isHeadsetConnected()
-                    ) == true
-                } finally {
-                    muted = false
+                val spoken = player?.speak(
+                    translated,
+                    mine,
+                    ear = null,
+                    phoneSpeaker = !splitEars && audioRouter.isHeadsetConnected()
+                ) == true
+                if (!spoken) {
+                    _state.update { st -> st.copy(lines = st.lines.map { if (it.id == lineId) it.copy(spoken = false) else it }) }
                 }
             }
-            addLine(Speaker.THEM, text, translated, source, mine, ok, spoken)
             // Отказ микрофона остаётся на экране: он и остановил разговор.
             _state.update { if (it.problem == ConversationProblem.RECOGNITION) it.copy(problem = null, problemDetail = null) else it }
         } finally {
@@ -299,9 +298,10 @@ class ConversationInterpreter @Inject constructor(
         target: String,
         translatedOk: Boolean,
         spoken: Boolean
-    ) {
+    ): Long {
         val line = ConversationLine(nextId++, speaker, original, translated, source, target, translatedOk, spoken)
         _state.update { it.copy(lines = it.lines + line) }
+        return line.id
     }
 
     private companion object {
