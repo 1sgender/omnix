@@ -179,7 +179,15 @@ data class LocalModelSpec(
      */
     val expectedSha256: String
 ) {
+    /**
+     * Зеркало на GitHub (релиз «models», 17.12): из Туркменистана без VPN он открывается, а
+     * Hugging Face и сервер OMNIX — не всегда. Качаем сначала отсюда, [downloadUrl] — запасной.
+     */
+    val mirrorUrl: String get() = MODELS_MIRROR + fileName
+
     companion object {
+        const val MODELS_MIRROR = "https://github.com/1sgender/omnix/releases/download/models/"
+
         /**
          * Qwen2.5-0.5B-Instruct, dynamic-int8, multi-prefill, формат MediaPipe `.task`.
          *

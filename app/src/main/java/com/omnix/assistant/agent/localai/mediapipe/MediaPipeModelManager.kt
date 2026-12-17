@@ -482,13 +482,24 @@ class MediaPipeModelManager @Inject constructor(
         }
 
         if (file.exists()) runCatching { file.delete() }
+        // Сначала зеркало на GitHub, при отказе поставить в очередь — исходный адрес.
         val id = try {
-            downloader.enqueue(
-                url = spec.downloadUrl,
-                destFile = file,
-                title = "OMNIX · локальная модель",
-                allowedOverMetered = ModelDownloadPolicy.allowedOverMetered(consent)
-            )
+            runCatching {
+                downloader.enqueue(
+                    url = spec.mirrorUrl,
+                    destFile = file,
+                    title = "OMNIX · локальная модель",
+                    allowedOverMetered = ModelDownloadPolicy.allowedOverMetered(consent)
+                )
+            }.getOrElse {
+                Log.w(TAG, "mirror enqueue failed: ${it.javaClass.simpleName}")
+                downloader.enqueue(
+                    url = spec.downloadUrl,
+                    destFile = file,
+                    title = "OMNIX · локальная модель",
+                    allowedOverMetered = ModelDownloadPolicy.allowedOverMetered(consent)
+                )
+            }
         } catch (e: Exception) {
             Log.e(TAG, "model download enqueue failed", e)
             // Причину — в UI: без этого диагностика «не удалось начать загрузку»
