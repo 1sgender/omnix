@@ -221,7 +221,13 @@ class ConversationInterpreter @Inject constructor(
     private suspend fun handle(utterance: ShortArray) {
         _state.update { it.copy(working = true) }
         try {
-            val stt = api.transcribe(PcmWav.encode(utterance, SAMPLE_RATE))
+            val wav = PcmWav.encode(utterance, SAMPLE_RATE)
+            var stt = api.transcribe(wav)
+            val hint = (stt as? Resource.Success)?.let { resolver.retryHint(it.data.language) }
+            if (hint != null) {
+                val again = api.transcribe(wav, languageHint = hint)
+                if (again is Resource.Success && again.data.text.isNotBlank()) stt = again
+            }
             if (stt !is Resource.Success) {
                 _state.update {
                     it.copy(problem = ConversationProblem.RECOGNITION, problemDetail = (stt as? Resource.Error)?.message)

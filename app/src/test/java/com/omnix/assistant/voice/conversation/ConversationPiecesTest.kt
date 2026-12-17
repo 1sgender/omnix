@@ -112,6 +112,16 @@ class ConversationPiecesTest {
         assertEquals(1, out.size)
     }
 
+    @Test
+    fun `a voice fading at the end of a sentence is not cut off`() {
+        val s = UtteranceSegmenter()
+        // Фон 1500. Начало фразы громкое, конец тише порога начала (2.5×), но громче фона вдвое.
+        val out = feed(s, frames(1_000, 1500) + frames(600, 6000) + frames(900, 3300) + frames(900, 1500))
+        assertEquals(1, out.size)
+        val seconds = out.single().size / 16_000.0
+        assertTrue("utterance length $seconds", seconds >= 1.5)
+    }
+
     // ------------------------------------------------------------ speakers
 
     @Test
@@ -142,6 +152,15 @@ class ConversationPiecesTest {
         val fresh = SpeakerResolver(mine = "tk")
         assertNull(fresh.resolve("tr"))
         assertNull(fresh.theirs)
+    }
+
+    @Test
+    fun `a third language is asked again as the partner language`() {
+        val r = SpeakerResolver(mine = "ru", theirs = "en")
+        assertEquals("en", r.retryHint("hi"))
+        assertEquals(null, r.retryHint("en"))
+        assertEquals(null, r.retryHint("uk"))
+        assertEquals(null, SpeakerResolver(mine = "ru").retryHint("hi"))
     }
 
     @Test
