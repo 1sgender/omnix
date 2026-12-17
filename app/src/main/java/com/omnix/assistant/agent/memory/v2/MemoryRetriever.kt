@@ -151,7 +151,13 @@ data class MemoryContexts(
     val cloud: String,
     val localOnly: String,
     val facts: List<MemoryFact>,
-    val intent: MemoryIntent
+    val intent: MemoryIntent,
+    /**
+     * Кто пользователь: имя, работа, город, цели, проекты — в каждом запросе, как бы ни был
+     * сформулирован вопрос (17.12: правила по словам не ловят все опечатки и пересказы).
+     */
+    val profileCloud: String = "",
+    val profileLocal: String = ""
 ) {
     companion object {
         val EMPTY = MemoryContexts("", "", emptyList(), MemoryIntent(MemoryIntentKind.NONE, maxFacts = 0, maxChars = 0))
@@ -187,6 +193,7 @@ class MemoryRetriever(
             .associate { it.subject to it.obj }
         projects.forEach { (subject, display) -> ProjectNames.remember(subject, display) }
         val intent = MemoryIntentDetector.detect(query, projects)
+        val core = profileFacts()
 
         val picked = LinkedHashMap<String, ScoredFact>()
         fun add(list: List<ScoredFact>) {
@@ -231,18 +238,39 @@ class MemoryRetriever(
 
         val ranked = picked.values.sortedByDescending { it.score }.map { it.fact }
         val limited = ranked.take(intent.maxFacts.coerceAtLeast(INSTRUCTION_SLOTS).coerceAtMost(MAX_FACTS))
-        if (limited.isEmpty()) return MemoryContexts.EMPTY.copy(intent = intent)
+        if (limited.isEmpty()) {
+            val (pc, pl) = profileTexts(core, emptyList(), prefs)
+            return MemoryContexts.EMPTY.copy(intent = intent, profileCloud = pc, profileLocal = pl)
+        }
         store.recordAccess(limited.map { it.id }, nowMs())
 
         val cloudFacts = limited.filter { MemoryPrivacy.cloudAllowed(it, prefs.cloudPersonal) }
         val localFacts = limited - cloudFacts.toSet()
         val budget = intent.maxChars.coerceAtLeast(MIN_BUDGET)
+        val (pc, pl) = profileTexts(core, limited, prefs)
         return MemoryContexts(
             cloud = format(cloudFacts, budget, CLOUD_HEADER),
             localOnly = format(localFacts, budget, LOCAL_HEADER),
             facts = limited,
-            intent = intent
+            intent = intent,
+            profileCloud = pc,
+            profileLocal = pl
         )
+    }
+
+    /** Ядро профиля: несколько главных фактов о пользователе и его проекты. */
+    private suspend fun profileFacts(): List<MemoryFact> {
+        val own = PROFILE_PREDICATES.flatMap { store.find(Subjects.USER, it, MemoryStore.CURRENT) }
+        val projects = store.find(null, Predicates.IS_A, MemoryStore.CURRENT).filter { Subjects.isProject(it.subject) }
+        return (own + projects).sortedByDescending { it.importance }.take(PROFILE_FACTS)
+    }
+
+    private fun profileTexts(core: List<MemoryFact>, shown: List<MemoryFact>, prefs: MemoryPreferences): Pair<String, String> {
+        val shownIds = shown.mapTo(HashSet()) { it.id }
+        val rest = core.filter { it.id !in shownIds }
+        val cloud = rest.filter { MemoryPrivacy.cloudAllowed(it, prefs.cloudPersonal) }
+        val local = rest - cloud.toSet()
+        return format(cloud, PROFILE_BUDGET, PROFILE_HEADER) to format(local, PROFILE_BUDGET, PROFILE_LOCAL_HEADER)
     }
 
     /** Проект — все его актуальные факты; прошлое — цепочка замен у найденного. */
@@ -299,5 +327,13 @@ class MemoryRetriever(
         private const val HISTORY_DECAY = 0.9f
         const val CLOUD_HEADER = "Память о пользователе (актуальное важнее прежнего):"
         const val LOCAL_HEADER = "Личное, только для ответа на телефоне:"
+        const val PROFILE_HEADER = "Кто пользователь (используй, если к месту):"
+        const val PROFILE_LOCAL_HEADER = "Кто пользователь, только для ответа на телефоне:"
+        private const val PROFILE_FACTS = 8
+        private const val PROFILE_BUDGET = 450
+        private val PROFILE_PREDICATES = listOf(
+            Predicates.NAME, Predicates.WORKS_AS, Predicates.WORKS_AT, Predicates.STUDIES_AT,
+            Predicates.LIVES_IN, Predicates.FROM, Predicates.GOAL
+        )
     }
 }

@@ -374,8 +374,9 @@ class OmniMemoryManager @Inject constructor(
             val ctx = guarded(null) { memory.contexts(userQuery) }
             val working = workingMemory.getWorkingContextSummary()
             if (ctx == null) return@withContext working to ""
-            val cloud = listOf(working, ctx.cloud).filter { it.isNotBlank() }.joinToString("\n")
-            return@withContext cloud to ctx.localOnly
+            val cloud = listOf(working, ctx.profileCloud, ctx.cloud).filter { it.isNotBlank() }.joinToString("\n")
+            val local = listOf(ctx.profileLocal, ctx.localOnly).filter { it.isNotBlank() }.joinToString("\n")
+            return@withContext cloud to local
         }
         legacyPromptContext(userQuery) to ""
     }
