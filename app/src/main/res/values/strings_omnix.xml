@@ -691,4 +691,5 @@
     <string name="omnix_translator_pack_progress">Downloading %1$s… %2$d%%</string>
     <string name="omnix_translator_pack_manual">Couldn’t download from here. Open settings → Google (speech recognition) → Languages → %1$s → Download. If it doesn’t start, turn on VPN.</string>
     <string name="omnix_translator_pack_settings">Open settings</string>
+    <string name="omnix_translator_pack_slow">Taking long? Turn on Wi-Fi or VPN, or download it in settings → Google (speech recognition) → Languages.</string>
 </resources>

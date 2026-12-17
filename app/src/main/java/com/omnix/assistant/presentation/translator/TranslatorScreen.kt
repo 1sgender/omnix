@@ -186,6 +186,19 @@ private fun PackCard(
                 } else {
                     androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
+                // Система держит загрузку в очереди (бывает без Wi-Fi или VPN) — путь вручную всегда виден.
+                Text(
+                    text = stringResource(R.string.omnix_translator_pack_slow),
+                    style = MonoMeta,
+                    color = colors.textSecondary
+                )
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        runCatching { context.startActivity(com.omnix.assistant.voice.conversation.SpeechPacks.settingsIntent()) }
+                    }
+                ) {
+                    Text(text = stringResource(R.string.omnix_translator_pack_settings), color = colors.accentBrand)
+                }
             }
             pack.failed -> {
                 Text(

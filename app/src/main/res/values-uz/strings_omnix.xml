@@ -612,4 +612,5 @@
     <string name="omnix_translator_pack_progress">%1$s yuklanmoqda… %2$d%%</string>
     <string name="omnix_translator_pack_manual">Bu yerdan yuklab bo‘lmadi. Sozlamalar → Google (nutqni aniqlash) → Tillar → %1$s → Yuklab olish. Boshlanmasa, VPN yoqing.</string>
     <string name="omnix_translator_pack_settings">Sozlamalarni ochish</string>
+    <string name="omnix_translator_pack_slow">Uzoq davom etyaptimi? Wi-Fi yoki VPN yoqing yoki Sozlamalar → Google (nutqni aniqlash) → Tillar orqali yuklab oling.</string>
 </resources>
