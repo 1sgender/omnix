@@ -96,7 +96,7 @@ object MemoryIntentDetector {
      * @param projects субъект → имя проекта, как его называет пользователь.
      */
     fun detect(query: String, projects: Map<String, String> = emptyMap()): MemoryIntent {
-        val n = MemoryText.fold(MemoryText.normalize(query))
+        val n = TypoFix.apply(MemoryText.fold(MemoryText.normalize(query)))
         val past = TimeExpressions.asksAboutPast(query)
 
         if (OVERVIEW.containsMatchIn(n)) {
