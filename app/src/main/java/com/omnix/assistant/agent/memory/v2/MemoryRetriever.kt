@@ -33,7 +33,18 @@ object MemoryIntentDetector {
     private fun re(p: String) = Regex(p)
     private const val B = "(?<![\\p{L}\\p{N}])"
 
-    private val OVERVIEW = re("(что ты (?:обо мне |про меня )?(?:знаешь|помнишь)|что ты запомнил|what do you (?:know|remember) about me|what do you remember|men hakda name bilyan|meni name bilyan)")
+    /**
+     * «Что ты обо мне знаешь» — с опечатками (17.12, скриншот владельца: «Что ты знаеш об о мне»
+     * не узнавалось из-за «знаеш» без «ь», и память в ответ не попадала).
+     */
+    private val OVERVIEW = re(
+        "(что (?:ты )?(?:обо мне |об о мне |о мне |про меня )(?:знаеш|помниш)" +
+            "|что (?:ты )?(?:знаеш|помниш)ь?\\s*[?.!]*$|что ты запомнил" +
+            "|(?:знаеш|помниш)ь? (?:обо мне|об о мне|о мне|про меня)" +
+            "|расскажи (?:обо мне|об о мне|про меня)|кто я (?:такой|такая)" +
+            "|what do you (?:know|remember) about me|what do you remember|tell me about (?:me|myself)" +
+            "|men hakda name bil|meni name bil)"
+    )
     private val FIRST_PERSON = re("$B(я|мне|меня|мной|мой|моя|мое|моё|мои|моих|моим|моему|у меня|men|menin|mana|mende|meni|i|me|my|mine|myself)(?![\\p{L}\\p{N}])")
     private val REMEMBER = re("$B(помнишь|напомни|ты знаешь|remember|do you know|yadyňda|yadynda)")
     /** Просьба о совете — про самого пользователя, даже без «мне»: «посоветуй, как высыпаться». */
