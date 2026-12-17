@@ -67,12 +67,15 @@ private data class OaiMessage(
     @SerialName("content") val content: String
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 private data class OaiRequest(
     @SerialName("model") val model: String,
     @SerialName("messages") val messages: List<OaiMessage>,
     @SerialName("temperature") val temperature: Double,
-    @SerialName("max_tokens") val maxTokens: Int
+    @SerialName("max_tokens") val maxTokens: Int,
+    /** Только для моделей с рассуждением (gpt-oss на Groq); пустое поле не отправляется. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) @SerialName("reasoning_effort") val reasoningEffort: String? = null
 )
 
 @Serializable
@@ -341,14 +344,19 @@ abstract class BaseHttpProvider(
         }
     }
 
-    protected fun buildOpenAiCompatibleBody(request: ProviderRequest, model: String): String =
+    protected fun buildOpenAiCompatibleBody(
+        request: ProviderRequest,
+        model: String,
+        reasoningEffort: String? = null
+    ): String =
         json.encodeToString(
             OaiRequest.serializer(),
             OaiRequest(
                 model = model,
                 messages = buildOpenAiMessages(request),
                 temperature = request.temperature,
-                maxTokens = request.maxTokens
+                maxTokens = request.maxTokens,
+                reasoningEffort = reasoningEffort
             )
         )
 
@@ -398,8 +406,13 @@ class GroqProvider(
         "Content-Type" to "application/json"
     )
 
+    // Глубину рассуждения понимают только модели с reasoning (gpt-oss): другим полю не место.
     override fun buildBody(request: ProviderRequest) =
-        buildOpenAiCompatibleBody(request, config.model)
+        buildOpenAiCompatibleBody(
+            request,
+            config.model,
+            request.reasoningEffort?.takeIf { config.model.contains("gpt-oss") }
+        )
 
     override fun parseSuccess(body: String) = parseOpenAiCompatible(body, config.model)
 }

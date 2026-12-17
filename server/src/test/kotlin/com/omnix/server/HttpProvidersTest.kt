@@ -76,6 +76,25 @@ class HttpProvidersTest {
     )
 
     @Test
+    fun `groq sends reasoning effort only to gpt-oss models`() = runBlocking {
+        val ok = """{"choices":[{"message":{"role":"assistant","content":"ok"}}]}"""
+        val req = request().copy(reasoningEffort = "low")
+
+        val oss = FakeTransport(HttpTransportResponse(200, ok))
+        GroqProvider(config(ProviderId.GROQ).copy(model = "openai/gpt-oss-120b"), oss, json).execute(req)
+        val ossBody = json.parseToJsonElement(oss.captured!!.body).jsonObject
+        assertEquals("low", ossBody["reasoning_effort"]!!.jsonPrimitive.content)
+
+        val llama = FakeTransport(HttpTransportResponse(200, ok))
+        GroqProvider(config(ProviderId.GROQ), llama, json).execute(req)
+        assertFalse(json.parseToJsonElement(llama.captured!!.body).jsonObject.containsKey("reasoning_effort"))
+
+        val plain = FakeTransport(HttpTransportResponse(200, ok))
+        GroqProvider(config(ProviderId.GROQ).copy(model = "openai/gpt-oss-120b"), plain, json).execute(request())
+        assertFalse(json.parseToJsonElement(plain.captured!!.body).jsonObject.containsKey("reasoning_effort"))
+    }
+
+    @Test
     fun `groq includes history in system-user-assistant order`() = runBlocking {
         val transport = FakeTransport(
             HttpTransportResponse(

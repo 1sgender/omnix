@@ -92,8 +92,6 @@ class LiveInterpreterViewModel @Inject constructor(
         interpreter.configure(current.myLanguage, code?.takeIf { it != current.myLanguage }, current.theirEar)
     }
 
-    fun swapEars() = interpreter.swapEars()
-
     fun setOutputToPhone(toPhone: Boolean) {
         viewModelScope.launch { settingsDataStore.setTranslatorToHeadphones(!toPhone) }
     }

@@ -2,7 +2,9 @@ package com.omnix.assistant.voice.conversation
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Bundle
 import android.os.SystemClock
@@ -20,9 +22,9 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * Озвучивает перевод в одно ухо. Синтез идёт в файл, звук играется в стерео
- * по обычному каналу (A2DP): левый наушник у одного человека, правый у
- * другого. В режиме гарнитуры (SCO) звук моно и идёт в оба уха — поэтому
+ * Озвучивает перевод: владельцу — в наушник, собеседнику — из динамика телефона
+ * ([speak] с phoneSpeaker). Синтез идёт в файл, звук играется в стерео
+ * по обычному каналу (A2DP). В режиме гарнитуры (SCO) звук моно и идёт в оба уха — поэтому
  * разговор слушает микрофон телефона, а не наушников.
  */
 class EarSplitPlayer(
@@ -49,7 +51,7 @@ class EarSplitPlayer(
      * [ear] null — в оба канала (вслух на телефоне). false — голоса для языка
      * нет или синтез не удался: перевод только на экране.
      */
-    suspend fun speak(text: String, language: String, ear: Ear?): Boolean {
+    suspend fun speak(text: String, language: String, ear: Ear?, phoneSpeaker: Boolean = false): Boolean {
         if (text.isBlank()) return false
         val decoded = when {
             canSpeak(language) -> synthesize(text, Locale.forLanguageTag(language))
@@ -63,7 +65,7 @@ class EarSplitPlayer(
         if (mono.isEmpty()) return false
         // Отказ аудиовыхода (нет ресурсов, пустой буфер) не роняет приложение: перевод останется на экране.
         try {
-            play(if (ear == null) PcmWav.toBothEars(mono) else PcmWav.toSingleEar(mono, ear), decoded.sampleRate)
+            play(if (ear == null) PcmWav.toBothEars(mono) else PcmWav.toSingleEar(mono, ear), decoded.sampleRate, phoneSpeaker)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -117,7 +119,7 @@ class EarSplitPlayer(
         }
     }
 
-    private suspend fun play(stereo: ShortArray, sampleRate: Int) = withContext(Dispatchers.IO) {
+    private suspend fun play(stereo: ShortArray, sampleRate: Int, phoneSpeaker: Boolean) = withContext(Dispatchers.IO) {
         val audioTrack = AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -136,6 +138,9 @@ class EarSplitPlayer(
             .setBufferSizeInBytes(stereo.size * 2)
             .build()
         track = audioTrack
+        // Перевод для собеседника звучит из динамика телефона, даже когда подключён наушник:
+        // наушник в ухе владельца, собеседник его не слышит.
+        if (phoneSpeaker) builtInSpeaker()?.let { runCatching { audioTrack.setPreferredDevice(it) } }
         try {
             audioTrack.write(stereo, 0, stereo.size)
             audioTrack.play()
@@ -158,6 +163,11 @@ class EarSplitPlayer(
             audioTrack.release()
         }
     }
+
+    private fun builtInSpeaker(): AudioDeviceInfo? =
+        (appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager)
+            ?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            ?.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
 
     private companion object {
         const val TAG = "EarSplitPlayer"

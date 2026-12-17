@@ -17,8 +17,19 @@ class UtteranceSegmenter(
     private val endSilenceMs: Int = 700,
     private val maxUtteranceMs: Int = 15_000,
     private val preRollMs: Int = 300,
-    /** Во сколько раз голос громче шума. */
-    private val speechToNoise: Double = 3.0,
+    /**
+     * Во сколько раз голос громче шума. Было 3.0: в кафе (голос всего на 5 дБ громче фона)
+     * терялась каждая 14-я фраза целиком. 2.5 на 228 записях с шумом: потерь 3 вместо 16,
+     * ложных фраз на 80 записях чистого шума столько же — одна (17.12).
+     */
+    private val speechToNoise: Double = 2.5,
+    /**
+     * Внутри фразы тише допустимо: голос к концу слов и фраз затихает. С одним порогом в шуме
+     * обрывалась каждая девятая фраза на полуслове («let me be perfectly…»). Гистерезис 1.6
+     * на 334 записях: обрезанных (<90% речи) 5 вместо 38. Речь для [minSpeechMs] считается
+     * только по громким кадрам, чтобы всплеск шума не растягивался во фразу (17.12).
+     */
+    private val continueToNoise: Double = 1.6,
     /** Ниже этого уровня — всегда тишина (цифровой ноль, выключенный микрофон). */
     private val absoluteFloor: Double = 300.0,
     /** Первые кадры только измеряют фон: гул с самого начала — не речь. */
@@ -69,8 +80,8 @@ class UtteranceSegmenter(
         }
 
         add(frame)
-        if (loud) {
-            speechSamples += frame.size
+        if (loud) speechSamples += frame.size
+        if (level > max(absoluteFloor, noiseLevel * continueToNoise)) {
             silenceSamples = 0
         } else {
             silenceSamples += frame.size

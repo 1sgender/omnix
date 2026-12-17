@@ -45,7 +45,6 @@ fun TranslatorRoute(
         onBack = onBack,
         onMyLanguage = viewModel::setMyLanguage,
         onTheirLanguage = viewModel::setTheirLanguage,
-        onSwapEars = viewModel::swapEars,
         onOutputToPhone = viewModel::setOutputToPhone,
         onToggle = {
             when {

@@ -9,6 +9,7 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.omnix.assistant.agent.translator.InterpreterContext
 import com.omnix.assistant.agent.translator.LiveTranslatorEngine
 import com.omnix.assistant.agent.translator.TranslationResult
 import com.omnix.assistant.core.result.Resource
@@ -63,10 +64,10 @@ data class ConversationState(
 enum class ConversationProblem { MICROPHONE, PERMISSION, RECOGNITION }
 
 /**
- * Переводчик «по наушнику на каждого» (отзыв владельца на v344): один наушник
- * у владельца, второй у собеседника. Микрофон телефона слушает обоих,
- * сервер распознаёт фразу и называет язык, OMNIX понимает, кто говорит, и
- * переводит в ухо другого.
+ * Переводчик «один наушник» (17.12; раньше — по наушнику на каждого, но без прошивки
+ * наушников раздельный звук работал плохо). Наушник у владельца. Микрофон телефона
+ * слушает обоих, сервер распознаёт фразу и называет язык, OMNIX понимает, кто говорит:
+ * собеседника переводит владельцу в наушник, владельца — вслух из динамика телефона.
  *
  * Пока перевод звучит, микрофон не слушает: иначе перевод, услышанный
  * телефоном, перевёлся бы обратно.
@@ -220,7 +221,13 @@ class ConversationInterpreter @Inject constructor(
     private suspend fun handle(utterance: ShortArray) {
         _state.update { it.copy(working = true) }
         try {
-            val stt = api.transcribe(PcmWav.encode(utterance, SAMPLE_RATE))
+            val wav = PcmWav.encode(utterance, SAMPLE_RATE)
+            var stt = api.transcribe(wav)
+            val hint = (stt as? Resource.Success)?.let { resolver.retryHint(it.data.language) }
+            if (hint != null) {
+                val again = api.transcribe(wav, languageHint = hint)
+                if (again is Resource.Success && again.data.text.isNotBlank()) stt = again
+            }
             if (stt !is Resource.Success) {
                 _state.update {
                     it.copy(problem = ConversationProblem.RECOGNITION, problemDetail = (stt as? Resource.Error)?.message)
@@ -240,20 +247,27 @@ class ConversationInterpreter @Inject constructor(
             if (_state.value.theirLanguage == null && resolver.theirs != null) {
                 _state.update { it.copy(theirLanguage = resolver.theirs) }
             }
-            val result = translator.translateStructured(text, resolution.sourceLang, resolution.targetLang)
+            val result = translator.translateStructured(
+                text,
+                resolution.sourceLang,
+                resolution.targetLang,
+                conversationContext()
+            )
             val ok = result is TranslationResult.Success
             val translated = translator.describeFailure(result)
-            // Говорю я — перевод слышит собеседник, и наоборот.
-            val listenerEar = when {
-                !splitEars || !audioRouter.isHeadsetConnected() -> null
-                resolution.speaker == Speaker.ME -> _state.value.theirEar
-                else -> _state.value.theirEar.other
-            }
+            // Один наушник (17.12): он у владельца. Собеседника слышу я — в наушник;
+            // меня слышит собеседник — из динамика телефона. Без наушника всё вслух.
+            val toPhoneSpeaker = resolution.speaker == Speaker.ME || !splitEars
             var spoken = false
             if (ok) {
                 muted = true
                 try {
-                    spoken = player?.speak(translated, resolution.targetLang, listenerEar) == true
+                    spoken = player?.speak(
+                        translated,
+                        resolution.targetLang,
+                        ear = null,
+                        phoneSpeaker = toPhoneSpeaker && audioRouter.isHeadsetConnected()
+                    ) == true
                 } finally {
                     muted = false
                 }
@@ -265,6 +279,13 @@ class ConversationInterpreter @Inject constructor(
             _state.update { it.copy(working = false) }
         }
     }
+
+    /** Последние удачные реплики обеих сторон: перевод держит нить разговора. */
+    private fun conversationContext(): List<String> =
+        _state.value.lines
+            .filter { it.translatedOk && it.translated.isNotBlank() }
+            .takeLast(InterpreterContext.CONTEXT_LINES)
+            .map { InterpreterContext.line(it.sourceLang, it.original, it.targetLang, it.translated) }
 
     private fun addLine(
         speaker: Speaker,

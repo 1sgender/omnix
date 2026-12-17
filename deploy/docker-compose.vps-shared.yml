@@ -79,6 +79,10 @@ services:
       GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
       # Speech recognition for the two-earbud translator (/v1/stt/transcribe).
       GROQ_STT_MODEL: ${GROQ_STT_MODEL:-whisper-large-v3}
+      # Бесплатный Groq упирается в часовой лимит аудио: тогда распознаёт Gemini,
+      # иначе переводчик молчит (17.12 так и случилось). Lite: у Flash дневная квота меньше.
+      STT_PROVIDERS: ${STT_PROVIDERS:-groq,gemini}
+      STT_GEMINI_MODEL: ${STT_GEMINI_MODEL:-gemini-3.5-flash-lite}
       GEMINI_ENABLED: ${GEMINI_ENABLED:-true}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       SERPER_API_KEY: ${SERPER_API_KEY:-}

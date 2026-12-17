@@ -37,6 +37,13 @@ private const val APPROX_CHARS_PER_TOKEN = 4
 /** Цепочка Pro: Claude, затем запасные каналы. */
 private val PRO_CHAIN = listOf(ProviderId.ANTHROPIC, ProviderId.GEMINI, ProviderId.GROQ)
 
+/**
+ * Перевод: сначала Gemini Flash-Lite. На бесплатном Groq у gpt-oss-120b всего 100 запросов
+ * в сутки (17.12): разговор через переводчика съедал их за полчаса, и голосовой ассистент
+ * оставался без модели. Lite переводит идиомы и имена не хуже, отвечает за полсекунды.
+ */
+private val TRANSLATE_CHAIN = listOf(ProviderId.GEMINI, ProviderId.GROQ, ProviderId.OPENROUTER)
+
 /** Flash никогда не включает Claude сам. */
 private val FLASH_PROVIDERS: Set<ProviderId> = ProviderId.entries.toSet() - ProviderId.ANTHROPIC
 
@@ -357,7 +364,7 @@ class AiRouter(
                 servePro -> PRO_CHAIN.toSet()
                 else -> FLASH_PROVIDERS
             },
-            chain = if (servePro && pinned == null) PRO_CHAIN else null
+            chain = providerChain(request.source, pinned, servePro)
         )
 
         logger.info(
@@ -393,15 +400,26 @@ class AiRouter(
             },
             // Cost Control: SIMPLE-класс получает урезанный бюджет ответа —
             // короткая реплика не должна платить за длинный вывод.
-            maxTokens = if (request.source == ApiRequestSource.CHAT) {
-                com.omnix.server.cost.RequestCostEstimator.chatOutputBudget(costClass, generation.chatMaxTokens)
-            } else {
-                com.omnix.server.cost.RequestCostEstimator.outputBudget(costClass, generation.maxTokens)
+            maxTokens = when (request.source) {
+                ApiRequestSource.CHAT ->
+                    com.omnix.server.cost.RequestCostEstimator.chatOutputBudget(costClass, generation.chatMaxTokens)
+                // Перевод не урезается по «простоте» фразы: рассуждение gpt-oss тратит те же токены,
+                // и урезанный бюджет давал пустой перевод длинной фразы.
+                ApiRequestSource.TRANSLATE -> generation.translateMaxTokens
+                ApiRequestSource.VOICE ->
+                    com.omnix.server.cost.RequestCostEstimator.outputBudget(costClass, generation.maxTokens)
             },
-            temperature = generation.temperature,
+            temperature = if (request.source == ApiRequestSource.TRANSLATE) {
+                generation.translateTemperature
+            } else {
+                generation.temperature
+            },
+            // Переводчику важна скорость: рассуждение — минимальное.
+            reasoningEffort = if (request.source == ApiRequestSource.TRANSLATE) "low" else null,
             // Бесплатный тариф отвечает на Gemini Flash-Lite (в 4 раза дешевле Flash).
+            // Перевод на любом тарифе — тоже Lite: быстрее, а квота у Flash меньше.
             modelOverride = generation.freeTierGeminiModel
-                ?.takeIf { pinned == null && !servePro && PlanCatalog.forPlanId(client.planId ?: PlanCatalog.FREE).monthlyProAi == 0 },
+                ?.takeIf { pinned == null && !servePro && servesLite(request.source, client.planId) },
             // CR-06: прокидываем общий deadline до менеджера провайдеров,
             // чтобы он мог делать early-out между fallback'ами и подрезать
             // per-provider timeout оставшимся бюджетом.
@@ -499,6 +517,18 @@ class AiRouter(
      * Провайдер, закреплённый админом за запросом (тест моделей); null — обычный
      * выбор сервера. Просьба не-админа логируется и игнорируется.
      */
+    private fun providerChain(source: ApiRequestSource, pinned: ProviderId?, servePro: Boolean): List<ProviderId>? =
+        when {
+            pinned != null -> null
+            servePro -> PRO_CHAIN
+            source == ApiRequestSource.TRANSLATE -> TRANSLATE_CHAIN
+            else -> null
+        }
+
+    private fun servesLite(source: ApiRequestSource, planId: String?): Boolean =
+        source == ApiRequestSource.TRANSLATE ||
+            PlanCatalog.forPlanId(planId ?: PlanCatalog.FREE).monthlyProAi == 0
+
     private fun pinnedProvider(
         request: AiExecutionRequest,
         client: AuthenticatedClient,
@@ -603,7 +633,13 @@ class AiRouter(
     private fun buildSystemPrompt(request: AiExecutionRequest): String {
         // Голос и чат — разные правила ответа: голос короткий и без разметки,
         // чат развёрнутый и с markdown.
-        val base = if (request.source == ApiRequestSource.CHAT) generation.chatSystemPrompt else generation.systemPrompt
+        // Переводчик получает роль переводчика, а не ассистента: с ролью ассистента модель
+        // отвечала на фразу вместо перевода, пересказывала и добавляла markdown (17.12).
+        val base = when (request.source) {
+            ApiRequestSource.CHAT -> generation.chatSystemPrompt
+            ApiRequestSource.TRANSLATE -> generation.translateSystemPrompt
+            ApiRequestSource.VOICE -> generation.systemPrompt
+        }
         val parts = mutableListOf(base)
 
         val clientContext = request.systemContext?.trim()
