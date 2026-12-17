@@ -274,6 +274,12 @@ private fun Conversation(state: ConversationState, languages: List<SupportedLang
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item(key = "status") { StatusLine(state) }
+        // Потоковый режим: собеседник ещё говорит — его слова видны по ходу речи.
+        state.partial?.takeIf { state.running }?.let { live ->
+            item(key = "live") {
+                Text(text = "$live…", style = OriginalStyle, color = colors.textSecondary)
+            }
+        }
         val latestId = state.lines.lastOrNull()?.id
         items(state.lines.asReversed(), key = { it.id }) { line -> LineEntry(line, languages, latest = line.id == latestId) }
         // Подсказка остаётся и после «Начать», пока никто ничего не сказал.
