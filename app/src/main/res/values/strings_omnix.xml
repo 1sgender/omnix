@@ -230,8 +230,8 @@
 
     <!-- ===== Translator (§24, §42) ===== -->
     <string name="omnix_translator_title">Translator</string>
-    <string name="omnix_translator_i_speak">I speak</string>
-    <string name="omnix_translator_partner">The other person</string>
+    <string name="omnix_translator_i_speak">Translate into</string>
+    <string name="omnix_translator_partner">From</string>
     <string name="omnix_translator_status_online">ONLINE</string>
     <string name="omnix_translator_status_offline">OFFLINE</string>
     <string name="omnix_translator_to_ears">To my earbud</string>
@@ -240,7 +240,7 @@
     <string name="omnix_translator_speak">Start</string>
     <string name="omnix_translator_end">End and clear</string>
     <string name="omnix_translator_auto_detect">I’ll detect it</string>
-    <string name="omnix_translator_hint">Put one earbud in your ear and the phone between you. OMNIX translates the other person\'s speech into your earbud. Your own words are not translated, they stay on the screen. It works out the other person\'s language by itself.</string>
+    <string name="omnix_translator_hint">OMNIX listens to the other person and translates their speech into your language: into your earbud or aloud on the phone. Your own speech is not translated. Say stop to finish.</string>
     <string name="omnix_translator_hearing">Listening…</string>
     <string name="omnix_translator_working">Translating…</string>
     <string name="omnix_translator_waiting">Waiting for the other person’s first phrase to learn their language</string>

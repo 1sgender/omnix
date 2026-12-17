@@ -228,8 +228,8 @@
 
     <!-- ===== Переводчик ===== -->
     <string name="omnix_translator_title">Переводчик</string>
-    <string name="omnix_translator_i_speak">Я говорю</string>
-    <string name="omnix_translator_partner">Собеседник</string>
+    <string name="omnix_translator_i_speak">Перевод на</string>
+    <string name="omnix_translator_partner">С языка</string>
     <string name="omnix_translator_status_online">ОНЛАЙН</string>
     <string name="omnix_translator_status_offline">ОФЛАЙН</string>
     <string name="omnix_translator_to_ears">Мне в наушник</string>
@@ -238,7 +238,7 @@
     <string name="omnix_translator_speak">Начать</string>
     <string name="omnix_translator_end">Завершить и очистить</string>
     <string name="omnix_translator_auto_detect">Определю сам</string>
-    <string name="omnix_translator_hint">Вставьте один наушник себе, телефон положите между вами. Речь собеседника OMNIX переводит вам в наушник. Ваши слова не переводятся, они только остаются на экране. Язык собеседника OMNIX поймёт сам.</string>
+    <string name="omnix_translator_hint">OMNIX слушает собеседника и переводит его речь на ваш язык — в наушник или вслух с телефона. Вашу речь он не переводит. В «С языка» можно оставить «Определю сам». Чтобы закончить, скажите «стоп».</string>
     <string name="omnix_translator_hearing">Слушаю…</string>
     <string name="omnix_translator_working">Перевожу…</string>
     <string name="omnix_translator_waiting">Жду первую фразу собеседника, чтобы понять его язык</string>

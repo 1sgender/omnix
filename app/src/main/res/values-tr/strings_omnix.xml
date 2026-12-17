@@ -179,8 +179,8 @@
     <string name="omnix_chat_consent_allow">Buluta gönder</string>
     <string name="omnix_chat_consent_keep_local">Cihazda kalsın</string>
     <string name="omnix_translator_title">Çevirmen</string>
-    <string name="omnix_translator_i_speak">Ben konuşuyorum</string>
-    <string name="omnix_translator_partner">Karşımdaki kişi</string>
+    <string name="omnix_translator_i_speak">Çeviri dili</string>
+    <string name="omnix_translator_partner">Hangi dilden</string>
     <string name="omnix_translator_status_online">ÇEVRİMİÇİ</string>
     <string name="omnix_translator_status_offline">ÇEVRİMDIŞI</string>
     <string name="omnix_translator_to_ears">Kulaklığıma</string>
@@ -189,7 +189,7 @@
     <string name="omnix_translator_speak">Başla</string>
     <string name="omnix_translator_end">Bitir ve temizle</string>
     <string name="omnix_translator_auto_detect">Ben belirlerim</string>
-    <string name="omnix_translator_hint">Bir kulaklığı kendiniz takın, telefonu aranıza koyun. OMNIX karşınızdakinin konuşmasını kulaklığınıza çevirir. Sizin sözleriniz çevrilmez, yalnızca ekranda kalır. Karşınızdakinin dilini OMNIX kendisi anlar.</string>
+    <string name="omnix_translator_hint">OMNIX karşınızdakini dinler ve konuşmasını sizin dilinize çevirir — kulaklığınıza ya da telefondan sesli. Sizin konuşmanız çevrilmez. Bitirmek için «stop» deyin.</string>
     <string name="omnix_translator_hearing">Dinliyorum…</string>
     <string name="omnix_translator_working">Çeviriyorum…</string>
     <string name="omnix_translator_waiting">Dilini öğrenmek için karşı tarafın ilk cümlesi bekleniyor</string>

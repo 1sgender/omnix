@@ -244,29 +244,20 @@ class ConversationInterpreter @Inject constructor(
                 stop()
                 return
             }
-            val resolution = resolver.resolve(stt.data.language)
-            if (resolution == null) {
-                // Моя фраза, пока язык собеседника неизвестен: показываем без перевода.
-                if (stt.data.language == resolver.mine) {
-                    addLine(Speaker.ME, text, "", resolver.mine, resolver.mine, translatedOk = false, spoken = false)
-                }
+            // Только в одну сторону (17.12, решение владельца): всё, что сказано не на моём
+            // языке, — собеседник, и переводится мне. Раньше фраза с языком не из пары или
+            // без языка молча пропадала: ни перевода, ни строки на экране.
+            val mine = resolver.mine
+            val resolution = resolver.resolve(language)
+            if (language == mine || resolution?.speaker == Speaker.ME) {
+                addLine(Speaker.ME, text, "", mine, mine, translatedOk = false, spoken = false)
                 return
             }
             if (_state.value.theirLanguage == null && resolver.theirs != null) {
                 _state.update { it.copy(theirLanguage = resolver.theirs) }
             }
-            if (resolution.speaker == Speaker.ME) {
-                // Только в одну сторону (17.12, решение владельца): свою речь владелец
-                // не переводит — она остаётся на экране без перевода и без звука.
-                addLine(Speaker.ME, text, "", resolution.sourceLang, resolution.sourceLang, translatedOk = false, spoken = false)
-                return
-            }
-            val result = translator.translateStructured(
-                text,
-                resolution.sourceLang,
-                resolution.targetLang,
-                conversationContext()
-            )
+            val source = resolver.theirs ?: language ?: AUTO
+            val result = translator.translateStructured(text, source, mine, conversationContext())
             val ok = result is TranslationResult.Success
             val translated = translator.describeFailure(result)
             // Один наушник (17.12): он у владельца, собеседника слышу я — в наушник.
@@ -277,7 +268,7 @@ class ConversationInterpreter @Inject constructor(
                 try {
                     spoken = player?.speak(
                         translated,
-                        resolution.targetLang,
+                        mine,
                         ear = null,
                         phoneSpeaker = !splitEars && audioRouter.isHeadsetConnected()
                     ) == true
@@ -285,7 +276,7 @@ class ConversationInterpreter @Inject constructor(
                     muted = false
                 }
             }
-            addLine(resolution.speaker, text, translated, resolution.sourceLang, resolution.targetLang, ok, spoken)
+            addLine(Speaker.THEM, text, translated, source, mine, ok, spoken)
             // Отказ микрофона остаётся на экране: он и остановил разговор.
             _state.update { if (it.problem == ConversationProblem.RECOGNITION) it.copy(problem = null, problemDetail = null) else it }
         } finally {
@@ -315,6 +306,8 @@ class ConversationInterpreter @Inject constructor(
 
     private companion object {
         const val TAG = "ConversationInterpreter"
+        /** Язык собеседника не выбран и не распознан — переводчик поймёт его сам. */
+        const val AUTO = "auto"
         const val SAMPLE_RATE = 16_000
         const val FRAME = 320
     }

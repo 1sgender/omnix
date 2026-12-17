@@ -98,19 +98,19 @@ fun TranslatorScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             LanguageButton(
-                label = stringResource(R.string.omnix_translator_i_speak),
-                selected = state.myLanguage,
-                languages = languages,
-                allowAuto = false,
-                onPick = { it?.let(onMyLanguage) },
-                modifier = Modifier.weight(1f)
-            )
-            LanguageButton(
                 label = stringResource(R.string.omnix_translator_partner),
                 selected = state.theirLanguage,
                 languages = languages.filter { it.code != state.myLanguage },
                 allowAuto = true,
                 onPick = onTheirLanguage,
+                modifier = Modifier.weight(1f)
+            )
+            LanguageButton(
+                label = stringResource(R.string.omnix_translator_i_speak),
+                selected = state.myLanguage,
+                languages = languages,
+                allowAuto = false,
+                onPick = { it?.let(onMyLanguage) },
                 modifier = Modifier.weight(1f)
             )
         }

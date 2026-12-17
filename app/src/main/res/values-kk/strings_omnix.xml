@@ -179,8 +179,8 @@
     <string name="omnix_chat_consent_allow">Бұлтқа жіберу</string>
     <string name="omnix_chat_consent_keep_local">Құрылғыда қалсын</string>
     <string name="omnix_translator_title">Аудармашы</string>
-    <string name="omnix_translator_i_speak">Мен сөйлеймін</string>
-    <string name="omnix_translator_partner">Әңгімелесуші</string>
+    <string name="omnix_translator_i_speak">Аударма тілі</string>
+    <string name="omnix_translator_partner">Қай тілден</string>
     <string name="omnix_translator_status_online">ОНЛАЙН</string>
     <string name="omnix_translator_status_offline">ОФЛАЙН</string>
     <string name="omnix_translator_to_ears">Құлаққабыма</string>
@@ -189,7 +189,7 @@
     <string name="omnix_translator_speak">Бастау</string>
     <string name="omnix_translator_end">Аяқтау және тазалау</string>
     <string name="omnix_translator_auto_detect">Өзім анықтаймын</string>
-    <string name="omnix_translator_hint">Бір құлаққапты өзіңіз тағыңыз, телефонды араңызға қойыңыз. OMNIX әңгімелесушінің сөзін сіздің құлаққапқа аударады. Сіздің сөздеріңіз аударылмайды, тек экранда қалады. Әңгімелесушінің тілін OMNIX өзі анықтайды.</string>
+    <string name="omnix_translator_hint">OMNIX әңгімелесушіні тыңдап, оның сөзін сіздің тіліңізге аударады — құлаққапқа немесе телефоннан дауыстап. Сіздің сөзіңіз аударылмайды. Аяқтау үшін «стоп» деңіз.</string>
     <string name="omnix_translator_hearing">Тыңдап тұрмын…</string>
     <string name="omnix_translator_working">Аударып жатырмын…</string>
     <string name="omnix_translator_waiting">Тілін білу үшін әңгімелесушінің алғашқы сөйлемін күтудемін</string>
