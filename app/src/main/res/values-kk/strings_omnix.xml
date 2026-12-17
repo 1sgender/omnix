@@ -189,7 +189,7 @@
     <string name="omnix_translator_speak">Бастау</string>
     <string name="omnix_translator_end">Аяқтау және тазалау</string>
     <string name="omnix_translator_auto_detect">Өзім анықтаймын</string>
-    <string name="omnix_translator_hint">Бір құлаққапты өзіңіз тағыңыз, телефонды араңызға қойыңыз. OMNIX әңгімелесушінің сөзін сіздің құлаққапқа аударады, ал сіздің сөздеріңізді телефоннан дауыстап айтады. Кімнің қай тілде сөйлейтінін OMNIX өзі анықтайды.</string>
+    <string name="omnix_translator_hint">Бір құлаққапты өзіңіз тағыңыз, телефонды араңызға қойыңыз. OMNIX әңгімелесушінің сөзін сіздің құлаққапқа аударады. Сіздің сөздеріңіз аударылмайды, тек экранда қалады. Әңгімелесушінің тілін OMNIX өзі анықтайды.</string>
     <string name="omnix_translator_hearing">Тыңдап тұрмын…</string>
     <string name="omnix_translator_working">Аударып жатырмын…</string>
     <string name="omnix_translator_waiting">Тілін білу үшін әңгімелесушінің алғашқы сөйлемін күтудемін</string>

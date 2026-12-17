@@ -238,7 +238,7 @@
     <string name="omnix_translator_speak">Начать</string>
     <string name="omnix_translator_end">Завершить и очистить</string>
     <string name="omnix_translator_auto_detect">Определю сам</string>
-    <string name="omnix_translator_hint">Вставьте один наушник себе, телефон положите между вами. Речь собеседника OMNIX переводит вам в наушник, а ваши слова произносит вслух с телефона. Кто на каком языке говорит, OMNIX поймёт сам.</string>
+    <string name="omnix_translator_hint">Вставьте один наушник себе, телефон положите между вами. Речь собеседника OMNIX переводит вам в наушник. Ваши слова не переводятся, они только остаются на экране. Язык собеседника OMNIX поймёт сам.</string>
     <string name="omnix_translator_hearing">Слушаю…</string>
     <string name="omnix_translator_working">Перевожу…</string>
     <string name="omnix_translator_waiting">Жду первую фразу собеседника, чтобы понять его язык</string>

@@ -239,7 +239,7 @@
     <string name="omnix_translator_speak">Başla</string>
     <string name="omnix_translator_end">Gutar we arassala</string>
     <string name="omnix_translator_auto_detect">Özüm kesgitlärin</string>
-    <string name="omnix_translator_hint">Bir gulaklygy özüňize dakyň, telefony araňyzda goýuň. Gürrüňdeşiňiziň sözlerini OMNIX size gulaklyga terjime eder, siziň sözleriňizi bolsa telefondan sesli aýdar. Kimiň haýsy dilde gürleýändigini OMNIX özi anyklar.</string>
+    <string name="omnix_translator_hint">Bir gulaklygy özüňize dakyň, telefony araňyzda goýuň. Gürrüňdeşiňiziň sözlerini OMNIX size gulaklyga terjime eder. Siziň sözleriňiz terjime edilmeýär, diňe ekranda galýar. Gürrüňdeşiňiziň dilini OMNIX özi anyklar.</string>
     <string name="omnix_translator_hearing">Diňleýärin…</string>
     <string name="omnix_translator_working">Terjime edýärin…</string>
     <string name="omnix_translator_waiting">Gürrüňdeşiňiziň dilini bilmek üçin onuň ilkinji sözlemine garaşýaryn</string>

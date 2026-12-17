@@ -189,7 +189,7 @@
     <string name="omnix_translator_speak">Başla</string>
     <string name="omnix_translator_end">Bitir ve temizle</string>
     <string name="omnix_translator_auto_detect">Ben belirlerim</string>
-    <string name="omnix_translator_hint">Bir kulaklığı kendiniz takın, telefonu aranıza koyun. OMNIX karşınızdakinin konuşmasını kulaklığınıza çevirir, sizin sözlerinizi ise telefondan sesli söyler. Kimin hangi dilde konuştuğunu OMNIX kendisi anlar.</string>
+    <string name="omnix_translator_hint">Bir kulaklığı kendiniz takın, telefonu aranıza koyun. OMNIX karşınızdakinin konuşmasını kulaklığınıza çevirir. Sizin sözleriniz çevrilmez, yalnızca ekranda kalır. Karşınızdakinin dilini OMNIX kendisi anlar.</string>
     <string name="omnix_translator_hearing">Dinliyorum…</string>
     <string name="omnix_translator_working">Çeviriyorum…</string>
     <string name="omnix_translator_waiting">Dilini öğrenmek için karşı tarafın ilk cümlesi bekleniyor</string>

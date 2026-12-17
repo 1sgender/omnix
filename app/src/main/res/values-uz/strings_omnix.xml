@@ -189,7 +189,7 @@
     <string name="omnix_translator_speak">Boshlash</string>
     <string name="omnix_translator_end">Tugatish va tozalash</string>
     <string name="omnix_translator_auto_detect">Oʻzim aniqlayman</string>
-    <string name="omnix_translator_hint">Bitta quloqchinni oʻzingiz taqing, telefonni oʻrtangizga qoʻying. OMNIX suhbatdoshingiz nutqini quloqchiningizga tarjima qiladi, sizning soʻzlaringizni esa telefondan ovoz chiqarib aytadi. Kim qaysi tilda gapirayotganini OMNIX oʻzi aniqlaydi.</string>
+    <string name="omnix_translator_hint">Bitta quloqchinni oʻzingiz taqing, telefonni oʻrtangizga qoʻying. OMNIX suhbatdoshingiz nutqini quloqchiningizga tarjima qiladi. Sizning soʻzlaringiz tarjima qilinmaydi, faqat ekranda qoladi. Suhbatdoshingiz tilini OMNIX oʻzi aniqlaydi.</string>
     <string name="omnix_translator_hearing">Tinglayapman…</string>
     <string name="omnix_translator_working">Tarjima qilyapman…</string>
     <string name="omnix_translator_waiting">Tilini bilish uchun suhbatdoshning birinchi gapini kutyapman</string>

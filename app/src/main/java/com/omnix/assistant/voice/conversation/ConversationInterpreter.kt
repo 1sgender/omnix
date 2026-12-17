@@ -66,8 +66,9 @@ enum class ConversationProblem { MICROPHONE, PERMISSION, RECOGNITION }
 /**
  * Переводчик «один наушник» (17.12; раньше — по наушнику на каждого, но без прошивки
  * наушников раздельный звук работал плохо). Наушник у владельца. Микрофон телефона
- * слушает обоих, сервер распознаёт фразу и называет язык, OMNIX понимает, кто говорит:
- * собеседника переводит владельцу в наушник, владельца — вслух из динамика телефона.
+ * слушает обоих, сервер распознаёт фразу и называет язык, OMNIX понимает, кто говорит,
+ * и переводит только собеседника — владельцу в наушник. Речь владельца не переводится
+ * (двусторонний режим выключен 17.12 до прошивки наушников).
  *
  * Пока перевод звучит, микрофон не слушает: иначе перевод, услышанный
  * телефоном, перевёлся бы обратно.
@@ -247,6 +248,12 @@ class ConversationInterpreter @Inject constructor(
             if (_state.value.theirLanguage == null && resolver.theirs != null) {
                 _state.update { it.copy(theirLanguage = resolver.theirs) }
             }
+            if (resolution.speaker == Speaker.ME) {
+                // Только в одну сторону (17.12, решение владельца): свою речь владелец
+                // не переводит — она остаётся на экране без перевода и без звука.
+                addLine(Speaker.ME, text, "", resolution.sourceLang, resolution.sourceLang, translatedOk = false, spoken = false)
+                return
+            }
             val result = translator.translateStructured(
                 text,
                 resolution.sourceLang,
@@ -255,9 +262,8 @@ class ConversationInterpreter @Inject constructor(
             )
             val ok = result is TranslationResult.Success
             val translated = translator.describeFailure(result)
-            // Один наушник (17.12): он у владельца. Собеседника слышу я — в наушник;
-            // меня слышит собеседник — из динамика телефона. Без наушника всё вслух.
-            val toPhoneSpeaker = resolution.speaker == Speaker.ME || !splitEars
+            // Один наушник (17.12): он у владельца, собеседника слышу я — в наушник.
+            // «Вслух на телефоне» или без наушника — из динамика.
             var spoken = false
             if (ok) {
                 muted = true
@@ -266,7 +272,7 @@ class ConversationInterpreter @Inject constructor(
                         translated,
                         resolution.targetLang,
                         ear = null,
-                        phoneSpeaker = toPhoneSpeaker && audioRouter.isHeadsetConnected()
+                        phoneSpeaker = !splitEars && audioRouter.isHeadsetConnected()
                     ) == true
                 } finally {
                     muted = false
