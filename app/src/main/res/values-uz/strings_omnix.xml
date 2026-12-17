@@ -605,4 +605,11 @@
         <item>Quloqchinni uzganimda musiqani to‘xtat</item>
         <item>Har kuni 7:30 da ob-havoni ayt</item>
     </string-array>
+    <string name="omnix_translator_pack_title">Kechikishsiz tarjima uchun %1$s yuklab oling</string>
+    <string name="omnix_translator_pack_why">Telefon suhbatdoshingizni gapirayotganda o‘zi tushunadi — tezroq va internetsiz. Taxminan 50 MB, bir marta.</string>
+    <string name="omnix_translator_pack_download">Yuklab olish</string>
+    <string name="omnix_translator_pack_downloading">%1$s yuklanmoqda…</string>
+    <string name="omnix_translator_pack_progress">%1$s yuklanmoqda… %2$d%%</string>
+    <string name="omnix_translator_pack_manual">Bu yerdan yuklab bo‘lmadi. Sozlamalar → Google (nutqni aniqlash) → Tillar → %1$s → Yuklab olish. Boshlanmasa, VPN yoqing.</string>
+    <string name="omnix_translator_pack_settings">Sozlamalarni ochish</string>
 </resources>

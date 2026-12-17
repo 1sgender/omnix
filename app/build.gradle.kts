@@ -618,6 +618,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
+    // Перевод на телефоне без интернета — запасной путь переводчика (17.12).
+    implementation(libs.mlkit.translate)
 
     // Этап 2 — Local AI: MediaPipe LLM Inference (on-device Gemma 3 1B).
     // Native libs увеличивают APK: ~26 МБ (arm64-v8a). Сама модель (~529 МБ)

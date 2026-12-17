@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.atomic.AtomicInteger
@@ -67,10 +68,22 @@ data class ConversationState(
     val partial: String? = null,
     /** Речь распознаёт сам телефон (потоковый режим), а не сервер. */
     val streaming: Boolean = false,
+    /** Язык собеседника не скачан для распознавания на телефоне — экран предлагает скачать. */
+    val pack: SpeechPackUi? = null,
     /** Почему тихо: микрофон занят или фраза не распозналась (сеть, лимит). */
     val problem: ConversationProblem? = null,
     /** Текст ошибки сервера для [ConversationProblem.RECOGNITION]. */
     val problemDetail: String? = null
+)
+
+/** Карточка «скачайте язык»: [language] — код языка собеседника. */
+data class SpeechPackUi(
+    val language: String,
+    val downloading: Boolean = false,
+    /** Проценты загрузки, если система их сообщает. */
+    val progress: Int? = null,
+    /** Скачать кнопкой не вышло — экран объясняет, как через настройки. */
+    val failed: Boolean = false
 )
 
 enum class ConversationProblem { MICROPHONE, PERMISSION, RECOGNITION }
@@ -112,6 +125,7 @@ class ConversationInterpreter @Inject constructor(
 
     fun configure(myLanguage: String, theirLanguage: String?, theirEar: Ear) {
         _state.update { it.copy(myLanguage = myLanguage, theirLanguage = theirLanguage, theirEar = theirEar) }
+        checkPack(theirLanguage)
         resolver = SpeakerResolver(myLanguage, theirLanguage)
         // Язык, определённый по первой фразе, не сохраняется: «Определю сам» остаётся выбором.
         TranslatorLanguagePrefs.saveLanguages(context, myLanguage, theirLanguage)
@@ -152,6 +166,7 @@ class ConversationInterpreter @Inject constructor(
         busy.set(0)
         _state.update { it.copy(running = true, problem = null, problemDetail = null, partial = null, streaming = false) }
         workJob = scope.launch(Dispatchers.IO) { work(inputs) }
+        prepareOnDevice(current.theirLanguage)
         val tag = StreamingRecognizer.tagFor(current.theirLanguage)
         if (tag != null) startStreaming(tag) else startServerCapture()
     }
@@ -166,6 +181,78 @@ class ConversationInterpreter @Inject constructor(
         player?.release()
         player = null
         _state.update { it.copy(running = false, hearing = false, working = false, partial = null, streaming = false) }
+    }
+
+    private val packs = SpeechPacks(context)
+    private val packScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main.immediate)
+
+    init {
+        checkPack(_state.value.theirLanguage)
+    }
+
+    /**
+     * Проверяет, скачан ли язык собеседника для распознавания на телефоне (17.12, просьба владельца:
+     * приложение само просит и объясняет). Не скачан — экран показывает карточку «Скачать».
+     */
+    private fun checkPack(language: String?) {
+        val tag = StreamingRecognizer.tagFor(language)
+        if (tag == null || language == null) {
+            _state.update { it.copy(pack = null) }
+            return
+        }
+        packScope.launch {
+            val status = packs.status(tag)
+            if (_state.value.theirLanguage != language && resolver.theirs != language) return@launch
+            _state.update {
+                it.copy(
+                    pack = when (status) {
+                        SpeechPackStatus.NOT_INSTALLED -> it.pack?.takeIf { p -> p.language == language } ?: SpeechPackUi(language)
+                        SpeechPackStatus.DOWNLOADING -> SpeechPackUi(language, downloading = true)
+                        else -> null
+                    }
+                )
+            }
+        }
+    }
+
+    /** Кнопка «Скачать»: язык качается прямо отсюда; готово — переводчик сразу переходит на потоковый режим. */
+    fun downloadPack() {
+        val pack = _state.value.pack ?: return
+        val tag = StreamingRecognizer.tagFor(pack.language) ?: return
+        _state.update { it.copy(pack = pack.copy(downloading = true, progress = null, failed = false)) }
+        packs.download(
+            tag,
+            onPercent = { percent ->
+                _state.update { st -> st.pack?.let { st.copy(pack = it.copy(progress = percent)) } ?: st }
+            },
+            onDone = { ok ->
+                if (!ok) {
+                    _state.update { it.copy(pack = pack.copy(downloading = false, failed = true)) }
+                } else {
+                    packScope.launch { waitForPack(pack.language, tag) }
+                }
+            }
+        )
+    }
+
+    /** Система качает язык в фоне: ждём, пока он появится, и включаем потоковый режим. */
+    private suspend fun waitForPack(language: String, tag: String) {
+        repeat(PACK_POLLS) {
+            if (packs.status(tag) == SpeechPackStatus.INSTALLED) {
+                _state.update { it.copy(pack = null) }
+                Log.i(TAG, "language pack installed: $tag")
+                restartStreaming(language)
+                return
+            }
+            kotlinx.coroutines.delay(PACK_POLL_MS)
+        }
+        _state.update { st -> st.pack?.let { st.copy(pack = it.copy(downloading = false, failed = true)) } ?: st }
+    }
+
+    private fun restartStreaming(language: String) {
+        if (!_state.value.running || streamer != null) return
+        streamingFailed = false
+        switchToStreaming(language)
     }
 
     /** Что пришло на перевод: звук фразы (распознаёт сервер) или уже готовый текст (потоковый режим). */
@@ -234,6 +321,8 @@ class ConversationInterpreter @Inject constructor(
             override fun onUnavailable(reason: String) {
                 streamer = null
                 streamingFailed = true
+                // Скорее всего, язык не скачан на телефон — экран предложит скачать.
+                checkPack(resolver.theirs ?: _state.value.theirLanguage)
                 if (_state.value.running) startServerCapture()
             }
         }).also { it.start(languageTag) }
@@ -241,6 +330,10 @@ class ConversationInterpreter @Inject constructor(
 
     /** Язык собеседника стал известен по первой фразе — дальше распознаём потоково, на телефоне. */
     private fun switchToStreaming(language: String?) {
+        if (streamer == null && !streamingFailed) {
+            prepareOnDevice(language)
+            if (_state.value.pack?.language != language) checkPack(language)
+        }
         val tag = StreamingRecognizer.tagFor(language) ?: return
         if (streamer != null || streamingFailed || !_state.value.running) return
         val scope = runScope ?: return
@@ -403,6 +496,38 @@ class ConversationInterpreter @Inject constructor(
         else -> 1.3f
     }
 
+    private val onDevice = OnDeviceTranslator()
+
+    /** Качает модели перевода на телефоне для пары заранее, чтобы первая фраза не ждала. */
+    private fun prepareOnDevice(source: String?) {
+        val scope = runScope ?: return
+        val target = resolver.mine
+        if (!onDevice.supports(source, target)) return
+        scope.launch(Dispatchers.IO) { onDevice.prepare(source, target) }
+    }
+
+    /**
+     * Перевод: сервер, если ответил быстро (он точнее и держит нить разговора), иначе —
+     * на телефоне (17.12): через VPN сервер бывал медленным, а без интернета молчал совсем.
+     * Перевод на телефоне идёт параллельно и ждёт, пока сервер не уложится в [SERVER_BUDGET_MS].
+     */
+    private suspend fun translateBest(text: String, source: String, target: String): Pair<String, Boolean> = coroutineScope {
+        val local = if (onDevice.isReady(source, target)) async { onDevice.translate(text, source, target) } else null
+        val budget = if (local != null) SERVER_BUDGET_MS else Long.MAX_VALUE
+        val server = withTimeoutOrNull(budget) { translator.translateStructured(text, source, target, conversationContext()) }
+        if (server is TranslationResult.Success) {
+            local?.cancel()
+            return@coroutineScope server.translatedText to true
+        }
+        local?.await()?.let {
+            Log.i(TAG, "translated on device")
+            return@coroutineScope it to true
+        }
+        // Сервер не уложился, а на телефоне не вышло — ждём сервер до конца.
+        val late = server ?: translator.translateStructured(text, source, target, conversationContext())
+        translator.describeFailure(late) to (late is TranslationResult.Success)
+    }
+
     /** Потоковый режим: текст уже распознан телефоном на языке собеседника — только перевод. */
     private suspend fun translateText(text: String): Heard? {
         val now = busy.incrementAndGet()
@@ -415,8 +540,8 @@ class ConversationInterpreter @Inject constructor(
             }
             val mine = resolver.mine
             val source = resolver.theirs ?: _state.value.theirLanguage ?: AUTO
-            val result = translator.translateStructured(text, source, mine, conversationContext())
-            return Heard(text, translator.describeFailure(result), source, mine, result is TranslationResult.Success)
+            val (translated, ok) = translateBest(text, source, mine)
+            return Heard(text, translated, source, mine, ok)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -468,10 +593,10 @@ class ConversationInterpreter @Inject constructor(
             }
             switchToStreaming(resolver.theirs ?: language)
             val source = resolver.theirs ?: language ?: AUTO
-            val result = translator.translateStructured(text, source, mine, conversationContext())
+            val (translated, ok) = translateBest(text, source, mine)
             // Отказ микрофона остаётся на экране: он и остановил разговор.
             _state.update { if (it.problem == ConversationProblem.RECOGNITION) it.copy(problem = null, problemDetail = null) else it }
-            return Heard(text, translator.describeFailure(result), source, mine, result is TranslationResult.Success)
+            return Heard(text, translated, source, mine, ok)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -519,6 +644,10 @@ class ConversationInterpreter @Inject constructor(
         const val MAX_IN_FLIGHT = 3
         /** Хвост эха после перевода из динамика. */
         const val ECHO_TAIL_MS = 400L
+        /** Сколько ждём сервер, прежде чем взять перевод, сделанный на телефоне. */
+        const val SERVER_BUDGET_MS = 1_500L
+        const val PACK_POLLS = 60
+        const val PACK_POLL_MS = 3_000L
         /** Пауза между своим захватом микрофона и распознавателем телефона. */
         const val MIC_HANDOVER_MS = 250L
     }

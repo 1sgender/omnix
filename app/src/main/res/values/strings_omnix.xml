@@ -684,4 +684,11 @@
         <item>When I disconnect my earbuds, pause the music</item>
         <item>Every day at 7:30, tell me the weather</item>
     </string-array>
+    <string name="omnix_translator_pack_title">Download %1$s to translate without delay</string>
+    <string name="omnix_translator_pack_why">The phone will understand the other person as they speak — faster and without internet. About 50 MB, once.</string>
+    <string name="omnix_translator_pack_download">Download</string>
+    <string name="omnix_translator_pack_downloading">Downloading %1$s…</string>
+    <string name="omnix_translator_pack_progress">Downloading %1$s… %2$d%%</string>
+    <string name="omnix_translator_pack_manual">Couldn’t download from here. Open settings → Google (speech recognition) → Languages → %1$s → Download. If it doesn’t start, turn on VPN.</string>
+    <string name="omnix_translator_pack_settings">Open settings</string>
 </resources>

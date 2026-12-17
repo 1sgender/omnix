@@ -605,4 +605,11 @@
         <item>Құлаққапты ажыратқанда музыканы кідірт</item>
         <item>Күн сайын 7:30-да ауа райын айт</item>
     </string-array>
+    <string name="omnix_translator_pack_title">Кідіріссіз аударма үшін %1$s жүктеңіз</string>
+    <string name="omnix_translator_pack_why">Телефон әңгімелесушіні сөйлеп жатқанда өзі түсінеді — жылдамырақ әрі интернетсіз. Шамамен 50 МБ, бір рет.</string>
+    <string name="omnix_translator_pack_download">Жүктеу</string>
+    <string name="omnix_translator_pack_downloading">%1$s жүктелуде…</string>
+    <string name="omnix_translator_pack_progress">%1$s жүктелуде… %2$d%%</string>
+    <string name="omnix_translator_pack_manual">Осы жерден жүктелмеді. Баптаулар → Google (сөзді тану) → Тілдер → %1$s → Жүктеу. Басталмаса, VPN қосыңыз.</string>
+    <string name="omnix_translator_pack_settings">Баптауларды ашу</string>
 </resources>

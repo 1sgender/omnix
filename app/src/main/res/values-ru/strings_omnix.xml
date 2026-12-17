@@ -682,4 +682,11 @@
         <item>Когда отключу наушники, поставь музыку на паузу</item>
         <item>Каждый день в 7:30 расскажи погоду</item>
     </string-array>
+    <string name="omnix_translator_pack_title">Скачайте %1$s — перевод без задержки</string>
+    <string name="omnix_translator_pack_why">Телефон будет сам понимать собеседника по ходу речи — быстрее и без интернета. Около 50 МБ, один раз.</string>
+    <string name="omnix_translator_pack_download">Скачать</string>
+    <string name="omnix_translator_pack_downloading">Скачиваю %1$s…</string>
+    <string name="omnix_translator_pack_progress">Скачиваю %1$s… %2$d%%</string>
+    <string name="omnix_translator_pack_manual">Отсюда скачать не вышло. Откройте настройки → Google (распознавание речи) → Языки → %1$s → Скачать. Если не качается — включите VPN.</string>
+    <string name="omnix_translator_pack_settings">Открыть настройки</string>
 </resources>

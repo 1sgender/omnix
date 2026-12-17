@@ -104,6 +104,8 @@ class LiveInterpreterViewModel @Inject constructor(
         viewModelScope.launch { settingsDataStore.setTranslatorToHeadphones(!toPhone) }
     }
 
+    fun downloadPack() = interpreter.downloadPack()
+
     fun start() {
         if (state.value.running) return
         // EAR-MODE (microphone): с Android 10 микрофон по-настоящему получает

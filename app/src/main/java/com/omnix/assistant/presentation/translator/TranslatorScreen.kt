@@ -86,7 +86,8 @@ fun TranslatorScreen(
     onTheirLanguage: (String?) -> Unit = {},
     onOutputToPhone: (Boolean) -> Unit = {},
     onToggle: () -> Unit = {},
-    onEnd: () -> Unit = {}
+    onEnd: () -> Unit = {},
+    onDownloadPack: () -> Unit = {}
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         Header(isOnline = isOnline, onBack = onBack)
@@ -115,6 +116,15 @@ fun TranslatorScreen(
             )
         }
 
+        state.pack?.let { pack ->
+            PackCard(
+                pack = pack,
+                languageName = languages.firstOrNull { it.code == pack.language }?.displayName ?: pack.language,
+                onDownload = onDownloadPack,
+                modifier = Modifier.padding(start = 20.dp, top = 12.dp, end = 20.dp)
+            )
+        }
+
         Conversation(
             state = state,
             languages = languages,
@@ -130,6 +140,78 @@ fun TranslatorScreen(
         )
 
         Controls(running = state.running, onToggle = onToggle, onEnd = onEnd)
+    }
+}
+
+/**
+ * «Скачайте язык» (17.12, просьба владельца: приложение само просит и объясняет). Одна кнопка
+ * качает язык прямо отсюда; не вышло — коротко, по шагам, как через настройки, и кнопка туда.
+ */
+@Composable
+private fun PackCard(
+    pack: com.omnix.assistant.voice.conversation.SpeechPackUi,
+    languageName: String,
+    onDownload: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = OmnixTheme.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(colors.surface)
+            .border(1.dp, colors.accentBrand)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.omnix_translator_pack_title, languageName),
+            style = OriginalStyle,
+            color = colors.textPrimary
+        )
+        when {
+            pack.downloading -> {
+                Text(
+                    text = pack.progress?.let { stringResource(R.string.omnix_translator_pack_progress, languageName, it) }
+                        ?: stringResource(R.string.omnix_translator_pack_downloading, languageName),
+                    style = MonoMeta,
+                    color = colors.accentBrand
+                )
+                val progress = pack.progress
+                if (progress != null) {
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { progress / 100f },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+            }
+            pack.failed -> {
+                Text(
+                    text = stringResource(R.string.omnix_translator_pack_manual, languageName),
+                    style = MonoMeta,
+                    color = colors.textSecondary
+                )
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        runCatching { context.startActivity(com.omnix.assistant.voice.conversation.SpeechPacks.settingsIntent()) }
+                    }
+                ) {
+                    Text(text = stringResource(R.string.omnix_translator_pack_settings), color = colors.accentBrand)
+                }
+            }
+            else -> {
+                Text(
+                    text = stringResource(R.string.omnix_translator_pack_why),
+                    style = MonoMeta,
+                    color = colors.textSecondary
+                )
+                androidx.compose.material3.TextButton(onClick = onDownload) {
+                    Text(text = stringResource(R.string.omnix_translator_pack_download), color = colors.accentBrand)
+                }
+            }
+        }
     }
 }
 

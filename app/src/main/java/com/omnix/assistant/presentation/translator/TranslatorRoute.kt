@@ -72,6 +72,7 @@ fun TranslatorRoute(
                 else -> micPermission.launch(Manifest.permission.RECORD_AUDIO)
             }
         },
-        onEnd = viewModel::endConversation
+        onEnd = viewModel::endConversation,
+        onDownloadPack = viewModel::downloadPack
     )
 }
