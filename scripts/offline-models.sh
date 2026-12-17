@@ -42,7 +42,7 @@ echo "$MODELS" | while read -r name size sha bundle source; do
   mirrored=0
   echo "$have" | grep -qx "$name" && mirrored=1
   # Уже в зеркале и не встраивается — качать незачем.
-  if [ "$mirrored" = "1" ] && [ "$bundle" = "0" ]; then
+  if [ "$mirrored" = "1" ] && { [ "$bundle" = "0" ] || [ "${BUNDLE_MODELS:-true}" != "true" ]; }; then
     echo "зеркало: $name уже есть"
     continue
   fi
@@ -60,7 +60,7 @@ echo "$MODELS" | while read -r name size sha bundle source; do
     gh release upload "$RELEASE" "$file"
     echo "зеркало: $name выложен"
   fi
-  if [ "$bundle" = "1" ]; then
+  if [ "$bundle" = "1" ] && [ "${BUNDLE_MODELS:-true}" = "true" ]; then
     mv "$file" "$ASSETS/bundled-models/$name"
     echo "встроено: $name ($size байт)"
   else
