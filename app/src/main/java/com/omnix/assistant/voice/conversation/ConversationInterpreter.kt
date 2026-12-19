@@ -282,6 +282,9 @@ class ConversationInterpreter @Inject constructor(
 
     private fun startedWhileAloud(at: Long): Boolean = at in aloudFrom..aloudUntil
 
+    /** Перевод звучит прямо сейчас (динамик или наушник): бип распознавателя не должен его глушить. */
+    @Volatile private var translationPlaying = false
+
     /** Распознавание на сервере: свой микрофон режет речь на фразы и шлёт звук. */
     private fun startServerCapture() {
         val scope = runScope ?: return
@@ -325,7 +328,7 @@ class ConversationInterpreter @Inject constructor(
                 checkPack(resolver.theirs ?: _state.value.theirLanguage)
                 if (_state.value.running) startServerCapture()
             }
-        }).also { it.start(languageTag) }
+        }, translationPlaying = { translationPlaying }).also { it.start(languageTag) }
     }
 
     /** Язык собеседника стал известен по первой фразе — дальше распознаём потоково, на телефоне. */
@@ -479,8 +482,10 @@ class ConversationInterpreter @Inject constructor(
                 aloudUntil = Long.MAX_VALUE
             }
             val spoken = try {
+                translationPlaying = audio != null
                 audio != null && player?.play(audio, phoneSpeaker = phoneSpeaker) == true
             } finally {
+                translationPlaying = false
                 if (aloud) aloudUntil = SystemClock.elapsedRealtime() + ECHO_TAIL_MS
             }
             backlog.decrementAndGet()

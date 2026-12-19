@@ -24,7 +24,12 @@ import com.omnix.assistant.core.locale.AppLanguage
  * [Listener.onUnavailable]: переводчик возвращается к распознаванию на сервере.
  * Все вызовы распознавателя — на главном потоке, как требует Android.
  */
-class StreamingRecognizer(context: Context, private val listener: Listener) {
+class StreamingRecognizer(
+    context: Context,
+    private val listener: Listener,
+    /** Сейчас звучит перевод: музыкальный поток не глушим, чтобы бип не съел его голос. */
+    private val translationPlaying: () -> Boolean = { false }
+) {
 
     interface Listener {
         /** Текст фразы, которая ещё звучит; меняется по ходу речи. */
@@ -39,6 +44,7 @@ class StreamingRecognizer(context: Context, private val listener: Listener) {
 
     private val appContext = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
+    private val beepMuter = com.omnix.assistant.voice.stt.RecognizerBeepMuter(appContext)
     private var recognizer: SpeechRecognizer? = null
     private var languageTag = "en-US"
     private var running = false
@@ -86,6 +92,7 @@ class StreamingRecognizer(context: Context, private val listener: Listener) {
             running = false
             main.removeCallbacksAndMessages(null)
             destroy()
+            beepMuter.unmute()
         }
     }
 
@@ -132,6 +139,7 @@ class StreamingRecognizer(context: Context, private val listener: Listener) {
         loudest = 0f
         heardText = false
         lastIntent = intent
+        beepMuter.mute(includeMusic = !translationPlaying())
         runCatching { current.startListening(intent) }.onFailure {
             Log.w(TAG, "start failed: ${it.javaClass.simpleName}")
             retry(SpeechRecognizer.ERROR_CLIENT)
@@ -144,6 +152,7 @@ class StreamingRecognizer(context: Context, private val listener: Listener) {
     private val callbacks = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {
             Log.i(TAG, "listening ${if (onDevice) "on device" else "system"} $languageTag")
+            beepMuter.unmuteAfter(com.omnix.assistant.voice.stt.RecognizerBeepMuter.AFTER_EVENT_MS)
         }
 
         override fun onBeginningOfSpeech() = Unit
@@ -196,6 +205,7 @@ class StreamingRecognizer(context: Context, private val listener: Listener) {
         }
 
         override fun onError(error: Int) {
+            beepMuter.unmuteAfter(com.omnix.assistant.voice.stt.RecognizerBeepMuter.AFTER_EVENT_MS)
             if (running) retry(error)
         }
     }
