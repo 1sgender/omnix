@@ -1986,6 +1986,9 @@ class VoiceInteractionOrchestrator @Inject constructor(
         val mode = _currentMode.value
         if (bargeInArmedText == null || bargeInListener != null) return
         if (mode != OrchestratorMode.TTS_SPEAKING && mode != OrchestratorMode.AWAITING_CONFIRMATION) return
+        // Без наушников ответ идёт из динамика телефона, и микрофон слышит самого OMNIX:
+        // «перебивание» срабатывало на собственный голос и обрывало ответ.
+        if (!headsetOutputConnected()) return
         speakingStartedAt = latencyMetrics.nowMs()
         bargeInStartJob?.cancel()
         bargeInStartJob = scope.launch {
@@ -2007,6 +2010,18 @@ class VoiceInteractionOrchestrator @Inject constructor(
             bargeInListener = listener
         }
     }
+
+    private fun headsetOutputConnected(): Boolean = runCatching {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+        am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).any {
+            it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                it.type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                it.type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                it.type == android.media.AudioDeviceInfo.TYPE_USB_HEADSET ||
+                (android.os.Build.VERSION.SDK_INT >= 31 && it.type == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET)
+        }
+    }.getOrDefault(true)
 
     /** OMNIX договорил (или его остановили): слушать перебивание больше не нужно. */
     private fun onSpeechStoppedForBargeIn() {
