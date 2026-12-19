@@ -1176,6 +1176,29 @@ class ExecutionDecisionEngineTest {
         assertEquals(0, local.forcedCalls)
     }
 
+    // ------------------------- Flash и Pro — только облако, модель на телефоне не отвечает (17.12)
+
+    @Test
+    fun `flash waits for a silent cloud instead of the phone model`() = runBlocking {
+        val local = ForcedLocalAi(LocalAiOutcome.Handled("Локальный ответ"))
+        val result = buildEngine(localAi = local, cloudAi = SlowCloudAi(delayMs = 600L), choice = AiModelChoice.CLOUD, config = quickSilence)
+            .execute(request("расскажи что-нибудь интересное про космос"))
+
+        assertEquals("Облачный ответ", (result as ExecutionResult.Success).text)
+        assertEquals(0, local.forcedCalls)
+    }
+
+    @Test
+    fun `flash with an unreachable server is an error, not a phone answer`() = runBlocking {
+        val local = ForcedLocalAi(LocalAiOutcome.Handled("Локальный ответ"))
+        val cloud = FakeCloudAi(response = Resource.Error(java.net.ConnectException("failed to connect")))
+        val result = buildEngine(localAi = local, cloudAi = cloud, choice = AiModelChoice.CLOUD)
+            .execute(request("расскажи что-нибудь интересное про космос"))
+
+        assertTrue(result.toString(), result is ExecutionResult.Error)
+        assertEquals(0, local.forcedCalls)
+    }
+
     @Test
     fun `phone without network answers a web question with the phone model`() = runBlocking {
         val local = ForcedLocalAi(LocalAiOutcome.Handled("Локальный ответ"))

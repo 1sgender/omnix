@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.omnix.assistant.data.preferences.SettingsDataStore
 import com.omnix.assistant.voice.conversation.ConversationInterpreter
 import com.omnix.assistant.voice.conversation.ConversationState
+import com.omnix.assistant.voice.conversation.TranslatorMicHold
 import com.omnix.assistant.voice.orchestrator.OrchestratorMode
 import com.omnix.assistant.voice.orchestrator.VoiceInteractionOrchestrator
 import com.omnix.assistant.voice.wakeword.WakeWordEngine
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -56,6 +58,12 @@ class LiveInterpreterViewModel @Inject constructor(
         viewModelScope.launch {
             settingsDataStore.translatorToHeadphonesFlow.collect { interpreter.setSplitEars(it) }
         }
+        // Разговор закончился сам («стоп» голосом, отказ микрофона) — вернуть микрофон «Омни».
+        viewModelScope.launch {
+            state.map { it.running }.distinctUntilChanged().collect { running ->
+                if (!running) restoreWakeWordIfNeeded()
+            }
+        }
     }
 
     /**
@@ -96,14 +104,19 @@ class LiveInterpreterViewModel @Inject constructor(
         viewModelScope.launch { settingsDataStore.setTranslatorToHeadphones(!toPhone) }
     }
 
+    fun downloadPack() = interpreter.downloadPack()
+
     fun start() {
         if (state.value.running) return
         // EAR-MODE (microphone): с Android 10 микрофон по-настоящему получает
         // один захватчик — пока wake-движок держит AudioRecord, разговор
         // слышал бы тишину.
+        TranslatorMicHold.held = true
         wakeWordEngine.stop()
         micTakenFromWakeWord = true
         interpreter.start(viewModelScope)
+        // Не запустился (нет разрешения на микрофон) — микрофон сразу обратно «Омни».
+        if (!state.value.running) restoreWakeWordIfNeeded()
     }
 
     fun stop() {
@@ -120,6 +133,7 @@ class LiveInterpreterViewModel @Inject constructor(
     private fun restoreWakeWordIfNeeded() {
         if (!micTakenFromWakeWord) return
         micTakenFromWakeWord = false
+        TranslatorMicHold.held = false
         if (orchestrator.currentMode.value == OrchestratorMode.STANDBY_WAKE_WORD) {
             wakeWordEngine.start()
         }

@@ -122,6 +122,28 @@ class ConversationPiecesTest {
         assertTrue("utterance length $seconds", seconds >= 1.5)
     }
 
+    @Test
+    fun `talk without real pauses is cut at a breath once the phrase is long`() {
+        val s = UtteranceSegmenter(endSilenceMs = 600, quickEndAfterMs = 3_000, quickEndSilenceMs = 250)
+        // 4 с речи, вдох 300 мс, ещё 2 с речи, тишина.
+        val out = feed(s, frames(1_000, 20) + frames(4_000, 6000) + frames(300, 20) + frames(2_000, 6000) + frames(900, 20))
+        assertEquals(2, out.size)
+    }
+
+    @Test
+    fun `a breath early in a phrase does not cut it`() {
+        val s = UtteranceSegmenter(endSilenceMs = 600, quickEndAfterMs = 3_000, quickEndSilenceMs = 250)
+        val out = feed(s, frames(1_000, 20) + frames(1_000, 6000) + frames(300, 20) + frames(1_000, 6000) + frames(900, 20))
+        assertEquals(1, out.size)
+    }
+
+    @Test
+    fun `without quick end a breath never cuts`() {
+        val s = UtteranceSegmenter(endSilenceMs = 600)
+        val out = feed(s, frames(1_000, 20) + frames(4_000, 6000) + frames(300, 20) + frames(2_000, 6000) + frames(900, 20))
+        assertEquals(1, out.size)
+    }
+
     // ------------------------------------------------------------ speakers
 
     @Test

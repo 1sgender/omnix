@@ -79,7 +79,9 @@ internal class ImapReader(private val input: InputStream) {
         private const val MAX_LINE = 1 shl 20
         private const val MAX_LITERAL = 4L shl 20
         private const val MAX_RESPONSE = 16L shl 20
-        private val LITERAL_TAIL = Regex("\\{(\\d{1,9})\\+?}$")
+        // «}» экранирована: регулярки Android (ICU) не принимают голую «}», в отличие от JVM —
+        // приложение падало при первом обращении к почте (17.12).
+        private val LITERAL_TAIL = Regex("\\{(\\d{1,9})\\+?\\}$")
 
         fun literalSize(line: String): Long? = LITERAL_TAIL.find(line)?.groupValues?.get(1)?.toLongOrNull()
     }

@@ -179,8 +179,8 @@
     <string name="omnix_chat_consent_allow">Bulutga yuborish</string>
     <string name="omnix_chat_consent_keep_local">Qurilmada qolsin</string>
     <string name="omnix_translator_title">Tarjimon</string>
-    <string name="omnix_translator_i_speak">Men gapiraman</string>
-    <string name="omnix_translator_partner">Suhbatdosh</string>
+    <string name="omnix_translator_i_speak">Tarjima tili</string>
+    <string name="omnix_translator_partner">Qaysi tildan</string>
     <string name="omnix_translator_status_online">ONLAYN</string>
     <string name="omnix_translator_status_offline">OFLAYN</string>
     <string name="omnix_translator_to_ears">Quloqchinimga</string>
@@ -189,7 +189,7 @@
     <string name="omnix_translator_speak">Boshlash</string>
     <string name="omnix_translator_end">Tugatish va tozalash</string>
     <string name="omnix_translator_auto_detect">Oʻzim aniqlayman</string>
-    <string name="omnix_translator_hint">Bitta quloqchinni oʻzingiz taqing, telefonni oʻrtangizga qoʻying. OMNIX suhbatdoshingiz nutqini quloqchiningizga tarjima qiladi, sizning soʻzlaringizni esa telefondan ovoz chiqarib aytadi. Kim qaysi tilda gapirayotganini OMNIX oʻzi aniqlaydi.</string>
+    <string name="omnix_translator_hint">OMNIX suhbatdoshingizni tinglaydi va uning nutqini sizning tilingizga tarjima qiladi — quloqchinga yoki telefondan ovoz chiqarib. Sizning nutqingiz tarjima qilinmaydi. Tugatish uchun «stop» deng.</string>
     <string name="omnix_translator_hearing">Tinglayapman…</string>
     <string name="omnix_translator_working">Tarjima qilyapman…</string>
     <string name="omnix_translator_waiting">Tilini bilish uchun suhbatdoshning birinchi gapini kutyapman</string>
@@ -605,4 +605,12 @@
         <item>Quloqchinni uzganimda musiqani to‘xtat</item>
         <item>Har kuni 7:30 da ob-havoni ayt</item>
     </string-array>
+    <string name="omnix_translator_pack_title">Kechikishsiz tarjima uchun %1$s yuklab oling</string>
+    <string name="omnix_translator_pack_why">Telefon suhbatdoshingizni gapirayotganda o‘zi tushunadi — tezroq va internetsiz. Taxminan 50 MB, bir marta.</string>
+    <string name="omnix_translator_pack_download">Yuklab olish</string>
+    <string name="omnix_translator_pack_downloading">%1$s yuklanmoqda…</string>
+    <string name="omnix_translator_pack_progress">%1$s yuklanmoqda… %2$d%%</string>
+    <string name="omnix_translator_pack_manual">Bu yerdan yuklab bo‘lmadi. Sozlamalar → Google (nutqni aniqlash) → Tillar → %1$s → Yuklab olish. Boshlanmasa, VPN yoqing.</string>
+    <string name="omnix_translator_pack_settings">Sozlamalarni ochish</string>
+    <string name="omnix_translator_pack_slow">Uzoq davom etyaptimi? Wi-Fi yoki VPN yoqing yoki Sozlamalar → Google (nutqni aniqlash) → Tillar orqali yuklab oling.</string>
 </resources>

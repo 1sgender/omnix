@@ -34,6 +34,12 @@ on:
         type: string
         default: https://omnix.144.31.14.236.sslip.io
         required: false
+      bundle_models:
+        description: "Встроить модели речи в APK (false — быстрая тестовая сборка, модели качаются)"
+        type: choice
+        options: ['true', 'false']
+        default: 'true'
+        required: false
       delta_base_runs:
         description: "Дельты OTA ещё и от этих версий (номера прогонов release через запятую, напр. 681)"
         type: string
@@ -162,6 +168,15 @@ jobs:
         run: |
           bash scripts/ci-gradle-retry.sh bash ./gradlew :app:dependencies --write-locks --no-daemon
           git diff --exit-code -- '**/gradle.lockfile' 'gradle/verification-metadata.xml'
+
+      # Туркменские офлайн-модели — внутри APK, все модели — в зеркале на GitHub (17.12):
+      # сервер OMNIX из Туркменистана без VPN недоступен, модели оттуда не докачивались.
+      - name: Offline speech models (GitHub mirror + bundled Turkmen)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUNDLE_MODELS: ${{ inputs.bundle_models || 'true' }}
+        run: bash scripts/offline-models.sh app/src/main/assets
 
       - name: Build signed ${{ env.RELEASE_ENV }} release
         shell: bash

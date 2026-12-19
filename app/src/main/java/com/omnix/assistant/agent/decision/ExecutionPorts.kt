@@ -30,6 +30,12 @@ interface LocalAiExecutor {
     val hasWebCapability: Boolean
 
     suspend fun tryHandle(request: ExecutionRequest): LocalAiOutcome
+
+    /**
+     * Исправляет опечатки в короткой команде моделью на телефоне (17.12): без облака быстрые
+     * правила узнают только точные слова. null — модели нет или исправлять нечего.
+     */
+    suspend fun repairSpelling(text: String): String? = null
 }
 
 /** Исход попытки локальной обработки. */

@@ -228,8 +228,8 @@
 
     <!-- ===== Переводчик ===== -->
     <string name="omnix_translator_title">Переводчик</string>
-    <string name="omnix_translator_i_speak">Я говорю</string>
-    <string name="omnix_translator_partner">Собеседник</string>
+    <string name="omnix_translator_i_speak">Перевод на</string>
+    <string name="omnix_translator_partner">С языка</string>
     <string name="omnix_translator_status_online">ОНЛАЙН</string>
     <string name="omnix_translator_status_offline">ОФЛАЙН</string>
     <string name="omnix_translator_to_ears">Мне в наушник</string>
@@ -238,7 +238,7 @@
     <string name="omnix_translator_speak">Начать</string>
     <string name="omnix_translator_end">Завершить и очистить</string>
     <string name="omnix_translator_auto_detect">Определю сам</string>
-    <string name="omnix_translator_hint">Вставьте один наушник себе, телефон положите между вами. Речь собеседника OMNIX переводит вам в наушник, а ваши слова произносит вслух с телефона. Кто на каком языке говорит, OMNIX поймёт сам.</string>
+    <string name="omnix_translator_hint">OMNIX слушает собеседника и переводит его речь на ваш язык — в наушник или вслух с телефона. Вашу речь он не переводит. В «С языка» можно оставить «Определю сам». Чтобы закончить, скажите «стоп».</string>
     <string name="omnix_translator_hearing">Слушаю…</string>
     <string name="omnix_translator_working">Перевожу…</string>
     <string name="omnix_translator_waiting">Жду первую фразу собеседника, чтобы понять его язык</string>
@@ -682,4 +682,12 @@
         <item>Когда отключу наушники, поставь музыку на паузу</item>
         <item>Каждый день в 7:30 расскажи погоду</item>
     </string-array>
+    <string name="omnix_translator_pack_title">Скачайте %1$s — перевод без задержки</string>
+    <string name="omnix_translator_pack_why">Телефон будет сам понимать собеседника по ходу речи — быстрее и без интернета. Около 50 МБ, один раз.</string>
+    <string name="omnix_translator_pack_download">Скачать</string>
+    <string name="omnix_translator_pack_downloading">Скачиваю %1$s…</string>
+    <string name="omnix_translator_pack_progress">Скачиваю %1$s… %2$d%%</string>
+    <string name="omnix_translator_pack_manual">Отсюда скачать не вышло. Откройте настройки → Google (распознавание речи) → Языки → %1$s → Скачать. Если не качается — включите VPN.</string>
+    <string name="omnix_translator_pack_settings">Открыть настройки</string>
+    <string name="omnix_translator_pack_slow">Долго? Включите Wi-Fi или VPN, либо скачайте в настройках → Google (распознавание речи) → Языки.</string>
 </resources>

@@ -9,6 +9,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -94,6 +97,12 @@ fun OmnixNavGraph(
 
 
     // Уведомление о заблокированном запуске приложения просит открыть мастер службы.
+    // «Омни, переводчик» открывает экран переводчика; запускает его сам экран.
+    val translatorRequested by com.omnix.assistant.voice.conversation.TranslatorScreenRequest.pending.collectAsState()
+    LaunchedEffect(translatorRequested) {
+        if (translatorRequested != null) navController.navigateSingleTop(OmnixDestination.Translator)
+    }
+
     val a11yWizardRequested by AccessibilityWizardRequest.pending.collectAsState()
     LaunchedEffect(a11yWizardRequested) {
         if (a11yWizardRequested) {
@@ -151,6 +160,7 @@ fun OmnixNavGraph(
                 LaunchedEffect(Unit) {
                     chatHandoff.take()?.let { chatViewModel.sendTextMessage(it) }
                 }
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                 OmnixChatScreen(
                     state = chatState,
                     isOnline = uiState.isOnline,
@@ -192,6 +202,33 @@ fun OmnixNavGraph(
                     onCancelReminder = chatViewModel::cancelReminder,
                     onEditReminder = chatViewModel::editReminder
                 )
+                // Голосовая фаза в чате: на главной есть логотип, в чате его нет — без метки
+                // «слушаю / думаю / отвечаю» выглядело, будто анимации зависли.
+                val voiceMark = when (uiState.phase) {
+                    is com.omnix.assistant.presentation.state.OmnixPhase.Listening,
+                    is com.omnix.assistant.presentation.state.OmnixPhase.Recognizing ->
+                        com.omnix.assistant.presentation.home.MarkMode.LISTEN
+                    is com.omnix.assistant.presentation.state.OmnixPhase.Thinking,
+                    is com.omnix.assistant.presentation.state.OmnixPhase.Executing ->
+                        com.omnix.assistant.presentation.home.MarkMode.THINK
+                    is com.omnix.assistant.presentation.state.OmnixPhase.Speaking ->
+                        com.omnix.assistant.presentation.home.MarkMode.SPEAK
+                    else -> null
+                }
+                if (voiceMark != null) {
+                    com.omnix.assistant.presentation.home.OmnixMarkCore(
+                        mode = voiceMark,
+                        level = uiState.audioLevel,
+                        markColor = OmnixTheme.colors.textPrimary,
+                        discColor = OmnixTheme.colors.surface,
+                        modifier = Modifier
+                            .align(androidx.compose.ui.Alignment.BottomEnd)
+                            .padding(end = 12.dp, bottom = 96.dp)
+                            .size(84.dp),
+                        reducedMotion = OmnixTheme.reducedMotion
+                    )
+                }
+                }
             }
 
             composable(OmnixDestination.Translator.route) {

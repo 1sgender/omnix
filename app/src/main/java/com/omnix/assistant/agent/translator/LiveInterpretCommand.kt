@@ -14,8 +14,20 @@ object LiveInterpretCommand {
         "terjimeçi", "dilinden terjime", "terjime et"
     )
 
+    /**
+     * Короткие формы, которые распознавание отдаёт вместо «переводчик» (17.12: «Омни, перевод»
+     * ушло ассистенту вопросом). Только целиком или в начале фразы: «переводи с турецкого».
+     */
+    private val SHORT_FORMS = listOf(
+        "перевод", "переводи", "переводить", "переводчика", "переводчику", "перевод чек",
+        "translate", "translator", "translation", "terjime", "terjimeçi", "terjime et"
+    )
+
     /** Корни названий языков на ru/en/tk → код языка распознавания. */
     private val LANGUAGES = listOf(
+        "туркменск" to "tk", "turkmen" to "tk", "türkmen" to "tk",
+        "казахск" to "kk", "kazakh" to "kk", "gazak" to "kk",
+        "узбекск" to "uz", "uzbek" to "uz", "özbek" to "uz",
         "английск" to "en", "english" to "en", "iňlis" to "en", "inlis" to "en",
         "турецк" to "tr", "turkish" to "tr", "türk dil" to "tr",
         "немецк" to "de", "german" to "de", "nemes" to "de",
@@ -29,10 +41,21 @@ object LiveInterpretCommand {
     fun parse(text: String): String? {
         val q = text.lowercase().trim()
         if (q.isEmpty()) return null
-        if (TRIGGERS.none { q.contains(it) }) return null
+        val bare = q.trimEnd('.', '!', '?', ',')
+        // «Перевод денег маме» — не переводчик: короткая форма только целиком, «включи …» или «… с языка».
+        val shortForm = SHORT_FORMS.any {
+            bare == it || bare == "включи $it" || bare.startsWith("$it с ") || bare.startsWith("$it со ")
+        }
+        if (!shortForm && TRIGGERS.none { q.contains(it) }) return null
         // «переведи фразу…» — разовый перевод, не режим.
         if (q.startsWith("переведи ")) return null
-        return LANGUAGES.firstOrNull { (root, _) -> q.contains(root) }?.second ?: DEFAULT_SOURCE
+        return namedLanguage(q) ?: DEFAULT_SOURCE
+    }
+
+    /** Язык собеседника, если он назван в команде («переводчик с турецким»), иначе null. */
+    fun namedLanguage(text: String): String? {
+        val q = text.lowercase()
+        return LANGUAGES.firstOrNull { (root, _) -> q.contains(root) }?.second
     }
 
     /**

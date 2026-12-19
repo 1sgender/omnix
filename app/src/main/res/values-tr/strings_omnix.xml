@@ -179,8 +179,8 @@
     <string name="omnix_chat_consent_allow">Buluta gönder</string>
     <string name="omnix_chat_consent_keep_local">Cihazda kalsın</string>
     <string name="omnix_translator_title">Çevirmen</string>
-    <string name="omnix_translator_i_speak">Ben konuşuyorum</string>
-    <string name="omnix_translator_partner">Karşımdaki kişi</string>
+    <string name="omnix_translator_i_speak">Çeviri dili</string>
+    <string name="omnix_translator_partner">Hangi dilden</string>
     <string name="omnix_translator_status_online">ÇEVRİMİÇİ</string>
     <string name="omnix_translator_status_offline">ÇEVRİMDIŞI</string>
     <string name="omnix_translator_to_ears">Kulaklığıma</string>
@@ -189,7 +189,7 @@
     <string name="omnix_translator_speak">Başla</string>
     <string name="omnix_translator_end">Bitir ve temizle</string>
     <string name="omnix_translator_auto_detect">Ben belirlerim</string>
-    <string name="omnix_translator_hint">Bir kulaklığı kendiniz takın, telefonu aranıza koyun. OMNIX karşınızdakinin konuşmasını kulaklığınıza çevirir, sizin sözlerinizi ise telefondan sesli söyler. Kimin hangi dilde konuştuğunu OMNIX kendisi anlar.</string>
+    <string name="omnix_translator_hint">OMNIX karşınızdakini dinler ve konuşmasını sizin dilinize çevirir — kulaklığınıza ya da telefondan sesli. Sizin konuşmanız çevrilmez. Bitirmek için «stop» deyin.</string>
     <string name="omnix_translator_hearing">Dinliyorum…</string>
     <string name="omnix_translator_working">Çeviriyorum…</string>
     <string name="omnix_translator_waiting">Dilini öğrenmek için karşı tarafın ilk cümlesi bekleniyor</string>
@@ -605,4 +605,12 @@
         <item>Kulaklığı çıkardığımda müziği duraklat</item>
         <item>Her gün 7:30’da hava durumunu söyle</item>
     </string-array>
+    <string name="omnix_translator_pack_title">Gecikmesiz çeviri için %1$s indirin</string>
+    <string name="omnix_translator_pack_why">Telefon karşınızdakini konuşurken kendisi anlar — daha hızlı ve internetsiz. Yaklaşık 50 MB, bir kez.</string>
+    <string name="omnix_translator_pack_download">İndir</string>
+    <string name="omnix_translator_pack_downloading">%1$s indiriliyor…</string>
+    <string name="omnix_translator_pack_progress">%1$s indiriliyor… %2$d%%</string>
+    <string name="omnix_translator_pack_manual">Buradan indirilemedi. Ayarlar → Google (konuşma tanıma) → Diller → %1$s → İndir. Başlamazsa VPN açın.</string>
+    <string name="omnix_translator_pack_settings">Ayarları aç</string>
+    <string name="omnix_translator_pack_slow">Uzun mu sürüyor? Wi-Fi veya VPN açın ya da Ayarlar → Google (konuşma tanıma) → Diller\'den indirin.</string>
 </resources>

@@ -24,6 +24,15 @@ data class OfflineSpeechModel(
 ) {
     val isPublished: Boolean get() = url.isNotBlank() && sizeBytes > 0 && sha256.length == SHA256_HEX_LENGTH
 
+    /**
+     * Откуда качать, по порядку (17.12): сначала зеркало на GitHub — сервер OMNIX из Туркменистана
+     * без VPN недоступен, а GitHub открывается; сервер — запасной.
+     */
+    val urls: List<String> get() = listOf(OfflineSpeechModels.MIRROR + "$dirName.zip", url)
+
+    /** Пакет встроен в APK (assets/bundled-models), ставится без интернета. */
+    val bundledAsset: String get() = "${OfflineSpeechModels.BUNDLED_DIR}/$dirName.zip"
+
     val approxSizeMb: Int get() = ((sizeBytes + MB - 1) / MB).toInt()
 
     private companion object {
@@ -33,6 +42,12 @@ data class OfflineSpeechModel(
 }
 
 object OfflineSpeechModels {
+
+    /** Зеркало пакетов: релиз «models» публичного репозитория (выкладывает scripts/offline-models.sh). */
+    const val MIRROR = "https://github.com/1sgender/omnix/releases/download/models/"
+
+    /** Папка встроенных в APK пакетов внутри assets. */
+    const val BUNDLED_DIR = "bundled-models"
 
     /**
      * Туркменский голос OMNIX: Piper (VITS) в формате sherpa-onnx + данные espeak-ng.
