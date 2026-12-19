@@ -80,10 +80,10 @@ class ClipPairGateTest {
         assertTrue(ClipPairGate.isAppUnlocked(ClipBindingState.UNKNOWN, emptyList()))
     }
 
-    /** Старый сервер без флага пары: голос с любыми наушниками, без наушников — нет. */
+    /** Сервер пару не требует: голос работает и с наушниками, и без них. */
     @Test
-    fun `without pair requirement voice still needs some headphones`() {
+    fun `without pair requirement voice works without headphones`() {
         assertTrue(ClipPairGate.isVoiceHeadsetReady(ClipBindingState.UNKNOWN, emptyList(), anyHeadsetConnected = true))
-        assertFalse(ClipPairGate.isVoiceHeadsetReady(ClipBindingState.UNKNOWN, emptyList(), anyHeadsetConnected = false))
+        assertTrue(ClipPairGate.isVoiceHeadsetReady(ClipBindingState.UNKNOWN, emptyList(), anyHeadsetConnected = false))
     }
 }

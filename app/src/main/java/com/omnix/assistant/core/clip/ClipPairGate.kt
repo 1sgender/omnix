@@ -60,13 +60,15 @@ object ClipPairGate {
         !binding.pairRequired || connectedOwnPair(binding, connectedAddresses) != null
 
     /**
-     * Голосовой режим: те же условия, что у [isAppUnlocked], но старый сервер без
-     * флага — тогда нужны хотя бы какие-то подключённые наушники.
+     * Голосовой режим: те же условия, что у [isAppUnlocked]. Сервер пару не требует
+     * (флаг выключен 19.12 по решению владельца) — голос работает и без наушников,
+     * на микрофоне телефона. [anyHeadsetConnected] оставлен для вызывающего кода.
      */
+    @Suppress("UNUSED_PARAMETER")
     fun isVoiceHeadsetReady(
         binding: ClipBindingState,
         connectedAddresses: Collection<String>,
         anyHeadsetConnected: Boolean
     ): Boolean =
-        if (binding.pairRequired) connectedOwnPair(binding, connectedAddresses) != null else anyHeadsetConnected
+        if (binding.pairRequired) connectedOwnPair(binding, connectedAddresses) != null else true
 }
