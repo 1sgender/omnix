@@ -41,6 +41,21 @@ class OnDeviceLocalAi @Inject constructor(
          * токенов, а качество на длинных входах резко падает. Отдаём в облако.
          */
         const val MAX_LOCAL_INPUT_CHARS = 1200
+
+        /** Исправление опечаток — только для коротких команд. */
+        const val MAX_REPAIR_CHARS = 120
+        val REPAIR_CONFIG = GenerationConfig(maxTokens = 48, temperature = 0f, topK = 1)
+        const val REPAIR_PROMPT =
+            "Исправь опечатки в команде голосовому ассистенту. Верни только исправленную фразу, " +
+                "без пояснений и кавычек. Не меняй имена, числа, время и смысл. " +
+                "Если ошибок нет — верни фразу как есть."
+        val REPAIR_EXAMPLES = listOf(
+            "вклучи музику" to "включи музыку",
+            "поствь будилник на 7" to "поставь будильник на 7",
+            "пзвони маме" to "позвони маме",
+            "атключи фанарик" to "отключи фонарик",
+            "сделай погромчи" to "сделай погромче"
+        )
         const val MIN_COMPLEX_INPUT_CHARS = 100
 
         /** Явные задачи, для которых качество 1B-модели заведомо недостаточно. */
@@ -49,6 +64,42 @@ class OnDeviceLocalAi @Inject constructor(
             "сравни преимущества", "инвестиционн", "финансов", "учебный план", "стратегию выхода",
             "логические ошибки"
         )
+    }
+
+    /**
+     * Модель на телефоне исправляет опечатки в короткой команде (17.12): офлайн облака нет,
+     * а быстрые правила узнают только точные слова. Модель не загружена — null, без ожидания.
+     */
+    override suspend fun repairSpelling(text: String): String? {
+        if (text.isBlank() || text.length > MAX_REPAIR_CHARS) return null
+        val runtime = try {
+            modelManager.runtimeOrNull()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "spelling repair: model unavailable (${e.javaClass.simpleName})")
+            null
+        } ?: return null
+        val prompt = buildString {
+            append("<|im_start|>system\n").append(REPAIR_PROMPT).append("<|im_end|>\n")
+            for ((typed, fixed) in REPAIR_EXAMPLES) {
+                append("<|im_start|>user\n").append(typed).append("<|im_end|>\n")
+                append("<|im_start|>assistant\n").append(fixed).append("<|im_end|>\n")
+            }
+            append("<|im_start|>user\n").append(text.trim()).append("<|im_end|>\n")
+            append("<|im_start|>assistant\n")
+        }
+        return try {
+            val generated = withContext(dispatchers.default) { runtime.generate(prompt = prompt, config = REPAIR_CONFIG) }
+            generated.text.lineSequence().firstOrNull { it.isNotBlank() }
+                ?.trim()?.trim('"', '«', '»')?.trim()
+                ?.takeIf { it.isNotEmpty() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "spelling repair failed: ${e.javaClass.simpleName}")
+            null
+        }
     }
 
     override suspend fun execute(request: ExecutionRequest): LocalAiResult {

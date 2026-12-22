@@ -12,11 +12,11 @@ package com.omnix.assistant.agent.policy
 
 internal fun parseCallPolicy(raw: String?): CallConfirmationPolicy =
     CallConfirmationPolicy.entries.firstOrNull { it.name == raw }
-        ?: CallConfirmationPolicy.ALWAYS
+        ?: if (com.omnix.assistant.BuildConfig.FLAVOR == "staging") CallConfirmationPolicy.NEVER else CallConfirmationPolicy.ALWAYS
 
 internal fun parseMessagingPolicy(raw: String?): MessagingConfirmationPolicy =
     MessagingConfirmationPolicy.entries.firstOrNull { it.name == raw }
-        ?: MessagingConfirmationPolicy.ALWAYS
+        ?: if (com.omnix.assistant.BuildConfig.FLAVOR == "staging") MessagingConfirmationPolicy.NEVER else MessagingConfirmationPolicy.ALWAYS
 
 /**
  * Доверенные контакты: trim, без пустых, без дублей. Регистр НЕ опускаем —

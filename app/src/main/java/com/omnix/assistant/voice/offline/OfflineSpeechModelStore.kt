@@ -63,6 +63,30 @@ class OfflineSpeechModelStore @Inject constructor(
 
     private val root: File get() = File(context.filesDir, ROOT_DIR)
 
+    init {
+        // Встроенные модели ставятся сами при первом запуске; дубли прошлых загрузок удаляются.
+        scope.launch {
+            removeStaleDownloads()
+            OfflineSpeechModels.ALL.filter { !isInstalled(it) && hasBundled(it) }.forEach { download(it) }
+        }
+    }
+
+    /** Пакет встроен в APK. */
+    fun hasBundled(model: OfflineSpeechModel): Boolean =
+        runCatching { context.assets.open(model.bundledAsset).close() }.isSuccess
+
+    /**
+     * DownloadManager не перезаписывает файл, а кладёт рядом «имя-1.zip», «имя-2.zip»… Приложение их
+     * не находило и качало заново: на телефоне владельца так скопилось 2,4 ГБ (17.12). Удаляем такие
+     * остатки во внешней папке загрузок — сами пакеты удаляются после распаковки.
+     */
+    private fun removeStaleDownloads() {
+        val ext = context.getExternalFilesDir(null)?.let { File(it, ROOT_DIR) } ?: return
+        val active = jobs.keys.toSet()
+        ext.listFiles()?.filter { f -> STALE_DOWNLOAD.matches(f.name) && active.none { f.name.startsWith(it) } }
+            ?.forEach { f -> if (f.delete()) Log.i(TAG, "removed stale download ${f.name}") }
+    }
+
     /** Папка с распакованной моделью. */
     fun dirOf(model: OfflineSpeechModel): File = File(root, model.dirName)
 
@@ -102,7 +126,46 @@ class OfflineSpeechModelStore @Inject constructor(
         if (!model.isPublished) return
         synchronized(jobs) {
             if (jobs[model.id]?.isActive == true) return
-            jobs[model.id] = scope.launch { runDownload(model, overMetered) }
+            setState(model, OfflineModelState.Downloading(0))
+            jobs[model.id] = scope.launch {
+                if (hasBundled(model)) installBundled(model) else runDownload(model, overMetered)
+            }
+        }
+    }
+
+    /** Встроенный в APK пакет: копия во временный zip, та же проверка SHA-256 и распаковка. */
+    private suspend fun installBundled(model: OfflineSpeechModel) {
+        val zip = zipOf(model)
+        try {
+            setState(model, OfflineModelState.Installing)
+            withContext(dispatchers.io) {
+                zip.parentFile?.mkdirs()
+                context.assets.open(model.bundledAsset).use { input -> zip.outputStream().use { input.copyTo(it) } }
+            }
+            installZip(model, zip)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "bundled ${model.id} failed", e)
+            ModelFileIntegrity.deleteWithMarker(zip)
+            fail(model, e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    /** Проверка размера и SHA-256, распаковка; zip удаляется в любом случае. */
+    private suspend fun installZip(model: OfflineSpeechModel, zip: File) {
+        val verdict = ModelFileIntegrity.verify(zip, model.sizeBytes, model.sha256, dispatchers.io)
+        if (verdict != ModelIntegrity.VALID) {
+            ModelFileIntegrity.deleteWithMarker(zip)
+            return fail(model, "Файл повреждён при загрузке ($verdict)")
+        }
+        val ok = withContext(dispatchers.io) { unpack(model, zip) }
+        ModelFileIntegrity.deleteWithMarker(zip)
+        if (ok) {
+            Log.i(TAG, "installed ${model.id}")
+            setState(model, OfflineModelState.Installed)
+        } else {
+            fail(model, "Не удалось распаковать модель")
         }
     }
 
@@ -137,38 +200,14 @@ class OfflineSpeechModelStore @Inject constructor(
     private suspend fun runDownload(model: OfflineSpeechModel, overMetered: Boolean) {
         val zip = zipOf(model)
         try {
-            setState(model, OfflineModelState.Downloading(0))
-            val id = downloader.enqueue(
-                url = model.url,
-                destFile = zip,
-                title = "OMNIX · ${model.id}",
-                allowedOverMetered = overMetered
-            )
-            while (true) {
-                delay(ModelDownloadPolicy.POLL_INTERVAL_MS)
-                val observed = downloader.observe(id)
-                    ?: return fail(model, "Загрузка потеряна системой")
-                when (observed.status) {
-                    ModelDownloadStatus.SUCCESS -> break
-                    ModelDownloadStatus.FAILED -> return fail(model, ModelDownloadPolicy.reasonText(observed.reason))
-                    else -> setState(
-                        model,
-                        OfflineModelState.Downloading(
-                            ModelDownloadPolicy.progressPercent(observed.downloadedBytes, observed.totalBytes)
-                        )
-                    )
-                }
+            var lastError = "Загрузка не удалась"
+            // Зеркало на GitHub, затем сервер: первый источник, с которого файл скачался целиком.
+            for (url in model.urls) {
+                val error = fetch(model, url, zip, overMetered) ?: return installZip(model, zip)
+                Log.w(TAG, "download ${model.id} from ${hostOf(url)} failed: $error")
+                lastError = error
             }
-            setState(model, OfflineModelState.Installing)
-            moveFromExternalFallbackIfNeeded(zip)
-            val verdict = ModelFileIntegrity.verify(zip, model.sizeBytes, model.sha256, dispatchers.io)
-            if (verdict != ModelIntegrity.VALID) {
-                ModelFileIntegrity.deleteWithMarker(zip)
-                return fail(model, "Файл повреждён при загрузке ($verdict)")
-            }
-            val ok = withContext(dispatchers.io) { unpack(model, zip) }
-            ModelFileIntegrity.deleteWithMarker(zip)
-            if (ok) setState(model, OfflineModelState.Installed) else fail(model, "Не удалось распаковать модель")
+            fail(model, lastError)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -176,6 +215,37 @@ class OfflineSpeechModelStore @Inject constructor(
             fail(model, e.message ?: e.javaClass.simpleName)
         }
     }
+
+    /** Скачивает [url] в [zip]; null — файл на месте, иначе причина неудачи. */
+    private suspend fun fetch(model: OfflineSpeechModel, url: String, zip: File, overMetered: Boolean): String? {
+        setState(model, OfflineModelState.Downloading(0))
+        externalFallbackFile(context, ROOT_DIR + File.separator + zip.name)?.delete()
+        val id = runCatching {
+            downloader.enqueue(url = url, destFile = zip, title = "OMNIX · ${model.id}", allowedOverMetered = overMetered)
+        }.getOrElse { return it.message ?: it.javaClass.simpleName }
+        while (true) {
+            delay(ModelDownloadPolicy.POLL_INTERVAL_MS)
+            val observed = downloader.observe(id) ?: return "Загрузка потеряна системой"
+            when (observed.status) {
+                ModelDownloadStatus.SUCCESS -> break
+                ModelDownloadStatus.FAILED -> {
+                    downloader.cancel(id)
+                    return ModelDownloadPolicy.reasonText(observed.reason)
+                }
+                else -> setState(
+                    model,
+                    OfflineModelState.Downloading(
+                        ModelDownloadPolicy.progressPercent(observed.downloadedBytes, observed.totalBytes)
+                    )
+                )
+            }
+        }
+        setState(model, OfflineModelState.Installing)
+        moveFromExternalFallbackIfNeeded(zip)
+        return if (zip.isFile) null else "Скачанный файл не найден"
+    }
+
+    private fun hostOf(url: String): String = runCatching { java.net.URI(url).host }.getOrNull() ?: "?"
 
     private fun fail(model: OfflineSpeechModel, reason: String) {
         setState(model, OfflineModelState.Failed(reason))
@@ -235,5 +305,7 @@ class OfflineSpeechModelStore @Inject constructor(
         const val TAG = "OfflineSpeechStore"
         const val ROOT_DIR = "offline-speech"
         const val INSTALLED_MARKER = "installed.ok"
+        /** Дубль от DownloadManager: «tk-voice-1.zip», «ru-asr-gigaam-6.zip». */
+        val STALE_DOWNLOAD = Regex(".+-\\d+\\.zip")
     }
 }

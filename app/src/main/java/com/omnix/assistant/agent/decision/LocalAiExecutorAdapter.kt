@@ -58,6 +58,8 @@ class CompositeLocalAiExecutor @Inject constructor(
      */
     override val hasWebCapability: Boolean = false
 
+    override suspend fun repairSpelling(text: String): String? = localAi.repairSpelling(text)
+
     override suspend fun tryHandle(request: ExecutionRequest): LocalAiOutcome {
         // ---------------------------------------------- 1. Процедурная память
         val workflowResult = workflowExecutor.tryExecuteWorkflow(request.text)

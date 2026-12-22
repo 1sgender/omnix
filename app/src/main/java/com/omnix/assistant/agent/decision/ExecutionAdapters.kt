@@ -57,6 +57,7 @@ class RepositoryCloudAiExecutor @Inject constructor(
         /** Предел сервера для systemContext (ValidationConfig.maxTextLength) с запасом. */
         const val MAX_SYSTEM_CONTEXT_CHARS = 7_800
         const val SEPARATORS_CHARS = 8
+        const val MIN_TOOLS_BUDGET = 2_500
     }
 
     override fun isAvailable(): Boolean = isAvailableFor(RequestSource.VOICE)
@@ -105,7 +106,10 @@ class RepositoryCloudAiExecutor @Inject constructor(
         // выгрузки всей памяти в промпт.
         val memoryBlock = request.memoryContext.trim()
         // Сервер не примет systemContext длиннее 8000 символов: инструменты получают остаток.
-        val toolsBudget = MAX_SYSTEM_CONTEXT_CHARS - head.length - memoryBlock.length - SEPARATORS_CHARS
+        // Список инструментов не выпадает никогда (17.12): иначе на опечатку модель отвечает текстом
+        // вместо действия. Не хватает места — укорачивается память (она идёт последней).
+        val toolsBudget = (MAX_SYSTEM_CONTEXT_CHARS - head.length - memoryBlock.length - SEPARATORS_CHARS)
+            .coerceAtLeast(MIN_TOOLS_BUDGET)
         val targetedToolsPrompt = toolRegistry.buildTargetedSystemPrompt(discoveryQuery(request), toolsBudget)
 
         val fullSystemPrompt = buildString {

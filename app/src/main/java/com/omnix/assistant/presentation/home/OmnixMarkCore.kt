@@ -98,14 +98,19 @@ fun OmnixMarkCore(
     }
 }
 
+private const val IDLE_BREATH = 0.14f
+
 private fun syllable(t: Float): Float = max(0f, sin(t * 8.1f)) * (0.6f + 0.4f * sin(t * 1.7f))
 
 private fun DrawScope.drawListen(weight: Float, level: Float, t: Float, unit: Float, color: Color) {
     if (weight < VISIBLE) return
+    // Квадратный корень: тихая речь тоже заметно двигает лучи.
+    val boosted = kotlin.math.sqrt(level.coerceIn(0f, 1f))
     for (i in 0 until RAY_COUNT) {
         val angle = (i.toFloat() / RAY_COUNT) * 2f * PI.toFloat() - PI.toFloat() / 2f
         val f = (0.5f + 0.5f * sin(i * 0.31f + t * 2.6f)) * (0.55f + 0.45f * sin(i * 0.11f - t * 1.4f))
-        val len = (3f + 30f * level * f) * weight
+        // В тишине уровень 0: даём лёгкое «дыхание», чтобы метка не выглядела мёртвой.
+        val len = (3f + 34f * max(boosted, IDLE_BREATH) * f) * weight
         val alpha = (0.18f + 0.82f * min(1f, len / 22f)) * weight
         val r0 = RING_RADIUS
         drawLine(

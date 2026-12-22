@@ -21,6 +21,7 @@ workKtx = "2.9.1"
 # API (MasterKey / EncryptedSharedPreferences) совместим; следить за новыми
 # релизами: https://developer.android.com/jetpack/androidx/releases/security
 coroutines = "1.8.1"
+mlkitTranslate = "17.0.3"
 # MediaPipe LLM Inference (Этап 2 — Local AI). Native libs ~26 МБ на arm64.
 mediapipeGenai = "0.10.35"
 onnxruntime = "1.22.0"
@@ -35,6 +36,7 @@ androidxTestCore = "1.6.1"
 androidxTestRunner = "1.6.2"
 
 [libraries]
+mlkit-translate = { group = "com.google.mlkit", name = "translate", version.ref = "mlkitTranslate" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

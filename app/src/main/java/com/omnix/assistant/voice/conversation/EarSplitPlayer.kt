@@ -15,6 +15,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
@@ -40,6 +42,7 @@ class EarSplitPlayer(
     }
     @Volatile
     private var track: AudioTrack? = null
+    private val synthLock = Mutex()
 
     /** Есть ли голос для языка (туркменского у системных движков обычно нет). */
     suspend fun canSpeak(language: String): Boolean {
@@ -52,27 +55,46 @@ class EarSplitPlayer(
      * нет или синтез не удался: перевод только на экране.
      */
     suspend fun speak(text: String, language: String, ear: Ear?, phoneSpeaker: Boolean = false): Boolean {
-        if (text.isBlank()) return false
-        val decoded = when {
-            canSpeak(language) -> synthesize(text, Locale.forLanguageTag(language))
-                // Битый заголовок WAV от движка синтеза — не повод ронять разговор.
-                ?.let { wav -> runCatching { PcmWav.decode(wav) }.getOrNull() }
-            // Туркменского у системных движков нет — говорит свой голос OMNIX, если он скачан.
-            ownVoice.canSpeak(language) -> ownVoice.synthesize(text)
-            else -> null
-        } ?: return false
+        val prepared = prepare(text, language, ear) ?: return false
+        return play(prepared, phoneSpeaker)
+    }
+
+    /** Готовый к проигрыванию перевод: стерео PCM 16 бит. */
+    class Prepared(val stereo: ShortArray, val sampleRate: Int)
+
+    /**
+     * Синтезирует перевод заранее, пока звучит предыдущий. null — голоса для языка нет или синтез
+     * не удался: перевод только на экране. [speed] 1.0 — обычный темп; больше — догоняем
+     * собеседника, который говорит без пауз.
+     */
+    suspend fun prepare(text: String, language: String, ear: Ear?, speed: Float = 1f): Prepared? {
+        if (text.isBlank()) return null
+        // По одной фразе: у системного движка один слушатель на все фразы.
+        val decoded = synthLock.withLock {
+            // Свой голос OMNIX (голос диктора) — первым, как у ассистента; системный — если своего нет.
+            (if (ownVoice.canSpeak(language)) ownVoice.synthesize(text, language, speed) else null)
+                ?: if (canSpeak(language)) {
+                    synthesize(text, Locale.forLanguageTag(language), speed)
+                        // Битый заголовок WAV от движка синтеза — не повод ронять разговор.
+                        ?.let { wav -> runCatching { PcmWav.decode(wav) }.getOrNull() }
+                } else {
+                    null
+                }
+        } ?: return null
         val mono = PcmWav.toMono(decoded.samples, decoded.channels)
-        if (mono.isEmpty()) return false
-        // Отказ аудиовыхода (нет ресурсов, пустой буфер) не роняет приложение: перевод останется на экране.
-        try {
-            play(if (ear == null) PcmWav.toBothEars(mono) else PcmWav.toSingleEar(mono, ear), decoded.sampleRate, phoneSpeaker)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "playback failed: ${e.javaClass.simpleName}")
-            return false
-        }
-        return true
+        if (mono.isEmpty()) return null
+        return Prepared(if (ear == null) PcmWav.toBothEars(mono) else PcmWav.toSingleEar(mono, ear), decoded.sampleRate)
+    }
+
+    /** Играет до конца. false — аудиовыход отказал: перевод останется на экране. */
+    suspend fun play(prepared: Prepared, phoneSpeaker: Boolean): Boolean = try {
+        playPcm(prepared.stereo, prepared.sampleRate, phoneSpeaker)
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "playback failed: ${e.javaClass.simpleName}")
+        false
     }
 
     fun stop() {
@@ -85,13 +107,14 @@ class EarSplitPlayer(
         ownVoice.release()
     }
 
-    private suspend fun synthesize(text: String, locale: Locale): ByteArray? = withContext(Dispatchers.IO) {
+    private suspend fun synthesize(text: String, locale: Locale, speed: Float): ByteArray? = withContext(Dispatchers.IO) {
         val file = File(appContext.cacheDir, "ear-${UUID.randomUUID()}.wav")
         val id = UUID.randomUUID().toString()
         val done = CompletableDeferred<Boolean>()
         try {
             synchronized(tts) {
                 tts.setLanguage(locale)
+                tts.setSpeechRate(speed.coerceIn(0.5f, 2f))
                 tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) = Unit
                     override fun onDone(utteranceId: String?) {
@@ -119,7 +142,7 @@ class EarSplitPlayer(
         }
     }
 
-    private suspend fun play(stereo: ShortArray, sampleRate: Int, phoneSpeaker: Boolean) = withContext(Dispatchers.IO) {
+    private suspend fun playPcm(stereo: ShortArray, sampleRate: Int, phoneSpeaker: Boolean) = withContext(Dispatchers.IO) {
         val audioTrack = AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()

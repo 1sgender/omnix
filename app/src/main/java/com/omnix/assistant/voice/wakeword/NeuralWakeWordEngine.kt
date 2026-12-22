@@ -280,6 +280,11 @@ class NeuralWakeWordEngine @Inject constructor(
 
     @Synchronized
     override fun start() {
+        // Микрофон у переводчика: он вернёт его сам, когда закончит.
+        if (com.omnix.assistant.voice.conversation.TranslatorMicHold.held) {
+            requested = false
+            return
+        }
         requested = true
         if (!running.compareAndSet(false, true)) return
         val run = generation.incrementAndGet()

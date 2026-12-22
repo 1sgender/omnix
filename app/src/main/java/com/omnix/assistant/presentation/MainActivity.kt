@@ -303,6 +303,9 @@ class MainActivity : ComponentActivity() {
                             val packInstalled by produceState<Boolean?>(null, modelState, speechStates) {
                                 value = offlinePack.isInstalled()
                             }
+                            val packMissingMb by produceState(offlinePack.totalSizeMb, modelState, speechStates) {
+                                value = offlinePack.missingSizeMb()
+                            }
                             var packPromptDismissed by rememberSaveable { mutableStateOf(false) }
                             // Свой голос OMNIX — основной: качается сам по Wi-Fi при подходящем языке.
                             LaunchedEffect(Unit) { offlinePack.ensurePrimaryVoice() }
@@ -318,7 +321,7 @@ class MainActivity : ComponentActivity() {
                                 !offlinePack.isDownloading(modelState)
                             ) {
                                 OfflinePackDialog(
-                                    totalSizeMb = offlinePack.totalSizeMb,
+                                    totalSizeMb = packMissingMb,
                                     onDownloadAny = {
                                         packPromptDismissed = true
                                         lifecycleScope.launch { offlinePack.downloadAll(overMetered = true) }
