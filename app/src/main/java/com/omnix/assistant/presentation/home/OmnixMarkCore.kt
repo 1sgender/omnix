@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -60,6 +61,9 @@ fun OmnixMarkCore(
         if (reducedMotion) return@LaunchedEffect
         val start = withFrameNanos { it }
         while (true) {
+            val settled = weights[currentMode.ordinal] > SETTLED
+            val pause = markFramePauseMs(currentMode, settled, max(currentLevel, smoothed))
+            if (pause > 0) delay(pause)
             withFrameNanos { now ->
                 time = (now - start) / NANOS_PER_SECOND
                 for (m in MarkMode.entries) {
@@ -98,7 +102,22 @@ fun OmnixMarkCore(
     }
 }
 
+/**
+ * Пауза перед следующим кадром. Пока OMNIX просто ждёт, метка медленно «дышит»: 30 кадров в
+ * секунду на глаз не отличить от 60, а главный экран на слабом телефоне занимал ядро на 85 %
+ * (Alcatel 3L, 23.12). Речь, раздумье, ответ и смена состояний рисуются с полной частотой.
+ */
+internal fun markFramePauseMs(mode: MarkMode, settled: Boolean, level: Float): Long {
+    val calm = mode == MarkMode.IDLE || (mode == MarkMode.LISTEN && level < QUIET_LEVEL)
+    return if (settled && calm) CALM_PAUSE_MS else 0L
+}
+
 private const val IDLE_BREATH = 0.14f
+
+/** Два кадра экрана 60 Гц: пауза чуть короче, остальное добирает ожидание кадра. */
+private const val CALM_PAUSE_MS = 20L
+private const val QUIET_LEVEL = 0.02f
+private const val SETTLED = 0.99f
 
 private fun syllable(t: Float): Float = max(0f, sin(t * 8.1f)) * (0.6f + 0.4f * sin(t * 1.7f))
 
