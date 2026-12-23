@@ -49,6 +49,20 @@ class ChatHistoryWindowTest {
     }
 
     @Test
+    fun `a reminder card tells the model that the request is done`() {
+        val turns = ChatHistoryWindow.forModel(
+            listOf(
+                said(MessageRole.USER, "Напомни через минуту выпить воды"),
+                said(MessageRole.REMINDER, "reminder:7"),
+                said(MessageRole.USER, "Кто президент Франции?")
+            )
+        )
+
+        assertEquals(listOf(MessageRole.USER, MessageRole.ASSISTANT, MessageRole.USER), turns.map { it.role })
+        assertEquals(ChatHistoryWindow.REMINDER_SET, turns[1].text)
+    }
+
+    @Test
     fun `service lines and empty replies never reach the model`() {
         val turns = ChatHistoryWindow.forModel(
             listOf(
