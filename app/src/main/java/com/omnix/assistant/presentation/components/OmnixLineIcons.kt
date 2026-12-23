@@ -202,6 +202,13 @@ val OmnixMoreIcon: ImageVector = ImageVector.Builder(
     }
 }.build()
 
+/** Дождь в схемах: туча и три капли. */
+val OmnixRainLineIcon: ImageVector = omnixLineIcon(
+    "Rain", 2f,
+    "M17 15a4 4 0 1 0-1.2-7.8A5.5 5.5 0 0 0 5 8.8a3.6 3.6 0 0 0 1 6.2z",
+    "M8 18.5l-1 2.5", "M12.5 18.5l-1 2.5", "M17 18.5l-1 2.5"
+)
+
 val OmnixCloudLineIcon: ImageVector = omnixLineIcon(
     "Cloud",
     "M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4 12a4 4 0 0 0 1 7.9z"

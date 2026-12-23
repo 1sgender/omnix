@@ -65,7 +65,7 @@ internal class ChatMessageCallbacks(
 
 /** Слова сообщения, как их видит человек: без служебных блоков файла и фото. */
 internal fun Message.visibleText(): String =
-    if (role == MessageRole.USER) ChatMessageText.visible(text) else text
+    if (role == MessageRole.USER) ChatMessageText.visible(text) else copyableAnswer(text)
 
 /**
  * Меню сообщения (долгое нажатие): скопировать, выделить часть, изменить,

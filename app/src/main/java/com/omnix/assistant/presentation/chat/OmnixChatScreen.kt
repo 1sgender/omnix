@@ -982,6 +982,7 @@ private fun MessageRow(
         return
     }
 
+    val answerText = remember(message.text) { message.visibleText() }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -989,7 +990,7 @@ private fun MessageRow(
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         AssistantAvatar()
         // Длинный ответ копируется сразу сверху: до кнопки под ним не нужно листать.
-        if (message.text.length > LONG_ANSWER_CHARS) CopyButton(text = message.text)
+        if (message.text.length > LONG_ANSWER_CHARS) CopyButton(text = answerText)
     }
     Column(
         modifier = Modifier.weight(1f),
@@ -1010,7 +1011,7 @@ private fun MessageRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            CopyButton(text = message.text)
+            CopyButton(text = answerText)
             if (onOpenMenu != null) SmallIconButton(icon = OmnixMoreIcon, label = menuLabel, onClick = onOpenMenu)
             if (onRepeat != null) {
                 Text(

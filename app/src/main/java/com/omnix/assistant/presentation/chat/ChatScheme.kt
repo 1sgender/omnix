@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.PI
@@ -41,12 +43,14 @@ import kotlin.math.sin
 /** Что рисовать: шаги, круговорот, части целого, сравнение, лента времени. */
 internal enum class SchemeKind { STEPS, CYCLE, PARTS, COMPARE, TIMELINE }
 
-/** Элемент схемы: эмодзи вместо номера, подпись и короткое пояснение. */
+/** Элемент схемы: имя линейной иконки вместо номера, подпись и короткое пояснение. */
 internal data class SchemeItem(val icon: String?, val label: String, val note: String?)
 
 private const val MIN_SCHEME_ITEMS = 2
 private const val MAX_SCHEME_ITEMS = 8
-private val ITEM_MARKER = Regex("""^(?:[-*•]|\d{1,2}[.)])\s+""")
+private val ITEM_MARKER = Regex("""^(?:(?:[-*•]|\d{1,2}[.)])\s+|\d\uFE0F?\u20E3\s*)""")
+/** «[rain] Дождь: …» — имя иконки перед подписью. */
+private val ICON_NAME = Regex("""^\[([A-Za-z _-]{2,30})]\s*""")
 /** Подпись отделяет двоеточие с пробелом: «09:00: Подъём» — это «09:00» и «Подъём». */
 private val ITEM_SEPARATOR = Regex(""":\s+|\s+[—–]\s+""")
 
@@ -68,25 +72,24 @@ internal fun parseSchemeBlock(body: String): MdBlock.Scheme? {
             continue
         }
         if (key == "title" && ':' in line) {
-            title = line.substringAfter(':').trim().ifEmpty { null }
+            title = withoutEmoji(line.substringAfter(':')).ifEmpty { null }
             continue
         }
         val text = line.replaceFirst(ITEM_MARKER, "").removeSuffix(":")
         val separator = ITEM_SEPARATOR.find(text)?.takeIf { it.range.first > 0 }
         val head = if (separator == null) text else text.substring(0, separator.range.first)
-        val note = separator?.let { text.substring(it.range.last + 1).trim().ifEmpty { null } }
+        val note = separator?.let { withoutEmoji(text.substring(it.range.last + 1)).ifEmpty { null } }
         val (icon, label) = splitIcon(head.trim())
         if (label.isNotEmpty() && items.size < MAX_SCHEME_ITEMS) items += SchemeItem(icon, label, note)
     }
     return if (items.size >= MIN_SCHEME_ITEMS) MdBlock.Scheme(kind, title, items) else null
 }
 
-/** «☁️ Облака» → эмодзи и подпись. */
+/** «[cloud] Облака» и «☁️ Облака» → имя иконки и подпись без эмодзи. */
 private fun splitIcon(head: String): Pair<String?, String> {
-    val first = head.substringBefore(' ')
-    val isIcon = first.length < head.length && first.length <= 8 && first.none { it.isLetterOrDigit() } &&
-        first.codePoints().anyMatch { it >= 0x2190 }
-    return if (isIcon) first to head.substring(first.length).trim() else null to head
+    val named = ICON_NAME.find(head)
+    val icon = if (named != null) schemeIconByName(named.groupValues[1]) else schemeIconByEmoji(head)
+    return icon to withoutEmoji(if (named != null) head.substring(named.range.last + 1) else head)
 }
 
 /** Пункты сравнения: «тихая; чистая» → два пункта. */
@@ -126,9 +129,14 @@ internal fun MarkdownScheme(scheme: MdBlock.Scheme, style: TextStyle, color: Col
     }
 }
 
-private val NODE = 30.dp
+private val NODE = 34.dp
 
-/** Кружок с номером шага или эмодзи. */
+@Composable
+private fun SchemeIconView(name: String, tint: Color, size: Dp) {
+    schemeIconImage(name)?.let { Icon(imageVector = it, contentDescription = null, tint = tint, modifier = Modifier.size(size)) }
+}
+
+/** Кружок с иконкой, а без неё — с номером шага. */
 @Composable
 private fun Node(index: Int, item: SchemeItem, look: SchemeLook, modifier: Modifier = Modifier) {
     Box(
@@ -138,11 +146,11 @@ private fun Node(index: Int, item: SchemeItem, look: SchemeLook, modifier: Modif
             .clip(CircleShape)
             .background(if (item.icon == null) look.accent else look.color.copy(alpha = 0.12f))
     ) {
-        Text(
-            text = item.icon ?: "${index + 1}",
-            style = look.label.copy(fontSize = if (item.icon == null) 14.sp else 16.sp, lineHeight = 20.sp),
-            color = if (item.icon == null) look.background else look.color
-        )
+        if (item.icon != null) {
+            SchemeIconView(item.icon, look.color, 19.dp)
+        } else {
+            Text(text = "${index + 1}", style = look.label.copy(fontSize = 14.sp, lineHeight = 20.sp), color = look.background)
+        }
     }
 }
 
@@ -173,7 +181,7 @@ private fun Steps(items: List<SchemeItem>, look: SchemeLook) {
                     .padding(bottom = if (last) 0.dp else 20.dp)
             ) {
                 Node(index, item, look)
-                LabelAndNote(item, look, Modifier.weight(1f).padding(top = 4.dp))
+                LabelAndNote(item, look, Modifier.weight(1f).padding(top = 6.dp))
             }
         }
     }
@@ -189,17 +197,18 @@ private fun Timeline(items: List<SchemeItem>, look: SchemeLook) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .drawBehind {
-                        val center = Offset(NODE.toPx() / 2, 11.dp.toPx())
+                        val center = Offset(NODE.toPx() / 2, if (item.icon == null) 11.dp.toPx() else NODE.toPx() / 2)
+                        val mark = if (item.icon == null) 5.dp.toPx() else NODE.toPx() / 2
                         if (!last) {
-                            val start = Offset(center.x, center.y + 9.dp.toPx())
+                            val start = Offset(center.x, center.y + mark + 4.dp.toPx())
                             drawLine(look.line, start, Offset(center.x, size.height + 2.dp.toPx()), 2.dp.toPx())
                         }
-                        drawCircle(look.accent, radius = 5.dp.toPx(), center = center)
+                        if (item.icon == null) drawCircle(look.accent, radius = mark, center = center)
                     }
                     .padding(bottom = if (last) 0.dp else 16.dp)
             ) {
-                Box(Modifier.size(NODE, 1.dp))
-                LabelAndNote(item.copy(label = listOfNotNull(item.icon, item.label).joinToString(" ")), look, Modifier.weight(1f))
+                if (item.icon == null) Box(Modifier.size(NODE, 1.dp)) else Node(index, item, look)
+                LabelAndNote(item, look, Modifier.weight(1f).padding(top = if (item.icon == null) 0.dp else 6.dp))
             }
         }
     }
@@ -244,12 +253,13 @@ private fun Cycle(items: List<SchemeItem>, look: SchemeLook) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items.forEachIndexed { index, item ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = item.icon ?: "${index + 1}",
-                    style = look.label,
-                    color = look.muted,
-                    modifier = Modifier.size(width = 24.dp, height = 21.dp)
-                )
+                Box(Modifier.size(width = 24.dp, height = 21.dp), contentAlignment = Alignment.CenterStart) {
+                    if (item.icon != null) {
+                        SchemeIconView(item.icon, look.muted, 19.dp)
+                    } else {
+                        Text(text = "${index + 1}", style = look.label, color = look.muted)
+                    }
+                }
                 LabelAndNote(item, look, Modifier.weight(1f))
             }
         }
@@ -296,7 +306,7 @@ private fun Parts(title: String?, items: List<SchemeItem>, look: SchemeLook) {
                         .border(1.dp, look.color.copy(alpha = 0.1f), shape)
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    item.icon?.let { Text(text = it, style = look.label.copy(fontSize = 18.sp), color = look.color) }
+                    item.icon?.let { SchemeIconView(it, look.color, 21.dp) }
                     LabelAndNote(item, look, Modifier.weight(1f))
                 }
             }
@@ -329,7 +339,7 @@ private fun CompareSide(item: SchemeItem, look: SchemeLook, modifier: Modifier) 
             .border(1.dp, look.color.copy(alpha = 0.1f), shape)
             .padding(12.dp)
     ) {
-        item.icon?.let { Text(text = it, style = look.label.copy(fontSize = 22.sp, lineHeight = 28.sp), color = look.color) }
+        item.icon?.let { SchemeIconView(it, look.color, 24.dp) }
         Text(text = item.label, style = look.label, color = look.color)
         comparePoints(item.note).forEach { point ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

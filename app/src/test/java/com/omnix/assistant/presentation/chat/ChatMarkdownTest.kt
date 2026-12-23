@@ -1,6 +1,7 @@
 package com.omnix.assistant.presentation.chat
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 class ChatMarkdownTest {
@@ -123,12 +124,49 @@ class ChatMarkdownTest {
         assertEquals("Круговорот воды", scheme.title)
         assertEquals(
             listOf(
-                SchemeItem("☀️", "Испарение", "вода поднимается паром"),
+                SchemeItem("sun", "Испарение", "вода поднимается паром"),
                 SchemeItem(null, "Облака", "пар остывает"),
                 SchemeItem(null, "Дождь", null)
             ),
             scheme.items
         )
+    }
+
+    /** Владелец, 23.12: «в иллюстрациях не использовать эмодзи, вместо них иконки». */
+    @Test
+    fun `illustrations use line icons and never emoji`() {
+        val items = parseSchemeBlock(
+            "type: steps\ntitle: 🌍 Вода\n[rain] Дождь 🌧️: капли 💧 падают\n[heavy rain] Ливень: сильный\n" +
+                "[unknown thing] Туман: стелется\n🦄 Чудо: ✅ бывает"
+        )!!.also { assertEquals("Вода", it.title) }.items
+        assertEquals(
+            listOf(
+                SchemeItem("rain", "Дождь", "капли падают"),
+                SchemeItem("rain", "Ливень", "сильный"),
+                SchemeItem(null, "Туман", "стелется"),
+                SchemeItem(null, "Чудо", "✓ бывает")
+            ),
+            items
+        )
+        val chart = parseChartBlock("title: 📊 Продажи\n🍎 Яблоки: 5\nГруши: 3")!!
+        assertEquals("Продажи", chart.title)
+        assertEquals("Яблоки", chart.items[0].label)
+    }
+
+    @Test
+    fun `a copied answer has plain lines instead of drawing marks`() {
+        assertEquals(
+            "Так:\nВода\n• Дождь: капли\n• Река\nИтог\n```kotlin\nval a = 1\n```",
+            copyableAnswer("Так:\n```scheme\ntype: cycle\ntitle: Вода\n[rain] Дождь: капли\n[river] Река\n```\nИтог\n```kotlin\nval a = 1\n```")
+        )
+        assertEquals("• Яблоки: 5 кг\n• Груши: 3", copyableAnswer("```chart\nЯблоки: 5 кг\nГруши: 3"))
+    }
+
+    @Test
+    fun `every icon name draws an icon`() {
+        listOf("sun", "rain", "book", "heart", "home", "sound", "run", "send", "art").forEach {
+            assertNotNull(it, schemeIconImage(it))
+        }
     }
 
     @Test

@@ -78,10 +78,10 @@ internal fun parseChartBlock(body: String): MdBlock.Chart? {
     for (line in body.lines()) {
         val sep = line.lastIndexOf(':')
         if (sep <= 0) continue
-        val label = line.substring(0, sep).trim()
+        val label = withoutEmoji(line.substring(0, sep))
         val valueText = line.substring(sep + 1).trim()
         if (label.equals("title", ignoreCase = true)) {
-            title = valueText.ifEmpty { null }
+            title = withoutEmoji(valueText).ifEmpty { null }
             continue
         }
         val number = parseChartNumber(valueText) ?: continue
@@ -98,6 +98,19 @@ private fun fencedBlock(language: String, body: String): MdBlock = when (languag
     "scheme" -> parseSchemeBlock(body)
     else -> null
 } ?: MdBlock.Code(body)
+
+private val DRAWN_BLOCK = Regex("(?m)^[ \\t]*```(chart|scheme)[ \\t]*\\n([\\s\\S]*?)(?:\\n[ \\t]*```[ \\t]*$|\\z)")
+
+/** Ответ для копирования и пересылки: вместо служебных строк графика и схемы — обычный список. */
+internal fun copyableAnswer(source: String): String =
+    source.replace("\r\n", "\n").replace(DRAWN_BLOCK) { match ->
+        when (val block = fencedBlock(match.groupValues[1], match.groupValues[2])) {
+            is MdBlock.Scheme -> (listOfNotNull(block.title) + block.items.map { item -> "• " + listOfNotNull(item.label, item.note).joinToString(": ") })
+                .joinToString("\n")
+            is MdBlock.Chart -> (listOfNotNull(block.title) + block.items.map { "• ${it.label}: ${it.valueText}" }).joinToString("\n")
+            else -> match.value
+        }
+    }
 
 /** Строки ответа → блоки. Соседние строки обычного текста склеиваются в абзац. */
 internal fun parseMarkdownBlocks(source: String): List<MdBlock> {
