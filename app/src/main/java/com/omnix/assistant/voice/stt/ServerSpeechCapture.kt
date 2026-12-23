@@ -121,7 +121,7 @@ class ServerSpeechCapture @Inject constructor(
         // понимает, а звук не должен уходить в облако.
         if (hint == RecognitionRouting.LANG_ON_DEVICE_ONLY) {
             if (local.isReady(hint)) return recognizeOnPhoneOnly(samples, hint)
-            modelStore.download(com.omnix.assistant.voice.offline.OfflineSpeechModels.TK_ASR, overMetered = false)
+            modelStore.download(com.omnix.assistant.voice.offline.OfflineSpeechModels.TK_ASR, overMetered = null)
             // Язык определился сам, а интерфейс другой — распознаём на языке интерфейса, как раньше.
             if (languageHint == hint) return Outcome.OnDeviceModelMissing
             return recognizeOnPhoneThenServer(samples, languageHint, prompt, detectLanguage = false)

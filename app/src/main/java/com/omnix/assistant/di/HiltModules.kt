@@ -20,8 +20,8 @@ import com.omnix.assistant.agent.localai.LocalModelSpec
 import com.omnix.assistant.agent.localai.LocalPromptBuilder
 import com.omnix.assistant.agent.localai.OmniLocalPromptBuilder
 import com.omnix.assistant.agent.localai.OnDeviceLocalAi
-import com.omnix.assistant.agent.localai.downloader.DownloadManagerModelDownloader
 import com.omnix.assistant.agent.localai.downloader.ModelDownloader
+import com.omnix.assistant.agent.localai.downloader.WorkModelDownloader
 import com.omnix.assistant.agent.localai.mediapipe.DefaultMediaPipeRuntimeFactory
 import com.omnix.assistant.agent.localai.mediapipe.MediaPipeModelManager
 import com.omnix.assistant.agent.localai.pack.AssetManagerPackModelLocator
@@ -510,7 +510,7 @@ abstract class LocalAiModule {
     @Binds
     @Singleton
     abstract fun bindModelDownloader(
-        impl: DownloadManagerModelDownloader
+        impl: WorkModelDownloader
     ): ModelDownloader
 
     companion object {

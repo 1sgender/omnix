@@ -3,14 +3,22 @@ package com.omnix.assistant.agent.localai.downloader
 import android.app.DownloadManager
 import android.content.Context
 import android.net.Uri
-import android.util.Log
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.workDataOf
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Статус загрузки файла модели — снимок одного опроса DownloadManager.
+ * Статус загрузки файла модели.
  */
 enum class ModelDownloadStatus {
     RUNNING,
@@ -22,7 +30,7 @@ enum class ModelDownloadStatus {
 /**
  * Наблюдение за загрузкой.
  *
- * @param reason системный код причины (DownloadManager.COLUMN_REASON).
+ * @param reason код причины (DownloadManager.ERROR_*).
  * Человеческий текст — только через [ModelDownloadPolicy.reasonText].
  */
 data class ModelDownloadObservation(
@@ -33,32 +41,32 @@ data class ModelDownloadObservation(
 )
 
 /**
- * Загрузка файла модели через системный DownloadManager.
- *
- * Вынесена за интерфейс, чтобы менеджер модели не зависел от Android-фреймворка
- * напрямую и решения тестировались на JVM с фейком. Реализация переживает
- * смерть процесса: загрузка принадлежит системе, а не приложению.
+ * Загрузка файла модели. Вынесена за интерфейс, чтобы менеджер модели не зависел от
+ * Android-фреймворка напрямую. Реализация переживает обрыв связи и смерть процесса.
  */
 interface ModelDownloader {
 
     /**
-     * Ставит файл в очередь. [destFile] обязан лежать в приватном каталоге
-     * приложения (filesDir) — тогда не нужны storage-разрешения.
+     * Ставит файл в очередь; уже скачанная часть того же файла не пропадает. [destFile] обязан лежать
+     * в приватном каталоге приложения (filesDir). [urls] — зеркала одного и того же файла.
      *
-     * @return системный downloadId для [observe] и [cancel].
+     * [allowedOverMetered] — решение человека о мобильной сети; null — качаем сами: начатую загрузку
+     * не трогаем, новую начинаем только по Wi-Fi.
+     *
+     * @return id для [observe] и [cancel], постоянный для этого файла.
      */
-    fun enqueue(
-        url: String,
-        destFile: File,
-        title: String,
-        allowedOverMetered: Boolean
-    ): Long
+    fun enqueue(urls: List<String>, destFile: File, allowedOverMetered: Boolean?): Long
 
-    /** Снимок состояния или null, если загрузка с таким id неизвестна системе. */
+    /** Файл уже просили скачать, и загрузка не доведена до конца или её результат ещё не забрали. */
+    fun isWanted(destFile: File): Boolean
+
+    /** Снимок состояния или null, если загрузка с таким id неизвестна. */
     fun observe(downloadId: Long): ModelDownloadObservation?
 
     /** Отменяет загрузку и удаляет недокачанный файл. */
     fun cancel(downloadId: Long)
+
+    fun cancel(destFile: File)
 }
 
 /**
@@ -75,7 +83,7 @@ object ModelDownloadPolicy {
     /** downloadId отсутствует (ничего не ставилось в очередь). */
     const val NO_DOWNLOAD_ID = -1L
 
-    /** Как часто опрашиваем DownloadManager, пока идёт загрузка. */
+    /** Как часто смотрим, сколько скачано. */
     const val POLL_INTERVAL_MS = 1000L
 
     /** Можно ли стартовать загрузку при таком согласии. */
@@ -119,6 +127,20 @@ object ModelDownloadPolicy {
     }
 }
 
+/** Пауза в пару опросов — загрузка ещё запускается; дольше — связи нет, и об этом стоит сказать. */
+internal class WaitingForNetwork {
+    private var paused = 0
+
+    fun after(status: ModelDownloadStatus): Boolean {
+        paused = if (status == ModelDownloadStatus.PAUSED) paused + 1 else 0
+        return paused > SHORT_PAUSE_POLLS
+    }
+
+    private companion object {
+        const val SHORT_PAUSE_POLLS = 3
+    }
+}
+
 /**
  * Относительный путь [destFile] внутри [filesDir] ("llm/model.task") или null,
  * если destFile лежит вне filesDir. Чистая функция — тестируется на JVM.
@@ -142,141 +164,146 @@ internal fun filesDirRelativePath(destFile: File, filesDir: File): String? {
 internal fun externalFallbackFile(context: Context, relPath: String): File? =
     context.getExternalFilesDir(null)?.let { File(it, relPath) }
 
-/** Прямо сейчас качается хотя бы один файл OMNIX: загрузки других приложений здесь не видны. */
-internal fun isDownloadRunning(context: Context): Boolean = runCatching {
+/** Прямо сейчас качается файл модели или обновление OMNIX: загрузки других приложений здесь не видны. */
+internal fun isDownloadRunning(context: Context): Boolean = ModelDownloadWorker.isRunning || runCatching {
     context.getSystemService(DownloadManager::class.java)
         ?.query(DownloadManager.Query().setFilterByStatus(DownloadManager.STATUS_RUNNING))
         ?.use { it.count > 0 }
 }.getOrNull() ?: false
 
 /**
- * Реализация поверх системного DownloadManager.
- *
- * Почему DownloadManager, а не свой OkHttp-цикл: система сама переживает
- * смерть процесса и перезагрузку, сама ждёт Wi-Fi при allowedOverMetered=false,
- * сама докачивает и показывает прогресс в шторке. Нам остаётся только
- * опрашивать статус и сверить размер файла в конце.
+ * Реализация поверх WorkManager: он ждёт сеть (или Wi-Fi), переживает перезапуск и перезагрузку, а
+ * [ModelDownloadWorker] продолжает файл с места обрыва.
  */
 @Singleton
-class DownloadManagerModelDownloader @Inject constructor(
+class WorkModelDownloader @Inject constructor(
     @ApplicationContext private val context: Context
 ) : ModelDownloader {
 
-    private companion object {
-        const val TAG = "ModelDownloader"
-    }
+    private val works get() = WorkManager.getInstance(context)
 
-    override fun enqueue(
-        url: String,
-        destFile: File,
-        title: String,
-        allowedOverMetered: Boolean
-    ): Long {
-        val manager = context.getSystemService(DownloadManager::class.java)
-            ?: throw IllegalStateException(
-                "Системный DownloadManager недоступен (приложение Загрузки отключено/удалено?)"
+    override fun enqueue(urls: List<String>, destFile: File, allowedOverMetered: Boolean?): Long {
+        val relPath = requireNotNull(filesDirRelativePath(destFile, context.filesDir)) { "файл вне каталога приложения" }
+        val id = idOf(relPath)
+        systemDownloadsOf(relPath).let { if (it.isNotEmpty()) systemManager()?.remove(*it.toLongArray()) }
+        val current = info(id)
+        if (current != null && !current.state.isFinished && isLeftAlone(
+                running = current.state == WorkInfo.State.RUNNING,
+                anyNetwork = TAG_ANY_NETWORK in current.tags,
+                asked = allowedOverMetered
             )
-        val relPath = filesDirRelativePath(destFile, context.filesDir)
-        if (relPath != null) {
-            val reuse = reuseDownload(unfinished(manager), url, relPath, allowedOverMetered)
-            if (reuse.cancel.isNotEmpty()) manager.remove(*reuse.cancel.toLongArray())
-            if (reuse.keep != null) {
-                Log.i(TAG, "download of ${destFile.name} picked up, ${reuse.cancel.size} copies cancelled")
-                return reuse.keep
-            }
+        ) {
+            return id
         }
-        // DownloadManager упадёт с FILE_ALREADY_EXISTS или положит рядом «имя-1», если файл уже
-        // есть, — недокачанный остаток удаляем заранее вместе с маркером верификации
-        // (целостность всё равно проверяется размером и SHA-256 после финиша).
+        if (current?.state == WorkInfo.State.SUCCEEDED && destFile.isFile) return id
+
         ModelFileIntegrity.deleteWithMarker(destFile)
-        relPath?.let { externalFallbackFile(context, it) }?.let(ModelFileIntegrity::deleteWithMarker)
-        destFile.parentFile?.mkdirs()
-
-        val request = DownloadManager.Request(Uri.parse(url))
-            .setTitle(title)
-            .setDescription("Локальная модель OMNIX")
-            .setAllowedOverMetered(allowedOverMetered)
-            .setAllowedOverRoaming(false)
-            .setNotificationVisibility(
-                DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+        val anyNetwork = allowedOverMetered == true
+        val request = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
+            .setInputData(
+                workDataOf(ModelDownloadWorker.KEY_URLS to urls.toTypedArray(), ModelDownloadWorker.KEY_PATH to relPath)
             )
-            .setDestinationUri(Uri.fromFile(destFile))
-        // Основной путь — file:// в filesDir: платформой НЕ гарантирован и на
-        // части прошивок отвергается (IllegalArgumentException/SecurityException
-        // — отсюда «не удалось начать загрузку»). Fallback — внешний app-каталог
-        // (официально поддерживается DownloadManager с API 9, разрешений не
-        // нужно): файл ляжет во внешнее зеркало [externalFallbackFile], откуда
-        // MediaPipeModelManager перенесёт его на внутренний путь после финиша.
-        return try {
-            manager.enqueue(request)
-        } catch (e: Exception) {
-            val extDir = context.getExternalFilesDir(null)
-            if (relPath == null || extDir == null) throw e
-            Log.e(
-                TAG,
-                "file:// destination rejected (${e.message}); fallback to external files dir",
-                e
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(if (anyNetwork) NetworkType.NOT_ROAMING else NetworkType.UNMETERED)
+                    .build()
             )
-            manager.enqueue(
-                request.setDestinationInExternalFilesDir(context, null, relPath)
-            )
-        }
+            .setBackoffCriteria(BackoffPolicy.LINEAR, RETRY_SECONDS, TimeUnit.SECONDS)
+            .addTag(TAG_PATH + relPath)
+            .apply { if (anyNetwork) addTag(TAG_ANY_NETWORK) }
+            .build()
+        // Ждём записи: иначе первый же observe не нашёл бы загрузку и счёл её потерянной.
+        works.enqueueUniqueWork(nameOf(id), ExistingWorkPolicy.REPLACE, request).result.get()
+        return id
     }
 
-    /** Загрузки OMNIX, которые система ещё не закончила: чужих она приложению не показывает. */
-    private fun unfinished(manager: DownloadManager): List<QueuedDownload> {
-        val query = DownloadManager.Query().setFilterByStatus(
-            DownloadManager.STATUS_PENDING or DownloadManager.STATUS_RUNNING or DownloadManager.STATUS_PAUSED
-        )
-        val cursor = runCatching { manager.query(query) }.getOrNull() ?: return emptyList()
-        return cursor.use {
-            val id = it.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)
-            val uri = it.getColumnIndexOrThrow(DownloadManager.COLUMN_URI)
-            val local = it.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI)
-            val reason = it.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)
-            buildList {
-                while (it.moveToNext()) {
-                    add(
-                        QueuedDownload(
-                            id = it.getLong(id),
-                            url = it.getString(uri).orEmpty(),
-                            localPath = it.getString(local)?.let { path -> Uri.parse(path).path },
-                            waitingForWifi = it.getInt(reason) == DownloadManager.PAUSED_QUEUED_FOR_WIFI
-                        )
-                    )
-                }
-            }
-        }
+    override fun isWanted(destFile: File): Boolean {
+        val relPath = filesDirRelativePath(destFile, context.filesDir) ?: return false
+        val state = info(idOf(relPath))?.state
+        return ResumableDownload.partOf(destFile).exists() || state?.isFinished == false ||
+            (state == WorkInfo.State.SUCCEEDED && destFile.isFile) || systemDownloadsOf(relPath).isNotEmpty()
     }
 
     override fun observe(downloadId: Long): ModelDownloadObservation? {
-        val manager = context.getSystemService(DownloadManager::class.java)
-        val cursor = manager.query(DownloadManager.Query().setFilterById(downloadId))
-            ?: return null
-        cursor.use {
-            if (!it.moveToFirst()) return null
-            val statusIdx = it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)
-            val bytesIdx = it.getColumnIndexOrThrow(
-                DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR
-            )
-            val totalIdx = it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
-            val reasonIdx = it.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)
-            val status = when (it.getInt(statusIdx)) {
-                DownloadManager.STATUS_SUCCESSFUL -> ModelDownloadStatus.SUCCESS
-                DownloadManager.STATUS_FAILED -> ModelDownloadStatus.FAILED
-                DownloadManager.STATUS_PAUSED -> ModelDownloadStatus.PAUSED
-                else -> ModelDownloadStatus.RUNNING
-            }
-            return ModelDownloadObservation(
-                status = status,
-                downloadedBytes = it.getLong(bytesIdx),
-                totalBytes = it.getLong(totalIdx),
-                reason = it.getInt(reasonIdx)
-            )
-        }
+        val info = info(downloadId) ?: return null
+        val dest = destOf(info) ?: return null
+        val status = statusOf(info.state) ?: return null
+        val done = if (status == ModelDownloadStatus.SUCCESS) dest else ResumableDownload.partOf(dest)
+        return ModelDownloadObservation(
+            status = status,
+            downloadedBytes = done.length(),
+            totalBytes = if (status == ModelDownloadStatus.SUCCESS) dest.length() else ResumableDownload.totalBytes(dest),
+            reason = info.outputData.getInt(ModelDownloadWorker.KEY_REASON, 0)
+        )
     }
 
     override fun cancel(downloadId: Long) {
-        context.getSystemService(DownloadManager::class.java).remove(downloadId)
+        val dest = info(downloadId)?.let(::destOf)
+        works.cancelUniqueWork(nameOf(downloadId)).result.get()
+        dest?.let(ResumableDownload::discard)
+    }
+
+    override fun cancel(destFile: File) {
+        val relPath = filesDirRelativePath(destFile, context.filesDir) ?: return
+        systemDownloadsOf(relPath).let { if (it.isNotEmpty()) systemManager()?.remove(*it.toLongArray()) }
+        cancel(idOf(relPath))
+        ResumableDownload.discard(destFile)
+    }
+
+    private fun info(id: Long): WorkInfo? = works.getWorkInfosForUniqueWork(nameOf(id)).get().firstOrNull()
+
+    private fun destOf(info: WorkInfo): File? =
+        info.tags.firstOrNull { it.startsWith(TAG_PATH) }?.let { File(context.filesDir, it.removePrefix(TAG_PATH)) }
+
+    private fun systemManager(): DownloadManager? = context.getSystemService(DownloadManager::class.java)
+
+    private fun systemDownloadsOf(relPath: String): List<Long> {
+        val query = DownloadManager.Query().setFilterByStatus(
+            DownloadManager.STATUS_PENDING or DownloadManager.STATUS_RUNNING or DownloadManager.STATUS_PAUSED
+        )
+        val queued = runCatching {
+            systemManager()?.query(query)?.use {
+                val id = it.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)
+                val uri = it.getColumnIndexOrThrow(DownloadManager.COLUMN_URI)
+                val local = it.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI)
+                buildList {
+                    while (it.moveToNext()) {
+                        val path = it.getString(local)?.let { file -> Uri.parse(file).path }
+                        add(QueuedDownload(it.getLong(id), it.getString(uri).orEmpty(), path))
+                    }
+                }
+            }
+        }.getOrNull().orEmpty()
+        return oldSystemDownloads(queued, relPath)
+    }
+
+    internal companion object {
+        private const val TAG_PATH = "path:"
+        private const val TAG_ANY_NETWORK = "any-network"
+        private const val RETRY_SECONDS = 30L
+
+        /** Старше номеров DownloadManager: сохранённый до обновления номер не примем за свой. */
+        private const val OWN_ID = 1L shl 40
+        private const val HASH_MASK = 0xffffffffL
+
+        fun idOf(relPath: String): Long = OWN_ID or (relPath.replace('\\', '/').hashCode().toLong() and HASH_MASK)
+
+        private fun nameOf(id: Long) = "model-download-$id"
+
+        /**
+         * Идущую загрузку не перезапускаем, пока человек не решил иначе о сети. Ждущую по его нажатию
+         * начинаем сразу: иначе она стояла бы до следующей попытки по расписанию.
+         */
+        fun isLeftAlone(running: Boolean, anyNetwork: Boolean, asked: Boolean?): Boolean =
+            asked == null || (running && asked == anyNetwork)
+
+        /** null — загрузку отменили. */
+        fun statusOf(state: WorkInfo.State): ModelDownloadStatus? = when (state) {
+            WorkInfo.State.RUNNING -> ModelDownloadStatus.RUNNING
+            WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> ModelDownloadStatus.PAUSED
+            WorkInfo.State.SUCCEEDED -> ModelDownloadStatus.SUCCESS
+            WorkInfo.State.FAILED -> ModelDownloadStatus.FAILED
+            WorkInfo.State.CANCELLED -> null
+        }
     }
 }

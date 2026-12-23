@@ -578,6 +578,7 @@
     <string name="omnix_offline_state_installed">Oʻrnatildi</string>
     <string name="omnix_offline_state_not_installed">Yuklanmagan · %1$d MB</string>
     <string name="omnix_offline_state_downloading">Yuklanmoqda… %1$d%%</string>
+    <string name="omnix_offline_state_waiting">Aloqa kutilmoqda · %1$d%% yuklandi</string>
     <string name="omnix_offline_state_installing">Oʻrnatilmoqda…</string>
     <string name="omnix_offline_state_failed">Muvaffaqiyatsiz: %1$s</string>
     <string name="omnix_offline_state_builtin">Oʻrnatilgan</string>

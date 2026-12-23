@@ -656,6 +656,7 @@
     <string name="omnix_offline_state_installed">Installed</string>
     <string name="omnix_offline_state_not_installed">Not downloaded · %1$d MB</string>
     <string name="omnix_offline_state_downloading">Downloading… %1$d%%</string>
+    <string name="omnix_offline_state_waiting">Waiting for a connection · %1$d%% downloaded</string>
     <string name="omnix_offline_state_installing">Installing…</string>
     <string name="omnix_offline_state_failed">Failed: %1$s</string>
     <string name="omnix_offline_state_builtin">Built in</string>

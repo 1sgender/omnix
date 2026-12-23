@@ -654,6 +654,7 @@
     <string name="omnix_offline_state_installed">Guruldy</string>
     <string name="omnix_offline_state_not_installed">Ýüklenmedi · %1$d MB</string>
     <string name="omnix_offline_state_downloading">Ýüklenýär… %1$d%%</string>
+    <string name="omnix_offline_state_waiting">Aragatnaşyga garaşýar · %1$d%% ýüklendi</string>
     <string name="omnix_offline_state_installing">Gurulýar…</string>
     <string name="omnix_offline_state_failed">Şowsuz boldy: %1$s</string>
     <string name="omnix_offline_state_builtin">Ýerleşdirilen</string>
