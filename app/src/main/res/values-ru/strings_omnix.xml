@@ -370,7 +370,6 @@
     <string name="omnix_language_title">Язык</string>
     <string name="omnix_language_system">Как на телефоне</string>
     <string name="omnix_language_hint">OMNIX показывает, слушает и говорит на выбранном языке. Для туркменского голос и распознавание речи сами скачиваются на телефон по Wi-Fi.</string>
-    <string name="omnix_language_old_android">Выбор языка в приложении есть с Android 13. OMNIX говорит на языке телефона.</string>
 
 
     <string name="omnix_appearance_title">Оформление</string>

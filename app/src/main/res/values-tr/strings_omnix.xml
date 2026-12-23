@@ -314,7 +314,6 @@
     <string name="omnix_language_title">Dil</string>
     <string name="omnix_language_system">Telefondaki gibi</string>
     <string name="omnix_language_hint">OMNIX seçilen dilde gösterir, dinler ve konuşur. Türkmence için ses ve konuşma tanıma, Wi-Fi üzerinden telefona kendiliğinden indirilir.</string>
-    <string name="omnix_language_old_android">Uygulama içinde dil seçmek Android 13 veya üstünü gerektirir. OMNIX telefonun dilini kullanır.</string>
     <string name="omnix_appearance_title">Görünüm</string>
     <string name="omnix_appearance_system">Sistem</string>
     <string name="omnix_appearance_light">Açık</string>

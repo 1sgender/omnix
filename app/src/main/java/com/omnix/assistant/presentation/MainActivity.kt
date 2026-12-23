@@ -1,5 +1,6 @@
 package com.omnix.assistant.presentation
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -39,6 +40,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.omnix.assistant.data.preferences.OmnixExperienceStore
 import com.omnix.assistant.presentation.firstrun.FirstRunRoute
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.omnix.assistant.core.locale.OwnAppLocale
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.settings.AppearanceViewModel
 import com.omnix.assistant.presentation.settings.TariffsScreen
@@ -51,6 +53,10 @@ private const val TOAST_MAX_CHARS = 80
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(OwnAppLocale.wrap(newBase))
+    }
 
     @Inject
     lateinit var licenseManager: LicenseManager

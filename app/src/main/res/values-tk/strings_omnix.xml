@@ -371,7 +371,6 @@
     <string name="omnix_language_title">Dil</string>
     <string name="omnix_language_system">Telefondaky ýaly</string>
     <string name="omnix_language_hint">OMNIX saýlanan dilde görkezýär, diňleýär we gürleýär. Türkmen dili üçin ses we sözi tanamak telefona Wi-Fi arkaly özbaşdak ýüklenýär.</string>
-    <string name="omnix_language_old_android">Programmada dil saýlamak Android 13-den başlap bar. OMNIX telefonyň dilinde gürleýär.</string>
 
 
     <string name="omnix_appearance_title">Görnüş</string>

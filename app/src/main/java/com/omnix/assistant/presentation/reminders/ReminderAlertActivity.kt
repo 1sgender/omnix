@@ -1,5 +1,6 @@
 package com.omnix.assistant.presentation.reminders
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -39,6 +40,7 @@ import com.omnix.assistant.agent.reminder.ReminderEntity
 import com.omnix.assistant.agent.reminder.ReminderManager
 import com.omnix.assistant.agent.reminder.ReminderNotifier
 import com.omnix.assistant.agent.reminder.ReminderTimeFormat
+import com.omnix.assistant.core.locale.OwnAppLocale
 import com.omnix.assistant.presentation.components.OmnixBellLineIcon
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixSecondaryButton
@@ -62,6 +64,10 @@ import javax.inject.Inject
  */
 @AndroidEntryPoint
 class ReminderAlertActivity : ComponentActivity() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(OwnAppLocale.wrap(newBase))
+    }
 
     private val viewModel: ReminderAlertViewModel by viewModels()
 
