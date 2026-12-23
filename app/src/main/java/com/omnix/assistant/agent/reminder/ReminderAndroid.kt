@@ -149,7 +149,8 @@ class ReminderNotifier @Inject constructor(
             .setContentTitle(reminder.text)
             .setContentText(context.getString(R.string.omnix_reminder_label))
             .setSubText(context.getString(R.string.omnix_reminder_label))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(reminder.text))
+            // Полный текст — только когда он не влезает в заголовок, иначе дело написано дважды подряд.
+            .apply { if (reminder.text.length > TITLE_FITS_CHARS) setStyle(NotificationCompat.BigTextStyle().bigText(reminder.text)) }
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -192,6 +193,9 @@ class ReminderNotifier @Inject constructor(
 
     private companion object {
         const val CHANNEL_ID = "omnix_reminders"
+
+        /** Примерно столько букв видно в одной строке заголовка на узком экране. */
+        private const val TITLE_FITS_CHARS = 28
     }
 }
 
