@@ -18,6 +18,7 @@
     <string name="api_err_unknown">Couldn’t reach the OMNIX server (code %1$s).</string>
     <string name="api_err_network">Couldn’t reach OMNIX: %1$s.</string>
     <string name="api_err_net_timeout">the server is taking too long</string>
+    <string name="api_err_net_busy_download">your internet is busy downloading the offline files — try again when the download finishes</string>
     <string name="api_err_net_no_host">no internet, or this network blocks the server — check your connection or turn on a VPN</string>
     <string name="api_err_net_no_connection">no connection to the server — check your internet or turn on a VPN</string>
     <string name="api_err_net_ssl">this network breaks the secure connection — try another network or a VPN</string>

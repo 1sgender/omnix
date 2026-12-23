@@ -142,6 +142,13 @@ internal fun filesDirRelativePath(destFile: File, filesDir: File): String? {
 internal fun externalFallbackFile(context: Context, relPath: String): File? =
     context.getExternalFilesDir(null)?.let { File(it, relPath) }
 
+/** Прямо сейчас качается хотя бы один файл OMNIX: загрузки других приложений здесь не видны. */
+internal fun isDownloadRunning(context: Context): Boolean = runCatching {
+    context.getSystemService(DownloadManager::class.java)
+        ?.query(DownloadManager.Query().setFilterByStatus(DownloadManager.STATUS_RUNNING))
+        ?.use { it.count > 0 }
+}.getOrNull() ?: false
+
 /**
  * Реализация поверх системного DownloadManager.
  *

@@ -18,6 +18,7 @@
     <string name="api_err_unknown">OMNIX sunucusuna bağlanılamadı (kod %1$s).</string>
     <string name="api_err_network">OMNIX\'e ulaşılamadı: %1$s.</string>
     <string name="api_err_net_timeout">sunucu uzun süredir yanıt vermiyor</string>
+    <string name="api_err_net_busy_download">internet çevrimdışı dosyaları indirmekle meşgul — indirme bitince yeniden deneyin</string>
     <string name="api_err_net_no_host">internet yok ya da bu ağ sunucuyu engelliyor — bağlantıyı kontrol edin veya VPN açın</string>
     <string name="api_err_net_no_connection">sunucuya bağlantı yok — interneti kontrol edin veya VPN açın</string>
     <string name="api_err_net_ssl">ağ güvenli bağlantıyı kesiyor — başka bir ağ veya VPN deneyin</string>

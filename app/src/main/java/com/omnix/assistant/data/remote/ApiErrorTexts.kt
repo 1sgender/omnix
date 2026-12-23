@@ -2,6 +2,7 @@ package com.omnix.assistant.data.remote
 
 import android.content.Context
 import com.omnix.assistant.R
+import com.omnix.assistant.agent.localai.downloader.isDownloadRunning
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import javax.inject.Inject
@@ -132,7 +133,10 @@ class AndroidApiErrorTexts @Inject constructor(
     override fun network(e: IOException): String {
         val reason = context.getString(
             when (NetworkErrorMessages.kindOf(e)) {
-                NetworkErrorMessages.Kind.TIMEOUT -> R.string.api_err_net_timeout
+                // Загрузка офлайн-файлов через медленный VPN забирает весь интернет, и ответ не
+                // успевает прийти: говорим причину, а не «сервер молчит» (Alcatel 3L, 23.12).
+                NetworkErrorMessages.Kind.TIMEOUT ->
+                    if (isDownloadRunning(context)) R.string.api_err_net_busy_download else R.string.api_err_net_timeout
                 NetworkErrorMessages.Kind.NO_HOST -> R.string.api_err_net_no_host
                 NetworkErrorMessages.Kind.NO_CONNECTION -> R.string.api_err_net_no_connection
                 NetworkErrorMessages.Kind.SECURITY -> R.string.api_err_net_ssl

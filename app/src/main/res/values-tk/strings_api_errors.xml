@@ -18,6 +18,7 @@
     <string name="api_err_unknown">OMNIX serweri bilen baglanyşyp bolmady (kod %1$s).</string>
     <string name="api_err_network">OMNIX bilen baglanyşyp bolmady: %1$s.</string>
     <string name="api_err_net_timeout">serwer uzak wagt jogap bermeýär</string>
+    <string name="api_err_net_busy_download">internet oflaýn faýllary ýüklemek bilen meşgul — ýükleme gutaransoň gaýtalaň</string>
     <string name="api_err_net_no_host">internet ýok ýa-da bu tor serwere goýbermeýär — baglanyşygy barlaň ýa-da VPN açyň</string>
     <string name="api_err_net_no_connection">serwer bilen baglanyşyk ýok — internedi barlaň ýa-da VPN açyň</string>
     <string name="api_err_net_ssl">tor goragly baglanyşygy kesýär — başga tor ýa-da VPN synap görüň</string>

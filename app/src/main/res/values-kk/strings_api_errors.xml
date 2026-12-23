@@ -18,6 +18,7 @@
     <string name="api_err_unknown">OMNIX серверіне қосылу мүмкін болмады (код %1$s).</string>
     <string name="api_err_network">OMNIX-пен байланысу мүмкін болмады: %1$s.</string>
     <string name="api_err_net_timeout">сервер ұзақ жауап бермей жатыр</string>
+    <string name="api_err_net_busy_download">интернет офлайн файлдарды жүктеумен бос емес — жүктеу аяқталған соң қайталаңыз</string>
     <string name="api_err_net_no_host">интернет жоқ немесе бұл желі серверге жібермейді — байланысты тексеріңіз немесе VPN қосыңыз</string>
     <string name="api_err_net_no_connection">сервермен байланыс жоқ — интернетті тексеріңіз немесе VPN қосыңыз</string>
     <string name="api_err_net_ssl">желі қорғалған байланысты үзеді — басқа желіні немесе VPN қолданып көріңіз</string>
