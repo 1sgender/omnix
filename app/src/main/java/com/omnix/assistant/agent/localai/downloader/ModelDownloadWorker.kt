@@ -11,7 +11,6 @@ import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Загрузка файла модели в фоне. Система останавливает работу примерно через 10 минут и будит её снова,
@@ -26,19 +25,14 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Worker(c
         val relPath = inputData.getString(KEY_PATH)
         if (urls.isEmpty() || relPath == null) return Result.failure()
         val dest = File(applicationContext.filesDir, relPath)
-        running.incrementAndGet()
-        try {
-            // Остановленная работа могла ещё не отпустить файл: двое писать в него не должны.
-            val end = synchronized(locks.getOrPut(relPath) { Any() }) { download.run(urls, dest) }
-            Log.i(TAG, "${dest.name}: $end, ${ResumableDownload.partOf(dest).length()} bytes kept")
-            return when (end) {
-                ResumableDownload.End.DONE -> Result.success()
-                ResumableDownload.End.INTERRUPTED -> Result.retry()
-                ResumableDownload.End.REFUSED -> failed(DownloadManager.ERROR_UNHANDLED_HTTP_CODE)
-                ResumableDownload.End.NO_SPACE -> failed(DownloadManager.ERROR_INSUFFICIENT_SPACE)
-            }
-        } finally {
-            running.decrementAndGet()
+        // Остановленная работа могла ещё не отпустить файл: двое писать в него не должны.
+        val end = synchronized(locks.getOrPut(relPath) { Any() }) { download.run(urls, dest) }
+        Log.i(TAG, "${dest.name}: $end, ${ResumableDownload.partOf(dest).length()} bytes kept")
+        return when (end) {
+            ResumableDownload.End.DONE -> Result.success()
+            ResumableDownload.End.INTERRUPTED -> Result.retry()
+            ResumableDownload.End.REFUSED -> failed(DownloadManager.ERROR_UNHANDLED_HTTP_CODE)
+            ResumableDownload.End.NO_SPACE -> failed(DownloadManager.ERROR_INSUFFICIENT_SPACE)
         }
     }
 
@@ -54,10 +48,6 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Worker(c
         private const val TIMEOUT_SECONDS = 30L
 
         private val locks = ConcurrentHashMap<String, Any>()
-        private val running = AtomicInteger(0)
-
-        /** Прямо сейчас качается файл модели. */
-        val isRunning: Boolean get() = running.get() > 0
 
         /** Отдельный клиент: файлы лежат на чужих зеркалах, и ключи OMNIX туда уходить не должны. */
         private val http by lazy {
