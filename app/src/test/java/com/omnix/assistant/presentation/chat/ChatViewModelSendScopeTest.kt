@@ -1,6 +1,7 @@
 package com.omnix.assistant.presentation.chat
 
 import android.content.Context
+import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
 import com.omnix.assistant.agent.executor.ToolExecutor
 import com.omnix.assistant.core.result.Resource
@@ -52,6 +53,7 @@ class ChatViewModelSendScopeTest {
     private lateinit var messageRepository: MessageRepository
     private lateinit var sendScope: ChatSendScope
     private val conversationStore = ChatConversationStore()
+    private val draft = ChatDraft()
 
     @Before
     fun setUp() {
@@ -93,7 +95,8 @@ class ChatViewModelSendScopeTest {
         messageRepository = messageRepository,
         answerOriginStore = ChatAnswerOriginStore(),
         conversationStore = conversationStore,
-        sendScope = sendScope
+        sendScope = sendScope,
+        draft = draft
     )
 
     /** sendPrompt ждёт [gate]; [finished] — дошёл ли запрос до конца, а не был отменён. */
@@ -124,6 +127,16 @@ class ChatViewModelSendScopeTest {
 
         assertTrue("запрос дошёл до сохранения ответа", finished)
         assertNull(sendScope.sendingConversationId.value)
+    }
+
+    @Test
+    fun `an unsent message waits for the chat to be opened again`() = runTest {
+        val first = createViewModel()
+        first.onInputTextChanged("не дописал")
+        ViewModelStore().apply { put("chat", first) }.clear()
+
+        assertEquals("не дописал", createViewModel().uiState.value.inputText)
+        assertEquals("черновик отдаётся один раз", "", createViewModel().uiState.value.inputText)
     }
 
     @Test

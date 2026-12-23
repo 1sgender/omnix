@@ -162,7 +162,8 @@ class ChatViewModel @Inject constructor(
     /** Отправка переживает закрытие экрана чата (уход на «Главную», «Назад»). */
     private val sendScope: ChatSendScope = ChatSendScope(),
     private val planContinuation: com.omnix.assistant.agent.engine.PlanContinuation =
-        com.omnix.assistant.agent.engine.PlanContinuation()
+        com.omnix.assistant.agent.engine.PlanContinuation(),
+    private val draft: ChatDraft = ChatDraft()
 ) : ViewModel() {
 
     companion object {
@@ -195,6 +196,7 @@ class ChatViewModel @Inject constructor(
         observeSettings()
         observeSpeechRecognizer()
         startInputClassification()
+        draft.take().let { if (it.isNotEmpty()) onInputTextChanged(it) }
     }
 
     /**
@@ -230,6 +232,8 @@ class ChatViewModel @Inject constructor(
 
     override fun onCleared() {
         super.onCleared()
+        val state = _uiState.value
+        draft.keep(if (state.editingMessageId == null) state.inputText else draftBeforeEdit)
         inputClassificationJob?.cancel()
         inputClassificationJob = null
     }

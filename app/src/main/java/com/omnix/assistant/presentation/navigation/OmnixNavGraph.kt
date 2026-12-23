@@ -461,6 +461,8 @@ fun OmnixNavGraph(
  * tab switches.
  */
 private fun NavHostController.navigateSingleTop(destination: OmnixDestination) {
+    // Открытая вкладка создалась бы заново, а «Поделиться → OMNIX» и черновик остались бы у прежней.
+    if (currentDestination?.route == destination.route) return
     navigate(destination.route) {
         // Нажатие на вкладку всегда открывает её корень: подэкраны («Язык»,
         // «Профиль») не запоминаются, иначе «Я» открывалось бы там, где вышли.
