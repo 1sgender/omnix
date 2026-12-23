@@ -462,6 +462,7 @@
     <string name="omnix_privacy_add">Ekle</string>
     <string name="omnix_privacy_remove">Kaldır</string>
     <string name="omnix_privacy_contacts_empty">Henüz güvenilir kişi yok</string>
+    <string name="omnix_memory_remembered">Aklımda: “%1$s”.</string>
     <string name="omnix_fact_name">Ad</string>
     <string name="omnix_fact_city">Şehir</string>
     <string name="omnix_fact_car">Araba</string>

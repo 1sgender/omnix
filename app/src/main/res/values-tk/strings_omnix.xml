@@ -542,6 +542,7 @@
     <string name="omnix_privacy_add">Goş</string>
     <string name="omnix_privacy_remove">Aýyr</string>
     <string name="omnix_privacy_contacts_empty">Ynamly baglanyşyk häzirlikçe ýok</string>
+    <string name="omnix_memory_remembered">Ýatda sakladym: «%1$s».</string>
     <string name="omnix_fact_name">At</string>
     <string name="omnix_fact_city">Şäher</string>
     <string name="omnix_fact_car">Maşyn</string>

@@ -462,6 +462,7 @@
     <string name="omnix_privacy_add">Qoʻshish</string>
     <string name="omnix_privacy_remove">Olib tashlash</string>
     <string name="omnix_privacy_contacts_empty">Hali ishonchli kontaktlar yoʻq</string>
+    <string name="omnix_memory_remembered">Eslab qoldim: “%1$s”.</string>
     <string name="omnix_fact_name">Ism</string>
     <string name="omnix_fact_city">Shahar</string>
     <string name="omnix_fact_car">Mashina</string>

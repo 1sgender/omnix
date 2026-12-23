@@ -462,6 +462,7 @@
     <string name="omnix_privacy_add">Қосу</string>
     <string name="omnix_privacy_remove">Алып тастау</string>
     <string name="omnix_privacy_contacts_empty">Әзірге сенімді контактілер жоқ</string>
+    <string name="omnix_memory_remembered">Есте сақтадым: «%1$s».</string>
     <string name="omnix_fact_name">Аты</string>
     <string name="omnix_fact_city">Қала</string>
     <string name="omnix_fact_car">Көлік</string>

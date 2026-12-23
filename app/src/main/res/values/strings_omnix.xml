@@ -544,6 +544,7 @@
     <string name="omnix_privacy_add">Add</string>
     <string name="omnix_privacy_remove">Remove</string>
     <string name="omnix_privacy_contacts_empty">No trusted contacts yet</string>
+    <string name="omnix_memory_remembered">Got it: “%1$s”.</string>
     <string name="omnix_fact_name">Name</string>
     <string name="omnix_fact_city">City</string>
     <string name="omnix_fact_car">Car</string>

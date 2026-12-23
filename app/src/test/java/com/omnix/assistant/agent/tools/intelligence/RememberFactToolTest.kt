@@ -1,0 +1,66 @@
+package com.omnix.assistant.agent.tools.intelligence
+
+import android.content.Context
+import com.omnix.assistant.R
+import com.omnix.assistant.agent.memory.manager.OmniMemoryManager
+import com.omnix.assistant.agent.memory.model.MemoryType
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Test
+
+class RememberFactToolTest {
+
+    private val memory = mockk<OmniMemoryManager>(relaxed = true)
+    private val context = mockk<Context> {
+        every { getString(R.string.omnix_memory_remembered, any()) } answers {
+            "Запомнил: «${(args[1] as Array<*>).first()}»."
+        }
+    }
+    private val tool = RememberFactTool(context, memory)
+
+    @Test
+    fun `the person sees and keeps their own phrase, not the technical key`() = runTest {
+        val result = tool.execute(
+            buildJsonObject {
+                put("key", "user.favorite_color")
+                put("value", "зелёный")
+                put("fact", "мой любимый цвет — зелёный.")
+            }
+        )
+
+        assertEquals("Запомнил: «мой любимый цвет — зелёный».", result.summary)
+        coVerify(exactly = 1) {
+            memory.remember(
+                type = MemoryType.FACT,
+                content = "мой любимый цвет — зелёный.",
+                key = "user.favorite_color",
+                value = "зелёный",
+                importance = 0.9f,
+                confidence = any()
+            )
+        }
+    }
+
+    @Test
+    fun `a plan without the phrase still hides the key`() = runTest {
+        val result = tool.execute(
+            buildJsonObject {
+                put("key", "user.name")
+                put("value", "Александр")
+            }
+        )
+
+        assertEquals("Запомнил: «Александр».", result.summary)
+    }
+
+    @Test
+    fun `nothing to remember is an honest failure`() = runTest {
+        assertFalse(tool.execute(buildJsonObject { put("key", "user.name") }).isSuccess)
+    }
+}

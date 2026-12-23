@@ -543,6 +543,7 @@
     <string name="omnix_privacy_add">Добавить</string>
     <string name="omnix_privacy_remove">Убрать</string>
     <string name="omnix_privacy_contacts_empty">Доверенных контактов пока нет</string>
+    <string name="omnix_memory_remembered">Запомнил: «%1$s».</string>
     <string name="omnix_fact_name">Имя</string>
     <string name="omnix_fact_city">Город</string>
     <string name="omnix_fact_car">Машина</string>

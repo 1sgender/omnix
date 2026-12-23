@@ -87,8 +87,8 @@ class OmniMemoryManager @Inject constructor(
         v2()?.let { memory ->
             val keyed = if (!key.isNullOrBlank() && !value.isNullOrBlank()) memory.rememberKeyed(key, value) else null
             val changes = keyed ?: run {
-                val text = if (!key.isNullOrBlank() && !value.isNullOrBlank()) "$key: $value" else content
-                memory.rememberExplicit(text.trim(), if (key != null) FactSource.TOOL else FactSource.USER_EXPLICIT)
+                // Ключ вроде «user.favorite_color» памяти незнаком: храним фразу человека, а не ключ.
+                memory.rememberExplicit(content.trim(), if (key != null) FactSource.TOOL else FactSource.USER_EXPLICIT)
             }
             return@withContext changes.firstNotNullOfOrNull { changedFact(it) }?.id ?: 0L
         }
