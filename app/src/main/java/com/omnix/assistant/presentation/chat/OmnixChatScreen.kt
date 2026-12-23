@@ -6,6 +6,7 @@ import com.omnix.assistant.presentation.design.OmnixMonoLabelStyle
 import com.omnix.assistant.presentation.firstrun.OmnixRingMark
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -26,6 +27,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
@@ -968,6 +970,18 @@ private fun MessageRow(
         return
     }
 
+    // Снимок экрана компьютера: сообщение только из картинки, по нажатию — во весь экран.
+    val picture = remember(message.text) { com.omnix.assistant.domain.files.ChatImageCodec.decode(message.text) }
+    if (picture.imageIds.isNotEmpty()) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AssistantAvatar()
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                picture.imageIds.forEach { id -> ChatPicture(imageId = id, menuLabel = menuLabel, onOpenMenu = onOpenMenu) }
+            }
+        }
+        return
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1737,6 +1751,63 @@ private fun ChatImageThumb(imageId: String, size: Dp) {
                 tint = colors.textTertiary,
                 modifier = Modifier.size(28.dp)
             )
+        }
+    }
+}
+
+/** Картинка в ответе OMNIX: во всю ширину, по нажатию открывается целиком с увеличением. */
+@Composable
+private fun ChatPicture(imageId: String, menuLabel: String, onOpenMenu: (() -> Unit)?) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val store = remember(context) { com.omnix.assistant.data.files.ChatImageStore(context.applicationContext) }
+    val bitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, imageId) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store.thumbnail(imageId, 1_600) }
+    }
+    var full by remember { mutableStateOf(false) }
+    val image = bitmap?.asImageBitmap()
+    if (image == null) {
+        ChatImageThumb(imageId = imageId, size = 180.dp)
+        return
+    }
+    val label = stringResource(R.string.omnix_chat_image_description)
+    androidx.compose.foundation.Image(
+        bitmap = image,
+        contentDescription = label,
+        contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = androidx.compose.ui.semantics.Role.Button) { full = true }
+    )
+    if (onOpenMenu != null) SmallIconButton(icon = OmnixMoreIcon, label = menuLabel, onClick = onOpenMenu)
+    if (full) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { full = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            var scale by remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+            var shift by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+            val transform = androidx.compose.foundation.gestures.rememberTransformableState { zoom, pan, _ ->
+                scale = (scale * zoom).coerceIn(1f, 6f)
+                shift = if (scale == 1f) androidx.compose.ui.geometry.Offset.Zero else shift + pan
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(androidx.compose.ui.graphics.Color.Black)
+                    .transformable(transform)
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { full = false },
+                contentAlignment = Alignment.Center
+            ) {
+                androidx.compose.foundation.Image(
+                    bitmap = image,
+                    contentDescription = label,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer(scaleX = scale, scaleY = scale, translationX = shift.x, translationY = shift.y)
+                )
+            }
         }
     }
 }

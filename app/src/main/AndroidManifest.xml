@@ -188,6 +188,11 @@
             android:name=".agent.messages.autochat.AutoChatReceiver"
             android:exported="false" />
 
+        <!-- «Стоп» в уведомлении о работе Claude Code на компьютере. -->
+        <receiver
+            android:name=".agent.pc.PcReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".agent.automation.engine.AutomationConfirmReceiver"
             android:exported="false" />

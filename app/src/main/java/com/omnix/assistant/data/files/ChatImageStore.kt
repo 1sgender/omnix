@@ -129,6 +129,18 @@ class ChatImageStore @Inject constructor(
         return null
     }
 
+    /** Готовый JPEG (снимок экрана компьютера) как есть. null — это не картинка или нет места. */
+    fun save(jpeg: ByteArray): String? {
+        if (ChatImageRules.detectMime(jpeg.copyOf(HEADER_BYTES)) != "image/jpeg") return null
+        val id = UUID.randomUUID().toString().replace("-", "")
+        return try {
+            File(dir, "$id.jpg").writeBytes(jpeg)
+            id
+        } catch (_: IOException) {
+            null
+        }
+    }
+
     private fun readRotation(uri: Uri): Int {
         val stream = try {
             context.contentResolver.openInputStream(uri)

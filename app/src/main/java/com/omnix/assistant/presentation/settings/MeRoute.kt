@@ -11,6 +11,7 @@ import com.omnix.assistant.R
 import com.omnix.assistant.presentation.components.OmnixAlarmLineIcon
 import com.omnix.assistant.presentation.components.OmnixAppearanceLineIcon
 import com.omnix.assistant.presentation.components.OmnixBoltLineIcon
+import com.omnix.assistant.presentation.components.OmnixComputerLineIcon
 import com.omnix.assistant.presentation.components.OmnixGlobeLineIcon
 import com.omnix.assistant.presentation.components.OmnixHeadphonesLineIcon
 import com.omnix.assistant.presentation.components.OmnixLockLineIcon
@@ -116,6 +117,13 @@ fun MeRoute(
                         label = stringResource(R.string.omnix_nav_headphones),
                         value = "",
                         destination = OmnixDestination.Devices
+                    ),
+                    // Команды компьютеру и задания Claude Code на нём.
+                    MeRow(
+                        icon = OmnixComputerLineIcon,
+                        label = stringResource(R.string.omnix_pc_title),
+                        value = "",
+                        destination = OmnixDestination.SettingsSection(SECTION_COMPUTER)
                     ),
                     // «Голос»: прослушивание, «Омни», только с наушниками,
                     // чувствительность, работа в фоне, скорость речи.
