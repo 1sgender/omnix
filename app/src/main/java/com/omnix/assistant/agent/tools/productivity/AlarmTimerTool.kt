@@ -43,6 +43,7 @@ class AlarmTimerTool @Inject constructor(
     override val isOffline: Boolean = true
     override val mayDiscloseUserContentExternally: Boolean = true
     override val supportsParallel: Boolean = true
+    override val executionTimeoutMs: Long = 6_000L
 
     override val parametersSchema: JsonObject = buildJsonObject {
         put("type", "object")
@@ -223,9 +224,12 @@ class AlarmTimerTool @Inject constructor(
     }
 
     private companion object {
-        /** Бюджет верификации будильника: 6 × 100 мс — много меньше tool-таймаута 4 с. */
-        const val ALARM_VERIFY_ATTEMPTS = 6
-        const val ALARM_VERIFY_STEP_MS = 100L
+        /**
+         * До 4 с, меньше tool-таймаута 6 с. На Alcatel 3L часы ставят будильник дольше полсекунды, и человек
+         * читал «система его не подтвердила» о поставленном будильнике (23.12). Успех отвечает сразу.
+         */
+        const val ALARM_VERIFY_ATTEMPTS = 26
+        const val ALARM_VERIFY_STEP_MS = 160L
         const val SECONDS_PER_MINUTE = 60
         /** Таймер не длиннее суток. */
         const val MAX_TIMER_SECONDS = 86_400
