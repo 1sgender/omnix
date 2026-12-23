@@ -100,6 +100,7 @@ class SendPromptUseCase @Inject constructor(
         val conversationId = conversationStore.currentId.value
 
         // 1. Фиксируем последнюю реплику (для анафоры) и разрешаем контекст.
+        memoryManager.workingMemory.enterConversation(conversationId)
         memoryManager.workingMemory.setLastMessage(trimmedPrompt)
         val resolvedPrompt = memoryManager.workingMemory.resolveContextualQuery(trimmedPrompt)
 
