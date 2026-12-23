@@ -55,7 +55,7 @@ object AutomationReadback {
             "system.time" -> "скажу время"
             "system.battery" -> "скажу заряд батареи"
             "system.network_status" -> "скажу, какая сеть"
-            "memory.remember" -> "запомню «${arg("value")}»"
+            "memory.remember" -> "запомню «${arg("fact").ifEmpty { arg("value") }}»"
             "memory.recall" -> "напомню, что знаю про «${arg("query")}»"
             "intelligence.web_search" -> "найду в интернете «${arg("query")}»"
             "communication.call" -> "позвоню: ${arg("recipient")} (сначала спрошу уведомлением)"

@@ -59,8 +59,29 @@ class RememberFactToolTest {
         assertEquals("Запомнил: «Александр».", result.summary)
     }
 
+    /** Alcatel, 23.12: «Запомни: мой любимый чай зелёный» → «Не указан ключ или значение для сохранения». */
     @Test
-    fun `nothing to remember is an honest failure`() = runTest {
-        assertFalse(tool.execute(buildJsonObject { put("key", "user.name") }).isSuccess)
+    fun `the phrase alone is enough`() = runTest {
+        val result = tool.execute(buildJsonObject { put("fact", "мой любимый чай зелёный") })
+
+        assertEquals("Запомнил: «мой любимый чай зелёный».", result.summary)
+        coVerify(exactly = 1) {
+            memory.remember(
+                type = MemoryType.FACT,
+                content = "мой любимый чай зелёный",
+                key = null,
+                value = null,
+                importance = 0.9f,
+                confidence = any()
+            )
+        }
+    }
+
+    @Test
+    fun `nothing to remember is an honest failure without technical words`() = runTest {
+        val result = tool.execute(buildJsonObject { put("key", "user.name") })
+
+        assertFalse(result.isSuccess)
+        assertFalse(result.summary.contains("ключ"))
     }
 }

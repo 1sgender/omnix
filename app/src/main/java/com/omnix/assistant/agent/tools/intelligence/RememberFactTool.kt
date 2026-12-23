@@ -45,7 +45,7 @@ class RememberFactTool @Inject constructor(
                 )
             }
         }
-        put("required", buildJsonArray { add("key"); add("value") })
+        put("required", buildJsonArray { add("fact") })
     }
 
     override suspend fun execute(arguments: JsonObject): ToolExecutionResult {
@@ -53,15 +53,17 @@ class RememberFactTool @Inject constructor(
         val value = arguments["value"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
         val fact = arguments["fact"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
 
-        if (key.isEmpty() || value.isEmpty()) {
-            return ToolExecutionResult.failure("Не указан ключ или значение для сохранения", "MISSING_PARAMS")
+        // Модель часто присылает одну фразу без служебного ключа — её и достаточно (Alcatel, 23.12).
+        if (fact.isEmpty() && value.isEmpty()) {
+            return ToolExecutionResult.failure("Не понял, что запомнить. Скажите это одной фразой.", "MISSING_PARAMS")
         }
+        val keyed = key.isNotEmpty() && value.isNotEmpty()
 
         memoryManager.remember(
             type = MemoryType.FACT,
-            content = fact.ifEmpty { "$key: $value" },
-            key = key,
-            value = value,
+            content = fact.ifEmpty { if (keyed) "$key: $value" else value },
+            key = key.takeIf { keyed },
+            value = value.takeIf { keyed },
             importance = 0.9f
         )
 
