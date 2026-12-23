@@ -1058,9 +1058,22 @@ private fun buildSearchProvider(
         ?: return null
     // Одинаковые запросы не оплачиваем повторно (SEARCH_CACHE_TTL_HOURS, 0 = без кэша).
     val ttlHours = env("SEARCH_CACHE_TTL_HOURS")?.toLongOrNull() ?: 12L
-    return if (ttlHours > 0) {
+    val cached = if (ttlHours > 0) {
         com.omnix.server.search.CachedSearchProvider(chain, ttlMillis = ttlHours * 60 * 60 * 1000)
     } else {
         chain
     }
+    // Пересказ стоит снаружи кэша: если модель один раз не успела, отрывки не застрянут в нём на полдня.
+    val gemini = config.providers
+        .firstOrNull { it.id == com.omnix.server.provider.ProviderId.GEMINI && it.enabled }
+        ?.takeIf { it.apiKeys.any { key -> key.isNotBlank() } }
+        ?: return cached
+    return com.omnix.server.search.RetellingSearchProvider(
+        delegate = cached,
+        transport = transport,
+        keys = com.omnix.server.provider.ApiKeyPool(gemini.apiKeys),
+        model = config.generation.freeTierGeminiModel ?: gemini.model,
+        baseUrl = gemini.baseUrl,
+        logger = logger
+    )
 }
