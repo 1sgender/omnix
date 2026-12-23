@@ -46,6 +46,8 @@ class AgentCognitiveLoop @Inject constructor(
         /** Абсолютный предел выполненных шагов — страховка от бесконечного цикла. */
         const val MAX_TOTAL_STEPS = 12
 
+        private const val SENTENCE_ENDS = ".!?…:"
+
         /**
          * AR-03 Part A: жёсткий upper-bound на весь cognitive loop
          * (PLAN → EXECUTE → OBSERVE → REPLAN).
@@ -78,14 +80,14 @@ class AgentCognitiveLoop @Inject constructor(
             }
         } catch (e: TimeoutCancellationException) {
             Log.w(TAG, "Cognitive loop budget exceeded (${LOOP_BUDGET_MS}ms); returning partial result.")
-            val done = summaries.joinToString(". ").trim()
+            val done = sentences(summaries)
             PlanExecutionSummary(
                 plan = initialPlan,
                 observations = stepObservations.toList(),
                 finalVoiceSummary = if (done.isEmpty()) {
                     "Не удалось закончить план вовремя."
                 } else {
-                    "Сделал: $done. Остальное не успел — повторите, если нужно."
+                    "$done Остальное не успел — повторите, если нужно."
                 },
                 isAllSuccessful = false,
                 pendingConfirmation = null,
@@ -116,6 +118,7 @@ class AgentCognitiveLoop @Inject constructor(
             if (executedSteps >= MAX_TOTAL_STEPS) {
                 Log.w(TAG, "Step budget exhausted ($MAX_TOTAL_STEPS). Halting loop.")
                 isAllSuccessful = false
+                blockedNotices.add("Остальное не сделано: слишком много шагов.")
                 break
             }
 
@@ -161,7 +164,7 @@ class AgentCognitiveLoop @Inject constructor(
                     finalVoiceSummary = observation.summary,
                     isAllSuccessful = false,
                     pendingConfirmation = step.toolCall to observation.summary,
-                    doneSummary = summaries.joinToString(". ").trim()
+                    doneSummary = sentences(summaries)
                 )
             }
 
@@ -204,6 +207,7 @@ class AgentCognitiveLoop @Inject constructor(
                         "expectedChars=${expected.orEmpty().length}"
                 )
 
+                summaries.add(verifyObservation.summary)
                 val replanned = tryReplan(currentPlan, step, verifyObservation, replanAttempts)
                 if (replanned != null) {
                     replanAttempts++
@@ -213,7 +217,6 @@ class AgentCognitiveLoop @Inject constructor(
                     continue
                 }
 
-                summaries.add(verifyObservation.summary)
                 if (step.isCritical) {
                     Log.e(TAG, "Critical step failed verification without viable re-plan. Halting plan execution.")
                     break
@@ -246,6 +249,9 @@ class AgentCognitiveLoop @Inject constructor(
 
                 // Обычный сбой — есть смысл попробовать альтернативу.
                 else -> {
+                    // Запасной шаг просьбу обычно не выполняет (вместо звонка — контакт), поэтому об
+                    // отказе говорим и тогда, когда план продолжился.
+                    summaries.add("Не удалось: ${observation.summary}")
                     val replanned = tryReplan(currentPlan, step, observation, replanAttempts)
                     if (replanned != null) {
                         replanAttempts++
@@ -255,7 +261,6 @@ class AgentCognitiveLoop @Inject constructor(
                         continue
                     }
 
-                    summaries.add("Не удалось: ${observation.summary}")
                     if (step.isCritical) {
                         Log.e(TAG, "Critical step failed without viable re-plan. Halting plan execution.")
                         break
@@ -330,20 +335,20 @@ class AgentCognitiveLoop @Inject constructor(
         }
     }
 
+    /** Итоги шагов подряд, каждый — законченное предложение; одинаковые отказы звучат один раз. */
+    private fun sentences(parts: List<String>): String =
+        parts.map(String::trim).filter(String::isNotEmpty).distinct()
+            .joinToString(" ") { if (it.last() in SENTENCE_ENDS) it else "$it." }
+
     private fun buildVoiceSummary(
         summaries: List<String>,
         blockedNotices: List<String>,
         isAllSuccessful: Boolean
     ): String {
-        val done = summaries.joinToString(". ").trim()
-        val blocked = blockedNotices.joinToString(" ").trim()
-
+        val text = sentences(summaries + blockedNotices)
         return when {
-            isAllSuccessful && done.isNotEmpty() -> "$done."
+            text.isNotEmpty() -> text
             isAllSuccessful -> "Готово."
-            done.isNotEmpty() && blocked.isNotEmpty() -> "$done. $blocked"
-            blocked.isNotEmpty() -> blocked
-            done.isNotEmpty() -> "План выполнен частично: $done."
             else -> "Не удалось выполнить план."
         }
     }

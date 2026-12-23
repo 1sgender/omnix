@@ -868,7 +868,8 @@ private fun MessageRow(
         fromCloud -> stringResource(R.string.omnix_chat_from_cloud)
         else -> null
     }
-    val description = if (caption != null && !isUser) "$sender: ${message.text.trimEnd('.')}. $caption" else "$sender: ${message.text}"
+    val spoken = remember(message.text) { if (isUser) message.text else spokenAnswer(message.text) }
+    val description = if (caption != null && !isUser) "$sender: ${spoken.trimEnd('.')}. $caption" else "$sender: $spoken"
 
     if (isUser) {
         // Файл из сообщения не показываем целиком: имя файла и вопрос.

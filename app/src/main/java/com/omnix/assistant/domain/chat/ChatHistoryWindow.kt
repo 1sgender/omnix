@@ -34,10 +34,15 @@ object ChatHistoryWindow {
     /** Что модель видит на месте красной ошибки. */
     const val FAILED_ANSWER = "Не получилось ответить: была ошибка."
 
+    /** Что модель видит на месте карточки напоминания. */
+    const val REMINDER_SET = "Напоминание поставлено."
+
     /**
      * История для модели: только реплики человека и OMNIX. Ошибка становится короткой репликой
      * OMNIX: без неё неудавшийся вопрос выглядел неотвеченным, и на «Реши: 15% от 2400» модель
      * отвечала погодой, о которой спросили до этого (23.12). Повторы одной ошибки не нужны.
+     * С карточкой напоминания так же: без ответа просьба казалась невыполненной, и на вопрос о
+     * президенте Франции модель ставила напоминание «выпить воды» ещё раз (24.12).
      */
     fun forModel(history: List<Message>): List<Message> {
         val turns = mutableListOf<Message>()
@@ -49,6 +54,7 @@ object ChatHistoryWindow {
                     if (turns.lastOrNull()?.role == MessageRole.USER) {
                         turns += message.copy(role = MessageRole.ASSISTANT, text = FAILED_ANSWER)
                     }
+                MessageRole.REMINDER -> turns += message.copy(role = MessageRole.ASSISTANT, text = REMINDER_SET)
                 else -> Unit
             }
         }

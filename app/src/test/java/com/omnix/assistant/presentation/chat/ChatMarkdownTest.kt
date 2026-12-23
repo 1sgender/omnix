@@ -243,4 +243,15 @@ class ChatMarkdownTest {
         assertEquals(3.5, parseChartNumber("3,5 кг")!!, 0.0)
         assertEquals(null, parseChartNumber("много"))
     }
+
+    @Test
+    fun `the screen reader gets the answer without markup`() {
+        val answer = "## Чай\n**Кратко:** заварить `5` минут\n| Сорт | Вода |\n|---|---|\n| Зелёный | 80° |\n" +
+            "```scheme\ntype: steps\ntitle: Порядок\n[cup] Чашка: ополоснуть\n[clock] Ждать\n```"
+
+        assertEquals(
+            "Чай\nКратко: заварить 5 минут\nСорт, Вода\nЗелёный, 80°\nПорядок\n• Чашка: ополоснуть\n• Ждать",
+            spokenAnswer(answer)
+        )
+    }
 }

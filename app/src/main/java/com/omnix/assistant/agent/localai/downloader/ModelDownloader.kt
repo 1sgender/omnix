@@ -188,7 +188,7 @@ class WorkModelDownloader @Inject constructor(
     override fun enqueue(urls: List<String>, destFile: File, allowedOverMetered: Boolean?): Long {
         val relPath = requireNotNull(filesDirRelativePath(destFile, context.filesDir)) { "файл вне каталога приложения" }
         val id = idOf(relPath)
-        systemDownloadsOf(relPath).let { if (it.isNotEmpty()) systemManager()?.remove(*it.toLongArray()) }
+        forgetSystemDownloads(relPath)
         val current = info(id)
         if (current != null && !current.state.isFinished && isLeftAlone(
                 running = current.state == WorkInfo.State.RUNNING,
@@ -248,7 +248,7 @@ class WorkModelDownloader @Inject constructor(
 
     override fun cancel(destFile: File) {
         val relPath = filesDirRelativePath(destFile, context.filesDir) ?: return
-        systemDownloadsOf(relPath).let { if (it.isNotEmpty()) systemManager()?.remove(*it.toLongArray()) }
+        forgetSystemDownloads(relPath)
         cancel(idOf(relPath))
         ResumableDownload.discard(destFile)
     }
@@ -260,10 +260,14 @@ class WorkModelDownloader @Inject constructor(
 
     private fun systemManager(): DownloadManager? = context.getSystemService(DownloadManager::class.java)
 
-    private fun systemDownloadsOf(relPath: String): List<Long> {
-        val query = DownloadManager.Query().setFilterByStatus(
-            DownloadManager.STATUS_PENDING or DownloadManager.STATUS_RUNNING or DownloadManager.STATUS_PAUSED
-        )
+    /** Упавшие тоже: их «Не удалось загрузить файл» висело бы в шторке, пока файл уже качается заново. */
+    private fun forgetSystemDownloads(relPath: String) {
+        val old = systemDownloadsOf(relPath, UNFINISHED or DownloadManager.STATUS_FAILED)
+        if (old.isNotEmpty()) systemManager()?.remove(*old.toLongArray())
+    }
+
+    private fun systemDownloadsOf(relPath: String, statuses: Int = UNFINISHED): List<Long> {
+        val query = DownloadManager.Query().setFilterByStatus(statuses)
         val queued = runCatching {
             systemManager()?.query(query)?.use {
                 val id = it.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)
@@ -283,6 +287,8 @@ class WorkModelDownloader @Inject constructor(
     internal companion object {
         private const val TAG_PATH = "path:"
         private const val TAG_ANY_NETWORK = "any-network"
+        private const val UNFINISHED =
+            DownloadManager.STATUS_PENDING or DownloadManager.STATUS_RUNNING or DownloadManager.STATUS_PAUSED
         private const val RETRY_SECONDS = 30L
 
         /** Старше номеров DownloadManager: сохранённый до обновления номер не примем за свой. */
