@@ -79,6 +79,7 @@ fun MemoryScreen(
     val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf<MemoryFactUi?>(null) }
     var confirmWipe by remember { mutableStateOf(false) }
+    var confirmModelDelete by remember { mutableStateOf(false) }
     var removeProcedure by remember { mutableStateOf<ProcedureEntryUi?>(null) }
     var passwordFor by remember { mutableStateOf<PasswordPurpose?>(null) }
     var pendingPassword by remember { mutableStateOf<CharArray?>(null) }
@@ -157,7 +158,7 @@ fun MemoryScreen(
                 inset = true,
                 chevron = state.semantic !is EmbeddingModelState.Downloading,
                 onClick = when (state.semantic) {
-                    EmbeddingModelState.Ready -> onDeleteModel
+                    EmbeddingModelState.Ready -> ({ confirmModelDelete = true })
                     is EmbeddingModelState.Downloading -> null
                     else -> onDownloadModel
                 }
@@ -278,6 +279,22 @@ fun MemoryScreen(
             onDelete(fact.id)
             confirmDelete = null
         }, onCancel = { confirmDelete = null })
+    }
+    if (confirmModelDelete) {
+        ConfirmationSheet(
+            request = ConfirmationRequest(
+                title = stringResource(R.string.omnix_mem2_semantic_delete),
+                detail = stringResource(R.string.omnix_mem2_semantic_delete_body),
+                confirmLabel = stringResource(R.string.omnix_privacy_remove),
+                cancelLabel = stringResource(R.string.omnix_cancel),
+                voiceEnabled = false
+            ),
+            onConfirm = {
+                confirmModelDelete = false
+                onDeleteModel()
+            },
+            onCancel = { confirmModelDelete = false }
+        )
     }
     if (confirmWipe) {
         ConfirmationSheet(
