@@ -284,7 +284,7 @@
     <string name="omnix_privacy_stored_on_device">Bu telefonda saklanýar</string>
     <string name="omnix_privacy_not_stored">Saklanmaýar</string>
     <string name="omnix_privacy_cloud">Bulutda işlenmek</string>
-    <string name="omnix_privacy_cloud_controlled">Hususy haýyşlary ibermän öň soraýar</string>
+    <string name="omnix_privacy_cloud_controlled">Soralman, derrew iberilýär. Hemmesi telefonda galsyn diýseňiz, «EA modeli» bölüminde «Lokal» saýlaň</string>
     <string name="omnix_privacy_permissions">Rugsatlar</string>
     <string name="omnix_privacy_permissions_manage">Dolandyr</string>
     <string name="omnix_privacy_delete_history">Dawuş taryhyny poz</string>
@@ -616,7 +616,7 @@
     <string name="omnix_privacy_where_device">TELEFONDA</string>
     <string name="omnix_privacy_where_device_body">Ýat, söhbet taryhy, protokollar, ses</string>
     <string name="omnix_privacy_where_cloud">BULUTDA</string>
-    <string name="omnix_privacy_where_cloud_body">Soragyň teksti. Türkmen sözleri we terjimeçi gysga ses bölekleri hökmünde tanamak üçin hem iberilýär</string>
+    <string name="omnix_privacy_where_cloud_body">Soragyň teksti, söhbetiň soňky habarlary, goşulan suratlar we faýllar, ýatdan degişli maglumatlar. Türkmen sözleri we terjimeçi gysga ses bölekleri hökmünde tanamak üçin hem iberilýär</string>
     <string name="omnix_protocols_subtitle">Omni muny özi edýär — wagta, ýere ýa-da waka görä</string>
     <string name="omnix_protocols_new_label">Täze protokol</string>
     <string name="omnix_protocols_yours_label">Siziňkiler</string>

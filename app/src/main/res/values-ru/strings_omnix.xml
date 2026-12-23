@@ -283,7 +283,7 @@
     <string name="omnix_privacy_stored_on_device">Хранится на телефоне</string>
     <string name="omnix_privacy_not_stored">Не хранится</string>
     <string name="omnix_privacy_cloud">Обработка в облаке</string>
-    <string name="omnix_privacy_cloud_controlled">Спрашивает перед отправкой личных запросов</string>
+    <string name="omnix_privacy_cloud_controlled">Отправляется сразу, без вопроса. Чтобы всё оставалось на телефоне, выберите «Локально» в разделе «ИИ-модель»</string>
     <string name="omnix_privacy_permissions">Разрешения</string>
     <string name="omnix_privacy_permissions_manage">Управлять</string>
     <string name="omnix_privacy_delete_history">Удалить историю запросов</string>
@@ -617,7 +617,7 @@
     <string name="omnix_privacy_where_device">НА ТЕЛЕФОНЕ</string>
     <string name="omnix_privacy_where_device_body">Память, история чатов, протоколы, голос</string>
     <string name="omnix_privacy_where_cloud">В ОБЛАКЕ</string>
-    <string name="omnix_privacy_where_cloud_body">Текст запроса. Туркменская речь и переводчик также отправляют короткие фразы аудио на распознавание</string>
+    <string name="omnix_privacy_where_cloud_body">Текст запроса, последние сообщения чата, приложенные фото и файлы, подходящие факты из памяти. Туркменская речь и переводчик также отправляют короткие фразы аудио на распознавание</string>
     <string name="omnix_protocols_subtitle">Omni делает это сам — по времени, месту или событию</string>
     <string name="omnix_protocols_new_label">Новый протокол</string>
     <string name="omnix_protocols_yours_label">Ваши</string>

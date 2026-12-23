@@ -285,7 +285,7 @@
     <string name="omnix_privacy_stored_on_device">Stored on this phone</string>
     <string name="omnix_privacy_not_stored">Not stored</string>
     <string name="omnix_privacy_cloud">Cloud processing</string>
-    <string name="omnix_privacy_cloud_controlled">Asks before sending private requests</string>
+    <string name="omnix_privacy_cloud_controlled">Sent right away, without asking. To keep everything on the phone, choose “Local” in “AI model”</string>
     <string name="omnix_privacy_permissions">Permissions</string>
     <string name="omnix_privacy_permissions_manage">Manage</string>
     <string name="omnix_privacy_delete_history">Delete voice history</string>
@@ -618,7 +618,7 @@
     <string name="omnix_privacy_where_device">ON THE PHONE</string>
     <string name="omnix_privacy_where_device_body">Memory, chat history, protocols, voice</string>
     <string name="omnix_privacy_where_cloud">IN THE CLOUD</string>
-    <string name="omnix_privacy_where_cloud_body">The text of a request. Turkmen and interpreter phrases also go as short audio for recognition</string>
+    <string name="omnix_privacy_where_cloud_body">The text of a request, the latest chat messages, attached photos and files, matching facts from memory. Turkmen and interpreter phrases also go as short audio for recognition</string>
     <string name="omnix_protocols_subtitle">Omni does it on its own — by time, place or event</string>
     <string name="omnix_protocols_new_label">New protocol</string>
     <string name="omnix_protocols_yours_label">Yours</string>

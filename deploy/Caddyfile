@@ -9,7 +9,7 @@
 		# client trickling bytes would otherwise hold one of its few in-flight slots.
 		timeouts {
 			read_header 10s
-			read_body 20s
+			read_body 60s
 			write 60s
 			idle 2m
 		}

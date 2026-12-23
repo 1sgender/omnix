@@ -7,7 +7,7 @@
     <string name="omnix_privacy_card_title">Bulutga nima ketadi</string>
     <string name="omnix_privacy_card_local">Lokal: telefondan hech narsa chiqmaydi, qurilmadagi model javob beradi.</string>
     <string name="omnix_privacy_card_flash">Flash: so‘rov matni va oxirgi xabarlar OMNIX serveriga, undan AI yetkazuvchisiga (Google, Groq yoki OpenRouter) ketadi.</string>
-    <string name="omnix_privacy_card_pro">Pro: xuddi shunday, lekin yetkazuvchi Anthropic (Claude). Shaxsiy so‘rovlar bulutga faqat sizning roziligingiz bilan ketadi.</string>
+    <string name="omnix_privacy_card_pro">Pro: xuddi shunday, lekin yetkazuvchi Anthropic (Claude). So‘rov bilan birga biriktirilgan rasmlar, fayllar va xotiradan mos ma’lumotlar ham ketadi. OMNIX alohida so‘ramaydi.</string>
     <string name="omnix_privacy_card_speech">Nutq: turkman tilidagi va tarjimon jumlalari tanish uchun qisqa audio sifatida serverga va Groq ga yuboriladi.</string>
 
     <!-- Удаление памяти и истории: с разрешения администратора. -->

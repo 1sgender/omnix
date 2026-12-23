@@ -220,6 +220,9 @@ class OmnixApiClient @Inject constructor(
          */
         const val CALL_TIMEOUT_SECONDS: Long = 30L
 
+        /** Фото и файлы по медленной сети идут дольше самого ответа: чек на 40 КБ шёл через VPN 14–64 с (24.12). */
+        const val UPLOAD_TIMEOUT_SECONDS: Long = 60L
+
         private const val SOURCE_VOICE = "VOICE"
         private const val HEADER_RETRY_AFTER = "Retry-After"
         private const val HEADER_QUOTA_SCOPE = "X-Quota-Scope"
@@ -232,6 +235,15 @@ class OmnixApiClient @Inject constructor(
         .followSslRedirects(false)
         .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
+
+    /** VPN принимает фото сразу, а передаёт минуту: всё это время от сервера тишина, и она не должна обрывать запрос. */
+    private val uploadHttpClient = (CALL_TIMEOUT_SECONDS + UPLOAD_TIMEOUT_SECONDS).let { seconds ->
+        apiHttpClient.newBuilder()
+            .callTimeout(seconds, TimeUnit.SECONDS)
+            .readTimeout(seconds, TimeUnit.SECONDS)
+            .writeTimeout(seconds, TimeUnit.SECONDS)
+            .build()
+    }
 
     /**
      * @param source        VOICE или CHAT.
@@ -308,6 +320,9 @@ class OmnixApiClient @Inject constructor(
             voice = source.equals(SOURCE_VOICE, ignoreCase = true)
         )
 
+        val hasFiles = images.isNotEmpty() || attachments.isNotEmpty() || documents.isNotEmpty()
+        val waitSeconds = CALL_TIMEOUT_SECONDS + if (hasFiles) UPLOAD_TIMEOUT_SECONDS else 0L
+
         val request = Request.Builder()
             .url("$BASE_URL$EXECUTE_PATH")
             .header("Authorization", "Bearer $token")
@@ -318,8 +333,7 @@ class OmnixApiClient @Inject constructor(
             // если попытка провайдера не укладывается.
             .header(
                 "X-Request-Deadline",
-                (System.currentTimeMillis() +
-                    TimeUnit.SECONDS.toMillis(CALL_TIMEOUT_SECONDS.toLong())).toString()
+                (System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(waitSeconds)).toString()
             )
             .post(payload.toRequestBody(mediaType))
             .build()
@@ -337,7 +351,7 @@ class OmnixApiClient @Inject constructor(
             cloudMonitor.requestStarted()
             try {
                 suspendCancellableCoroutine<Resource<String>> { cont ->
-                    val call = apiHttpClient.newCall(request)
+                    val call = (if (hasFiles) uploadHttpClient else apiHttpClient).newCall(request)
                     cont.invokeOnCancellation { call.cancel() }
                     call.enqueue(object : Callback {
                         override fun onFailure(call: Call, e: IOException) {

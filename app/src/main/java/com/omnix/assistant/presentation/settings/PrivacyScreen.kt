@@ -105,8 +105,7 @@ fun PrivacyScreen(
                 )
             )
             OmnixFlatDivider()
-            // Реальное поведение: перед отправкой «приватного» запроса в облако
-            // оркестратор спрашивает согласие.
+            // Согласия перед отправкой нет с 7.12 (см. PrivacyClassifier) — экран говорит об этом прямо.
             OmnixSettingRow(
                 title = stringResource(R.string.omnix_privacy_cloud),
                 value = stringResource(R.string.omnix_privacy_cloud_controlled)

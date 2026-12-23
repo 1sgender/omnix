@@ -321,6 +321,39 @@ class OmnixApiClientTest {
         )
     }
 
+    /** 24.12: фото шло через VPN минуту, а запрос обрывался по тишине от сервера на 30-й секунде. */
+    @Test
+    fun `silence while a photo is on its way does not end the request`() = runBlocking {
+        val impatient = OkHttpClient.Builder()
+            .readTimeout(200, TimeUnit.MILLISECONDS)
+            .addInterceptor { chain ->
+                val original = chain.request()
+                chain.proceed(original.newBuilder().url(server.url(original.url.encodedPath)).build())
+            }
+            .build()
+        val body = """{"success":true,"text":"сыр 38.50","executionType":"CLOUD_AI","requestId":"r"}"""
+        server.enqueue(MockResponse().setBody(body).setHeadersDelay(900, TimeUnit.MILLISECONDS))
+        val slow = OmnixApiClient(impatient, security, Json { ignoreUnknownKeys = true }, cloudMonitor)
+
+        val answer = slow.execute("чек", "CHAT", "NORMAL", false, images = listOf(OmniAiImageDto("image/jpeg", "AAAA")))
+
+        assertEquals("сыр 38.50", (answer as Resource.Success).data)
+    }
+
+    @Test
+    fun `a request with a photo gets extra time for the upload`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"success":true,"text":"ok","executionType":"CLOUD_AI","requestId":"r"}"""
+            )
+        )
+        val before = System.currentTimeMillis()
+        client.execute("что на фото", "CHAT", "NORMAL", false, images = listOf(OmniAiImageDto("image/jpeg", "AAAA")))
+        val deadline = server.takeRequest().getHeader("X-Request-Deadline")!!.toLong()
+        val seconds = OmnixApiClient.CALL_TIMEOUT_SECONDS + OmnixApiClient.UPLOAD_TIMEOUT_SECONDS
+        assertTrue(deadline - before >= TimeUnit.SECONDS.toMillis(seconds))
+    }
+
     /**
      * Сетевой сбой обязан называть КОНКРЕТУЮ причину, а не безликое
      * «Ошибка сети»: закрытый порт даёт ConnectException → «нет соединения».
