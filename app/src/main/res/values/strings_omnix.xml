@@ -214,7 +214,6 @@
     <string name="omnix_chat_suggestion_2">Explain simply how AI works</string>
     <string name="omnix_chat_suggestion_3">Help me write a short greeting to a friend</string>
     <string name="omnix_chat_empty_title">What can I help with?</string>
-    <string name="omnix_chat_clear_confirm_title">Clear this conversation?</string>
     <string name="omnix_chat_clear_confirm_body">All messages will be deleted from this device.</string>
     <string name="omnix_chat_thinking">OMNIX is thinking…</string>
     <string name="omnix_chat_dictation_start">Dictate</string>
@@ -545,6 +544,7 @@
     <string name="omnix_privacy_add">Add</string>
     <string name="omnix_privacy_remove">Remove</string>
     <string name="omnix_privacy_contacts_empty">No trusted contacts yet</string>
+    <string name="omnix_memory_remembered">Got it: “%1$s”.</string>
     <string name="omnix_fact_name">Name</string>
     <string name="omnix_fact_city">City</string>
     <string name="omnix_fact_car">Car</string>
@@ -656,6 +656,7 @@
     <string name="omnix_offline_state_installed">Installed</string>
     <string name="omnix_offline_state_not_installed">Not downloaded · %1$d MB</string>
     <string name="omnix_offline_state_downloading">Downloading… %1$d%%</string>
+    <string name="omnix_offline_state_waiting">Waiting for a connection · %1$d%% downloaded</string>
     <string name="omnix_offline_state_installing">Installing…</string>
     <string name="omnix_offline_state_failed">Failed: %1$s</string>
     <string name="omnix_offline_state_builtin">Built in</string>

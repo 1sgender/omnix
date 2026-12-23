@@ -18,7 +18,6 @@ object MessageSpeech {
         else -> "Новых сообщений нет."
     }
 
-    /** Озвучка списка (старые первыми). */
     /** Важные из мессенджеров: личные чаты; группы и каналы только считаются. */
     fun importantChats(messages: List<IncomingMessage>, skippedGroups: Int): String {
         val groups = if (skippedGroups > 0) {
@@ -26,7 +25,7 @@ object MessageSpeech {
         } else ""
         if (messages.isEmpty()) return listOf("Важных сообщений нет.", groups).filter { it.isNotEmpty() }.joinToString(" ")
         val head = if (messages.size == 1) "Важное сообщение." else "Важные сообщения: ${messages.size}."
-        return listOf(head, describe(messages, announceCount = false), groups).filter { it.isNotEmpty() }.joinToString(" ")
+        return list(head, messages, groups)
     }
 
     /** Важные SMS за неделю: от людей; сервисные (баланс, банк, коды) только считаются. */
@@ -36,9 +35,15 @@ object MessageSpeech {
         } else ""
         if (messages.isEmpty()) return listOf("Важных SMS за неделю нет.", service).filter { it.isNotEmpty() }.joinToString(" ")
         val head = if (messages.size == 1) "Важное SMS." else "Важные SMS: ${messages.size}."
-        return listOf(head, describe(messages, announceCount = false), service).filter { it.isNotEmpty() }.joinToString(" ")
+        return list(head, messages, service)
     }
 
+    /** Одно сообщение — одной фразой, несколько — каждый чат с новой строки (голосом это пауза). */
+    private fun list(head: String, messages: List<IncomingMessage>, rest: String): String =
+        listOf(head, describe(messages, announceCount = false), rest).filter { it.isNotEmpty() }
+            .joinToString(if (messages.size > 1) "\n" else " ")
+
+    /** Озвучка списка (старые первыми). */
     fun describe(messages: List<IncomingMessage>, announceCount: Boolean = true): String {
         if (messages.isEmpty()) return noNew(null, null)
         val spoken = messages.takeLast(MAX_SPOKEN)
@@ -47,7 +52,7 @@ object MessageSpeech {
         if (announceCount && messages.size > 1) parts += "${countPhrase(messages.size)}."
         if (skipped > 0) parts += "Последние ${spoken.size}."
         for (group in groupByChat(spoken)) parts += chatPhrase(group)
-        return parts.joinToString(" ")
+        return parts.joinToString(if (messages.size > 1) "\n" else " ")
     }
 
     /** «Мама в Telegram: «Ты где?». Ответить?» — для озвучки без вопроса пользователя. */

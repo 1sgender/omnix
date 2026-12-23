@@ -130,7 +130,9 @@ sealed class LocalModelState {
     data class Downloading(
         val progressPercent: Int,
         val downloadedBytes: Long,
-        val totalBytes: Long
+        val totalBytes: Long,
+        /** Связи нет: скачанное сохранено, загрузка продолжится сама. */
+        val waiting: Boolean = false
     ) : LocalModelState()
 
     /**

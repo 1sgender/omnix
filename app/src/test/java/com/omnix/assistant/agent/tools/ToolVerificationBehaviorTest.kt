@@ -272,6 +272,54 @@ class ToolVerificationBehaviorTest {
         assertEquals(ToolExecutionStatus.SUCCESS, verified.status)
     }
 
+    private fun clockContext(vararg next: Long?): Context {
+        val context = mockk<Context>()
+        val am = mockk<AlarmManager>()
+        val pm = mockk<PackageManager>()
+        every { context.getSystemService(Context.ALARM_SERVICE) } returns am
+        every { context.packageManager } returns pm
+        every { pm.resolveActivity(any(), any<Int>()) } returns mockk<ResolveInfo>()
+        every { context.startActivity(any()) } just runs
+        every { am.nextAlarmClock } returnsMany next.map { at ->
+            at?.let { mockk<AlarmManager.AlarmClockInfo> { every { triggerTime } returns it } }
+        }
+        return context
+    }
+
+    private fun nextAt(hour: Int, minute: Int): Long {
+        val now = ZonedDateTime.now()
+        val today = now.toLocalDate().atTime(hour, minute).atZone(now.zone)
+        return (if (today.isAfter(now)) today else today.plusDays(1)).toInstant().toEpochMilli()
+    }
+
+    private fun cancelAlarm(context: Context, hour: Int, minute: Int) = runBlocking {
+        val arguments = buildJsonObject {
+            put("type", "alarm"); put("action", "cancel"); put("value", hour); put("minute", minute)
+        }
+        AlarmTimerTool(context).let { it.verify(arguments, it.execute(arguments)) }
+    }
+
+    @Test
+    fun `an alarm is called off only when the system no longer has it`() {
+        val result = cancelAlarm(clockContext(nextAt(7, 5), nextAt(7, 5), nextAt(8, 30)), 7, 5)
+        assertEquals(ToolExecutionStatus.SUCCESS, result.status)
+        assertEquals("Будильник на 7:05 выключен", result.summary)
+    }
+
+    @Test
+    fun `an alarm that is still set or not visible is not called off`() {
+        assertEquals("ALARM_UNVERIFIED", cancelAlarm(clockContext(nextAt(7, 5)), 7, 5).error)
+        assertEquals("ALARM_UNVERIFIED", cancelAlarm(clockContext(nextAt(7, 5), null), 9, 0).error)
+    }
+
+    @Test
+    fun `a running timer is left to the person`() = runBlocking {
+        val result = AlarmTimerTool(clockContext(null)).execute(
+            buildJsonObject { put("type", "timer"); put("action", "cancel") }
+        )
+        assertEquals(ToolExecutionStatus.USER_ACTION_REQUIRED, result.status)
+    }
+
     @Test
     fun `alarm and timer fail honestly when clock app is absent`() = runBlocking {
         val context = mockk<Context>()

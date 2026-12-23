@@ -165,7 +165,6 @@
     <string name="omnix_chat_suggestion_2">Sunʼiy intellekt qanday ishlashini oddiy tushuntir</string>
     <string name="omnix_chat_suggestion_3">Doʻstimga qisqa tabrik yozishga yordam ber</string>
     <string name="omnix_chat_empty_title">Sizga qanday yordam bera olaman?</string>
-    <string name="omnix_chat_clear_confirm_title">Bu suhbat tozalansinmi?</string>
     <string name="omnix_chat_clear_confirm_body">Barcha xabarlar bu qurilmadan oʻchiriladi.</string>
     <string name="omnix_chat_thinking">OMNIX oʻylamoqda…</string>
     <string name="omnix_chat_dictation_start">Ovoz bilan yozish</string>
@@ -463,6 +462,7 @@
     <string name="omnix_privacy_add">Qoʻshish</string>
     <string name="omnix_privacy_remove">Olib tashlash</string>
     <string name="omnix_privacy_contacts_empty">Hali ishonchli kontaktlar yoʻq</string>
+    <string name="omnix_memory_remembered">Eslab qoldim: “%1$s”.</string>
     <string name="omnix_fact_name">Ism</string>
     <string name="omnix_fact_city">Shahar</string>
     <string name="omnix_fact_car">Mashina</string>
@@ -578,6 +578,7 @@
     <string name="omnix_offline_state_installed">Oʻrnatildi</string>
     <string name="omnix_offline_state_not_installed">Yuklanmagan · %1$d MB</string>
     <string name="omnix_offline_state_downloading">Yuklanmoqda… %1$d%%</string>
+    <string name="omnix_offline_state_waiting">Aloqa kutilmoqda · %1$d%% yuklandi</string>
     <string name="omnix_offline_state_installing">Oʻrnatilmoqda…</string>
     <string name="omnix_offline_state_failed">Muvaffaqiyatsiz: %1$s</string>
     <string name="omnix_offline_state_builtin">Oʻrnatilgan</string>

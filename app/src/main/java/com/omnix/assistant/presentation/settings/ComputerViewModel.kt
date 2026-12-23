@@ -189,5 +189,7 @@ class ComputerViewModel @Inject constructor(
     }
 
     private fun phoneName(): String =
-        Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() } ?: Build.MODEL
+        // Имя вроде «.» на компьютере ничего не скажет: тогда называем модель.
+        Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)?.takeIf { name -> name.any(Char::isLetterOrDigit) }
+            ?: "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}"
 }

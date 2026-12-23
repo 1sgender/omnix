@@ -20,8 +20,8 @@ import com.omnix.assistant.agent.localai.LocalModelSpec
 import com.omnix.assistant.agent.localai.LocalPromptBuilder
 import com.omnix.assistant.agent.localai.OmniLocalPromptBuilder
 import com.omnix.assistant.agent.localai.OnDeviceLocalAi
-import com.omnix.assistant.agent.localai.downloader.DownloadManagerModelDownloader
 import com.omnix.assistant.agent.localai.downloader.ModelDownloader
+import com.omnix.assistant.agent.localai.downloader.WorkModelDownloader
 import com.omnix.assistant.agent.localai.mediapipe.DefaultMediaPipeRuntimeFactory
 import com.omnix.assistant.agent.localai.mediapipe.MediaPipeModelManager
 import com.omnix.assistant.agent.localai.pack.AssetManagerPackModelLocator
@@ -42,7 +42,6 @@ import com.omnix.assistant.agent.tools.accessibility.UiClickTool
 import com.omnix.assistant.agent.tools.accessibility.UiTypeTextTool
 import com.omnix.assistant.agent.tools.communication.*
 import com.omnix.assistant.agent.tools.device.*
-import com.omnix.assistant.agent.tools.intelligence.ForgetMemoryTool
 import com.omnix.assistant.agent.tools.intelligence.RecallMemoryTool
 import com.omnix.assistant.agent.tools.intelligence.RememberFactTool
 import com.omnix.assistant.agent.tools.intelligence.TranslateTool
@@ -147,6 +146,13 @@ abstract class SecurityAndNetworkBindingModule {
     @Binds
     @Singleton
     abstract fun bindLicenseServerValidator(impl: HttpLicenseServerValidator): LicenseServerValidator
+
+    @Binds
+    @Singleton
+    abstract fun bindDeletionApi(impl: com.omnix.assistant.core.privacy.HttpDeletionApi): com.omnix.assistant.core.privacy.DeletionApi
+
+    @Binds
+    abstract fun bindDataEraser(impl: com.omnix.assistant.core.privacy.PhoneDataEraser): com.omnix.assistant.core.privacy.DataEraser
 
     @Binds
     @Singleton
@@ -265,7 +271,6 @@ abstract class SecurityAndNetworkBindingModule {
     // 6. Интеллект, память и поиск (Intelligence & Memory 2.0)
     @Binds @IntoSet abstract fun bindRememberFactTool(tool: RememberFactTool): OmniTool
     @Binds @IntoSet abstract fun bindRecallMemoryTool(tool: RecallMemoryTool): OmniTool
-    @Binds @IntoSet abstract fun bindForgetMemoryTool(tool: ForgetMemoryTool): OmniTool
     @Binds @IntoSet abstract fun bindWebSearchTool(tool: WebSearchTool): OmniTool
     @Binds @IntoSet abstract fun bindTranslateTool(tool: TranslateTool): OmniTool
     @Binds @IntoSet abstract fun bindWeatherTool(tool: WeatherTool): OmniTool
@@ -358,6 +363,7 @@ object NetworkModule {
         return OkHttpClient.Builder()
             // Адрес из имени sslip.io: роутер может подменять DNS (127.0.0.1), VPN его часто не перехватывает.
             .dns(com.omnix.assistant.core.network.EmbeddedIpDns)
+            .addInterceptor(com.omnix.assistant.core.network.PersonFirst.shared)
             .addInterceptor(authInterceptor)
             .addInterceptor(loggingInterceptor)
             .connectTimeout(AppConstants.CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -505,7 +511,7 @@ abstract class LocalAiModule {
     @Binds
     @Singleton
     abstract fun bindModelDownloader(
-        impl: DownloadManagerModelDownloader
+        impl: WorkModelDownloader
     ): ModelDownloader
 
     companion object {

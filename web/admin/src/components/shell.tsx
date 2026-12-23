@@ -7,7 +7,7 @@ import type { ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity, BadgeDollarSign, Boxes, Flag, Gauge, KeyRound, LogOut, Menu, ReceiptText,
-  ScrollText, ServerCog, Settings2, ShieldCheck, Users, Radio, Headphones
+  ScrollText, ServerCog, Settings2, ShieldCheck, Trash2, Users, Radio, Headphones
 } from 'lucide-react'
 import type { AdminPermission } from '../api/types'
 import { useAuth } from '../state/auth'
@@ -30,6 +30,7 @@ const NAV: { section: string; items: NavEntry[] }[] = [
       { to: '/devices', label: 'Устройства', icon: <Radio size={16} />, permission: 'DEVICES_READ' },
       { to: '/earbuds', label: 'Наушники', icon: <Headphones size={16} />, permission: 'DEVICES_READ' },
       { to: '/payment-requests', label: 'Заявки', icon: <ReceiptText size={16} />, permission: 'SUBSCRIPTIONS_READ' },
+      { to: '/deletions', label: 'Удаление', icon: <Trash2 size={16} />, permission: 'USERS_READ' },
       { to: '/subscriptions', label: 'Подписки', icon: <BadgeDollarSign size={16} />, permission: 'SUBSCRIPTIONS_READ' }
     ]
   },
@@ -66,6 +67,7 @@ const PAGE_TITLES: Record<string, [string, string]> = {
   '/earbuds': ['Наушники', 'Реестр пар OMNIX Clip и каталог моделей'],
   '/subscriptions': ['Подписки', 'Платёжные заказы'],
   '/payment-requests': ['Заявки', 'Ручная оплата тарифов: подтверждение и отмена'],
+  '/deletions': ['Удаление', 'Запросы пользователей на удаление памяти и истории'],
   '/providers': ['AI-провайдеры', 'Роутинг и состояние провайдеров'],
   '/usage': ['Использование', 'Запросы, токены и стоимость'],
   '/logs': ['Логи', 'События компонентов'],

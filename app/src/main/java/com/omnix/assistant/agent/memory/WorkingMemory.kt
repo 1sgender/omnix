@@ -33,6 +33,9 @@ class WorkingMemory @Inject constructor(
 
         /** Время жизни записи contextStore: 30 минут без обращения. */
         const val TTL_MS = 30L * 60 * 1000L
+
+        /** Записи contextStore о самом разговоре (last_app, last_contact, …), а не о телефоне. */
+        private const val DIALOGUE_KEY_PREFIX = "last_"
     }
 
     /** Запись кэша с моментом последнего обращения (для TTL). */
@@ -53,6 +56,8 @@ class WorkingMemory @Inject constructor(
     @Volatile
     var context: ConversationContext = ConversationContext()
         private set
+
+    private var conversationId: Long? = null
 
     // ------------------------------------------------------------- слоты
 
@@ -162,6 +167,19 @@ class WorkingMemory @Inject constructor(
     /** Текущее число записей contextStore (диагностика). */
     @Synchronized
     fun contextStoreSize(): Int = contextStore.size
+
+    /**
+     * Другой чат — другой разговор: тема, «он» и «это» из прежнего чата туда не переходят.
+     * Иначе в новом чате на «Как тебе?» про план кофейни ИИ отвечал с телефоном из прошлого вопроса.
+     */
+    @Synchronized
+    fun enterConversation(id: Long) {
+        val previous = conversationId
+        conversationId = id
+        if (previous == null || previous == id) return
+        context = ConversationContext()
+        contextStore.keys.removeAll { it.startsWith(DIALOGUE_KEY_PREFIX) }
+    }
 
     @Synchronized
     fun clearContext() {

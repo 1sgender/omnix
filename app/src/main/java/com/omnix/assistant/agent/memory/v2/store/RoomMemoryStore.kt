@@ -112,19 +112,17 @@ class RoomMemoryStore(
     suspend fun reencryptOldRows(batch: Int = PAGE): Int {
         val c = cipher()
         var total = 0
+        var after = 0L
         while (true) {
-            val rows = dao.withOtherKeyVersion(c.keyVersion, batch)
+            val rows = dao.withOtherKeyVersion(c.keyVersion, after, batch)
             if (rows.isEmpty()) return total
             for (row in rows) {
-                val fact = decode(row)
-                if (fact == null) {
-                    // Нечитаемая строка не перешифруется — удаляем, иначе цикл не закончится.
-                    dao.deleteFact(row.id)
-                } else {
-                    dao.updateFact(toEntity(fact))
-                }
+                // Нечитаемая строка остаётся как есть: сама память ничего не удаляет.
+                val fact = decode(row) ?: continue
+                dao.updateFact(toEntity(fact))
                 total++
             }
+            after = rows.last().id
         }
     }
 

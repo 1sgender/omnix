@@ -9,4 +9,19 @@
     <string name="omnix_privacy_card_flash">Flash: the text of the request and the latest messages go to the OMNIX server and then to an AI provider (Google, Groq or OpenRouter).</string>
     <string name="omnix_privacy_card_pro">Pro: the same, but the provider is Anthropic (Claude). Private requests go to the cloud only with your consent.</string>
     <string name="omnix_privacy_card_speech">Speech: Turkmen and interpreter phrases are sent as short audio to the server and to Groq for recognition.</string>
+
+    <!-- Удаление памяти и истории: с разрешения администратора. -->
+    <string name="omnix_delete_needs_admin">Needs the administrator’s approval first</string>
+    <string name="omnix_delete_sending">Sending the request…</string>
+    <string name="omnix_delete_not_sent">Request not sent. Check the internet and try again.</string>
+    <string name="omnix_delete_failed">Could not delete. Please try again.</string>
+    <string name="omnix_delete_waiting">Waiting for the administrator</string>
+    <string name="omnix_delete_rejected">The administrator declined the request</string>
+    <string name="omnix_delete_done">Deleted</string>
+    <string name="omnix_delete_now">Delete</string>
+    <string name="omnix_delete_send">Send request</string>
+    <string name="omnix_delete_request_body">The administrator sees only the request, not the contents. Once it is approved, OMNIX erases the data from this phone and it cannot be restored.</string>
+    <string name="omnix_delete_take_back_title">Take the request back?</string>
+    <string name="omnix_delete_take_back_body">The data stays on the phone. You can ask again later.</string>
+    <string name="omnix_delete_take_back">Take back</string>
 </resources>

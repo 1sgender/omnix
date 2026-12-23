@@ -9,4 +9,19 @@
     <string name="omnix_privacy_card_flash">Flash: soragyň teksti we soňky habarlar OMNIX serwerine, ondan hem AI üpjünçisine (Google, Groq ýa-da OpenRouter) gidýär.</string>
     <string name="omnix_privacy_card_pro">Pro: şol bir zat, ýöne üpjünçi Anthropic (Claude). Şahsy soraglar bulutda diňe siziň razylygyňyz bilen işlenýär.</string>
     <string name="omnix_privacy_card_speech">Ses: türkmen sözleri we terjimeçi sözlemleri tanamak üçin gysga ses hökmünde serwere we Groq-a ugradylýar.</string>
+
+    <!-- Удаление памяти и истории: с разрешения администратора. -->
+    <string name="omnix_delete_needs_admin">Ilki administrator rugsat berýär</string>
+    <string name="omnix_delete_sending">Haýyş iberilýär…</string>
+    <string name="omnix_delete_not_sent">Haýyş iberilmedi. Interneti barlap, gaýtalaň.</string>
+    <string name="omnix_delete_failed">Pozup bolmady. Täzeden synanyşyň.</string>
+    <string name="omnix_delete_waiting">Administratoryň rugsadyna garaşýar</string>
+    <string name="omnix_delete_rejected">Administrator haýyşy ret etdi</string>
+    <string name="omnix_delete_done">Pozuldy</string>
+    <string name="omnix_delete_now">Poz</string>
+    <string name="omnix_delete_send">Haýyş iber</string>
+    <string name="omnix_delete_request_body">Administrator diňe haýyşy görýär, mazmunyny görmeýär. Rugsat berlenden soň OMNIX maglumatlary telefondan pozýar, olary yzyna getirip bolmaýar.</string>
+    <string name="omnix_delete_take_back_title">Haýyşy yzyna almalymy?</string>
+    <string name="omnix_delete_take_back_body">Maglumatlar telefonda galýar. Soňra täzeden haýyş edip bilersiňiz.</string>
+    <string name="omnix_delete_take_back">Yzyna al</string>
 </resources>

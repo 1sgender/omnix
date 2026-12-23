@@ -6,7 +6,7 @@ import com.omnix.assistant.agent.messages.MessageText
 /**
  * Как OMNIX читает письма: «2 новых письма. От Google: «Вход в аккаунт». …».
  * Одно письмо читается подробнее, несколько — тема и начало текста. Ссылки не
- * произносятся.
+ * произносятся, одинаковые письма одного отправителя читаются один раз.
  */
 object MailSpeech {
 
@@ -39,7 +39,7 @@ object MailSpeech {
         if (skippedBulk > 0) {
             val n = skippedBulk
             val rest = "Ещё $n ${MessageSpeech.plural(n, "рассылка", "рассылки", "рассылок")} — их не читаю."
-            return describe(messages, newOnly, important = true) + " " + rest
+            return describe(messages, newOnly, important = true) + (if (messages.size > 1) "\n" else " ") + rest
         }
         val n = messages.size
         val head = when {
@@ -49,19 +49,23 @@ object MailSpeech {
             else -> "Последние $n ${MessageSpeech.plural(n, "письмо", "письма", "писем")}."
         }
         val limit = if (n == 1) SINGLE_TEXT_CHARS else MANY_TEXT_CHARS
-        val parts = messages.map { letter(it, limit) }
-        return (listOf(head) + parts).joinToString(" ")
+        // «Превышен лимит» трижды подряд: читаем последнее и говорим, сколько их.
+        val parts = messages.groupBy { clean(it.sender).lowercase() to clean(it.subject).lowercase() }.values
+            .map { same -> letter(same.last(), limit, same.size) }
+        // Каждое письмо с новой строки: в чате это список, голосом — пауза.
+        return (listOf(head) + parts).joinToString(if (n > 1) "\n" else " ")
     }
 
-    private fun letter(message: MailMessage, limit: Int): String {
+    private fun letter(message: MailMessage, limit: Int, count: Int): String {
         val subject = clean(message.subject).ifEmpty { "без темы" }
         val text = shorten(clean(message.text), limit)
         val body = if (text.isEmpty() || text.equals(subject, ignoreCase = true)) "" else " $text"
-        return "От ${clean(message.sender).ifEmpty { message.address }}: «${subject.trimEnd('.', ' ')}».$body"
+        val times = if (count > 1) ", $count ${MessageSpeech.plural(count, "письмо", "письма", "писем")}" else ""
+        return "От ${clean(message.sender).ifEmpty { message.address }}$times: «${subject.trimEnd('.', ' ')}».$body"
     }
 
-    /** Без ссылок, эмодзи и переносов строк. */
-    fun clean(text: String): String = MessageText.clean(text.replace(URL, " ").replace('\n', ' '))
+    /** Без ссылок, эмодзи, линеек «=====» и переносов строк. */
+    fun clean(text: String): String = MessageText.clean(text.replace(URL, " ").replace(RULER, " ").replace('\n', ' '))
 
     private fun shorten(text: String, limit: Int): String = when {
         text.isEmpty() -> ""
@@ -69,5 +73,6 @@ object MailSpeech {
         else -> text.take(limit).substringBeforeLast(' ').trimEnd(',', '.', ' ', ':', ';', '-') + "…"
     }
 
+    private val RULER = Regex("[=_*~#-]{3,}")
     private val URL = Regex("(https?://|www\\.)\\S+", RegexOption.IGNORE_CASE)
 }

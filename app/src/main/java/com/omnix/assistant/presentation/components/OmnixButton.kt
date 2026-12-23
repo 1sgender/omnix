@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.omnix.assistant.presentation.design.OmnixTheme
@@ -68,7 +69,7 @@ fun OmnixPrimaryButton(
         ),
         contentPadding = PaddingValues(horizontal = spacing.xl, vertical = spacing.sm)
     ) {
-        Text(text = text, style = OmnixTheme.typography.headline)
+        Text(text = text, style = OmnixTheme.typography.headline, textAlign = TextAlign.Center)
     }
 }
 
@@ -97,7 +98,7 @@ fun OmnixSecondaryButton(
         ),
         contentPadding = PaddingValues(horizontal = spacing.xl, vertical = spacing.sm)
     ) {
-        Text(text = text, style = OmnixTheme.typography.headline)
+        Text(text = text, style = OmnixTheme.typography.headline, textAlign = TextAlign.Center)
     }
 }
 
@@ -124,7 +125,7 @@ fun OmnixTextButton(
         ),
         contentPadding = PaddingValues(horizontal = spacing.md, vertical = spacing.xs)
     ) {
-        Text(text = text, style = OmnixTheme.typography.subheadline)
+        Text(text = text, style = OmnixTheme.typography.subheadline, textAlign = TextAlign.Center)
     }
 }
 

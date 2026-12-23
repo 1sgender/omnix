@@ -165,7 +165,6 @@
     <string name="omnix_chat_suggestion_2">Yapay zekânın nasıl çalıştığını basitçe anlat</string>
     <string name="omnix_chat_suggestion_3">Bir arkadaşa kısa bir tebrik yazmama yardım et</string>
     <string name="omnix_chat_empty_title">Size nasıl yardımcı olabilirim?</string>
-    <string name="omnix_chat_clear_confirm_title">Bu sohbet temizlensin mi?</string>
     <string name="omnix_chat_clear_confirm_body">Tüm mesajlar bu cihazdan silinecek.</string>
     <string name="omnix_chat_thinking">OMNIX düşünüyor…</string>
     <string name="omnix_chat_dictation_start">Sesle yaz</string>
@@ -463,6 +462,7 @@
     <string name="omnix_privacy_add">Ekle</string>
     <string name="omnix_privacy_remove">Kaldır</string>
     <string name="omnix_privacy_contacts_empty">Henüz güvenilir kişi yok</string>
+    <string name="omnix_memory_remembered">Aklımda: “%1$s”.</string>
     <string name="omnix_fact_name">Ad</string>
     <string name="omnix_fact_city">Şehir</string>
     <string name="omnix_fact_car">Araba</string>
@@ -578,6 +578,7 @@
     <string name="omnix_offline_state_installed">Yüklendi</string>
     <string name="omnix_offline_state_not_installed">İndirilmedi · %1$d MB</string>
     <string name="omnix_offline_state_downloading">İndiriliyor… %1$d%%</string>
+    <string name="omnix_offline_state_waiting">Bağlantı bekleniyor · %%%1$d indirildi</string>
     <string name="omnix_offline_state_installing">Yükleniyor…</string>
     <string name="omnix_offline_state_failed">Başarısız: %1$s</string>
     <string name="omnix_offline_state_builtin">Yerleşik</string>

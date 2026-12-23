@@ -172,7 +172,7 @@ test('disconnecting a phone closes it at once', async () => {
 })
 
 test('programs are found by the way people say them', () => {
-  const apps = ['Google Chrome', 'Telegram Desktop', 'Word', 'WordPad', 'Adobe Photoshop 2025', 'Visual Studio Code', 'Блокнот'].map((Name) => ({ Name, AppID: Name }))
+  const apps = ['Google Chrome', 'Telegram Desktop', 'Word', 'WordPad', 'Adobe Photoshop 2025', 'Visual Studio Code', 'Notepad++', 'Блокнот'].map((Name) => ({ Name, AppID: Name }))
   const name = (s) => findApp(apps, s)?.Name
   assert.equal(name('хром'), 'Google Chrome')
   assert.equal(name('Телеграм'), 'Telegram Desktop')

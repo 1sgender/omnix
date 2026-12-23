@@ -86,7 +86,10 @@ private data class OaiUsage(
 )
 
 @Serializable
-private data class OaiChoice(@SerialName("message") val message: OaiMessage? = null)
+private data class OaiChoice(
+    @SerialName("message") val message: OaiMessage? = null,
+    @SerialName("finish_reason") val finishReason: String? = null
+)
 
 @Serializable
 private data class OaiResponse(
@@ -312,7 +315,9 @@ abstract class BaseHttpProvider(
         if (text.isNullOrEmpty()) {
             return ProviderResult.Failure(
                 kind = ProviderFailureKind.UNKNOWN,
-                detail = "empty completion"
+                // Почему пусто: кончился лимит токенов (length) или модель промолчала сама (stop).
+                detail = "$EMPTY_COMPLETION finish=${parsed.choices.firstOrNull()?.finishReason} " +
+                    "tokens=${parsed.usage?.completionTokens}"
             )
         }
 

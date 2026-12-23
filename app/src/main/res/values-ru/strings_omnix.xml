@@ -212,7 +212,6 @@
     <string name="omnix_chat_suggestion_2">Объясни просто, как работает ИИ</string>
     <string name="omnix_chat_suggestion_3">Помоги написать короткое поздравление другу</string>
     <string name="omnix_chat_empty_title">Чем могу помочь?</string>
-    <string name="omnix_chat_clear_confirm_title">Очистить этот диалог?</string>
     <string name="omnix_chat_clear_confirm_body">Все сообщения будут удалены с этого устройства.</string>
     <string name="omnix_chat_thinking">OMNIX думает…</string>
     <string name="omnix_chat_dictation_start">Голосовой ввод</string>
@@ -544,6 +543,7 @@
     <string name="omnix_privacy_add">Добавить</string>
     <string name="omnix_privacy_remove">Убрать</string>
     <string name="omnix_privacy_contacts_empty">Доверенных контактов пока нет</string>
+    <string name="omnix_memory_remembered">Запомнил: «%1$s».</string>
     <string name="omnix_fact_name">Имя</string>
     <string name="omnix_fact_city">Город</string>
     <string name="omnix_fact_car">Машина</string>
@@ -655,6 +655,7 @@
     <string name="omnix_offline_state_installed">Установлено</string>
     <string name="omnix_offline_state_not_installed">Не скачано · %1$d МБ</string>
     <string name="omnix_offline_state_downloading">Скачивается… %1$d%%</string>
+    <string name="omnix_offline_state_waiting">Ждёт связи · скачано %1$d%%</string>
     <string name="omnix_offline_state_installing">Установка…</string>
     <string name="omnix_offline_state_failed">Не удалось: %1$s</string>
     <string name="omnix_offline_state_builtin">Встроено</string>

@@ -9,4 +9,19 @@
     <string name="omnix_privacy_card_flash">Flash: текст запроса и последние сообщения уходят на сервер OMNIX, а оттуда к поставщику ИИ (Google, Groq или OpenRouter).</string>
     <string name="omnix_privacy_card_pro">Pro: то же, но поставщик Anthropic (Claude). Личные запросы уходят в облако только с вашего согласия.</string>
     <string name="omnix_privacy_card_speech">Речь: туркменские фразы и фразы переводчика отправляются как короткое аудио на сервер и в Groq для распознавания.</string>
+
+    <!-- Удаление памяти и истории: с разрешения администратора. -->
+    <string name="omnix_delete_needs_admin">Сначала разрешает администратор</string>
+    <string name="omnix_delete_sending">Отправляю запрос…</string>
+    <string name="omnix_delete_not_sent">Запрос не отправлен. Проверьте интернет и повторите.</string>
+    <string name="omnix_delete_failed">Не получилось удалить. Попробуйте ещё раз.</string>
+    <string name="omnix_delete_waiting">Ждёт разрешения администратора</string>
+    <string name="omnix_delete_rejected">Администратор отклонил запрос</string>
+    <string name="omnix_delete_done">Удалено</string>
+    <string name="omnix_delete_now">Удалить</string>
+    <string name="omnix_delete_send">Отправить запрос</string>
+    <string name="omnix_delete_request_body">Администратор увидит только просьбу, без содержимого. После его разрешения OMNIX сотрёт данные с телефона, и вернуть их будет нельзя.</string>
+    <string name="omnix_delete_take_back_title">Отозвать запрос?</string>
+    <string name="omnix_delete_take_back_body">Данные останутся на телефоне. Попросить снова можно позже.</string>
+    <string name="omnix_delete_take_back">Отозвать</string>
 </resources>

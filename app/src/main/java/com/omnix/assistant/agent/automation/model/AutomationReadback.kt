@@ -49,13 +49,13 @@ object AutomationReadback {
             "device.screenshot" -> "сделаю скриншот"
             "location.navigation" -> "проложу маршрут: ${arg("destination")}"
             "productivity.ear_briefing" -> "расскажу брифинг"
-            "productivity.alarm_timer" -> "поставлю ${arg("type").ifEmpty { "будильник" }} ${arg("value")}".trim()
+            "productivity.alarm_timer" -> if (arg("action") == "cancel") "выключу будильник" else "поставлю ${arg("type").ifEmpty { "будильник" }} ${arg("value")}".trim()
             "productivity.calendar" -> "добавлю в календарь «${arg("title")}»"
             "intelligence.weather" -> "расскажу погоду"
             "system.time" -> "скажу время"
             "system.battery" -> "скажу заряд батареи"
             "system.network_status" -> "скажу, какая сеть"
-            "memory.remember" -> "запомню «${arg("value")}»"
+            "memory.remember" -> "запомню «${arg("fact").ifEmpty { arg("value") }}»"
             "memory.recall" -> "напомню, что знаю про «${arg("query")}»"
             "intelligence.web_search" -> "найду в интернете «${arg("query")}»"
             "communication.call" -> "позвоню: ${arg("recipient")} (сначала спрошу уведомлением)"

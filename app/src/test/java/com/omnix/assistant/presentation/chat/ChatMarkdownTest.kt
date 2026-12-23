@@ -1,6 +1,7 @@
 package com.omnix.assistant.presentation.chat
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 class ChatMarkdownTest {
@@ -82,6 +83,116 @@ class ChatMarkdownTest {
             listOf(MdBlock.Table(listOf("Тариф", "Что внутри"), listOf(listOf("Pro", "чат\nголос"), listOf("Max", "a | b")))),
             blocks
         )
+    }
+
+    @Test
+    fun `table columns fill the whole width`() {
+        assertEquals(listOf(150, 250), tableColumns(listOf(100, 200), listOf(50, 80), available = 400))
+        assertEquals(listOf(400), tableColumns(listOf(900), listOf(500), available = 400))
+    }
+
+    @Test
+    fun `a table that would not fit or would wrap too much becomes cards`() {
+        // Самые длинные слова вместе шире экрана — раньше таблица уходила за край.
+        assertEquals(null, tableColumns(listOf(400, 900), listOf(250, 250), available = 400))
+        // Влезает, но ячейка вытянулась бы в узкий столбик слов.
+        assertEquals(null, tableColumns(listOf(150, 150, 1200), listOf(100, 100, 90), available = 400))
+        assertEquals(listOf(100, 300), tableColumns(listOf(100, 900), listOf(60, 120), available = 400))
+    }
+
+    @Test
+    fun `numbers are recognised with units`() {
+        assertEquals(true, isNumericColumn(listOf("149", "~90 000", "45%", "3,5 кг", "**299 TMT**", "—", "$20", "")))
+        assertEquals(false, isNumericColumn(listOf("149", "по запросу")))
+        assertEquals(false, isNumericColumn(listOf("2 комнаты и кухня")))
+        assertEquals(false, isNumericColumn(listOf("—", "")))
+    }
+
+    @Test
+    fun `a numbering column is not the name of the row`() {
+        assertEquals(1, nameColumn(MdBlock.Table(listOf("№", "Город"), listOf(listOf("1", "Мары")))))
+        assertEquals(0, nameColumn(MdBlock.Table(listOf("Город", "Население"), emptyList())))
+    }
+
+    @Test
+    fun `scheme block becomes a drawing`() {
+        val scheme = parseMarkdownBlocks(
+            "Так это работает:\n```scheme\ntype: cycle\ntitle: Круговорот воды\n☀️ Испарение: вода поднимается паром\n" +
+                "2. **Облака** — пар остывает\nДождь\n```"
+        )[1] as MdBlock.Scheme
+        assertEquals(SchemeKind.CYCLE, scheme.kind)
+        assertEquals("Круговорот воды", scheme.title)
+        assertEquals(
+            listOf(
+                SchemeItem("sun", "Испарение", "вода поднимается паром"),
+                SchemeItem(null, "Облака", "пар остывает"),
+                SchemeItem(null, "Дождь", null)
+            ),
+            scheme.items
+        )
+    }
+
+    /** Владелец, 23.12: «в иллюстрациях не использовать эмодзи, вместо них иконки». */
+    @Test
+    fun `illustrations use line icons and never emoji`() {
+        val items = parseSchemeBlock(
+            "type: steps\ntitle: 🌍 Вода\n[rain] Дождь 🌧️: капли 💧 падают\n[heavy rain] Ливень: сильный\n" +
+                "[unknown thing] Туман: стелется\n🦄 Чудо: ✅ бывает"
+        )!!.also { assertEquals("Вода", it.title) }.items
+        assertEquals(
+            listOf(
+                SchemeItem("rain", "Дождь", "капли падают"),
+                SchemeItem("rain", "Ливень", "сильный"),
+                SchemeItem(null, "Туман", "стелется"),
+                SchemeItem(null, "Чудо", "✓ бывает")
+            ),
+            items
+        )
+        val chart = parseChartBlock("title: 📊 Продажи\n🍎 Яблоки: 5\nГруши: 3")!!
+        assertEquals("Продажи", chart.title)
+        assertEquals("Яблоки", chart.items[0].label)
+    }
+
+    @Test
+    fun `a copied answer has plain lines instead of drawing marks`() {
+        assertEquals(
+            "Так:\nВода\n• Дождь: капли\n• Река\nИтог\n```kotlin\nval a = 1\n```",
+            copyableAnswer("Так:\n```scheme\ntype: cycle\ntitle: Вода\n[rain] Дождь: капли\n[river] Река\n```\nИтог\n```kotlin\nval a = 1\n```")
+        )
+        assertEquals("• Яблоки: 5 кг\n• Груши: 3", copyableAnswer("```chart\nЯблоки: 5 кг\nГруши: 3"))
+    }
+
+    @Test
+    fun `every icon name draws an icon`() {
+        listOf("sun", "rain", "book", "heart", "home", "sound", "run", "send", "art").forEach {
+            assertNotNull(it, schemeIconImage(it))
+        }
+    }
+
+    @Test
+    fun `time and dates stay whole in a timeline`() {
+        val scheme = parseSchemeBlock("type: timeline\n09:30: Подъём\n1991: Независимость")!!
+        assertEquals(SchemeKind.TIMELINE, scheme.kind)
+        assertEquals(listOf("09:30", "1991"), scheme.items.map { it.label })
+        assertEquals("Подъём", scheme.items[0].note)
+    }
+
+    @Test
+    fun `an unknown scheme type is drawn as steps and one line is not a scheme`() {
+        assertEquals(SchemeKind.STEPS, parseSchemeBlock("type: flowchart\nА: 1\nБ: 2")!!.kind)
+        assertEquals(listOf(MdBlock.Code("type: steps\nодин")), parseMarkdownBlocks("```scheme\ntype: steps\nодин\n```"))
+    }
+
+    @Test
+    fun `an unfinished scheme is still drawn`() {
+        val blocks = parseMarkdownBlocks("```scheme\ntype: parts\ntitle: Сердце\nПредсердия: принимают кровь\nЖелудочки: выталкивают")
+        assertEquals(SchemeKind.PARTS, (blocks.single() as MdBlock.Scheme).kind)
+    }
+
+    @Test
+    fun `compare notes split into points`() {
+        assertEquals(listOf("тихая", "чистая"), comparePoints("тихая; чистая;"))
+        assertEquals(emptyList<String>(), comparePoints(null))
     }
 
     @Test

@@ -112,10 +112,26 @@ class MimeTextTest {
             MailMessage("k$it", it.toLong(), "S$it", "s$it@x.y", "Тема $it", "", it.toLong(), false)
         }
         assertEquals(
-            "3 новых письма. От S1: «Тема 1». От S2: «Тема 2». От S3: «Тема 3».",
+            "3 новых письма.\nОт S1: «Тема 1».\nОт S2: «Тема 2».\nОт S3: «Тема 3».",
             MailSpeech.describe(list, newOnly = true)
         )
         assertTrue(MailSpeech.describe(list, newOnly = false).startsWith("Последние 3 письма."))
         assertTrue(MailSpeech.describe(list, newOnly = true, important = true).startsWith("3 новых важных письма."))
+    }
+
+    /** 23.12: «Превышен лимит устройств» прочиталось трижды подряд, а в другом письме — ряд «=====». */
+    @Test
+    fun `the same letter is read once and rulers are not read`() {
+        fun mail(uid: Long, sender: String, subject: String, text: String) =
+            MailMessage("k$uid", uid, sender, "a@b.c", subject, text, uid, false)
+        val list = listOf(
+            mail(1, "Happ", "Превышен лимит", "первое"),
+            mail(2, "Happ", "Превышен лимит", "второе"),
+            mail(3, "Microsoft", "Copilot", "Новый вид ======= Мы перешли")
+        )
+        assertEquals(
+            "3 новых письма.\nОт Happ, 2 письма: «Превышен лимит». второе.\nОт Microsoft: «Copilot». Новый вид Мы перешли.",
+            MailSpeech.describe(list, newOnly = true)
+        )
     }
 }

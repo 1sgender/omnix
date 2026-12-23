@@ -18,6 +18,7 @@
     <string name="api_err_unknown">Не удалось связаться с сервером OMNIX (код %1$s).</string>
     <string name="api_err_network">Не получилось связаться с OMNIX: %1$s.</string>
     <string name="api_err_net_timeout">сервер долго не отвечает</string>
+    <string name="api_err_net_busy_download">интернет занят загрузкой обновления OMNIX — повторите, когда она закончится</string>
     <string name="api_err_net_no_host">нет интернета или эта сеть не пускает к серверу — проверьте связь или включите VPN</string>
     <string name="api_err_net_no_connection">нет соединения с сервером — проверьте интернет или включите VPN</string>
     <string name="api_err_net_ssl">сеть обрывает защищённое соединение — попробуйте другую сеть или VPN</string>
@@ -36,7 +37,7 @@
     <string name="api_err_local_not_understood">Не совсем понял. Скажите, пожалуйста, по-другому.</string>
     <string name="api_err_cloud_silent_local_answer">Сеть не отвечает, отвечаю сам.</string>
     <string name="api_err_local_facts_need_cloud">Без интернета я могу перепутать названия, имена и даты, поэтому гадать не буду. Включите «Авто» — отвечу точно.</string>
-    <string name="api_err_cloud_needed_file">Файлы и фото разбирает облако, а связи с ним сейчас нет. Проверьте интернет или VPN и повторите — файл прикладывать заново не нужно.</string>
-    <string name="api_err_cloud_needed_action">Чтобы это сделать, мне нужно облако, а связи с ним сейчас нет. Проверьте интернет или VPN и повторите.</string>
-    <string name="api_err_cloud_needed_facts">Связи с облаком сейчас нет, а без него я могу перепутать названия, имена и даты. Проверьте интернет или VPN и повторите — отвечу точно.</string>
+    <string name="api_err_cloud_needed_file">Файлы и фото разбирает облако, а оно сейчас не отвечает. Проверьте интернет или VPN и повторите — файл прикладывать заново не нужно.</string>
+    <string name="api_err_cloud_needed_action">Чтобы это сделать, мне нужно облако, а оно сейчас не отвечает. Проверьте интернет или VPN и повторите.</string>
+    <string name="api_err_cloud_needed_facts">Облако сейчас не отвечает, а без него я могу перепутать названия, имена и даты. Проверьте интернет или VPN и повторите — отвечу точно.</string>
 </resources>

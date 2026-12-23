@@ -22,6 +22,8 @@ import com.omnix.assistant.agent.memory.v2.embed.EmbeddingModelState
 import com.omnix.assistant.agent.memory.v2.store.Memory2Runtime
 import com.omnix.assistant.agent.memory.v2.store.MemorySettingsStore
 import com.omnix.assistant.agent.memory.v2.store.MemoryState
+import com.omnix.assistant.core.privacy.DataEraser
+import com.omnix.assistant.core.privacy.DeletionKind
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -86,7 +88,8 @@ class MemoryViewModel @Inject constructor(
     private val settings: MemorySettingsStore,
     private val models: EmbeddingModelManager,
     private val journal: JournalStorage,
-    private val procedureDao: ProcedureDao
+    private val procedureDao: ProcedureDao,
+    private val eraser: DataEraser
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(MemoryUiState())
@@ -200,11 +203,7 @@ class MemoryViewModel @Inject constructor(
     /** Полная очистка: новые и старые таблицы, ключ шифрования пересоздаётся. */
     fun wipeAll() {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                runtime.wipeEverything()
-                procedureDao.getAllProcedures().forEach { procedureDao.deleteProcedure(it.triggerPhrase) }
-                journal.save("[]")
-            }
+            eraser.erase(DeletionKind.MEMORY)
             refresh()
         }
     }

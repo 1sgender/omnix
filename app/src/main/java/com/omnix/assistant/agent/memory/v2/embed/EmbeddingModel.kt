@@ -115,7 +115,7 @@ class OnnxTextEmbedder(modelFile: File, private val tokenizer: XlmRobertaTokeniz
 
 /**
  * Модель смыслового поиска на телефоне: загрузка по согласию пользователя
- * (через системный DownloadManager, как локальная Qwen), проверка размера и
+ * (как локальная Qwen), проверка размера и
  * SHA-256, ленивая загрузка в память и выгрузка после простоя.
  */
 @Singleton
@@ -150,7 +150,7 @@ class EmbeddingModelManager @Inject constructor(
         scope.launch {
             try {
                 val ids = E5Small.FILES.filter { file(it).length() != it.sizeBytes }.associateWith { f ->
-                    downloader.enqueue(f.url, file(f), "OMNIX: смысловой поиск памяти", allowedOverMetered = anyNetwork)
+                    downloader.enqueue(listOf(f.url), file(f), allowedOverMetered = anyNetwork)
                 }
                 while (true) {
                     val obs = ids.values.map { downloader.observe(it) }

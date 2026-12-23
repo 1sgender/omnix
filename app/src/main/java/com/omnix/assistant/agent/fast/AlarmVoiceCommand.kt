@@ -17,6 +17,10 @@ object AlarmVoiceCommand {
     sealed interface Command {
         data class Alarm(val hour: Int, val minute: Int) : Command
         data class Timer(val seconds: Int) : Command
+
+        /** Выключить будильник; без времени — ближайший (или тот, что звонит). */
+        data class CancelAlarm(val hour: Int?, val minute: Int) : Command
+        data object CancelTimer : Command
     }
 
     private const val MAX_HOUR = 23
@@ -35,8 +39,7 @@ object AlarmVoiceCommand {
     private const val RU_MINUTES = "(?:минут\\p{L}*|мин)"
 
     /**
-     * Вопрос, отмена или отрицание — не команда поставить: «будильник на 7 отмени»,
-     * «будильник в 7 не прозвенел».
+     * Вопрос, отмена или отрицание — не команда поставить: «будильник в 7 не прозвенел».
      */
     private val NOT_A_COMMAND = Regex(
         "\\?|(?<![\\p{L}])(?:отмени|удали|убери|не|cancel|delete|remove|don't|not)(?![\\p{L}])"
@@ -83,9 +86,33 @@ object AlarmVoiceCommand {
         LEADING + "(?:(?:поставь|установи|заведи|запусти|включи)(?:те)?\\s+)?таймер\\s+на\\s+(минуту|час|полчаса)$L1"
     )
 
+    private const val OFF_RU = "(?:отмени|выключи|отключи|убери|удали|сними)(?:те)?"
+    private const val OFF_EN = "(?:cancel|turn\\s+off|switch\\s+off|dismiss|delete|remove|stop)"
+    private const val OFF_TK = "(?:öçür|aýyr|ýatyr|goýbolsun\\s+et)\\p{L}*"
+
+    /** «(отмени) (мой) будильник (на 7:05 утра)» и «будильник на 7 отмени»; время необязательно. */
+    private val CANCEL_ALARM_PATTERNS = listOf(
+        Regex("$LEADING$OFF_RU\\s+(?:(?:мой|этот|мне)\\s+)?будильник(?:\\s+(?:на|в)\\s+$TIME$MERIDIEM_RU)?$"),
+        Regex("${LEADING}будильник(?:\\s+(?:на|в)\\s+$TIME$MERIDIEM_RU)?\\s+$OFF_RU$"),
+        Regex("$LEADING$OFF_EN\\s+(?:(?:the|my|this)\\s+)?alarm(?:\\s+(?:for|at)\\s+$TIME$MERIDIEM_EN)?$"),
+        Regex("$LEADING(?:sagat\\s+$TIME(?:['’-]?\\p{L}+)?\\s+)?budilnigi\\s+$OFF_TK$")
+    )
+    private val CANCEL_TIMER = Regex(
+        "$LEADING(?:$OFF_RU\\s+(?:(?:мой|этот)\\s+)?таймер|таймер\\s+$OFF_RU|" +
+            "$OFF_EN\\s+(?:(?:the|my|this)\\s+)?timer|taýmeri\\s+$OFF_TK)$"
+    )
+
+    private fun parseCancel(q: String): Command? {
+        if (CANCEL_TIMER.matches(q)) return Command.CancelTimer
+        val match = CANCEL_ALARM_PATTERNS.firstNotNullOfOrNull { it.find(q) } ?: return null
+        if (match.groupValues[1].isEmpty()) return Command.CancelAlarm(null, 0)
+        return clock(match)?.let { Command.CancelAlarm(it.hour, it.minute) }
+    }
+
     /** Фраза → будильник или таймер; null — это не такая команда. */
     fun parse(query: String): Command? {
         val q = query.lowercase().trim()
+        parseCancel(q.trimEnd('.', '!', ' '))?.let { return it }
         if (q.isEmpty() || NOT_A_COMMAND.containsMatchIn(q)) return null
         return parseTimer(q) ?: parseAlarm(q)
     }
@@ -93,17 +120,21 @@ object AlarmVoiceCommand {
     private fun parseAlarm(raw: String): Command? {
         val q = HOURS_AND_MINUTES.replace(raw) { "${it.groupValues[1]}:${it.groupValues[2].padStart(2, '0')}" }
         for (regex in ALARM_PATTERNS) {
-            val match = regex.find(q) ?: continue
-            val hour = match.groupValues[1].toIntOrNull() ?: return null
-            val minute = match.groupValues[2].ifEmpty { "0" }.toIntOrNull() ?: return null
-            val adjusted = when (match.groupValues.getOrNull(3).orEmpty()) {
-                "pm", "p.m.", "вечера", "дня" -> if (hour in 1 until NOON) hour + NOON else hour
-                "am", "a.m.", "утра", "ночи" -> if (hour == NOON) 0 else hour
-                else -> hour
-            }
-            return if (adjusted in 0..MAX_HOUR && minute in 0..MAX_MINUTE) Command.Alarm(adjusted, minute) else null
+            return clock(regex.find(q) ?: continue)
         }
         return null
+    }
+
+    /** Время из групп 1–3 шаблона: часы, минуты, половина суток. */
+    private fun clock(match: MatchResult): Command.Alarm? {
+        val hour = match.groupValues[1].toIntOrNull() ?: return null
+        val minute = match.groupValues[2].ifEmpty { "0" }.toIntOrNull() ?: return null
+        val adjusted = when (match.groupValues.getOrNull(3).orEmpty()) {
+            "pm", "p.m.", "вечера", "дня" -> if (hour in 1 until NOON) hour + NOON else hour
+            "am", "a.m.", "утра", "ночи" -> if (hour == NOON) 0 else hour
+            else -> hour
+        }
+        return if (adjusted in 0..MAX_HOUR && minute in 0..MAX_MINUTE) Command.Alarm(adjusted, minute) else null
     }
 
     private fun parseTimer(q: String): Command? {

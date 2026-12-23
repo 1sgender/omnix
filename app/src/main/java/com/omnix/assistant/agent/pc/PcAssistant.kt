@@ -121,6 +121,9 @@ class PcAssistant(
         private val EMPTY = JsonObject(emptyMap())
         private const val SHOWN_PROJECTS = 5
 
+        const val CANNOT_YET =
+            "На компьютере я так пока не умею. Могу открыть программу или сайт, изменить громкость, поставить на паузу, " +
+                "показать экран, заблокировать или выключить компьютер."
         const val NOT_PAIRED = "Компьютер не подключён. Откройте «Я» → «Компьютер»: там всё по шагам."
 
         private fun action(name: String) = buildJsonObject { put("action", name) }

@@ -92,7 +92,7 @@ We do not sell data and do not pass it to advertising networks. The product code
 - The "Local" mode model and offline speech recognition models.
 - Screen content read by the accessibility service and the contacts list you granted access to: they are used on the phone to carry out commands.
 
-Android cloud backup of the app is disabled: history and keys do not enter backups and are not transferred to other devices automatically. You can delete history in the app's "Privacy" section; uninstalling the app erases all local data.
+Android cloud backup of the app is disabled: history and keys do not enter backups and are not transferred to other devices automatically. You can ask to delete memory or history in the app's "Privacy" section: the administrator sees only the type of request, not its contents, and once it is approved the data is erased on the phone. Uninstalling the app erases all local data at once.
 
 ## 5. How cloud requests are protected
 

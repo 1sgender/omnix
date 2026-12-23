@@ -101,12 +101,13 @@ data class ToolExecutionResult(
             executionTimeMs = executionTimeMs
         )
 
+        /** [toolName] человеку не показываем: «intelligence.weather» ему ни о чём не говорит. */
         fun timeout(
-            toolName: String,
+            @Suppress("UNUSED_PARAMETER") toolName: String,
             timeoutMs: Long
         ) = ToolExecutionResult(
             status = ToolExecutionStatus.TIMEOUT,
-            summary = "Превышен таймаут выполнения инструмента $toolName ($timeoutMs мс)",
+            summary = "Не дождался ответа за ${(timeoutMs / 1000).coerceAtLeast(1)} с. Попробуйте ещё раз.",
             error = "ExecutionTimeoutException"
         )
 

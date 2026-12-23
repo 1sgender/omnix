@@ -1,5 +1,6 @@
 package com.omnix.assistant.agent.fast
 
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -40,6 +41,58 @@ class FastCommandRouterFalsePositiveTest {
         ).forEach { phrase -> assertEquals(phrase, null, toolOf(phrase)) }
     }
 
+    /** Владелец, 23.12: память не удаляется ни сама, ни по просьбе. «Unutma» — вообще «не забудь». */
+    @Test
+    fun `no phrase deletes memory`() {
+        listOf(
+            "забудь, где я живу", "forget my name", "unut meniň adymy", "ýatdan çykar meniň adymy",
+            "удали мой адрес из памяти", "сотри всю память", "delete my address from your memory",
+            // 23.12, Alcatel: ИИ ответил «я удаляю все данные», хотя память осталась цела.
+            "удали всё, что ты обо мне помнишь", "удали все что ты обо мне знаешь", "очисти память",
+            "пожалуйста, сотри все воспоминания обо мне", "удали всё, что запомнил", "очисти свою память"
+        ).forEach { phrase ->
+            val result = router.route(phrase)
+            assertEquals(phrase, FastRouteResult.HandledLocally(immediateVoiceResponse = MEMORY_IS_NOT_DELETED), result)
+        }
+        listOf(
+            "unutma, men çaý halaýaryn", "unutma meniň adym Aman", "don't forget my birthday", "forget it",
+            "unut gitsin", "не забудь купить хлеб", "не запоминай мой адрес", "забудь обо мне", "я забыл ключи"
+        ).forEach { phrase -> assertEquals(phrase, null, toolOf(phrase)) }
+    }
+
+    @Test
+    fun `memory of the phone is not the memory of OMNIX`() {
+        listOf(
+            "очисти память телефона", "удали фото из памяти телефона", "очисти кэш", "удали письмо про меня",
+            "удали напоминание про маму"
+        ).forEach { phrase ->
+            val answer = (router.route(phrase) as? FastRouteResult.HandledLocally)?.immediateVoiceResponse
+            assertEquals(phrase, false, answer == MEMORY_IS_NOT_DELETED)
+        }
+    }
+
+    /** 23.12: «Какая громкость на компьютере?» прибавила громкость телефону. */
+    @Test
+    fun `phrases about the computer never run on the phone`() {
+        listOf(
+            "какая громкость на компьютере", "сделай ярче экран на компьютере", "включи блютуз на ноутбуке",
+            "сделай что-нибудь со звуком на компьютере"
+        ).forEach { phrase -> assertEquals(phrase, null, toolOf(phrase)) }
+    }
+
+    @Test
+    fun `a question about the volume changes nothing`() {
+        fun volume(text: String) = (router.route(text) as FastRouteResult.HandledLocally).toolCall!!
+            .let { call -> call.arguments.mapValues { it.value.jsonPrimitive.content } }
+
+        listOf("какая громкость", "какая сейчас громкость на телефоне", "громкость", "сколько громкость", "скажи уровень громкости")
+            .forEach { phrase -> assertEquals(phrase, mapOf("action" to "get"), volume(phrase)) }
+        listOf("громкость 30", "поставь громкость на 30", "звук 30", "громкость 30%")
+            .forEach { phrase -> assertEquals(phrase, mapOf("action" to "set", "percent" to "30"), volume(phrase)) }
+        assertEquals(mapOf("action" to "up"), volume("прибавь громкость на 10"))
+        assertEquals(mapOf("action" to "down"), volume("сделай тише"))
+    }
+
     @Test
     fun `a long multi-line message goes to the AI`() {
         val note = "Обо мне:\n* Не задавать повторно вопросы.\n* В тренировках учитывать нагрузку и дисплей часов."
@@ -62,8 +115,7 @@ class FastCommandRouterFalsePositiveTest {
             "включи фонарик" to "device.flashlight",
             "открой карты" to "device.open_app",
             "открой тг" to "device.open_app",
-            "что нового" to "productivity.ear_briefing",
-            "забудь мой адрес" to "memory.forget"
+            "что нового" to "productivity.ear_briefing"
         ).forEach { (phrase, tool) -> assertEquals(phrase, tool, toolOf(phrase)) }
     }
 }

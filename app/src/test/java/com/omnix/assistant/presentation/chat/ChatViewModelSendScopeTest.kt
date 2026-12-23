@@ -9,7 +9,6 @@ import com.omnix.assistant.domain.chat.ChatConversationStore
 import com.omnix.assistant.domain.models.PromptExecutionResult
 import com.omnix.assistant.domain.models.VoiceSettings
 import com.omnix.assistant.domain.repository.MessageRepository
-import com.omnix.assistant.domain.usecases.ClearChatHistoryUseCase
 import com.omnix.assistant.domain.usecases.GetChatHistoryUseCase
 import com.omnix.assistant.domain.usecases.GetSettingsUseCase
 import com.omnix.assistant.domain.usecases.SendPromptUseCase
@@ -87,7 +86,6 @@ class ChatViewModelSendScopeTest {
     private fun createViewModel() = ChatViewModel(
         context = context,
         getChatHistoryUseCase = getChatHistory,
-        clearChatHistoryUseCase = mockk<ClearChatHistoryUseCase>(relaxed = true),
         sendPromptUseCase = sendPrompt,
         getSettingsUseCase = getSettings,
         speechRecognizerManager = mockk<SpeechRecognizerManager>(relaxed = true),

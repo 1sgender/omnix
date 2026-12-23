@@ -32,6 +32,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.memory.model.MemoryTypeLabel
+import com.omnix.assistant.core.privacy.DeletionKind
 import com.omnix.assistant.presentation.components.ConfirmationSheet
 import com.omnix.assistant.presentation.components.OmnixTextButton
 import com.omnix.assistant.presentation.design.OmnixTheme
@@ -46,10 +47,10 @@ import com.omnix.assistant.presentation.state.ConfirmationRequest
  * model names or token counts (§4).
  *
  * Every value shown here is read from real state; nothing is asserted that
- * the app does not actually enforce (§3). Deleting history is destructive and
- * irreversible, so it asks through the shared confirmation sheet first — and
- * it only exists as an action at all because the caller wires it to the real
- * clear-history path.
+ * the app does not actually enforce (§3). Deleting memory or history is
+ * irreversible: it asks through the shared confirmation sheet first, and for
+ * everyone but the administrator it is a request the administrator approves
+ * (owner, 2026-12-23) — see PrivacyDeletionViewModel.
  *
  * Working controls (frontend-rebuild plan 2026-09-26): confirmation policies
  * and trusted contacts write through to the policy engine immediately — there
@@ -65,11 +66,13 @@ fun PrivacyScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     onManagePermissions: (() -> Unit)? = null,
-    onDeleteHistory: (() -> Unit)? = null,
+    deletion: PrivacyDeletionUiState = PrivacyDeletionUiState(),
+    onDelete: ((DeletionKind) -> Unit)? = null,
+    onCancelDelete: (DeletionKind) -> Unit = {},
     onOpenConfirmations: (() -> Unit)? = null
 ) {
     val spacing = OmnixTheme.spacing
-    var deleteArmed by remember { mutableStateOf(false) }
+    var armed by remember { mutableStateOf<DeletionKind?>(null) }
     val openPolicy = rememberOpenPrivacyPolicy()
 
     SectionScaffold(
@@ -124,35 +127,74 @@ fun PrivacyScreen(
                 onClick = openPolicy
             )
             OmnixFlatDivider()
-            if (onDeleteHistory != null) {
-                OmnixSettingRow(
-                    title = stringResource(R.string.omnix_privacy_delete_history),
-                    titleColor = OmnixTheme.colors.stateError,
-                    onClick = { deleteArmed = true }
-                )
-                OmnixFlatDivider()
+            if (onDelete != null) {
+                DeletionKind.entries.forEach { kind ->
+                    val status = deletion.rows[kind] ?: DeletionRowStatus.NEEDS_ADMIN
+                    OmnixSettingRow(
+                        title = stringResource(deletionTitle(kind)),
+                        subtitle = deletionStatusText(status)?.let { stringResource(it) },
+                        titleColor = OmnixTheme.colors.stateError,
+                        enabled = status != DeletionRowStatus.SENDING,
+                        onClick = { armed = kind }
+                    )
+                    OmnixFlatDivider()
+                }
             }
         }
     }
 
-    // The same copy the chat and history use: one log, one question (§17).
-    if (deleteArmed) {
+    armed?.let { kind ->
+        val waiting = deletion.rows[kind] == DeletionRowStatus.WAITING
         ConfirmationSheet(
-            request = ConfirmationRequest(
-                title = stringResource(R.string.omnix_chat_clear_confirm_title),
-                detail = stringResource(R.string.omnix_chat_clear_confirm_body),
-                confirmLabel = stringResource(R.string.omnix_privacy_delete_history),
-                cancelLabel = stringResource(R.string.omnix_cancel),
-                voiceEnabled = false
-            ),
+            request = if (waiting) takeBackRequest() else deletionRequest(kind, deletion.isAdmin),
             onConfirm = {
-                deleteArmed = false
-                onDeleteHistory?.invoke()
+                armed = null
+                if (waiting) onCancelDelete(kind) else onDelete?.invoke(kind)
             },
-            onCancel = { deleteArmed = false }
+            onCancel = { armed = null }
         )
     }
+}
 
+/** Админ стирает сразу; остальные отправляют просьбу, и вопрос честно говорит об этом. */
+@Composable
+private fun deletionRequest(kind: DeletionKind, isAdmin: Boolean) = ConfirmationRequest(
+    title = stringResource(deletionTitle(kind)),
+    detail = stringResource(
+        when {
+            !isAdmin -> R.string.omnix_delete_request_body
+            kind == DeletionKind.MEMORY -> R.string.omnix_mem2_delete_all_body
+            else -> R.string.omnix_chat_clear_confirm_body
+        }
+    ),
+    confirmLabel = stringResource(if (isAdmin) R.string.omnix_delete_now else R.string.omnix_delete_send),
+    cancelLabel = stringResource(R.string.omnix_cancel),
+    voiceEnabled = false
+)
+
+@Composable
+private fun takeBackRequest() = ConfirmationRequest(
+    title = stringResource(R.string.omnix_delete_take_back_title),
+    detail = stringResource(R.string.omnix_delete_take_back_body),
+    confirmLabel = stringResource(R.string.omnix_delete_take_back),
+    cancelLabel = stringResource(R.string.omnix_cancel),
+    voiceEnabled = false
+)
+
+private fun deletionTitle(kind: DeletionKind): Int = when (kind) {
+    DeletionKind.MEMORY -> R.string.omnix_mem2_delete_all
+    DeletionKind.CHAT_HISTORY -> R.string.omnix_privacy_delete_history
+}
+
+private fun deletionStatusText(status: DeletionRowStatus): Int? = when (status) {
+    DeletionRowStatus.READY -> null
+    DeletionRowStatus.NEEDS_ADMIN -> R.string.omnix_delete_needs_admin
+    DeletionRowStatus.SENDING -> R.string.omnix_delete_sending
+    DeletionRowStatus.NOT_SENT -> R.string.omnix_delete_not_sent
+    DeletionRowStatus.FAILED -> R.string.omnix_delete_failed
+    DeletionRowStatus.WAITING -> R.string.omnix_delete_waiting
+    DeletionRowStatus.REJECTED -> R.string.omnix_delete_rejected
+    DeletionRowStatus.DONE -> R.string.omnix_delete_done
 }
 
 /**

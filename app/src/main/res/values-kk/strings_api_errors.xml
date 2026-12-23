@@ -18,6 +18,7 @@
     <string name="api_err_unknown">OMNIX серверіне қосылу мүмкін болмады (код %1$s).</string>
     <string name="api_err_network">OMNIX-пен байланысу мүмкін болмады: %1$s.</string>
     <string name="api_err_net_timeout">сервер ұзақ жауап бермей жатыр</string>
+    <string name="api_err_net_busy_download">интернет OMNIX жаңартуын жүктеумен бос емес — жүктеу аяқталғанда қайталаңыз</string>
     <string name="api_err_net_no_host">интернет жоқ немесе бұл желі серверге жібермейді — байланысты тексеріңіз немесе VPN қосыңыз</string>
     <string name="api_err_net_no_connection">сервермен байланыс жоқ — интернетті тексеріңіз немесе VPN қосыңыз</string>
     <string name="api_err_net_ssl">желі қорғалған байланысты үзеді — басқа желіні немесе VPN қолданып көріңіз</string>
@@ -36,7 +37,7 @@
     <string name="api_err_local_not_understood">Толық түсінбедім. Басқаша айтып бере аласыз ба?</string>
     <string name="api_err_cloud_silent_local_answer">Желі жауап бермейді, өзім жауап беремін.</string>
     <string name="api_err_local_facts_need_cloud">Интернетсіз атауларды, есімдер мен күндерді шатастыруым мүмкін, сондықтан болжамаймын. «Авто» таңдаңыз — нақты жауап беремін.</string>
-    <string name="api_err_cloud_needed_file">Файлдар мен суреттерді бұлт оқиды, қазір онымен байланыс жоқ. Интернетті немесе VPN-ді тексеріп, қайталаңыз — файлды қайта тіркеудің қажеті жоқ.</string>
-    <string name="api_err_cloud_needed_action">Мұны істеу үшін маған бұлт керек, қазір онымен байланыс жоқ. Интернетті немесе VPN-ді тексеріп, қайталаңыз.</string>
-    <string name="api_err_cloud_needed_facts">Қазір бұлтпен байланыс жоқ, онсыз атаулар мен күндерді шатастыруым мүмкін. Интернетті немесе VPN-ді тексеріп, қайталаңыз — нақты жауап беремін.</string>
+    <string name="api_err_cloud_needed_file">Файлдар мен суреттерді бұлт оқиды, қазір ол жауап бермей тұр. Интернетті немесе VPN-ді тексеріп, қайталаңыз — файлды қайта тіркеудің қажеті жоқ.</string>
+    <string name="api_err_cloud_needed_action">Мұны істеу үшін маған бұлт керек, қазір ол жауап бермей тұр. Интернетті немесе VPN-ді тексеріп, қайталаңыз.</string>
+    <string name="api_err_cloud_needed_facts">Бұлт қазір жауап бермей тұр, онсыз атаулар мен күндерді шатастыруым мүмкін. Интернетті немесе VPN-ді тексеріп, қайталаңыз — нақты жауап беремін.</string>
 </resources>

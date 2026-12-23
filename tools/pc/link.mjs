@@ -167,7 +167,7 @@ export async function acceptPairing(frames, request, pc, approve) {
   const key = hkdf(ecdh.computeSecret(phoneKey), Buffer.concat([phoneNonce, pcNonce]), 'omnix-pc pair')
   const phoneSaid = frames.readJson()
   phoneSaid.catch(() => {})
-  const name = String(request.name ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').slice(0, 40) || 'Телефон'
+  const name = String(request.name ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/^[ ._-]+$/, '').slice(0, 40) || 'Телефон'
   const agreed = await approve({ name, code: code(phoneKey, pcKey, phoneNonce, pcNonce), gone: phoneSaid.then((m) => !m.ok, () => true) })
   // Отказ — просто закрытое соединение: телефон уже ждёт зашифрованный ответ.
   if (!agreed || !(await phoneSaid).ok) return null

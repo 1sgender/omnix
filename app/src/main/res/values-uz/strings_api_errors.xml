@@ -18,6 +18,7 @@
     <string name="api_err_unknown">OMNIX serveri bilan bog‘lanib bo‘lmadi (kod %1$s).</string>
     <string name="api_err_network">OMNIX bilan bog‘lanib bo‘lmadi: %1$s.</string>
     <string name="api_err_net_timeout">server uzoq javob bermayapti</string>
+    <string name="api_err_net_busy_download">internet OMNIX yangilanishini yuklash bilan band — yuklash tugagach qayta urinib ko‘ring</string>
     <string name="api_err_net_no_host">internet yo‘q yoki bu tarmoq serverga o‘tkazmayapti — aloqani tekshiring yoki VPN yoqing</string>
     <string name="api_err_net_no_connection">server bilan aloqa yo‘q — internetni tekshiring yoki VPN yoqing</string>
     <string name="api_err_net_ssl">tarmoq himoyalangan ulanishni uzmoqda — boshqa tarmoq yoki VPN sinab ko‘ring</string>
@@ -36,7 +37,7 @@
     <string name="api_err_local_not_understood">Unchalik tushunmadim. Boshqacha aytib bera olasizmi?</string>
     <string name="api_err_cloud_silent_local_answer">Tarmoq javob bermayapti, oʻzim javob beraman.</string>
     <string name="api_err_local_facts_need_cloud">Internetsiz nomlar, sanalar va ismlarni adashtirishim mumkin, shuning uchun taxmin qilmayman. «Avto»ni tanlang — aniq javob beraman.</string>
-    <string name="api_err_cloud_needed_file">Fayl va suratlarni bulut o‘qiydi, hozir u bilan aloqa yo‘q. Internet yoki VPNni tekshirib, takrorlang — faylni qayta biriktirish shart emas.</string>
-    <string name="api_err_cloud_needed_action">Buni bajarish uchun menga bulut kerak, hozir u bilan aloqa yo‘q. Internet yoki VPNni tekshirib, takrorlang.</string>
-    <string name="api_err_cloud_needed_facts">Hozir bulut bilan aloqa yo‘q, usiz nomlar va sanalarni adashtirishim mumkin. Internet yoki VPNni tekshirib, takrorlang — aniq javob beraman.</string>
+    <string name="api_err_cloud_needed_file">Fayl va suratlarni bulut o‘qiydi, hozir u javob bermayapti. Internet yoki VPNni tekshirib, takrorlang — faylni qayta biriktirish shart emas.</string>
+    <string name="api_err_cloud_needed_action">Buni bajarish uchun menga bulut kerak, hozir u javob bermayapti. Internet yoki VPNni tekshirib, takrorlang.</string>
+    <string name="api_err_cloud_needed_facts">Bulut hozir javob bermayapti, usiz nomlar va sanalarni adashtirishim mumkin. Internet yoki VPNni tekshirib, takrorlang — aniq javob beraman.</string>
 </resources>

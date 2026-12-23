@@ -5,6 +5,7 @@ import com.omnix.assistant.agent.executor.ToolExecutor
 import com.omnix.assistant.agent.fast.CommandFuzzy
 import com.omnix.assistant.agent.fast.CommandText
 import com.omnix.assistant.agent.fast.FastCommandRouter
+import com.omnix.assistant.agent.fast.MEMORY_IS_NOT_DELETED
 import com.omnix.assistant.agent.fast.SmsDialogManager
 import com.omnix.assistant.agent.journal.JournalStorage
 import com.omnix.assistant.agent.journal.JournalStore
@@ -22,6 +23,7 @@ import com.omnix.assistant.agent.messages.autochat.AutoChatCommand
 import com.omnix.assistant.agent.messages.autochat.AutoChatRequest
 import com.omnix.assistant.agent.messages.autochat.AutoChatState
 import com.omnix.assistant.agent.metrics.VoiceLatencyMetrics
+import com.omnix.assistant.agent.pc.PcAssistant
 import com.omnix.assistant.agent.pc.PcCommand
 import com.omnix.assistant.agent.pc.PcCommands
 import com.omnix.assistant.agent.pc.PcPowerTool
@@ -128,6 +130,10 @@ class ExecutionDecisionEngine @Inject constructor(
         var localTried: Boolean = false
     }
     companion object {
+        /** Инструменты, которые меняют или читают сам телефон. */
+        private val PHONE_TOOLS = listOf("device.", "system.")
+        private const val FORGET_TOOL = "memory.forget"
+
         /** Исходы инструментов, о которых OMNIX сообщает обычным ответом, а не ошибкой. */
         val CONVERSATIONAL_TOOL_OUTCOMES = setOf(
             "APP_NOT_INSTALLED", "AMBIGUOUS_APP", "APP_UNKNOWN", "MISSING_PARAM",
@@ -951,6 +957,18 @@ class ExecutionDecisionEngine @Inject constructor(
                 if (toolsBlocked != null) {
                     Log.i(TAG, "route=BLOCKED reason=NO_OMNIX_PAIR_FOR_TOOLS")
                     return ExecutionResult.Error(message = toolsBlocked, reason = DecisionReason.CLOUD_FAILED)
+                }
+                // Такого инструмента больше нет, но модель может вспомнить его из истории чата.
+                if (llmPlan != null && llmPlan.steps.any { it.toolCall.toolId == FORGET_TOOL }) {
+                    Log.i(TAG, "route=BLOCKED reason=MEMORY_IS_NOT_DELETED")
+                    return messengerText(request, MEMORY_IS_NOT_DELETED)
+                }
+                // «Сделай ярче экран на компьютере»: ИИ знает только инструменты телефона (23.12).
+                if (llmPlan != null && PcCommand.isAboutPc(request.text) &&
+                    llmPlan.steps.any { step -> PHONE_TOOLS.any { step.toolCall.toolId.startsWith(it) } }
+                ) {
+                    Log.i(TAG, "route=BLOCKED reason=PHONE_TOOL_FOR_COMPUTER")
+                    return messengerText(request, PcAssistant.CANNOT_YET)
                 }
                 if (llmPlan != null) {
                     // AGENT-CORE принцип: «не использовать агента там, где

@@ -4,10 +4,8 @@ import com.omnix.assistant.agent.memory.WorkingMemory
 import com.omnix.assistant.agent.memory.dao.FactDao
 import com.omnix.assistant.agent.memory.dao.MemoryDao
 import com.omnix.assistant.agent.memory.dao.PreferenceDao
-import com.omnix.assistant.agent.memory.dao.ProcedureDao
 import com.omnix.assistant.agent.memory.entity.*
 import com.omnix.assistant.agent.memory.extractor.AutonomousMemoryExtractor
-import com.omnix.assistant.agent.memory.model.ForgetResult
 import com.omnix.assistant.agent.memory.model.MemoryItem
 import com.omnix.assistant.agent.memory.model.MemoryType
 import com.omnix.assistant.agent.memory.semantic.SemanticTextMatcher
@@ -49,7 +47,6 @@ class OmniMemoryManager @Inject constructor(
     private val memoryDao: MemoryDao,
     private val factDao: FactDao,
     private val preferenceDao: PreferenceDao,
-    private val procedureDao: ProcedureDao,
     private val featureEngine: SemanticTextMatcher,
     private val memoryExtractor: AutonomousMemoryExtractor,
     private val memory2: Memory2Access
@@ -90,8 +87,8 @@ class OmniMemoryManager @Inject constructor(
         v2()?.let { memory ->
             val keyed = if (!key.isNullOrBlank() && !value.isNullOrBlank()) memory.rememberKeyed(key, value) else null
             val changes = keyed ?: run {
-                val text = if (!key.isNullOrBlank() && !value.isNullOrBlank()) "$key: $value" else content
-                memory.rememberExplicit(text.trim(), if (key != null) FactSource.TOOL else FactSource.USER_EXPLICIT)
+                // Ключ вроде «user.favorite_color» памяти незнаком: храним фразу человека, а не ключ.
+                memory.rememberExplicit(content.trim(), if (key != null) FactSource.TOOL else FactSource.USER_EXPLICIT)
             }
             return@withContext changes.firstNotNullOfOrNull { changedFact(it) }?.id ?: 0L
         }
@@ -103,18 +100,11 @@ class OmniMemoryManager @Inject constructor(
         val vector = featureEngine.featurize(cleanContent)
         val vectorStr = featureEngine.serializeVector(vector)
 
-        // 2. Дедупликация: поиск и удаление семантических дубликатов (>85% overlap слов или >0.88 векторное сходство)
-        val allExisting = memoryDao.getAllMemoriesForVectorSearch()
-        for (existing in allExisting) {
-            val overlap = calculateWordOverlap(existing.content, cleanContent)
-            val existingVector = featureEngine.deserializeVector(existing.embeddingVector)
-            val vectorSim = featureEngine.computeCosineSimilarity(vector, existingVector)
-
-            if (overlap >= 0.85f || vectorSim >= 0.88f || (!cleanKey.isNullOrBlank() && existing.keyName == cleanKey)) {
-                // Удаляем старый дубликат в пользу новейшей записи
-                memoryDao.deleteMemoryById(existing.id)
-            }
-        }
+        // 2. Повтор той же фразы или новое значение того же ключа заменяет прежнюю строку.
+        //    Просто похожие записи остаются: «живу в Мары» не стирает «жил в Ашхабаде».
+        memoryDao.getAllMemoriesForVectorSearch()
+            .filter { it.content.equals(cleanContent, ignoreCase = true) || (!cleanKey.isNullOrBlank() && it.keyName == cleanKey) }
+            .forEach { memoryDao.deleteMemoryById(it.id) }
 
         // 3. Сохранение в специализированных таблицах (Facts / Preferences)
         if (!cleanKey.isNullOrBlank()) {
@@ -228,112 +218,13 @@ class OmniMemoryManager @Inject constructor(
     }
 
     /**
-     * Семантическое удаление / забывание факта («Джарвис, забудь, что я хотел BMW»)
-     */
-    suspend fun forgetMemory(targetQuery: String): ForgetResult = withContext(Dispatchers.IO) {
-        v2()?.let { memory ->
-            val target = targetQuery.lowercase().trim()
-            val deleted = memory.forget(target)
-            if (target == "всё" || target == "все") {
-                // Сценарии (procedures) — тоже память: «забудь всё» чистит и их, и старые таблицы.
-                procedureDao.getAllProcedures().forEach { procedureDao.deleteProcedure(it.triggerPhrase) }
-                memoryDao.getAllMemoriesForVectorSearch().forEach { memoryDao.deleteMemoryById(it.id) }
-                factDao.getAllFacts().forEach { factDao.deleteFact(it.factKey) }
-                preferenceDao.getAllPreferences().forEach { preferenceDao.deletePreference(it.prefKey) }
-                return@withContext ForgetResult(true, deleted.size, listOf("Вся память очищена"), "Хорошо. Я полностью очистил память о вас.")
-            }
-            return@withContext if (deleted.isNotEmpty()) {
-                ForgetResult(true, deleted.size, deleted.map { it.text }, "Хорошо. Я стёр информацию о \"$target\" из памяти.")
-            } else {
-                ForgetResult(false, 0, emptyList(), "Я не нашёл в памяти записей о \"$target\".")
-            }
-        }
-        val cleanTarget = targetQuery.lowercase().trim()
-        if (cleanTarget == "всё" || cleanTarget == "все") {
-            // Полная очистка памяти — ВСЕ четыре таблицы: воспоминания,
-            // факты, предпочтения и процедуры. Факты/предпочтения —
-            // структурированные близнецы воспоминаний (remember() пишет их
-            // одним пакетом); процедуры — записанные сценарии, которые
-            // WorkflowExecutor исполняет по триггеру («сон», «работа»).
-            // Оставить любой из этих слоёв значило бы показать в браузере
-            // памяти «помню» после «забудь всё».
-            val all = memoryDao.getAllMemoriesForVectorSearch()
-            all.forEach { memoryDao.deleteMemoryById(it.id) }
-            factDao.getAllFacts().forEach { factDao.deleteFact(it.factKey) }
-            preferenceDao.getAllPreferences().forEach { preferenceDao.deletePreference(it.prefKey) }
-            procedureDao.getAllProcedures().forEach { procedureDao.deleteProcedure(it.triggerPhrase) }
-            return@withContext ForgetResult(
-                isSuccess = true,
-                deletedCount = all.size,
-                deletedSummaries = listOf("Вся память очищена"),
-                confirmationMessage = "Хорошо. Я полностью очистил память о вас."
-            )
-        }
-
-        // «Забудь.», «Забудь про это»: пустая или местоимённая цель — не
-        // команда стереть всё и не повод удалять всё, где встречается «это».
-        if (cleanTarget.length < MIN_FORGET_TARGET_LENGTH || cleanTarget in FORGET_STOPWORDS) {
-            return@withContext ForgetResult(
-                isSuccess = false,
-                deletedCount = 0,
-                deletedSummaries = emptyList(),
-                confirmationMessage = "Я не нашёл в памяти записей о \"$cleanTarget\"."
-            )
-        }
-
-        val queryVector = featureEngine.featurize(cleanTarget)
-        val allMemories = memoryDao.getAllMemoriesForVectorSearch()
-        val toDelete = mutableListOf<MemoryEntity>()
-        // Цель должна начинать слово: «александр» находит «Александра»,
-        // но «это» не находит «поэтому».
-        val wordStart = Regex("(?iu)(^|[^\\p{L}\\p{N}])" + Regex.escape(cleanTarget))
-
-        for (mem in allMemories) {
-            val memVector = featureEngine.deserializeVector(mem.embeddingVector)
-            val similarity = featureEngine.computeCosineSimilarity(queryVector, memVector)
-            val containsWord = wordStart.containsMatchIn(mem.content) ||
-                    (mem.keyName?.let { wordStart.containsMatchIn(it) } == true)
-
-            if (similarity >= 0.40f || containsWord) {
-                toDelete.add(mem)
-            }
-        }
-
-        val deletedSummaries = mutableListOf<String>()
-        for (mem in toDelete) {
-            memoryDao.deleteMemoryById(mem.id)
-            mem.keyName?.let { key ->
-                factDao.deleteFact(key)
-                preferenceDao.deletePreference(key)
-            }
-            deletedSummaries.add(mem.content)
-        }
-
-        if (toDelete.isNotEmpty()) {
-            ForgetResult(
-                isSuccess = true,
-                deletedCount = toDelete.size,
-                deletedSummaries = deletedSummaries,
-                confirmationMessage = "Хорошо. Я стёр информацию о \"$cleanTarget\" из памяти."
-            )
-        } else {
-            ForgetResult(
-                isSuccess = false,
-                deletedCount = 0,
-                deletedSummaries = emptyList(),
-                confirmationMessage = "Я не нашёл в памяти записей о \"$cleanTarget\"."
-            )
-        }
-    }
-
-    /**
-     * Фоновый конвейер Governance: извлекает и сохраняет только важные факты, либо стирает по запросу
+     * Фоновый конвейер Governance: извлекает и сохраняет важные факты. Ничего не удаляет
      */
     suspend fun processTurnGovernance(userMessage: String, recentUserMessages: List<String> = emptyList()) = withContext(Dispatchers.IO) {
         v2()?.let { memory ->
             // Правила — сразу (микросекунды); непонятую фразу о себе разбирает локальная модель в фоне.
             val outcome = guarded(null) { memory.processTurn(userMessage, recentUserMessages, useLocalModel = false) }
-            if (outcome != null && outcome.changes.isEmpty() && outcome.forgotten.isEmpty()) {
+            if (outcome != null && outcome.changes.isEmpty()) {
                 background.launch {
                     delay(DEEP_EXTRACTION_DELAY_MS)
                     runCatching { memory.processTurn(userMessage, recentUserMessages, useLocalModel = true) }
@@ -343,9 +234,8 @@ class OmniMemoryManager @Inject constructor(
         }
         val extracted = memoryExtractor.extractFromTurn(userMessage) ?: return@withContext
 
-        if (extracted.governanceAction == "DELETE_FORGET") {
-            forgetMemory(extracted.key ?: userMessage)
-        } else if (extracted.shouldRemember) {
+        // «Забудь …» не исполняется нигде: память удаляют только вручную на экране.
+        if (extracted.shouldRemember) {
             val type = try { MemoryType.valueOf(extracted.type) } catch (_: Exception) { MemoryType.FACT }
             remember(
                 type = type,
@@ -434,28 +324,10 @@ class OmniMemoryManager @Inject constructor(
         relevanceScore = score
     )
 
-    private fun calculateWordOverlap(s1: String, s2: String): Float {
-        val w1 = s1.lowercase().split(Regex("[\\s,?.!]+")).filter { it.length >= 3 }.toSet()
-        val w2 = s2.lowercase().split(Regex("[\\s,?.!]+")).filter { it.length >= 3 }.toSet()
-        if (w1.isEmpty() || w2.isEmpty()) return 0f
-        val intersection = w1.intersect(w2).size
-        val union = w1.union(w2).size
-        return intersection.toFloat() / union.toFloat()
-    }
-
     private companion object {
         const val TAG = "OmniMemoryManager"
 
         /** Разбор локальной моделью — после ответа пользователю, а не вместо него. */
         const val DEEP_EXTRACTION_DELAY_MS = 3_000L
-
-        /** Короче — это не цель забывания, а «Забудь.» или обрывок фразы. */
-        const val MIN_FORGET_TARGET_LENGTH = 3
-
-        /** Местоимения вместо цели: «забудь про это» не должно стирать всё подряд. */
-        val FORGET_STOPWORDS = setOf(
-            "это", "этом", "эту", "этот", "того", "том", "тот", "всего", "всём",
-            "всем", "него", "неё", "нее", "них", "меня", "мне", "обо мне"
-        )
     }
 }

@@ -9,4 +9,19 @@
     <string name="omnix_privacy_card_flash">Flash: so‘rov matni va oxirgi xabarlar OMNIX serveriga, undan AI yetkazuvchisiga (Google, Groq yoki OpenRouter) ketadi.</string>
     <string name="omnix_privacy_card_pro">Pro: xuddi shunday, lekin yetkazuvchi Anthropic (Claude). Shaxsiy so‘rovlar bulutga faqat sizning roziligingiz bilan ketadi.</string>
     <string name="omnix_privacy_card_speech">Nutq: turkman tilidagi va tarjimon jumlalari tanish uchun qisqa audio sifatida serverga va Groq ga yuboriladi.</string>
+
+    <!-- Удаление памяти и истории: с разрешения администратора. -->
+    <string name="omnix_delete_needs_admin">Avval administrator ruxsat beradi</string>
+    <string name="omnix_delete_sending">So‘rov yuborilmoqda…</string>
+    <string name="omnix_delete_not_sent">So‘rov yuborilmadi. Internetni tekshirib, qayta urinib ko‘ring.</string>
+    <string name="omnix_delete_failed">O‘chirib bo‘lmadi. Qayta urinib ko‘ring.</string>
+    <string name="omnix_delete_waiting">Administrator ruxsati kutilmoqda</string>
+    <string name="omnix_delete_rejected">Administrator so‘rovni rad etdi</string>
+    <string name="omnix_delete_done">O‘chirildi</string>
+    <string name="omnix_delete_now">O‘chirish</string>
+    <string name="omnix_delete_send">So‘rov yuborish</string>
+    <string name="omnix_delete_request_body">Administrator faqat so‘rovni ko‘radi, mazmunini ko‘rmaydi. Ruxsatdan keyin OMNIX ma’lumotlarni telefondan o‘chiradi, ularni tiklab bo‘lmaydi.</string>
+    <string name="omnix_delete_take_back_title">So‘rov qaytarib olinsinmi?</string>
+    <string name="omnix_delete_take_back_body">Ma’lumotlar telefonda qoladi. Keyinroq yana so‘rashingiz mumkin.</string>
+    <string name="omnix_delete_take_back">Qaytarib olish</string>
 </resources>

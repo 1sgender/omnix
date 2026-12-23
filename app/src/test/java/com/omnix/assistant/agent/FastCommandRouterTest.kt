@@ -288,6 +288,15 @@ class FastCommandRouterTest {
     }
 
     @Test
+    fun `weather for tomorrow keeps the city and the day`() {
+        val handled = router.route("Какая погода завтра в Ашхабаде?") as FastRouteResult.HandledLocally
+
+        assertEquals("intelligence.weather", handled.toolCall?.toolId)
+        assertEquals("Ашхабад", handled.toolCall?.arguments?.get("location")?.jsonPrimitive?.content)
+        assertEquals("1", handled.toolCall?.arguments?.get("days_ahead")?.jsonPrimitive?.content)
+    }
+
+    @Test
     fun `weather in ashgabat is routed as named city not hardcoded`() {
         val result = router.route("погода в Ашхабаде")
         assertTrue(result is FastRouteResult.HandledLocally)

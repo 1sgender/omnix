@@ -73,7 +73,8 @@ class MemoryExtractionEngine(
         if (text.length < MIN_LENGTH) return ExtractionResult.Nothing
         val language = MemoryText.language(text)
 
-        forgetTarget(text)?.let { return ExtractionResult.Forget(it) }
+        // «Забудь …» и «не запоминай …» — не факт о человеке: сохранять нечего.
+        (forgetTarget(text) ?: match(KEEP_OUT, text))?.let { return ExtractionResult.Forget(it) }
 
         explicitBody(text)?.let { body ->
             val facts = runRules(body, MemoryText.language(body), explicit = true)
@@ -293,10 +294,21 @@ class MemoryExtractionEngine(
             return s
         }
 
+        /** Прямой приказ стереть. «Unutma» и «don't forget» — наоборот, «помни». */
         private val FORGET = listOf(
-            re("^(?:омни,?\\s*|omni,?\\s*)?(?:забудь|удали из памяти|сотри из памяти|не помни|не запоминай)[,:\\s]*(?:что\\s+|про\\s+|о том,?\\s+что\\s+|обо?\\s+)?(.*)$"),
-            re("^(?:forget|delete from (?:your )?memory|don't remember)[,:\\s]*(?:that\\s+|about\\s+)?(.*)$"),
-            re("^(?:yatdan cykar|unut|yatda saklama)[,:\\s]*(.*)$")
+            re("^(?:омни,?\\s*|omni,?\\s*)?(?:забудь(?:те)?|удали(?:те)? из памяти|сотри(?:те)? из памяти)(?!\\p{L})[,:\\s]*(?:что\\s+|про\\s+|о том,?\\s+что\\s+|обо?\\s+)?(.*)$"),
+            re("^(?:forget|delete from (?:your )?memory)(?!\\p{L})[,:\\s]*(?:that\\s+|about\\s+)?(.*)$"),
+            re("^(?:омни,?\\s*)?(?:удали(?:те)?|сотри(?:те)?|убери(?:те)?)\\s+(.*?)\\s*из (?:своей |твоей )?памяти[.!?]*$"),
+            re("^(?:омни,?\\s*)?(?:удали(?:те)?|сотри(?:те)?|очисти(?:те)?)\\s+((?:всю\\s+|свою\\s+)*память)[.!?]*$"),
+            re("^(?:delete|remove|erase)\\s+(.*?)\\s+from (?:your |the )?memory[.!?]*$"),
+            re("^(?:yatdan cykar|unut)(?!\\p{L})[,:\\s]*(.*)$")
+        )
+
+        /** «Не запоминай» — не сохранять сказанное; уже сохранённое остаётся. */
+        private val KEEP_OUT = listOf(
+            re("^(?:омни,?\\s*|omni,?\\s*)?(?:не помни|не запоминай)(?!\\p{L})[,:\\s]*(.*)$"),
+            re("^don't remember(?!\\p{L})[,:\\s]*(.*)$"),
+            re("^yatda saklama(?!\\p{L})[,:\\s]*(.*)$")
         )
 
         private val EXPLICIT = listOf(
@@ -305,14 +317,12 @@ class MemoryExtractionEngine(
             re("^(?:yatda sakla|yadyňda sakla|yadynda sakla)[,:\\s]+(.+)$")
         )
 
-        fun forgetTarget(text: String): String? {
+        /** Что стереть, если фраза целиком — приказ забыть; иначе null. */
+        fun forgetTarget(text: String): String? = match(FORGET, text)
+
+        private fun match(patterns: List<Regex>, text: String): String? {
             val n = MemoryText.fold(MemoryText.normalize(text))
-            for (p in FORGET) {
-                val m = p.find(n) ?: continue
-                val target = m.groupValues[1].trim().trim('.', '!', '?', ',').trim()
-                return target
-            }
-            return null
+            return patterns.firstNotNullOfOrNull { it.find(n) }?.groupValues?.get(1)?.trim()?.trim('.', '!', '?', ',')?.trim()
         }
 
         private fun explicitBody(text: String): String? {

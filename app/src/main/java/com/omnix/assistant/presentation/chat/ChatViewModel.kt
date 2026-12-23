@@ -28,7 +28,6 @@ import kotlinx.coroutines.CancellationException
 import com.omnix.assistant.domain.models.MessageRole
 import com.omnix.assistant.domain.models.PromptExecutionResult
 import com.omnix.assistant.domain.repository.MessageRepository
-import com.omnix.assistant.domain.usecases.ClearChatHistoryUseCase
 import com.omnix.assistant.domain.usecases.GetChatHistoryUseCase
 import com.omnix.assistant.domain.usecases.GetSettingsUseCase
 import com.omnix.assistant.domain.usecases.SendPromptUseCase
@@ -143,7 +142,6 @@ data class ChatUiState(
 class ChatViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val getChatHistoryUseCase: GetChatHistoryUseCase,
-    private val clearChatHistoryUseCase: ClearChatHistoryUseCase,
     private val sendPromptUseCase: SendPromptUseCase,
     private val getSettingsUseCase: GetSettingsUseCase,
     private val speechRecognizerManager: SpeechRecognizerManager,
@@ -984,18 +982,6 @@ class ChatViewModel @Inject constructor(
             dictationPrefix = _uiState.value.inputText
             _uiState.update { it.copy(isVoiceDictating = true) }
             speechRecognizerManager.startListening()
-        }
-    }
-
-    fun clearAllHistory() {
-        _uiState.update { it.copy(localOnlyAnswer = null, pendingImageId = null, imageError = null) }
-        viewModelScope.launch {
-            clearChatHistoryUseCase()
-            // Вместе с историей стираем и сжатые фото из чата.
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                imageStore.deleteAll()
-                documentStore.deleteAll()
-            }
         }
     }
 }

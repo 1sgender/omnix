@@ -2,6 +2,7 @@ package com.omnix.assistant.data.remote
 
 import android.content.Context
 import com.omnix.assistant.R
+import com.omnix.assistant.agent.localai.downloader.isUpdateDownloading
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import javax.inject.Inject
@@ -96,11 +97,11 @@ interface ApiErrorTexts {
                 "Без интернета я могу перепутать названия, имена и даты, поэтому гадать не буду. Включите «Авто» — отвечу точно."
             Local.CLOUD_SILENT_LOCAL_ANSWER -> "Сеть не отвечает, отвечаю сам."
             Local.CLOUD_NEEDED_FILE ->
-                "Файлы и фото разбирает облако, а связи с ним сейчас нет. Проверьте интернет или VPN и повторите — файл прикладывать заново не нужно."
+                "Файлы и фото разбирает облако, а оно сейчас не отвечает. Проверьте интернет или VPN и повторите — файл прикладывать заново не нужно."
             Local.CLOUD_NEEDED_ACTION ->
-                "Чтобы это сделать, мне нужно облако, а связи с ним сейчас нет. Проверьте интернет или VPN и повторите."
+                "Чтобы это сделать, мне нужно облако, а оно сейчас не отвечает. Проверьте интернет или VPN и повторите."
             Local.CLOUD_NEEDED_FACTS ->
-                "Связи с облаком сейчас нет, а без него я могу перепутать названия, имена и даты. Проверьте интернет или VPN и повторите — отвечу точно."
+                "Облако сейчас не отвечает, а без него я могу перепутать названия, имена и даты. Проверьте интернет или VPN и повторите — отвечу точно."
         }
     }
 }
@@ -132,7 +133,10 @@ class AndroidApiErrorTexts @Inject constructor(
     override fun network(e: IOException): String {
         val reason = context.getString(
             when (NetworkErrorMessages.kindOf(e)) {
-                NetworkErrorMessages.Kind.TIMEOUT -> R.string.api_err_net_timeout
+                // Обновление через медленный VPN забирает весь интернет, и ответ не успевает прийти:
+                // говорим причину, а не «сервер молчит» (Alcatel 3L, 23.12).
+                NetworkErrorMessages.Kind.TIMEOUT ->
+                    if (isUpdateDownloading(context)) R.string.api_err_net_busy_download else R.string.api_err_net_timeout
                 NetworkErrorMessages.Kind.NO_HOST -> R.string.api_err_net_no_host
                 NetworkErrorMessages.Kind.NO_CONNECTION -> R.string.api_err_net_no_connection
                 NetworkErrorMessages.Kind.SECURITY -> R.string.api_err_net_ssl

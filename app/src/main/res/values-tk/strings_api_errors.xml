@@ -18,6 +18,7 @@
     <string name="api_err_unknown">OMNIX serweri bilen baglanyşyp bolmady (kod %1$s).</string>
     <string name="api_err_network">OMNIX bilen baglanyşyp bolmady: %1$s.</string>
     <string name="api_err_net_timeout">serwer uzak wagt jogap bermeýär</string>
+    <string name="api_err_net_busy_download">internet OMNIX täzelenmesini ýüklemek bilen meşgul — ýükleme gutaransoň gaýtalaň</string>
     <string name="api_err_net_no_host">internet ýok ýa-da bu tor serwere goýbermeýär — baglanyşygy barlaň ýa-da VPN açyň</string>
     <string name="api_err_net_no_connection">serwer bilen baglanyşyk ýok — internedi barlaň ýa-da VPN açyň</string>
     <string name="api_err_net_ssl">tor goragly baglanyşygy kesýär — başga tor ýa-da VPN synap görüň</string>
@@ -36,7 +37,7 @@
     <string name="api_err_local_not_understood">Doly düşünmedim. Başgaça aýdyp bilersiňizmi?</string>
     <string name="api_err_cloud_silent_local_answer">Tor jogap bermeýär, özüm jogap berýärin.</string>
     <string name="api_err_local_facts_need_cloud">Internetsiz atlary, seneleri we adlary ýalňyş aýdyp bilerin, şonuň üçin çaklamaýaryn. «Awto» saýlaň — takyk jogap bererin.</string>
-    <string name="api_err_cloud_needed_file">Faýllary we suratlary bulut okaýar, häzir onuň bilen baglanyşyk ýok. Internedi ýa-da VPN-i barlaň we gaýtalaň — faýly täzeden goşmak gerek däl.</string>
-    <string name="api_err_cloud_needed_action">Muny etmek üçin maňa bulut gerek, häzir onuň bilen baglanyşyk ýok. Internedi ýa-da VPN-i barlaň we gaýtalaň.</string>
-    <string name="api_err_cloud_needed_facts">Häzir bulut bilen baglanyşyk ýok, onsuz atlary we seneleri garyşdyryp bilerin. Internedi ýa-da VPN-i barlaň we gaýtalaň — takyk jogap bererin.</string>
+    <string name="api_err_cloud_needed_file">Faýllary we suratlary bulut okaýar, häzir ol jogap bermeýär. Internedi ýa-da VPN-i barlaň we gaýtalaň — faýly täzeden goşmak gerek däl.</string>
+    <string name="api_err_cloud_needed_action">Muny etmek üçin maňa bulut gerek, häzir ol jogap bermeýär. Internedi ýa-da VPN-i barlaň we gaýtalaň.</string>
+    <string name="api_err_cloud_needed_facts">Bulut häzir jogap bermeýär, onsuz atlary we seneleri garyşdyryp bilerin. Internedi ýa-da VPN-i barlaň we gaýtalaň — takyk jogap bererin.</string>
 </resources>

@@ -420,6 +420,7 @@ class AiRouter(
             // Перевод на любом тарифе — тоже Lite: быстрее, а квота у Flash меньше.
             modelOverride = generation.freeTierGeminiModel
                 ?.takeIf { pinned == null && !servePro && servesLite(request.source, client.planId) },
+            quickModel = generation.freeTierGeminiModel,
             // CR-06: прокидываем общий deadline до менеджера провайдеров,
             // чтобы он мог делать early-out между fallback'ами и подрезать
             // per-provider timeout оставшимся бюджетом.
@@ -667,6 +668,9 @@ class AiRouter(
      * ни их сообщения клиенту не показываются.
      */
     private fun mapFailure(failure: ManagerOutcome.Failure): ApiErrorCode {
+        // Вопрос добрался до сервера так поздно, что ИИ уже не успевал ответить: дело в связи,
+        // «ИИ перегружен, попробуйте через минуту» здесь неправда (23.12, медленный VPN).
+        if (failure.noCandidates && failure.lastKind == ProviderFailureKind.TIMEOUT) return ApiErrorCode.PROVIDER_TIMEOUT
         if (failure.noCandidates) return ApiErrorCode.ALL_PROVIDERS_UNAVAILABLE
 
         // Пробовали нескольких и все упали — это ALL_PROVIDERS_UNAVAILABLE.

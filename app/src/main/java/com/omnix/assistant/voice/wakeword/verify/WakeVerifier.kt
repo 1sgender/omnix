@@ -30,7 +30,7 @@ class WakeVerifier @Inject constructor(
     /** Запустить загрузку GigaAM (по Wi-Fi), если её ещё нет. */
     fun requestModel() {
         if (!isReady() && !modelStore.isBusy(OfflineSpeechModels.RU_ASR)) {
-            modelStore.download(OfflineSpeechModels.RU_ASR, overMetered = false)
+            modelStore.download(OfflineSpeechModels.RU_ASR, overMetered = null)
         }
     }
 

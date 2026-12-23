@@ -165,6 +165,31 @@ class WorkingMemoryTest {
     }
 
     @Test
+    fun `another chat starts without the topic of the previous one`() {
+        memory.enterConversation(1L)
+        memory.setLastEntity("Gorilla Glass Victus")
+        memory.setLastContact("Айна")
+        memory.put("battery_percent", 80)
+
+        memory.enterConversation(2L)
+
+        assertNull(memory.context.lastTopic)
+        assertNull(memory.getLastContact())
+        assertNull(memory.get("last_entity"))
+        assertEquals("Состояние телефона от чата не зависит", 80, memory.get("battery_percent"))
+    }
+
+    @Test
+    fun `the next message of the same chat keeps the topic`() {
+        memory.enterConversation(1L)
+        memory.setLastEntity("Кофейня")
+
+        memory.enterConversation(1L)
+
+        assertEquals("Кофейня", memory.context.lastTopic)
+    }
+
+    @Test
     fun `constants are sane`() {
         assertTrue(WorkingMemory.MAX_CONTEXT_ENTRIES > 0)
         assertTrue(WorkingMemory.TTL_MS > 0)

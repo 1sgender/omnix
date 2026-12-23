@@ -8,6 +8,7 @@ import android.provider.AlarmClock
 import com.omnix.assistant.agent.core.OmniTool
 import com.omnix.assistant.agent.core.ToolCategory
 import com.omnix.assistant.agent.model.ToolExecutionResult
+import com.omnix.assistant.agent.model.ToolExecutionStatus
 import com.omnix.assistant.agent.model.ToolRisk
 import com.omnix.assistant.agent.tools.verification.ExecutionVerification
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -37,12 +38,13 @@ class AlarmTimerTool @Inject constructor(
 ) : OmniTool {
 
     override val toolId: String = "productivity.alarm_timer"
-    override val description: String = "Устанавливает системный таймер в секундах/минутах или будильник на точное время (без лишних кликов на экране)"
+    override val description: String = "Ставит таймер или будильник на точное время; action=cancel выключает будильник"
     override val category: ToolCategory = ToolCategory.PRODUCTIVITY
     override val riskLevel: ToolRisk = ToolRisk.LOW
     override val isOffline: Boolean = true
     override val mayDiscloseUserContentExternally: Boolean = true
     override val supportsParallel: Boolean = true
+    override val executionTimeoutMs: Long = 6_000L
 
     override val parametersSchema: JsonObject = buildJsonObject {
         put("type", "object")
@@ -50,6 +52,10 @@ class AlarmTimerTool @Inject constructor(
             putJsonObject("type") {
                 put("type", "string")
                 put("description", "timer (таймер) или alarm (будильник)")
+            }
+            putJsonObject("action") {
+                put("type", "string")
+                put("description", "set — поставить (по умолчанию), cancel — выключить; без value выключает ближайший будильник")
             }
             putJsonObject("value") {
                 put("type", "number")
@@ -68,7 +74,7 @@ class AlarmTimerTool @Inject constructor(
                 put("description", "Название или метка таймера/будильника")
             }
         }
-        put("required", buildJsonArray { add("type"); add("value") })
+        put("required", buildJsonArray { add("type") })
     }
 
     override suspend fun execute(arguments: JsonObject): ToolExecutionResult {
@@ -80,6 +86,9 @@ class AlarmTimerTool @Inject constructor(
 
         if (!isAlarm && !isTimer) {
             return ToolExecutionResult.failure("Неизвестный тип: $type", "INVALID_TYPE")
+        }
+        if (isCancel(arguments)) {
+            return if (isAlarm) cancelAlarmDraft(arguments) else openClock(AlarmClock.ACTION_SHOW_TIMERS, "таймеры", "остановите")
         }
         val minute = arguments["minute"]?.jsonPrimitive?.intOrNull ?: 0
         // Длительность таймера в секундах: «таймер на 30 секунд» раньше
@@ -138,6 +147,82 @@ class AlarmTimerTool @Inject constructor(
         )
     }
 
+    // ------------------------------------------------------------ cancel
+
+    private fun isCancel(arguments: JsonObject): Boolean =
+        arguments["action"]?.jsonPrimitive?.contentOrNull?.lowercase()?.trim() == "cancel"
+
+    private fun nextAlarm(): Long? =
+        (context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager)?.nextAlarmClock?.triggerTime
+
+    /** Просит часы выключить будильник; что он выключен, подтверждает [verifyCancelled]. */
+    private fun cancelAlarmDraft(arguments: JsonObject): ToolExecutionResult {
+        val hour = arguments["value"]?.jsonPrimitive?.intOrNull
+        val minute = arguments["minute"]?.jsonPrimitive?.intOrNull ?: 0
+        if ((hour != null && hour !in 0..23) || minute !in 0..59) {
+            return ToolExecutionResult.failure("Такого времени не бывает: ${clockText(hour ?: 0, minute)}", "INVALID_ALARM_HOUR")
+        }
+        val before = nextAlarm()
+        val intent = Intent(AlarmClock.ACTION_DISMISS_ALARM).apply {
+            if (hour == null) {
+                putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_NEXT)
+            } else {
+                putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_TIME)
+                putExtra(AlarmClock.EXTRA_HOUR, hour)
+                putExtra(AlarmClock.EXTRA_MINUTES, minute)
+            }
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) == null) {
+            return openClock(AlarmClock.ACTION_SHOW_ALARMS, "будильники", "выключите")
+        }
+        context.startActivity(intent)
+        return ToolExecutionResult.success(
+            summary = "Выключаю будильник",
+            data = buildJsonObject {
+                put("hour", hour)
+                put("minute", minute)
+                put("before_ms", before)
+            }
+        )
+    }
+
+    /** Выключить за человека нельзя: открываем нужный экран часов и говорим об этом прямо. */
+    private fun openClock(action: String, what: String, verb: String): ToolExecutionResult {
+        val intent = Intent(action).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        if (context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) == null) {
+            return ToolExecutionResult.failure("Приложение часов не найдено на этом устройстве", "CLOCK_APP_NOT_FOUND")
+        }
+        context.startActivity(intent)
+        return ToolExecutionResult.userActionRequired("Открыл $what: $verb нужный там", "CLOCK_OPENED")
+    }
+
+    private suspend fun verifyCancelled(draft: ToolExecutionResult): ToolExecutionResult {
+        val hour = draft.data?.get("hour")?.jsonPrimitive?.intOrNull
+        val minute = draft.data?.get("minute")?.jsonPrimitive?.intOrNull ?: 0
+        val before = draft.data?.get("before_ms")?.jsonPrimitive?.longOrNull
+        val now = System.currentTimeMillis()
+        val wasNext = before != null &&
+            (hour == null || ExecutionVerification.nextAlarmMatchesHour(before, now, hour, requestedMinute = minute))
+        val name = if (hour == null) "Ближайший будильник" else "Будильник на ${clockText(hour, minute)}"
+        // Системе виден только ближайший будильник: о других честно просим взглянуть на экран.
+        val gone = wasNext && ExecutionVerification.pollFor(
+            attempts = ALARM_VERIFY_ATTEMPTS,
+            stepMs = ALARM_VERIFY_STEP_MS,
+            read = { nextAlarm() },
+            satisfied = { it != before }
+        ) != before
+        return if (gone) {
+            ToolExecutionResult.success("$name выключен", data = draft.data)
+        } else {
+            ToolExecutionResult.userActionRequired(
+                summary = "Попросил часы выключить будильник, но они этого не подтвердили. Проверьте на экране часов.",
+                reason = "ALARM_UNVERIFIED",
+                data = draft.data
+            )
+        }
+    }
+
     // ------------------------------------------------------------ verify
 
     override suspend fun verify(arguments: JsonObject, draft: ToolExecutionResult): ToolExecutionResult {
@@ -147,7 +232,8 @@ class AlarmTimerTool @Inject constructor(
         // Таймер: публичного API верификации системного таймера НЕТ —
         // формулировка execute() уже честно ограничена сделанным действием
         // («отправлен в приложение часов»), pass-through.
-        if (!isAlarm) return draft
+        if (!isAlarm || draft.status != ToolExecutionStatus.SUCCESS) return draft
+        if (isCancel(arguments)) return verifyCancelled(draft)
 
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
             ?: return ToolExecutionResult.failure("Служба будильников недоступна", "NO_ALARM_SERVICE")
@@ -223,9 +309,12 @@ class AlarmTimerTool @Inject constructor(
     }
 
     private companion object {
-        /** Бюджет верификации будильника: 6 × 100 мс — много меньше tool-таймаута 4 с. */
-        const val ALARM_VERIFY_ATTEMPTS = 6
-        const val ALARM_VERIFY_STEP_MS = 100L
+        /**
+         * До 4 с, меньше tool-таймаута 6 с. На Alcatel 3L часы ставят будильник дольше полсекунды, и человек
+         * читал «система его не подтвердила» о поставленном будильнике (23.12). Успех отвечает сразу.
+         */
+        const val ALARM_VERIFY_ATTEMPTS = 26
+        const val ALARM_VERIFY_STEP_MS = 160L
         const val SECONDS_PER_MINUTE = 60
         /** Таймер не длиннее суток. */
         const val MAX_TIMER_SECONDS = 86_400

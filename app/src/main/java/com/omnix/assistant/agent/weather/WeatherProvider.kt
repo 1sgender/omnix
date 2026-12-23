@@ -1,5 +1,6 @@
 package com.omnix.assistant.agent.weather
 
+import com.omnix.assistant.core.network.connectionReason
 import com.omnix.assistant.core.network.readUtf8Bounded
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -13,6 +14,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
 import java.net.URLEncoder
+import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,7 +33,9 @@ data class WeatherReport(
     val temperatureC: Double,
     val apparentTemperatureC: Double?,
     val windSpeedKmh: Double?,
-    val conditionText: String
+    val conditionText: String,
+    /** Только у прогноза на день: тогда [temperatureC] — самая высокая за день. */
+    val minTemperatureC: Double? = null
 )
 
 /**
@@ -52,6 +56,10 @@ sealed interface WeatherResult {
 interface WeatherProvider {
     suspend fun geocode(query: String): GeoPoint?
     suspend fun forecast(point: GeoPoint): WeatherResult
+
+    /** Прогноз на целый день. Кто его не умеет, честно отказывает, а не выдаёт погоду «сейчас». */
+    suspend fun forecastDay(point: GeoPoint, date: LocalDate): WeatherResult =
+        WeatherResult.Error("прогноза на этот день нет")
 }
 
 /**
@@ -69,7 +77,7 @@ class OpenMeteoWeatherProvider @Inject constructor(
 
     companion object {
         private const val MAX_RESPONSE_BYTES = 512L * 1024
-        private const val PER_REQUEST_TIMEOUT_SECONDS = 4L
+        private const val PER_REQUEST_TIMEOUT_SECONDS = 7L
     }
 
     private val weatherHttpClient = okHttpClient.newBuilder()
@@ -101,9 +109,7 @@ class OpenMeteoWeatherProvider @Inject constructor(
                 "Сервис погоды не ответил"
             )
         } catch (e: IOException) {
-            return@withContext WeatherResult.NetworkRequired(
-                e.localizedMessage ?: "Нет соединения с сервисом погоды"
-            )
+            return@withContext WeatherResult.NetworkRequired(e.connectionReason())
         }
 
         val current = json.parseToJsonElement(body).jsonObject["current"]?.jsonObject

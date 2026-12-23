@@ -1,7 +1,8 @@
 package com.omnix.assistant.agent.reminder
 
 /**
- * Голосовой ответ на сработавшее напоминание: «готово» / «отложи на 10 минут».
+ * Голосовой ответ на сработавшее напоминание: «готово» / «отложи на 10 минут» — и отмена
+ * того, что ещё ждёт: «отмени напоминание про хлеб».
  * Языки: русский, английский, туркменский, турецкий, узбекский (латиница), казахский.
  *
  * Берём только фразу целиком: «отложи звонок маме» или «готово, поехали» сюда не
@@ -17,6 +18,8 @@ object ReminderVoiceCommand {
     const val ARG_MINUTES = "minutes"
     const val ACTION_DONE = "done"
     const val ACTION_SNOOZE = "snooze"
+    const val ACTION_CANCEL = "cancel"
+    const val ARG_ABOUT = "about"
 
     /** На сколько откладываем, если срок не назван. */
     const val DEFAULT_SNOOZE_MINUTES = ReminderManager.SNOOZE_MINUTES
@@ -27,6 +30,9 @@ object ReminderVoiceCommand {
     sealed interface Command {
         data object Done : Command
         data class Snooze(val minutes: Int) : Command
+
+        /** [about] — о чём напоминание или на когда; пусто — человек не уточнил. */
+        data class Cancel(val about: String) : Command
     }
 
     private val APOSTROPHES = Regex("['’ʼ‘ʻ`´]")
@@ -149,8 +155,49 @@ object ReminderVoiceCommand {
     fun parse(text: String): Command? {
         val q = normalize(text)
         if (q.isEmpty()) return null
-        return parseSnooze(q) ?: parseDone(q)
+        return parseCancel(q) ?: parseSnooze(q) ?: parseDone(q)
     }
+
+    private val CANCEL = listOf(
+        // ru, en: глагол впереди, о чём — после слова «напоминание».
+        Regex("^(?:отмени|удали|убери|отключи|сними)(?:те)?\\s+(?:(?:мое|моё|это|мне|все|всё)\\s+)?напоминани[ея]$L1(.*)$"),
+        Regex("^(?:cancel|delete|remove)\\s+(?:(?:the|my|this)\\s+)?reminder$L1(.*)$"),
+        // tk, tr, uz, kk: глагол в конце, о чём — перед словом «напоминание».
+        Regex("^(.*?)$L0(?:ýatlatmany|ýatlatmamy)\\s+(?:aýyr|ýatyr|poz|öçür)$"),
+        Regex("^(.*?)$L0(?:hatırlatmayı|hatırlatmamı|hatırlatıcıyı)\\s+(?:iptal\\s+et|kaldır|sil)$"),
+        Regex("^(.*?)$L0(?:eslatmani|eslatmamni)\\s+(?:bekor\\s+qil|ochir|olib\\s+tashla)$"),
+        Regex("^(.*?)$L0(?:еске\\s+салуды|ескертуді)\\s+(?:болдырма|жой|өшір)$")
+    )
+
+    private val CANCEL_FILLER = setOf(
+        "про", "о", "об", "обо", "на", "в", "к", "что", "надо", "нужно", "мне", "пожалуйста", "все", "всё",
+        "about", "to", "for", "at", "on", "the", "please", "hakynda", "barada", "üçin", "için", "haqida", "туралы"
+    )
+
+    private fun parseCancel(q: String): Command? = CANCEL.firstNotNullOfOrNull { it.find(q) }?.let { match ->
+        Command.Cancel(match.groupValues[1].trim())
+    }
+
+    /**
+     * Говорят ли об этом напоминании: каждое слово [about] есть в его тексте или времени. Окончания
+     * не важны («про хлеб» — «Купить хлеба»), числа сравниваются целиком.
+     */
+    fun isAbout(about: String, reminder: String): Boolean {
+        val words = wordsOf(reminder)
+        return wordsOf(about).filter { it !in CANCEL_FILLER }.all { said -> words.any { sameWord(said, it) } }
+    }
+
+    private fun wordsOf(text: String): List<String> =
+        text.lowercase().split(NOT_WORD).filter { it.isNotEmpty() }.map { it.toIntOrNull()?.toString() ?: it }
+
+    private fun sameWord(a: String, b: String): Boolean {
+        if (a.first().isDigit() || b.first().isDigit()) return a == b
+        val shorter = minOf(a.length, b.length)
+        return a.commonPrefixWith(b).length >= if (shorter <= SHORT_WORD) shorter.coerceAtMost(2) else maxOf(SHORT_WORD, shorter - 2)
+    }
+
+    private val NOT_WORD = Regex("[^\\p{L}\\p{N}]+")
+    private const val SHORT_WORD = 3
 
     private fun parseDone(q: String): Command? {
         val rest = q.split(' ').filter { it !in DONE_FILLER }.joinToString(" ")

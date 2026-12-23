@@ -7,11 +7,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import com.omnix.assistant.R
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixSecondaryButton
 import com.omnix.assistant.presentation.components.OmnixSheet
 import com.omnix.assistant.presentation.components.OmnixTextButton
+
+/**
+ * Ответ на вопрос живёт столько же, сколько процесс: экран может создаваться заново (уведомление,
+ * «Поделиться», смена языка), а спрашивать надо один раз за запуск (23.12).
+ */
+object OfflinePackPrompt {
+    private val _dismissed = MutableStateFlow(false)
+    val dismissed: StateFlow<Boolean> = _dismissed.asStateFlow()
+
+    fun dismiss() {
+        _dismissed.value = true
+    }
+}
 
 /**
  * Вопрос при запуске: скачать офлайн-режим (локальный ИИ, голос, распознавание).
