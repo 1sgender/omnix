@@ -165,16 +165,26 @@ class DownloadManagerModelDownloader @Inject constructor(
         title: String,
         allowedOverMetered: Boolean
     ): Long {
-        // DownloadManager упадёт с FILE_ALREADY_EXISTS, если файл уже есть, —
-        // недокачанный остаток удаляем заранее вместе с маркером верификации
-        // (целостность всё равно проверяется размером и SHA-256 после финиша).
-        ModelFileIntegrity.deleteWithMarker(destFile)
-        destFile.parentFile?.mkdirs()
-
         val manager = context.getSystemService(DownloadManager::class.java)
             ?: throw IllegalStateException(
                 "Системный DownloadManager недоступен (приложение Загрузки отключено/удалено?)"
             )
+        val relPath = filesDirRelativePath(destFile, context.filesDir)
+        if (relPath != null) {
+            val reuse = reuseDownload(unfinished(manager), url, relPath, allowedOverMetered)
+            if (reuse.cancel.isNotEmpty()) manager.remove(*reuse.cancel.toLongArray())
+            if (reuse.keep != null) {
+                Log.i(TAG, "download of ${destFile.name} picked up, ${reuse.cancel.size} copies cancelled")
+                return reuse.keep
+            }
+        }
+        // DownloadManager упадёт с FILE_ALREADY_EXISTS или положит рядом «имя-1», если файл уже
+        // есть, — недокачанный остаток удаляем заранее вместе с маркером верификации
+        // (целостность всё равно проверяется размером и SHA-256 после финиша).
+        ModelFileIntegrity.deleteWithMarker(destFile)
+        relPath?.let { externalFallbackFile(context, it) }?.let(ModelFileIntegrity::deleteWithMarker)
+        destFile.parentFile?.mkdirs()
+
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle(title)
             .setDescription("Локальная модель OMNIX")
@@ -193,7 +203,6 @@ class DownloadManagerModelDownloader @Inject constructor(
         return try {
             manager.enqueue(request)
         } catch (e: Exception) {
-            val relPath = filesDirRelativePath(destFile, context.filesDir)
             val extDir = context.getExternalFilesDir(null)
             if (relPath == null || extDir == null) throw e
             Log.e(
@@ -204,6 +213,32 @@ class DownloadManagerModelDownloader @Inject constructor(
             manager.enqueue(
                 request.setDestinationInExternalFilesDir(context, null, relPath)
             )
+        }
+    }
+
+    /** Загрузки OMNIX, которые система ещё не закончила: чужих она приложению не показывает. */
+    private fun unfinished(manager: DownloadManager): List<QueuedDownload> {
+        val query = DownloadManager.Query().setFilterByStatus(
+            DownloadManager.STATUS_PENDING or DownloadManager.STATUS_RUNNING or DownloadManager.STATUS_PAUSED
+        )
+        val cursor = runCatching { manager.query(query) }.getOrNull() ?: return emptyList()
+        return cursor.use {
+            val id = it.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)
+            val uri = it.getColumnIndexOrThrow(DownloadManager.COLUMN_URI)
+            val local = it.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI)
+            val reason = it.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)
+            buildList {
+                while (it.moveToNext()) {
+                    add(
+                        QueuedDownload(
+                            id = it.getLong(id),
+                            url = it.getString(uri).orEmpty(),
+                            localPath = it.getString(local)?.let { path -> Uri.parse(path).path },
+                            waitingForWifi = it.getInt(reason) == DownloadManager.PAUSED_QUEUED_FOR_WIFI
+                        )
+                    )
+                }
+            }
         }
     }
 

@@ -219,7 +219,6 @@ class OfflineSpeechModelStore @Inject constructor(
     /** Скачивает [url] в [zip]; null — файл на месте, иначе причина неудачи. */
     private suspend fun fetch(model: OfflineSpeechModel, url: String, zip: File, overMetered: Boolean): String? {
         setState(model, OfflineModelState.Downloading(0))
-        externalFallbackFile(context, ROOT_DIR + File.separator + zip.name)?.delete()
         val id = runCatching {
             downloader.enqueue(url = url, destFile = zip, title = "OMNIX · ${model.id}", allowedOverMetered = overMetered)
         }.getOrElse { return it.message ?: it.javaClass.simpleName }
