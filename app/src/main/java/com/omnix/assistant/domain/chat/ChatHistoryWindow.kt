@@ -30,4 +30,28 @@ object ChatHistoryWindow {
         }
         return past.takeLast(count)
     }
+
+    /** Что модель видит на месте красной ошибки. */
+    const val FAILED_ANSWER = "Не получилось ответить: была ошибка."
+
+    /**
+     * История для модели: только реплики человека и OMNIX. Ошибка становится короткой репликой
+     * OMNIX: без неё неудавшийся вопрос выглядел неотвеченным, и на «Реши: 15% от 2400» модель
+     * отвечала погодой, о которой спросили до этого (23.12). Повторы одной ошибки не нужны.
+     */
+    fun forModel(history: List<Message>): List<Message> {
+        val turns = mutableListOf<Message>()
+        for (message in history) {
+            if (message.text.isBlank()) continue
+            when (message.role) {
+                MessageRole.USER, MessageRole.ASSISTANT -> turns += message
+                MessageRole.ERROR ->
+                    if (turns.lastOrNull()?.role == MessageRole.USER) {
+                        turns += message.copy(role = MessageRole.ASSISTANT, text = FAILED_ANSWER)
+                    }
+                else -> Unit
+            }
+        }
+        return turns
+    }
 }

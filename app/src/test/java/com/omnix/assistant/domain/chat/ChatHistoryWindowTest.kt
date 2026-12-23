@@ -31,6 +31,38 @@ class ChatHistoryWindowTest {
         assertEquals(13, ChatHistoryWindow.select(messages(30, 300), "вопрос").size)
     }
 
+    private fun said(role: MessageRole, text: String) = Message(role = role, text = text)
+
+    @Test
+    fun `a failed question is closed so the model does not answer it later`() {
+        val turns = ChatHistoryWindow.forModel(
+            listOf(
+                said(MessageRole.USER, "Какая погода в Ашхабаде?"),
+                said(MessageRole.ERROR, "Не дождался ответа"),
+                said(MessageRole.ERROR, "Не дождался ответа"),
+                said(MessageRole.USER, "Реши: 15% от 2400")
+            )
+        )
+
+        assertEquals(listOf(MessageRole.USER, MessageRole.ASSISTANT, MessageRole.USER), turns.map { it.role })
+        assertEquals(ChatHistoryWindow.FAILED_ANSWER, turns[1].text)
+    }
+
+    @Test
+    fun `service lines and empty replies never reach the model`() {
+        val turns = ChatHistoryWindow.forModel(
+            listOf(
+                said(MessageRole.SYSTEM, "служебное"),
+                said(MessageRole.ERROR, "ошибка без вопроса"),
+                said(MessageRole.USER, "Привет"),
+                said(MessageRole.ASSISTANT, " "),
+                said(MessageRole.ASSISTANT, "Здравствуйте")
+            )
+        )
+
+        assertEquals(listOf("Привет", "Здравствуйте"), turns.map { it.text })
+    }
+
     @Test
     fun `an empty chat has no history`() {
         assertEquals(emptyList<Message>(), ChatHistoryWindow.select(listOf(question), "вопрос"))
