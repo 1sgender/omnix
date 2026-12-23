@@ -459,6 +459,18 @@ class ApiIntegrationTest {
         assertEquals(ApiErrorCode.PROVIDER_TIMEOUT.name, errorOf(response.body).error.code)
     }
 
+    /** Вопрос пришёл, когда времени на ответ уже нет: виновата связь, а не «перегруженный ИИ». */
+    @Test
+    fun `request that arrives too late is a timeout and not an overload`() = runBlocking {
+        val h = harness()
+
+        val response = h.handler.handle(post(requestBody()).copy(deadlineEpochMs = System.currentTimeMillis()))
+
+        assertEquals(504, response.status)
+        assertEquals(ApiErrorCode.PROVIDER_TIMEOUT.name, errorOf(response.body).error.code)
+        assertEquals(0, h.providers[0].calls.get())
+    }
+
     /** Пустой текст → INVALID_REQUEST. */
     @Test
     fun `empty text is rejected`() = runBlocking {
