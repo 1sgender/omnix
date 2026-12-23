@@ -4,16 +4,18 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Недописанное сообщение, пока экран чата закрыт: уход на «Главную» уничтожает экран вместе с полем
- * ввода. Только в памяти — на диск черновик не пишется.
+ * Неотправленное сообщение, пока экран чата закрыт: уход на «Главную» уничтожает экран вместе с полем
+ * ввода и приложенным файлом. Только в памяти — на диск черновик не пишется.
  */
 @Singleton
 class ChatDraft @Inject constructor() {
-    private var text = ""
+    data class Unsent(val text: String, val attachment: PendingAttachmentUi? = null, val imageId: String? = null)
 
-    fun keep(draft: String) {
-        text = draft
+    private var unsent: Unsent? = null
+
+    fun keep(message: Unsent) {
+        unsent = message
     }
 
-    fun take(): String = text.also { text = "" }
+    fun take(): Unsent? = unsent.also { unsent = null }
 }

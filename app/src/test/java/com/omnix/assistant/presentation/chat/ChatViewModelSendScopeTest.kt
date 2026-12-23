@@ -140,6 +140,16 @@ class ChatViewModelSendScopeTest {
     }
 
     @Test
+    fun `a photo that was not sent yet waits too`() = runTest {
+        draft.keep(ChatDraft.Unsent(text = "", imageId = "photo-1"))
+        val reopened = createViewModel()
+        assertEquals("photo-1", reopened.uiState.value.pendingImageId)
+        ViewModelStore().apply { put("chat", reopened) }.clear()
+
+        assertEquals("photo-1", createViewModel().uiState.value.pendingImageId)
+    }
+
+    @Test
     fun `a reopened chat shows thinking for the request still in flight`() = runTest {
         val gate = CompletableDeferred<Unit>()
         suspendSendUntil(gate) {}

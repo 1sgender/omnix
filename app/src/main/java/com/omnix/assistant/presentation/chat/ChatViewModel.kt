@@ -196,7 +196,7 @@ class ChatViewModel @Inject constructor(
         observeSettings()
         observeSpeechRecognizer()
         startInputClassification()
-        draft.take().let { if (it.isNotEmpty()) onInputTextChanged(it) }
+        restoreDraft()
     }
 
     /**
@@ -233,9 +233,21 @@ class ChatViewModel @Inject constructor(
     override fun onCleared() {
         super.onCleared()
         val state = _uiState.value
-        draft.keep(if (state.editingMessageId == null) state.inputText else draftBeforeEdit)
+        draft.keep(
+            ChatDraft.Unsent(
+                text = if (state.editingMessageId == null) state.inputText else draftBeforeEdit,
+                attachment = state.attachment,
+                imageId = state.pendingImageId
+            )
+        )
         inputClassificationJob?.cancel()
         inputClassificationJob = null
+    }
+
+    private fun restoreDraft() {
+        val unsent = draft.take() ?: return
+        _uiState.update { it.copy(attachment = unsent.attachment, pendingImageId = unsent.imageId) }
+        onInputTextChanged(unsent.text)
     }
 
     private fun loadHistory() {
