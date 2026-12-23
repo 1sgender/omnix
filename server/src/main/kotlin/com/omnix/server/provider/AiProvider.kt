@@ -115,9 +115,17 @@ fun ProviderRequest.promptWithFiles(nativeDocuments: Boolean): String {
                 append(d.fallbackText).append("\n>>>\n\n")
             }
         }
-        append(prompt)
+        // 23.12: «Как тебе?» с документом модель приняла за «как дела?» и ответила «Отлично!».
+        append(FILE_QUESTION_NOTE).append(prompt)
     }
 }
+
+/** Связывает короткую реплику с файлом выше. */
+internal const val FILE_QUESTION_NOTE =
+    "The user attached the file above and writes about it. If the message is short or vague (\"how is it?\", " +
+        "\"what do you think?\", «как тебе?», «что скажешь?»), it asks for your opinion of the file: say what it is, " +
+        "what works and what to improve, based on its content. Answer in the language of the message " +
+        "(Russian typed in Latin letters is Russian).\nMessage: "
 
 /** Нормализованный запрос к провайдеру. */
 data class ProviderRequest(

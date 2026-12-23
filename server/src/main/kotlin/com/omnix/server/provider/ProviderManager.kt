@@ -211,7 +211,9 @@ class ProviderManager(
                 ?.coerceAtLeast(1L)
                 ?: 30_000L
             val remainingMs = request.deadlineEpochMs?.let { it - clock() }
-            if (remainingMs != null && remainingMs < providerTimeoutMs) {
+            // Медленный первый ИИ съедал время, и запасной не запускался, хотя обычно отвечает за 1–2 с
+            // (23.12). Полный таймаут не нужен: попытка всё равно обрезается по остатку.
+            if (remainingMs != null && remainingMs < minOf(providerTimeoutMs, MIN_ATTEMPT_MS)) {
                 logger.warn(
                     "insufficient remaining budget for next provider; failing fast",
                     "requestId" to request.requestId,
@@ -376,4 +378,9 @@ class ProviderManager(
     /** Измеренные показатели провайдеров (админ-диагностика, тесты). */
     fun performanceSnapshot(): Map<ProviderId, ProviderPerformanceTracker.PerformanceSnapshot> =
         performance.snapshotAll()
+
+    private companion object {
+        /** Меньше этого остатка запасной ИИ ответить не успеет. */
+        const val MIN_ATTEMPT_MS = 3_000L
+    }
 }

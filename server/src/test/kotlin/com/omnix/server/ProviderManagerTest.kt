@@ -377,6 +377,21 @@ class ProviderManagerTest {
         assertEquals(0, groq.calls.get())
     }
 
+    /** 23.12: осталось 5 с при таймауте 10 с — запасной ИИ всё равно пробуем. */
+    @Test
+    fun `fallback runs when enough time is left for a normal answer`() = runBlocking {
+        val gemini = FakeAiProvider.ok(ProviderId.GEMINI, "ответ")
+        val mgr = manager(
+            listOf(gemini),
+            configs = mapOf(ProviderId.GEMINI to cfg(ProviderId.GEMINI, 1).copy(requestTimeoutMs = 10_000))
+        )
+
+        val outcome = mgr.execute(request().copy(deadlineEpochMs = System.currentTimeMillis() + 5_000), ProviderRequirements())
+
+        assertTrue("expected success, got $outcome", outcome is ManagerOutcome.Success)
+        assertEquals(1, gemini.calls.get())
+    }
+
     /** CR-06: per-provider timeout режется remaining budget (не запускаем
      *  вызов, который провайдер никогда не успеет закончить). */
     @Test

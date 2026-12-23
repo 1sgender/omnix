@@ -36,7 +36,7 @@
     <string name="api_err_local_not_understood">Tam anlayamadım. Başka bir şekilde söyler misiniz?</string>
     <string name="api_err_cloud_silent_local_answer">Ağ yanıt vermiyor, kendim yanıtlıyorum.</string>
     <string name="api_err_local_facts_need_cloud">İnternet olmadan isimleri, tarihleri ve başlıkları karıştırabilirim, bu yüzden tahmin etmeyeceğim. «Otomatik»i seçin, doğru cevap vereyim.</string>
-    <string name="api_err_cloud_needed_file">Dosyaları ve fotoğrafları bulut okuyor, şu anda onunla bağlantı yok. İnterneti veya VPN\'i kontrol edip tekrarlayın — dosyayı yeniden eklemeniz gerekmez.</string>
-    <string name="api_err_cloud_needed_action">Bunu yapmak için buluta ihtiyacım var, şu anda onunla bağlantı yok. İnterneti veya VPN\'i kontrol edip tekrarlayın.</string>
-    <string name="api_err_cloud_needed_facts">Şu anda bulutla bağlantı yok, onsuz isimleri ve tarihleri karıştırabilirim. İnterneti veya VPN\'i kontrol edip tekrarlayın — kesin yanıt veririm.</string>
+    <string name="api_err_cloud_needed_file">Dosyaları ve fotoğrafları bulut okuyor, şu anda yanıt vermiyor. İnterneti veya VPN\'i kontrol edip tekrarlayın — dosyayı yeniden eklemeniz gerekmez.</string>
+    <string name="api_err_cloud_needed_action">Bunu yapmak için buluta ihtiyacım var, şu anda yanıt vermiyor. İnterneti veya VPN\'i kontrol edip tekrarlayın.</string>
+    <string name="api_err_cloud_needed_facts">Bulut şu anda yanıt vermiyor, onsuz isimleri ve tarihleri karıştırabilirim. İnterneti veya VPN\'i kontrol edip tekrarlayın — kesin yanıt veririm.</string>
 </resources>

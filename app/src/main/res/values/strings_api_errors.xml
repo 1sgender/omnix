@@ -36,7 +36,7 @@
     <string name="api_err_local_not_understood">I didn’t quite get that. Could you say it another way?</string>
     <string name="api_err_cloud_silent_local_answer">The network isn\'t responding, so I\'ll answer myself.</string>
     <string name="api_err_local_facts_need_cloud">Without the internet I can get names, dates and titles wrong, so I won’t guess. Switch to Auto and I’ll answer exactly.</string>
-    <string name="api_err_cloud_needed_file">Files and photos are read in the cloud, and there is no connection to it right now. Check your internet or VPN and try again — no need to attach the file again.</string>
-    <string name="api_err_cloud_needed_action">I need the cloud to do this, and there is no connection to it right now. Check your internet or VPN and try again.</string>
-    <string name="api_err_cloud_needed_facts">There is no connection to the cloud right now, and without it I may mix up names and dates. Check your internet or VPN and try again — I’ll answer precisely.</string>
+    <string name="api_err_cloud_needed_file">Files and photos are read in the cloud, and it isn’t responding right now. Check your internet or VPN and try again — no need to attach the file again.</string>
+    <string name="api_err_cloud_needed_action">I need the cloud to do this, and it isn’t responding right now. Check your internet or VPN and try again.</string>
+    <string name="api_err_cloud_needed_facts">The cloud isn’t responding right now, and without it I may mix up names and dates. Check your internet or VPN and try again — I’ll answer precisely.</string>
 </resources>
