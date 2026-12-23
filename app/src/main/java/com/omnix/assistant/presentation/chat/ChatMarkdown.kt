@@ -112,6 +112,17 @@ internal fun copyableAnswer(source: String): String =
         }
     }
 
+private val LINE_MARKS = Regex("^\\s*(?:#{1,6}|>)\\s+")
+
+/** Ответ для экранного диктора: то, что человек видит, без звёздочек, решёток и черт таблицы. */
+internal fun spokenAnswer(source: String): String =
+    copyableAnswer(source).lines()
+        .filterNot { it.trim().startsWith("```") || isTableSeparator(it) }
+        .joinToString("\n") { line ->
+            val cells = if (line.trim().startsWith("|")) splitTableRow(line).joinToString(", ") else line
+            markdownInline(cells.replace(LINE_MARKS, ""), Color.Unspecified).text
+        }
+
 /** Строки ответа → блоки. Соседние строки обычного текста склеиваются в абзац. */
 internal fun parseMarkdownBlocks(source: String): List<MdBlock> {
     val blocks = ArrayList<MdBlock>()
