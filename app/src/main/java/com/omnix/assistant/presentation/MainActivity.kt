@@ -23,7 +23,6 @@ import com.omnix.assistant.core.permission.PermissionOutcome
 import com.omnix.assistant.core.permission.PermissionPrompts
 import com.omnix.assistant.core.permission.PermissionTexts
 import com.omnix.assistant.presentation.permission.PermissionSettingsDialog
-import com.omnix.assistant.domain.chat.ChatConversationStore
 import com.omnix.assistant.presentation.activation.ActivationScreen
 import com.omnix.assistant.presentation.localmodel.OfflinePackDialog
 import com.omnix.assistant.voice.offline.OfflinePack
@@ -71,9 +70,6 @@ class MainActivity : ComponentActivity() {
     /** Ход OTA-загрузки для дуги ядра (см. AppUpdatePrompt). */
     @Inject
     lateinit var otaDownloadMonitor: OtaDownloadMonitor
-
-    @Inject
-    lateinit var chatConversations: ChatConversationStore
 
     private val permissionPromptLauncher = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
@@ -128,6 +124,7 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         handleWizardExtra(intent)
         handleMusicExtra(intent)
+        com.omnix.assistant.presentation.chat.ChatShareRequest.accept(this, intent)
     }
 
     /** Нажатие на уведомление / карточку плеера в шторке: открыть полноэкранный плеер. */
@@ -158,6 +155,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             handleWizardExtra(intent)
             handleMusicExtra(intent)
+            com.omnix.assistant.presentation.chat.ChatShareRequest.accept(this, intent)
         }
         // Инструменту не хватило разрешения: спрашиваем системным диалогом сразу.
         lifecycleScope.launch {
@@ -174,10 +172,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        // Each fresh open of the app starts a new chat; the process may have
-        // stayed alive for the voice service. A recreated activity (rotation,
-        // theme) keeps the open conversation.
-        if (savedInstanceState == null) chatConversations.startNew()
+        // Чат не начинается заново при каждом открытии: разговор один, большой,
+        // и продолжается с того же места (ChatConversationStore).
 
         // Cheaper and more reliable than drawing a placeholder: the window
         // simply does not draw until the theme is known.
@@ -198,8 +194,7 @@ class MainActivity : ComponentActivity() {
 
             OmnixTheme(
                 appearance = appearanceState.appearance,
-                nightMode = appearanceState.nightDimming,
-                reducedMotionOverride = appearanceState.reducedMotion
+                nightMode = appearanceState.nightDimming
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),

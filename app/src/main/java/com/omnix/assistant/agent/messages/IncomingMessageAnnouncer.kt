@@ -1,6 +1,9 @@
 package com.omnix.assistant.agent.messages
 
+import android.app.KeyguardManager
 import android.content.Context
+import android.os.PowerManager
+import com.omnix.assistant.agent.messages.autochat.AutoChatState
 import com.omnix.assistant.voice.audio.BluetoothAudioRouter
 import com.omnix.assistant.voice.orchestrator.VoiceInteractionOrchestrator
 import dagger.Lazy
@@ -38,11 +41,33 @@ class MessengerSettings @Inject constructor(@ApplicationContext context: Context
 }
 
 /**
+ * Смотрит ли пользователь в телефон. Сообщения читаются вслух, только когда нет: при
+ * включённом экране их видно и так (просьба владельца 22.12).
+ */
+@Singleton
+class ScreenGate @Inject constructor(@ApplicationContext private val context: Context) {
+
+    fun isScreenOn(): Boolean = context.getSystemService(PowerManager::class.java)?.isInteractive ?: false
+
+    /**
+     * Экран погашен, либо его на миг зажгло само уведомление: телефон при этом заблокирован, а в
+     * момент прихода сообщения ([wasOff]) экран не горел.
+     */
+    fun maySpeak(wasOff: Boolean): Boolean = decide(wasOff, isScreenOn(), isLocked())
+
+    private fun isLocked(): Boolean = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: false
+
+    companion object {
+        fun decide(wasOff: Boolean, screenOn: Boolean, locked: Boolean): Boolean = !screenOn || (wasOff && locked)
+    }
+}
+
+/**
  * «OMNIX пишет первым»: новое сообщение в мессенджере звучит в наушнике само —
  * «Мама в Telegram: «Ты где?». Ответить?» — и следующая фраза становится ответом
  * (с обычным подтверждением перед отправкой).
  *
- * Говорит только в наушниках, когда OMNIX свободен: несколько сообщений подряд
+ * Говорит только в наушниках, при выключенном экране и когда OMNIX свободен: несколько сообщений подряд
  * собираются в одну фразу, один чат — не чаще раза в [CHAT_COOLDOWN_MS]. Что не
  * прозвучало, остаётся новым: «прочитай сообщения» прочитает его позже.
  */
@@ -51,20 +76,30 @@ class IncomingMessageAnnouncer @Inject constructor(
     private val settings: MessengerSettings,
     private val bluetooth: BluetoothAudioRouter,
     private val orchestrator: Lazy<VoiceInteractionOrchestrator>,
-    private val store: IncomingMessageStore
+    private val store: IncomingMessageStore,
+    private val screen: ScreenGate,
+    private val autoChat: AutoChatState
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val pending = ArrayList<IncomingMessage>()
     private val lastAnnouncedAt = HashMap<String, Long>()
     private var flushJob: Job? = null
 
+    /** Экран не горел, когда пришло первое сообщение пачки. */
+    private var arrivedInDark = false
+
     fun onNewMessages(added: List<IncomingMessage>) {
         if (!settings.announceEnabled) return
         val now = System.currentTimeMillis()
         // История чата, пришедшая вместе с новым уведомлением, вслух не читается.
-        val fresh = added.filter { now - it.postedAt < FRESH_MS }
+        // Чат, в котором OMNIX сейчас отвечает сам, — тоже: иначе он читал бы и отвечал одновременно.
+        val fresh = added.filter { now - it.postedAt < FRESH_MS && !autoChat.handles(it) }
         if (fresh.isEmpty()) return
-        synchronized(pending) { pending.addAll(fresh) }
+        val dark = !screen.isScreenOn()
+        synchronized(pending) {
+            if (pending.isEmpty()) arrivedInDark = dark
+            pending.addAll(fresh)
+        }
         flushJob?.cancel()
         flushJob = scope.launch {
             delay(DEBOUNCE_MS)
@@ -75,6 +110,7 @@ class IncomingMessageAnnouncer @Inject constructor(
     private fun flush() {
         val batch = synchronized(pending) { pending.toList().also { pending.clear() } }
         if (batch.isEmpty() || !settings.announceEnabled) return
+        if (!screen.maySpeak(arrivedInDark)) return
         // Свежая проверка выходов: флаг роутера мог не обновиться, если служба голоса спала.
         if (!bluetooth.checkHeadsetConnection()) return
 

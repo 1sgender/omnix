@@ -4,12 +4,8 @@ import android.content.Context
 import com.omnix.assistant.R
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
-import java.net.ConnectException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
 import javax.inject.Inject
 import javax.inject.Singleton
-import javax.net.ssl.SSLException
 
 /**
  * Тексты ошибок облака для пользователя: показываются в чате и озвучиваются.
@@ -42,7 +38,16 @@ interface ApiErrorTexts {
         LOCAL_FACTS_NEED_CLOUD,
 
         /** Облако молчит — ответ дала модель на телефоне (решение владельца 14.12). */
-        CLOUD_SILENT_LOCAL_ANSWER
+        CLOUD_SILENT_LOCAL_ANSWER,
+
+        /** Нет связи с облаком, а файл или фото умеет разбирать только оно. */
+        CLOUD_NEEDED_FILE,
+
+        /** Нет связи с облаком, а просят действие, которого телефон сам не понял. */
+        CLOUD_NEEDED_ACTION,
+
+        /** Нет связи с облаком, а вопрос — о фактах, которые маленькая модель выдумает. */
+        CLOUD_NEEDED_FACTS
     }
 
     /** Русские тексты без Android-ресурсов (JVM-тесты). */
@@ -90,6 +95,12 @@ interface ApiErrorTexts {
             Local.LOCAL_FACTS_NEED_CLOUD ->
                 "Без интернета я могу перепутать названия, имена и даты, поэтому гадать не буду. Включите «Авто» — отвечу точно."
             Local.CLOUD_SILENT_LOCAL_ANSWER -> "Сеть не отвечает, отвечаю сам."
+            Local.CLOUD_NEEDED_FILE ->
+                "Файлы и фото разбирает облако, а связи с ним сейчас нет. Проверьте интернет или VPN и повторите — файл прикладывать заново не нужно."
+            Local.CLOUD_NEEDED_ACTION ->
+                "Чтобы это сделать, мне нужно облако, а связи с ним сейчас нет. Проверьте интернет или VPN и повторите."
+            Local.CLOUD_NEEDED_FACTS ->
+                "Связи с облаком сейчас нет, а без него я могу перепутать названия, имена и даты. Проверьте интернет или VPN и повторите — отвечу точно."
         }
     }
 }
@@ -119,13 +130,15 @@ class AndroidApiErrorTexts @Inject constructor(
     }
 
     override fun network(e: IOException): String {
-        val reason = when (e) {
-            is SocketTimeoutException -> context.getString(R.string.api_err_net_timeout)
-            is UnknownHostException -> context.getString(R.string.api_err_net_no_host)
-            is ConnectException -> context.getString(R.string.api_err_net_no_connection)
-            is SSLException -> context.getString(R.string.api_err_net_ssl)
-            else -> context.getString(R.string.api_err_net_other, e.javaClass.simpleName)
-        }
+        val reason = context.getString(
+            when (NetworkErrorMessages.kindOf(e)) {
+                NetworkErrorMessages.Kind.TIMEOUT -> R.string.api_err_net_timeout
+                NetworkErrorMessages.Kind.NO_HOST -> R.string.api_err_net_no_host
+                NetworkErrorMessages.Kind.NO_CONNECTION -> R.string.api_err_net_no_connection
+                NetworkErrorMessages.Kind.SECURITY -> R.string.api_err_net_ssl
+                NetworkErrorMessages.Kind.INTERRUPTED -> R.string.api_err_net_other
+            }
+        )
         return context.getString(R.string.api_err_network, reason)
     }
 
@@ -145,6 +158,9 @@ class AndroidApiErrorTexts @Inject constructor(
             ApiErrorTexts.Local.LOCAL_NOT_UNDERSTOOD -> R.string.api_err_local_not_understood
             ApiErrorTexts.Local.LOCAL_FACTS_NEED_CLOUD -> R.string.api_err_local_facts_need_cloud
             ApiErrorTexts.Local.CLOUD_SILENT_LOCAL_ANSWER -> R.string.api_err_cloud_silent_local_answer
+            ApiErrorTexts.Local.CLOUD_NEEDED_FILE -> R.string.api_err_cloud_needed_file
+            ApiErrorTexts.Local.CLOUD_NEEDED_ACTION -> R.string.api_err_cloud_needed_action
+            ApiErrorTexts.Local.CLOUD_NEEDED_FACTS -> R.string.api_err_cloud_needed_facts
         }
     )
 }

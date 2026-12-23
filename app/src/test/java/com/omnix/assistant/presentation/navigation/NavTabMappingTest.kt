@@ -34,6 +34,7 @@ class NavTabMappingTest {
     fun `translator keeps home lit`() {
         assertEquals(OmnixDestination.Home, tabForRoute(OmnixDestination.Translator.route))
         assertEquals(OmnixDestination.Home, tabForRoute(OmnixDestination.Reminders.route))
+        assertEquals(OmnixDestination.Me, tabForRoute(OmnixDestination.Reminders.route, from = OmnixDestination.Me.route))
     }
 
     @Test

@@ -96,6 +96,9 @@ internal fun OfflineSpeechScreen(
     val speechParts = listOf(OfflineSpeechModels.TK_VOICE, OfflineSpeechModels.RU_VOICE, OfflineSpeechModels.TK_ASR)
     val allInstalled = localInstalled &&
         speechParts.filter { it.isPublished }.all { states[it.id] == OfflineModelState.Installed }
+    // На кнопке — сколько осталось скачать, а не размер всего пакета.
+    val missingMb = (if (localInstalled) 0 else viewModel.totalSizeMb - speechMb()) +
+        speechParts.filter { it.isPublished && states[it.id] != OfflineModelState.Installed }.sumOf { it.approxSizeMb }
     val busy = localState is LocalModelState.Downloading ||
         speechParts.any { states[it.id] is OfflineModelState.Downloading || states[it.id] == OfflineModelState.Installing }
 
@@ -119,7 +122,7 @@ internal fun OfflineSpeechScreen(
         Spacer(Modifier.height(OmnixTheme.spacing.sm))
         if (showDownloadAll) {
             OmnixPrimaryButton(
-                text = stringResource(R.string.omnix_offline_download_all, viewModel.totalSizeMb),
+                text = stringResource(R.string.omnix_offline_download_all, missingMb),
                 onClick = { viewModel.downloadAll(overMetered = !wifiOnly) },
                 modifier = Modifier.fillMaxWidth()
             )

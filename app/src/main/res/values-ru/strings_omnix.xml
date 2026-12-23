@@ -380,8 +380,6 @@
     <string name="omnix_appearance_dark">Тёмное</string>
     <string name="omnix_appearance_night">Ночное затемнение</string>
     <string name="omnix_appearance_night_body">Меньше яркости и контраста в темноте.</string>
-    <string name="omnix_appearance_reduce_motion">Меньше движения</string>
-    <string name="omnix_appearance_reduce_motion_body">Следовать системной настройке или отключить анимацию здесь.</string>
 
     <string name="omnix_about_title">О программе</string>
     <string name="omnix_about_access">Доступ OMNIX</string>
@@ -425,11 +423,14 @@
     <!-- Honest capability states (§3, §33) -->
     <string name="omnix_not_configured">Ещё не настроено</string>
     <!-- Human labels for continuous values (§42) -->
-    <string name="omnix_level_lowest">Самая медленная</string>
     <string name="omnix_level_low">Медленнее</string>
     <string name="omnix_level_normal">Обычная</string>
     <string name="omnix_level_high">Быстрее</string>
-    <string name="omnix_level_highest">Самая быстрая</string>
+    <string name="omnix_sensitivity_lowest">Низкая</string>
+    <string name="omnix_sensitivity_low">Ниже обычной</string>
+    <string name="omnix_sensitivity_normal">Обычная</string>
+    <string name="omnix_sensitivity_high">Высокая</string>
+    <string name="omnix_sensitivity_highest">Максимальная</string>
     <!-- OMNIX DIAGNOSTICS (§21) -->
     <string name="omnix_diagnostics_title">ДИАГНОСТИКА OMNIX</string>
     <string name="omnix_diagnostics_run">ЗАПУСТИТЬ ВСЕ ТЕСТЫ</string>
@@ -490,6 +491,7 @@
     <string name="omnix_automations_trigger_unknown">Свой триггер</string>
     <string name="omnix_automations_no_actions">Нет действий</string>
     <string name="omnix_automations_action_app">Открыть %1$s</string>
+    <string name="omnix_automations_app_calendar">календарь</string>
     <string name="omnix_automations_action_weather">Погода</string>
     <string name="omnix_automations_action_time">Время</string>
     <string name="omnix_automations_action_memory">Память</string>

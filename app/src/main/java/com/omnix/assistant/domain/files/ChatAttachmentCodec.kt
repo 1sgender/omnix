@@ -54,6 +54,9 @@ object ChatAttachmentCodec {
         }.trim()
     }
 
+    /** К сообщению приложен файл (не фото: у него свой маркер, [ChatImageCodec]). */
+    fun hasFile(text: String): Boolean = text.contains(OPEN)
+
     fun decode(text: String): Decoded {
         val match = BLOCK.find(text) ?: return Decoded(null, text)
         val attrs = ATTR.findAll(match.groupValues[2]).associate { it.groupValues[1] to it.groupValues[2] }

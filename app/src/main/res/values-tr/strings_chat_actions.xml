@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Чат: правка, копирование, удаление сообщений и навигация по длинной ленте (22.12). -->
+<resources>
+    <string name="omnix_chat_more">Diğer işlemler</string>
+    <string name="omnix_chat_edit">Düzenle</string>
+    <string name="omnix_chat_editing">Düzenleme: aşağıdaki yanıtlar yenilenecek</string>
+    <string name="omnix_chat_edit_cancel">Düzenlemeyi iptal et</string>
+    <string name="omnix_chat_select_text">Metni seç</string>
+    <string name="omnix_chat_share">Paylaş</string>
+    <string name="omnix_chat_message_delete">Mesajı sil</string>
+    <string name="omnix_chat_message_delete_title">Bu mesaj silinsin mi?</string>
+    <string name="omnix_chat_show_full">Tamamını göster</string>
+    <string name="omnix_chat_show_less">Daralt</string>
+    <string name="omnix_chat_jump_down">Son mesaja git</string>
+    <string name="omnix_chat_show_earlier">Önceki mesajları göster</string>
+    <string name="omnix_chat_stop">Durdur</string>
+    <string name="omnix_chat_send_again">Yeniden gönder</string>
+    <string name="omnix_chat_open_link">%1$s aç</string>
+</resources>

@@ -224,10 +224,8 @@ fun SettingsSectionRoute(
             onBack = onBack,
             appearance = appearanceState.appearance,
             nightDimming = appearanceState.nightDimming,
-            reduceMotionOverride = appearanceState.reduceMotionOverride,
             onAppearanceChange = appearanceViewModel::setAppearance,
-            onNightDimmingChange = appearanceViewModel::setNightDimming,
-            onReduceMotionChange = appearanceViewModel::setReduceMotionOverride
+            onNightDimmingChange = appearanceViewModel::setNightDimming
         )
 
         SECTION_ABOUT -> {

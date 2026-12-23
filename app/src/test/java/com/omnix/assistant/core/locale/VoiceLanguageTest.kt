@@ -46,6 +46,21 @@ class VoiceLanguageTest {
     }
 
     @Test
+    fun `turkmen typed without special letters is still turkmen`() {
+        assertEquals(AppLanguage.TK, voice("Salam nahili", AppLanguage.RU))
+        assertEquals(AppLanguage.TK, voice("Men oyde, ertir gelyarin", AppLanguage.RU))
+        assertEquals(AppLanguage.EN, voice("See you at the bar tomorrow", AppLanguage.RU))
+    }
+
+    @Test
+    fun `certain language is null for names and numbers`() {
+        assertEquals(null, SpeechLanguage.certainLanguage("Spotify"))
+        assertEquals(null, SpeechLanguage.certainLanguage("12:30"))
+        assertEquals(AppLanguage.RU, SpeechLanguage.certainLanguage("Ты где?"))
+        assertEquals(AppLanguage.TK, SpeechLanguage.certainLanguage("Nirede sen?"))
+    }
+
+    @Test
     fun `text without letters or with mixed scripts keeps the interface language`() {
         assertEquals(AppLanguage.TK, voice("12:30", AppLanguage.TK))
         assertEquals(AppLanguage.RU, voice("OMNIX Омни", AppLanguage.RU))

@@ -16,12 +16,12 @@
     <string name="api_err_invalid_request">Server so‘rovni qabul qilmadi: matn va ilovalarni tekshiring.</string>
     <string name="api_err_payload_too_large">So‘rov juda uzun.</string>
     <string name="api_err_unknown">OMNIX serveri bilan bog‘lanib bo‘lmadi (kod %1$s).</string>
-    <string name="api_err_network">OMNIX serveriga murojaatda tarmoq xatosi: %1$s.</string>
-    <string name="api_err_net_timeout">server javob bermayapti (vaqt tugadi)</string>
-    <string name="api_err_net_no_host">server topilmadi — internet yo‘q yoki bu tarmoq DNS-i server nomini topa olmayapti</string>
-    <string name="api_err_net_no_connection">server bilan aloqa yo‘q — internetni tekshiring</string>
-    <string name="api_err_net_ssl">himoyalangan ulanish muammosi (SSL)</string>
-    <string name="api_err_net_other">tarmoq xatosi (%1$s)</string>
+    <string name="api_err_network">OMNIX bilan bog‘lanib bo‘lmadi: %1$s.</string>
+    <string name="api_err_net_timeout">server uzoq javob bermayapti</string>
+    <string name="api_err_net_no_host">internet yo‘q yoki bu tarmoq serverga o‘tkazmayapti — aloqani tekshiring yoki VPN yoqing</string>
+    <string name="api_err_net_no_connection">server bilan aloqa yo‘q — internetni tekshiring yoki VPN yoqing</string>
+    <string name="api_err_net_ssl">tarmoq himoyalangan ulanishni uzmoqda — boshqa tarmoq yoki VPN sinab ko‘ring</string>
+    <string name="api_err_net_other">aloqa yarim yo‘lda uzildi — yana bir bor urinib ko‘ring</string>
     <string name="api_err_response_too_large">OMNIX serveri juda katta javob yubordi.</string>
     <string name="api_err_request_failed">So‘rovni bajarib bo‘lmadi.</string>
     <string name="api_err_stt_failed">Nutqni tanib bo‘lmadi.</string>
@@ -36,4 +36,7 @@
     <string name="api_err_local_not_understood">Unchalik tushunmadim. Boshqacha aytib bera olasizmi?</string>
     <string name="api_err_cloud_silent_local_answer">Tarmoq javob bermayapti, oʻzim javob beraman.</string>
     <string name="api_err_local_facts_need_cloud">Internetsiz nomlar, sanalar va ismlarni adashtirishim mumkin, shuning uchun taxmin qilmayman. «Avto»ni tanlang — aniq javob beraman.</string>
+    <string name="api_err_cloud_needed_file">Fayl va suratlarni bulut o‘qiydi, hozir u bilan aloqa yo‘q. Internet yoki VPNni tekshirib, takrorlang — faylni qayta biriktirish shart emas.</string>
+    <string name="api_err_cloud_needed_action">Buni bajarish uchun menga bulut kerak, hozir u bilan aloqa yo‘q. Internet yoki VPNni tekshirib, takrorlang.</string>
+    <string name="api_err_cloud_needed_facts">Hozir bulut bilan aloqa yo‘q, usiz nomlar va sanalarni adashtirishim mumkin. Internet yoki VPNni tekshirib, takrorlang — aniq javob beraman.</string>
 </resources>

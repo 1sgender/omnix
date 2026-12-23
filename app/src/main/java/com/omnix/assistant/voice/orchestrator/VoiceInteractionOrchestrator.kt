@@ -93,7 +93,10 @@ class VoiceInteractionOrchestrator @Inject constructor(
         com.omnix.assistant.agent.engine.PlanContinuation(),
     /** Голос только с наушниками OMNIX (14.12); в проде — ClipVoiceHeadsetGate. */
     private val voiceHeadsetGate: com.omnix.assistant.agent.decision.VoiceHeadsetGate =
-        com.omnix.assistant.agent.decision.VoiceHeadsetGate.OPEN
+        com.omnix.assistant.agent.decision.VoiceHeadsetGate.OPEN,
+    /** Идёт ли переписка вместо пользователя: «стоп» тогда заканчивает её. */
+    private val autoChat: com.omnix.assistant.agent.messages.autochat.AutoChatState =
+        com.omnix.assistant.agent.messages.autochat.AutoChatState()
 ) {
     companion object {
         private const val TAG = "VoiceOrchestrator"
@@ -1128,7 +1131,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
                                     if (bargeInPending && handleBargeInUtterance(cleaned)) {
                                         // Перебивание оказалось эхом/«стоп» — обработано.
                                     } else if (BargeInPhrases.isCancel(cleaned)) {
-                                        handleCancel()
+                                        cancelOrStopAutoChat(cleaned)
                                     } else if (current == OrchestratorMode.CONTINUOUS_CONVERSATION &&
                                         !isAddressedFollowUp(event.partialText, cleaned)
                                     ) {
@@ -1167,7 +1170,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
                         val listeningMode = _currentMode.value == OrchestratorMode.LISTENING_USER_QUERY ||
                             _currentMode.value == OrchestratorMode.CONTINUOUS_CONVERSATION
                         if (listeningMode && BargeInPhrases.isCancel(text)) {
-                            handleCancel()
+                            cancelOrStopAutoChat(text)
                             return@collectLatest
                         }
 
@@ -1285,6 +1288,11 @@ class VoiceInteractionOrchestrator @Inject constructor(
                 }
             }
         }
+    }
+
+    /** «Стоп» во время переписки вместо пользователя — команда закончить её, а не отмена слушания. */
+    private fun cancelOrStopAutoChat(text: String) {
+        if (autoChat.active) processUserQuery(text) else handleCancel()
     }
 
     private fun processUserQuery(query: String) {

@@ -382,8 +382,6 @@
     <string name="omnix_appearance_dark">Dark</string>
     <string name="omnix_appearance_night">Night dimming</string>
     <string name="omnix_appearance_night_body">Lower brightness and contrast in the dark.</string>
-    <string name="omnix_appearance_reduce_motion">Reduce motion</string>
-    <string name="omnix_appearance_reduce_motion_body">Follow the system setting, or turn animation off here.</string>
 
     <string name="omnix_about_title">About</string>
     <string name="omnix_about_access">OMNIX Access</string>
@@ -428,11 +426,14 @@
     <!-- Honest capability states (§3, §33) -->
     <string name="omnix_not_configured">Not set up yet</string>
     <!-- Human labels for continuous values (§42) -->
-    <string name="omnix_level_lowest">Slowest</string>
     <string name="omnix_level_low">Slower</string>
     <string name="omnix_level_normal">Normal</string>
     <string name="omnix_level_high">Faster</string>
-    <string name="omnix_level_highest">Fastest</string>
+    <string name="omnix_sensitivity_lowest">Low</string>
+    <string name="omnix_sensitivity_low">Below normal</string>
+    <string name="omnix_sensitivity_normal">Normal</string>
+    <string name="omnix_sensitivity_high">High</string>
+    <string name="omnix_sensitivity_highest">Maximum</string>
     <!-- OMNIX DIAGNOSTICS (§21) -->
     <string name="omnix_diagnostics_title">OMNIX DIAGNOSTICS</string>
     <string name="omnix_diagnostics_run">RUN FULL TEST</string>
@@ -493,6 +494,7 @@
     <string name="omnix_automations_trigger_unknown">Custom trigger</string>
     <string name="omnix_automations_no_actions">No actions</string>
     <string name="omnix_automations_action_app">Open %1$s</string>
+    <string name="omnix_automations_app_calendar">calendar</string>
     <string name="omnix_automations_action_weather">Weather</string>
     <string name="omnix_automations_action_time">Time</string>
     <string name="omnix_automations_action_memory">Memory</string>

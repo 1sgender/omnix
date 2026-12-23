@@ -204,7 +204,7 @@ fun OmnixToggleRow(
             )
             .defaultMinSize(minHeight = spacing.touchTarget)
             .padding(vertical = spacing.sm),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(spacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {

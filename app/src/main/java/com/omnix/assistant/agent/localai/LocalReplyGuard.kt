@@ -70,6 +70,27 @@ object LocalReplyGuard {
     fun isFactQuestion(text: String): Boolean =
         FACT_QUESTION.containsMatchIn(text) && !ABOUT_ASSISTANT.containsMatchIn(text)
 
+    /**
+     * Просьба что-то сделать в телефоне или в сети, а не поговорить. Модель на телефоне делать
+     * ничего не умеет и отвечала бессмыслицей: «В телеграм» → «Привет! Чем могу помочь?»
+     * (скриншот владельца 22.12). Сюда попадает то, что не узнал быстрый разбор команд.
+     */
+    private val ACTION_REQUEST = Regex(
+        "^(?:(?:омни|omnix|а|ну|и|так|пожалуйста|давай|можешь|можно|мне|please|can\\s+you)[,\\s]+)*" +
+            "(?:(?:отправ|перешли|скинь|сбрось|позвон|набери|по\\s*общай|переписыва|перепиши\\p{L}*\\s+с|открой|открыть|запусти|" +
+            "включ|выключ|отключ|постав|установ|скач|закаж|купи|заброни|найди|найти|поищи|загугли|создай|добавь|удали|" +
+            "покажи|проверь|подключи|опублику|запиши\\s|сфотограф|сними|прочитай|" +
+            "send|open|call|book|order|find|search|play|install|download|turn\\s+o|set\\s|create|delete|show\\s|check\\s|" +
+            "iber|ugrat|aç\\p{L}*\\s|jaň\\s+et|gözle|goý|öçür|ýaz\\s)" +
+            "|напиши\\s+\\S+\\s+(?:в|на|что)\\s" +
+            "|(?:в|во|на|через)\\s+[\\p{L}\\p{N}]+$)",
+        setOf(RegexOption.IGNORE_CASE)
+    )
+
+    /** Просьба о действии, на которую модель на телефоне отвечать не должна. */
+    fun isActionRequest(text: String): Boolean =
+        ACTION_REQUEST.containsMatchIn(text.trim().trimEnd('.', '!', '?', ' '))
+
     /** «Кто тебя создал», «как тебя зовут» — про самого ассистента, это не факт мира. */
     private val ABOUT_ASSISTANT = Regex(
         "(?<![\\p{L}])(ты|тебя|тебе|тобой|omnix|омникс|омни|you|your|sen|seni|saňa)(?![\\p{L}])",

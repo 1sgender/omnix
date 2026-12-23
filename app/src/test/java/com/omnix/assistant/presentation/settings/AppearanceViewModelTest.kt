@@ -12,7 +12,6 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -30,14 +29,12 @@ class AppearanceViewModelTest {
 
     private val appearance = MutableStateFlow("System")
     private val nightDimming = MutableStateFlow(false)
-    private val reduceMotion = MutableStateFlow(REDUCE_MOTION_SYSTEM)
     private val haptics = MutableStateFlow(true)
 
     private fun store(): OmnixExperienceStore {
         val store = mockk<OmnixExperienceStore>(relaxed = true)
         io.mockk.every { store.appearance } returns appearance
         io.mockk.every { store.nightDimming } returns nightDimming
-        io.mockk.every { store.reduceMotionOverride } returns reduceMotion
         io.mockk.every { store.haptics } returns haptics
         return store
     }
@@ -74,27 +71,6 @@ class AppearanceViewModelTest {
             val state = viewModel.uiState.first { it.loaded }
 
             assertEquals(OmnixAppearance.Dark, state.appearance)
-        }
-
-    @Test
-    fun `reduced motion defers to the system unless explicitly overridden`() =
-        runTest(mainDispatcher.dispatcher) {
-            val viewModel = AppearanceViewModel(store())
-            assertNull(viewModel.uiState.first { it.loaded }.reducedMotion)
-
-            reduceMotion.value = REDUCE_MOTION_ON
-            assertEquals(
-                true,
-                viewModel.uiState.first { it.reduceMotionOverride == REDUCE_MOTION_ON }
-                    .reducedMotion
-            )
-
-            reduceMotion.value = REDUCE_MOTION_OFF
-            assertEquals(
-                false,
-                viewModel.uiState.first { it.reduceMotionOverride == REDUCE_MOTION_OFF }
-                    .reducedMotion
-            )
         }
 
     @Test

@@ -7,7 +7,7 @@
     <string name="omnix_messages_access_on">Açık</string>
     <string name="omnix_messages_access_off">Aç</string>
     <string name="omnix_messages_announce">Yeni mesajları sesli oku</string>
-    <string name="omnix_messages_announce_body">Yalnızca kulaklıkta ve OMNIX boştayken. Sonra yanıtınızı söyleyin.</string>
+    <string name="omnix_messages_announce_body">Yalnızca ekran kapalıyken, kulaklıkta ve OMNIX boştayken. Türkmence mesajları Türkmence okur. Sonra yanıtınızı söyleyin.</string>
     <!-- Whole SMS inbox (READ_SMS) and mailbox over IMAP with an app password. -->
     <string name="omnix_messages_sms">Tüm SMS</string>
     <string name="omnix_messages_sms_body">OMNIX yalnızca yeni bildirimleri değil, tüm SMS kutunuzu sesli okur. SMS telefonda kalır.</string>

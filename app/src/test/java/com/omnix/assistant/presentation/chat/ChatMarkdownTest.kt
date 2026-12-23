@@ -76,6 +76,30 @@ class ChatMarkdownTest {
     }
 
     @Test
+    fun `a table without outer pipes and with line breaks in cells is still a table`() {
+        val blocks = parseMarkdownBlocks("Тариф | Что внутри\n--- | ---\nPro | чат<br>голос\nMax | a \\| b")
+        assertEquals(
+            listOf(MdBlock.Table(listOf("Тариф", "Что внутри"), listOf(listOf("Pro", "чат\nголос"), listOf("Max", "a | b")))),
+            blocks
+        )
+    }
+
+    @Test
+    fun `columns that fit keep their natural width`() {
+        assertEquals(listOf(100, 200), fitTableColumns(listOf(100, 200), listOf(50, 80), available = 400))
+    }
+
+    @Test
+    fun `only the widest column wraps when the table does not fit`() {
+        assertEquals(listOf(100, 300), fitTableColumns(listOf(100, 900), listOf(60, 120), available = 400))
+    }
+
+    @Test
+    fun `a column never gets narrower than its longest word`() {
+        assertEquals(listOf(150, 250), fitTableColumns(listOf(400, 900), listOf(150, 250), available = 300))
+    }
+
+    @Test
     fun `a line with a pipe but no separator is plain text`() {
         assertEquals(listOf(MdBlock.Paragraph("| просто | текст")), parseMarkdownBlocks("| просто | текст"))
     }

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="omnix_auto_chat_channel">Messaging for you</string>
+    <string name="omnix_auto_chat_title">Chatting with %1$s, %2$s</string>
+    <string name="omnix_auto_chat_body">OMNIX replies for you. Say or type “stop” to finish.</string>
+    <string name="omnix_auto_chat_who">%1$s — is this %2$s?</string>
+    <string name="omnix_auto_chat_who_yes">Yes, reply</string>
+    <string name="omnix_auto_chat_log">%1$s: “%2$s”\n\nI replied: “%3$s”</string>
+    <string name="omnix_auto_chat_log_first">I wrote to %1$s: “%2$s”</string>
+    <string name="omnix_auto_chat_log_failed">%1$s: “%2$s”\n\nCould not reply: no connection or the chat is open on the phone.</string>
+    <string name="omnix_auto_chat_ended">The chat with %1$s is finished. Replies: %2$d.</string>
+</resources>

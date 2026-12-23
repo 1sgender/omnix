@@ -16,12 +16,12 @@
     <string name="api_err_invalid_request">The server didn’t accept the request: check the text and attachments.</string>
     <string name="api_err_payload_too_large">The request is too long.</string>
     <string name="api_err_unknown">Couldn’t reach the OMNIX server (code %1$s).</string>
-    <string name="api_err_network">Network error reaching the OMNIX server: %1$s.</string>
-    <string name="api_err_net_timeout">the server isn’t responding (timeout)</string>
-    <string name="api_err_net_no_host">server not found — no internet, or this network’s DNS can’t resolve the server</string>
-    <string name="api_err_net_no_connection">no connection to the server — check your internet</string>
-    <string name="api_err_net_ssl">secure connection problem (SSL)</string>
-    <string name="api_err_net_other">network error (%1$s)</string>
+    <string name="api_err_network">Couldn’t reach OMNIX: %1$s.</string>
+    <string name="api_err_net_timeout">the server is taking too long</string>
+    <string name="api_err_net_no_host">no internet, or this network blocks the server — check your connection or turn on a VPN</string>
+    <string name="api_err_net_no_connection">no connection to the server — check your internet or turn on a VPN</string>
+    <string name="api_err_net_ssl">this network breaks the secure connection — try another network or a VPN</string>
+    <string name="api_err_net_other">the connection dropped halfway — please try again</string>
     <string name="api_err_response_too_large">The OMNIX server sent a response that is too large.</string>
     <string name="api_err_request_failed">Couldn’t complete the request.</string>
     <string name="api_err_stt_failed">Couldn’t recognise the speech.</string>
@@ -36,4 +36,7 @@
     <string name="api_err_local_not_understood">I didn’t quite get that. Could you say it another way?</string>
     <string name="api_err_cloud_silent_local_answer">The network isn\'t responding, so I\'ll answer myself.</string>
     <string name="api_err_local_facts_need_cloud">Without the internet I can get names, dates and titles wrong, so I won’t guess. Switch to Auto and I’ll answer exactly.</string>
+    <string name="api_err_cloud_needed_file">Files and photos are read in the cloud, and there is no connection to it right now. Check your internet or VPN and try again — no need to attach the file again.</string>
+    <string name="api_err_cloud_needed_action">I need the cloud to do this, and there is no connection to it right now. Check your internet or VPN and try again.</string>
+    <string name="api_err_cloud_needed_facts">There is no connection to the cloud right now, and without it I may mix up names and dates. Check your internet or VPN and try again — I’ll answer precisely.</string>
 </resources>

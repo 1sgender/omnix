@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="omnix_a11y_title">Maxsus imkoniyatlar xizmati</string>
+    <string name="omnix_a11y_title">Maxsus imkoniyatlar</string>
     <string name="omnix_a11y_why">Nega kerak: maxsus imkoniyatlar xizmati Android ilovalarni fondan ochishga yoʻl qoʻymaganda (masalan, ekran oʻchiq boʻlganda) OMNIX-ga ilovalarni ovoz bilan ochish imkonini beradi.</string>
     <string name="omnix_a11y_optional">Xizmat majburiy emas. Usiz OMNIX bildirishnoma yuboradi: unga bossangiz, ilova ochiladi.</string>
     <string name="omnix_a11y_block_warning">Android nima qiladi: agar OMNIX doʻkondan emas (masalan, APK fayldan) oʻrnatilgan boʻlsa, Android 13 va undan yangi versiyalar xizmatni yoqishni avval bloklaydi. Roʻyxatda u cheklangan sozlamalar bilan boshqariladigan deb belgilanadi, bosganda esa kirish taqiqlangani haqidagi oyna chiqadi (soʻzlar telefonga qarab farq qiladi). Bu nosozlik emas: cheklov quyidagi qadamlar bilan qoʻlda olib tashlanadi.</string>

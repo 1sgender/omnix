@@ -91,7 +91,7 @@ class OnDeviceLocalAi @Inject constructor(
         }
         return try {
             val generated = withContext(dispatchers.default) { runtime.generate(prompt = prompt, config = REPAIR_CONFIG) }
-            generated.text.lineSequence().firstOrNull { it.isNotBlank() }
+            ModelTextCleaner.clean(generated.text).lineSequence().firstOrNull { it.isNotBlank() }
                 ?.trim()?.trim('"', '«', '»')?.trim()
                 ?.takeIf { it.isNotEmpty() }
         } catch (e: CancellationException) {
@@ -115,6 +115,11 @@ class OnDeviceLocalAi @Inject constructor(
         if (com.omnix.assistant.domain.files.ChatImageCodec.hasImage(request.text)) {
             Log.d(TAG, "unsupported: к сообщению приложено фото")
             return LocalAiResult.Unsupported("Local model cannot read images")
+        }
+        // Файл — тоже: по презентации модель отвечала «Привет, Slide!» (скриншот владельца 22.12).
+        if (com.omnix.assistant.domain.files.ChatAttachmentCodec.hasFile(request.text)) {
+            Log.d(TAG, "unsupported: к сообщению приложен файл")
+            return LocalAiResult.Unsupported("Local model cannot read files")
         }
 
         // ------------------------------------------------------- guard: device
@@ -158,6 +163,12 @@ class OnDeviceLocalAi @Inject constructor(
             val reply = texts.local(ApiErrorTexts.Local.LOCAL_FACTS_NEED_CLOUD)
             request.onSentence?.invoke(reply)
             return LocalAiResult.Success(text = reply, metrics = InferenceMetrics())
+        }
+
+        // Просьбу что-то сделать модель на телефоне выполнить не может, а отвечает так, будто поговорили.
+        if (LocalReplyGuard.isActionRequest(request.text)) {
+            Log.d(TAG, "unsupported: просьба о действии, а не разговор")
+            return LocalAiResult.Unsupported("Action request: local model only talks")
         }
 
         if (request.text.length > MAX_LOCAL_INPUT_CHARS) {
@@ -263,8 +274,9 @@ class OnDeviceLocalAi @Inject constructor(
                     // Рантайм шлёт дельты в onToken (см. MediaPipeLlmRuntime),
                     // отмена корутины останавливает генерацию там же.
                     // Повтор реплики или мат не озвучиваем — фраза отбрасывается до TTS.
-                    val buffer = SentenceBuffer(onSentence = { sentence ->
-                        if (LocalReplyGuard.check(request.text, sentence) == LocalReplyGuard.Verdict.OK) {
+                    val buffer = SentenceBuffer(onSentence = { raw ->
+                        val sentence = ModelTextCleaner.clean(raw).trim()
+                        if (sentence.isNotEmpty() && LocalReplyGuard.check(request.text, sentence) == LocalReplyGuard.Verdict.OK) {
                             spoken += sentence
                             sentenceCb(sentence)
                         }
@@ -286,7 +298,7 @@ class OnDeviceLocalAi @Inject constructor(
                 }
             }
 
-            val text = generation.text.trim()
+            val text = ModelTextCleaner.clean(generation.text).trim()
             if (text.isEmpty()) {
                 Log.w(TAG, "inference completed, но ответ пуст")
                 return LocalAiResult.Error("Local model returned an empty response")

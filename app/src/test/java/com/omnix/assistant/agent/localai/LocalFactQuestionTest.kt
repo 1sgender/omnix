@@ -23,4 +23,30 @@ class LocalFactQuestionTest {
             "Посоветуй, что приготовить на ужин", "Как мне успокоиться перед выступлением"
         ).forEach { assertFalse(it, LocalReplyGuard.isFactQuestion(it)) }
     }
+
+    @Test
+    fun `requests to do something are not small talk`() {
+        listOf(
+            "В телеграм",
+            "По общайся с zyrokomek в тг пока я не скажу стоп отвечай на вопросы говори о чем угодно",
+            "Отправь файл Осману",
+            "Омни, найди рейс в Анкару",
+            "ну закажи такси",
+            "напиши Давуту в телеграм привет",
+            "send it to Ahmed"
+        ).forEach { assertTrue(it, LocalReplyGuard.isActionRequest(it)) }
+    }
+
+    @Test
+    fun `talk is not taken for an action`() {
+        listOf(
+            "Привет, как дела",
+            "расскажи анекдот",
+            "напиши стих про осень",
+            "в чём смысл жизни",
+            "на улице холодно, что надеть",
+            "мне грустно",
+            "что такое осадок"
+        ).forEach { assertFalse(it, LocalReplyGuard.isActionRequest(it)) }
+    }
 }

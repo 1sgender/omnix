@@ -7,7 +7,7 @@
     <string name="omnix_messages_access_on">Включён</string>
     <string name="omnix_messages_access_off">Включить</string>
     <string name="omnix_messages_announce">Читать новые сообщения вслух</string>
-    <string name="omnix_messages_announce_body">Только в наушниках и когда OMNIX свободен. Потом просто скажите ответ.</string>
+    <string name="omnix_messages_announce_body">Только при выключенном экране, в наушниках и когда OMNIX свободен. Туркменские читает по-туркменски. Потом просто скажите ответ.</string>
     <!-- Whole SMS inbox (READ_SMS) and mailbox over IMAP with an app password. -->
     <string name="omnix_messages_sms">Все SMS</string>
     <string name="omnix_messages_sms_body">OMNIX читает голосом весь ящик SMS, а не только новые уведомления. SMS остаются на телефоне.</string>

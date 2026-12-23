@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Чат: правка, копирование, удаление сообщений и навигация по длинной ленте (22.12). -->
+<resources>
+    <string name="omnix_chat_more">Başga hereketler</string>
+    <string name="omnix_chat_edit">Üýtget</string>
+    <string name="omnix_chat_editing">Düzediş: aşakdaky jogaplar täzelener</string>
+    <string name="omnix_chat_edit_cancel">Düzedişi ýatyr</string>
+    <string name="omnix_chat_select_text">Teksti saýla</string>
+    <string name="omnix_chat_share">Paýlaş</string>
+    <string name="omnix_chat_message_delete">Habary öçür</string>
+    <string name="omnix_chat_message_delete_title">Bu habar öçürilsinmi?</string>
+    <string name="omnix_chat_show_full">Doly görkez</string>
+    <string name="omnix_chat_show_less">Ýygna</string>
+    <string name="omnix_chat_jump_down">Iň soňky habara</string>
+    <string name="omnix_chat_show_earlier">Öňki habarlary görkez</string>
+    <string name="omnix_chat_stop">Sakla</string>
+    <string name="omnix_chat_send_again">Ýene ugrat</string>
+    <string name="omnix_chat_open_link">%1$s aç</string>
+</resources>

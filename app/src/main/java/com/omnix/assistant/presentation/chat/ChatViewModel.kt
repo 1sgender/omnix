@@ -131,6 +131,10 @@ data class ChatUiState(
     /** Прошлые разговоры, свежие первыми. */
     val conversations: List<ConversationSummary> = emptyList(),
     val currentConversationId: Long = 0L,
+    /** Своё сообщение, которое сейчас правят: отправка заменит его и всё после него. */
+    val editingMessageId: Long? = null,
+    /** В ленте не весь разговор: сверху «Показать более ранние». */
+    val hasEarlier: Boolean = false,
     /** Напоминания по номеру: карточки в ленте показывают их живое состояние. */
     val reminders: Map<Long, ReminderEntity> = emptyMap()
 )
@@ -235,7 +239,14 @@ class ChatViewModel @Inject constructor(
     private fun loadHistory() {
         viewModelScope.launch {
             getChatHistoryUseCase().collectLatest { messageList ->
-                _uiState.update { it.copy(messages = messageList) }
+                _uiState.update { state ->
+                    state.copy(
+                        messages = messageList,
+                        hasEarlier = messageList.size >= conversationStore.visibleMessages.value,
+                        // Правка относится к сообщению этой ленты: открыли другой чат — правки нет.
+                        editingMessageId = state.editingMessageId?.takeIf { id -> messageList.any { it.id == id } }
+                    )
+                }
             }
         }
         // «Ответ из облака»: метки проставляет SendPromptUseCase при сохранении
@@ -304,6 +315,48 @@ class ChatViewModel @Inject constructor(
                 ZoneId.systemDefault()
             )
             reminderActions.reschedule(id, triggerAt)
+        }
+    }
+
+    /** «Показать более ранние»: следующая страница длинного чата. */
+    fun showEarlier() = conversationStore.showEarlier()
+
+    /** Черновик, который лежал в поле до правки: «Отменить» вернёт его. */
+    private var draftBeforeEdit = ""
+
+    /** «Изменить»: слова сообщения возвращаются в поле ввода. */
+    fun startEditing(messageId: Long) {
+        val state = _uiState.value
+        if (state.isSending) return
+        val message = state.messages.firstOrNull { it.id == messageId && it.role == MessageRole.USER } ?: return
+        if (state.editingMessageId == null) draftBeforeEdit = state.inputText
+        val words = com.omnix.assistant.domain.files.ChatMessageText.visible(message.text)
+        _uiState.update { it.copy(editingMessageId = messageId, inputText = words) }
+        _inputClassificationRequests.tryEmit(words)
+    }
+
+    fun cancelEditing() {
+        if (_uiState.value.editingMessageId == null) return
+        _uiState.update { it.copy(editingMessageId = null, inputText = draftBeforeEdit) }
+        _inputClassificationRequests.tryEmit(draftBeforeEdit)
+        draftBeforeEdit = ""
+    }
+
+    /** Удалить одно сообщение из ленты. */
+    fun deleteMessage(messageId: Long) {
+        if (_uiState.value.editingMessageId == messageId) cancelEditing()
+        viewModelScope.launch { messageRepository.deleteMessageById(messageId) }
+    }
+
+    /** «Остановить»: ответ больше не нужен, вопрос остаётся в ленте. */
+    fun stopSending() = sendScope.cancel()
+
+    /** «Поделиться → OMNIX»: текст дописывается в поле, файл прикладывается; отправляет пользователь. */
+    fun acceptShared(shared: ChatShareRequest.Shared) {
+        shared.file?.let { uri -> if (shared.isImage) onImagePicked(uri) else onAttachmentPicked(uri) }
+        shared.text?.let { text ->
+            val draft = _uiState.value.inputText.trimEnd()
+            onInputTextChanged(if (draft.isEmpty()) text else draft + "\n" + text)
         }
     }
 
@@ -525,6 +578,12 @@ class ChatViewModel @Inject constructor(
         val imageId = _uiState.value.pendingImageId
         if ((typed.isBlank() && attachment == null && imageId == null) || _uiState.value.isSending) return
         val isConfirmation = typed.isNotBlank() && isConfirmationReply(typed)
+        val before = _uiState.value
+        val editedIndex = before.messages.indexOfFirst { it.id == before.editingMessageId }
+        val edited = before.messages.getOrNull(editedIndex)
+        // Правка заменяет сам вопрос и всё, что было после него.
+        val replaceIds = if (edited != null) before.messages.drop(editedIndex).map { it.id } else emptyList()
+        if (edited != null && typed.isBlank() && attachment == null && imageId == null) return
         // Файл уходит в модель блоком в начале сообщения; в ленте он виден чипом.
         // Фото лежит в сообщении ссылкой (в ленте миниатюра), сам файл подставит облачный клиент.
         val query = when {
@@ -544,6 +603,8 @@ class ChatViewModel @Inject constructor(
                     sizeBytes = attachment.sizeBytes,
                     documentId = attachment.documentId
                 )
+            // Правят только слова: файл или фото того сообщения остаются при нём.
+            edited != null -> com.omnix.assistant.domain.files.ChatMessageText.withWords(edited.text, typed)
             else -> typed
         }
         _uiState.update { it.copy(localOnlyAnswer = null) }
@@ -587,12 +648,14 @@ class ChatViewModel @Inject constructor(
                 pendingImageId = null,
                 imageError = null,
                 isSending = true,
+                editingMessageId = null,
                 // C-02: новый сброс старого consent, если начат новый запрос.
                 pendingCloudConsent = null
             )
         }
+        draftBeforeEdit = ""
 
-        dispatchPrompt(query, sendHint)
+        dispatchPrompt(query, sendHint, replaceIds)
     }
 
     /**

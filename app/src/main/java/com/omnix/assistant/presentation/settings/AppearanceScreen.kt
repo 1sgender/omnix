@@ -51,12 +51,10 @@ import com.omnix.assistant.presentation.firstrun.OmnixRingMark
 fun AppearanceScreen(
     appearance: OmnixAppearance,
     nightDimming: Boolean,
-    reduceMotionOverride: String,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     onAppearanceChange: (OmnixAppearance) -> Unit = {},
-    onNightDimmingChange: (Boolean) -> Unit = {},
-    onReduceMotionChange: (String) -> Unit = {}
+    onNightDimmingChange: (Boolean) -> Unit = {}
 ) {
     val spacing = OmnixTheme.spacing
 
@@ -99,17 +97,6 @@ fun AppearanceScreen(
                 subtitle = stringResource(R.string.omnix_appearance_night_body),
                 checked = nightDimming,
                 onCheckedChange = onNightDimmingChange,
-                inset = true
-            )
-            OmnixGroupDivider()
-            OmnixToggleRow(
-                title = stringResource(R.string.omnix_appearance_reduce_motion),
-                subtitle = stringResource(R.string.omnix_appearance_reduce_motion_body),
-                // "system" defers to the OS; "on" forces motion off in-app.
-                checked = reduceMotionOverride == REDUCE_MOTION_ON,
-                onCheckedChange = { forced ->
-                    onReduceMotionChange(if (forced) REDUCE_MOTION_ON else REDUCE_MOTION_SYSTEM)
-                },
                 inset = true
             )
         }
@@ -179,13 +166,3 @@ private fun ThemePreview(
 
 private val PREVIEW_HEIGHT = 140.dp
 private val PreviewShape = RoundedCornerShape(18.dp)
-
-const val REDUCE_MOTION_SYSTEM = "system"
-const val REDUCE_MOTION_ON = "on"
-
-/**
- * Explicitly opts back into motion even when the OS asks to reduce it.
- * Rare, but a user who turned the OS setting on for one bad app should not
- * be locked out of OMNIX's motion forever.
- */
-const val REDUCE_MOTION_OFF = "off"
