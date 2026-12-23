@@ -175,6 +175,9 @@ data class ProviderRequest(
     val modelOverride: String? = null
 )
 
+/** Модель ответила успешно, но без текста: у gpt-oss на Groq случается само собой и со второго раза проходит. */
+internal const val EMPTY_COMPLETION = "empty completion"
+
 /** Классификация сбоя — определяет, можно ли ретраить и делать ли fallback. */
 enum class ProviderFailureKind {
     /** Таймаут запроса. Transient → retry/fallback разрешены. */

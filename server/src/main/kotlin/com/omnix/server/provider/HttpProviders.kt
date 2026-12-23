@@ -312,7 +312,7 @@ abstract class BaseHttpProvider(
         if (text.isNullOrEmpty()) {
             return ProviderResult.Failure(
                 kind = ProviderFailureKind.UNKNOWN,
-                detail = "empty completion"
+                detail = EMPTY_COMPLETION
             )
         }
 

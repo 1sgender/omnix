@@ -285,7 +285,15 @@ class ProviderManager(
                     else -> minOf(providerTimeoutMs, remainingMs).coerceAtLeast(1L)
                 }
                 withTimeout(effectiveTimeoutMs) {
-                    provider.execute(request)
+                    val first = provider.execute(request)
+                    // Пустой ответ приходит за полсекунды: переспросить быстрее, чем ждать запасной ИИ
+                    // (23.12 тот не успел за 10 с, и человек прочёл «ИИ перегружен»).
+                    if (first is ProviderResult.Failure && first.detail == EMPTY_COMPLETION) {
+                        logger.warn("empty answer, asking again", "requestId" to request.requestId, "provider" to provider.id.name)
+                        provider.execute(request)
+                    } else {
+                        first
+                    }
                 }
             } catch (_: TimeoutCancellationException) {
                 ProviderResult.Failure(

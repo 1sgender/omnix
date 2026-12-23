@@ -126,6 +126,35 @@ class ProviderManagerTest {
         assertEquals(1, gemini.calls.get())
     }
 
+    private fun emptyThen(vararg next: ProviderResult) = FakeAiProvider(
+        ProviderId.GROQ,
+        listOf<ProviderResult>(ProviderResult.Failure(ProviderFailureKind.UNKNOWN, detail = "empty completion")) + next
+    )
+
+    /** 23.12: Groq ответил пустотой, запасной не успел за 10 с — человек прочёл «ИИ перегружен». */
+    @Test
+    fun `an empty answer is asked again before the fallback`() = runBlocking {
+        val groq = emptyThen(ProviderResult.Success("со второго раза", "m", null, null, null))
+        val gemini = FakeAiProvider.ok(ProviderId.GEMINI, "от gemini")
+
+        val outcome = manager(listOf(groq, gemini)).execute(request(), ProviderRequirements())
+
+        assertEquals("со второго раза", (outcome as ManagerOutcome.Success).text)
+        assertEquals(2, groq.calls.get())
+        assertEquals(0, gemini.calls.get())
+    }
+
+    @Test
+    fun `two empty answers go to the fallback`() = runBlocking {
+        val groq = emptyThen()
+        val gemini = FakeAiProvider.ok(ProviderId.GEMINI, "от gemini")
+
+        val outcome = manager(listOf(groq, gemini)).execute(request(), ProviderRequirements())
+
+        assertEquals(ProviderId.GEMINI, (outcome as ManagerOutcome.Success).providerId)
+        assertEquals(2, groq.calls.get())
+    }
+
     /** Timeout primary → fallback. */
     @Test
     fun `timeout triggers fallback`() = runBlocking {
