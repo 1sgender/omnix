@@ -13,6 +13,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
 import java.net.URLEncoder
+import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,7 +32,9 @@ data class WeatherReport(
     val temperatureC: Double,
     val apparentTemperatureC: Double?,
     val windSpeedKmh: Double?,
-    val conditionText: String
+    val conditionText: String,
+    /** Только у прогноза на день: тогда [temperatureC] — самая высокая за день. */
+    val minTemperatureC: Double? = null
 )
 
 /**
@@ -52,6 +55,10 @@ sealed interface WeatherResult {
 interface WeatherProvider {
     suspend fun geocode(query: String): GeoPoint?
     suspend fun forecast(point: GeoPoint): WeatherResult
+
+    /** Прогноз на целый день. Кто его не умеет, честно отказывает, а не выдаёт погоду «сейчас». */
+    suspend fun forecastDay(point: GeoPoint, date: LocalDate): WeatherResult =
+        WeatherResult.Error("прогноза на этот день нет")
 }
 
 /**

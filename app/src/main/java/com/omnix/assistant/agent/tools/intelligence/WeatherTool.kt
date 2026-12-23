@@ -15,6 +15,9 @@ import com.omnix.assistant.agent.weather.WeatherResult
 import com.omnix.assistant.core.network.NetworkMonitor
 import kotlinx.serialization.json.*
 import java.io.IOException
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToInt
@@ -62,6 +65,10 @@ class WeatherTool @Inject constructor(
                     "Город или место. Если не указано — используется текущее местоположение устройства"
                 )
             }
+            putJsonObject("days_ahead") {
+                put("type", "integer")
+                put("description", "На какой день прогноз: 0 — сейчас, 1 — завтра, 2 — послезавтра, до $MAX_DAYS_AHEAD")
+            }
         }
     }
 
@@ -101,14 +108,27 @@ class WeatherTool @Inject constructor(
             }
         }
 
-        return when (val result = safeForecast(point)) {
+        val daysAhead = arguments["days_ahead"]?.jsonPrimitive?.intOrNull ?: 0
+        if (daysAhead !in 0..MAX_DAYS_AHEAD) {
+            return ToolExecutionResult.failure(
+                summary = "Прогноз есть только на ближайшие $MAX_DAYS_AHEAD дней",
+                error = "DAY_OUT_OF_RANGE"
+            )
+        }
+        val date = LocalDate.now().plusDays(daysAhead.toLong())
+
+        return when (val result = safeForecast(point, date.takeIf { daysAhead > 0 })) {
             is WeatherResult.Success -> {
                 val report = result.report
                 val temp = report.temperatureC.roundToInt()
+                val low = report.minTemperatureC?.roundToInt()
                 val summary = buildString {
-                    append("${report.locationName}: ${report.conditionText}, $temp°C")
+                    append(report.locationName)
+                    if (daysAhead > 0) append(", ${dayName(daysAhead, date)}")
+                    append(": ${report.conditionText}, ")
+                    append(if (low == null || low == temp) "$temp°C" else "от $low до $temp°C")
                     report.apparentTemperatureC?.let { append(", ощущается как ${it.roundToInt()}°C") }
-                    report.windSpeedKmh?.let { append(", ветер ${it.roundToInt()} км/ч") }
+                    report.windSpeedKmh?.let { append(", ветер ${if (daysAhead > 0) "до " else ""}${it.roundToInt()} км/ч") }
                 }
                 ToolExecutionResult.success(
                     summary = summary,
@@ -150,8 +170,14 @@ class WeatherTool @Inject constructor(
         null
     }
 
-    private suspend fun safeForecast(point: GeoPoint): WeatherResult = try {
-        weatherProvider.forecast(point)
+    private fun dayName(daysAhead: Int, date: LocalDate): String = when (daysAhead) {
+        1 -> "завтра"
+        2 -> "послезавтра"
+        else -> date.format(DAY_NAME)
+    }
+
+    private suspend fun safeForecast(point: GeoPoint, day: LocalDate?): WeatherResult = try {
+        if (day == null) weatherProvider.forecast(point) else weatherProvider.forecastDay(point, day)
     } catch (e: IOException) {
         WeatherResult.NetworkRequired(e.localizedMessage ?: "сетевая ошибка")
     }
@@ -162,5 +188,10 @@ class WeatherTool @Inject constructor(
             "current_location", "current", "здесь", "тут", "рядом",
             "текущее местоположение", "мое местоположение", "моё местоположение"
         )
+    }
+
+    private companion object {
+        const val MAX_DAYS_AHEAD = 7
+        val DAY_NAME: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("ru"))
     }
 }

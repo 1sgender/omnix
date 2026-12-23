@@ -10,6 +10,7 @@ import com.omnix.assistant.agent.pc.PcCommand
 import com.omnix.assistant.agent.reminder.ReminderTimeParser
 import com.omnix.assistant.agent.reminder.ReminderVoiceCommand
 import com.omnix.assistant.agent.tools.productivity.ReminderTool
+import com.omnix.assistant.agent.weather.WeatherQuestion
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -450,16 +451,11 @@ class FastCommandRouter @Inject constructor() {
         if ((((q.contains("погод") && !q.contains("погоди")) || q.contains("weather")) && !WEATHER_NOT_A_PLACE.containsMatchIn(q)) ||
             WEATHER_ASK.containsMatchIn(q)
         ) {
-            // \p{L} — любые буквы (кириллица + латиница), \w матчит только ASCII.
-            val cityMatch = Regex("""погод\p{L}*\s+(?:в|во)\s+([\p{L}\-]{2,40})""").find(q)
-            val city = cityMatch?.groupValues?.get(1)?.trim()
-                ?.let(::normalizeCityName)
-                ?.takeIf { it.isNotBlank() && it != "На" }
-
-            val arguments = if (city != null && !isCurrentLocationKeyword(city)) {
-                buildJsonObject { put("location", city) }
-            } else {
-                buildJsonObject { }
+            val asked = WeatherQuestion.parse(q)
+            val city = asked.place?.let(::normalizeCityName)?.takeIf { !isCurrentLocationKeyword(it) }
+            val arguments = buildJsonObject {
+                city?.let { put("location", it) }
+                if (asked.daysAhead > 0) put("days_ahead", asked.daysAhead)
             }
 
             return FastRouteResult.HandledLocally(

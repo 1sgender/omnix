@@ -13,11 +13,15 @@ import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.abs
 
 /**
  * Погода от MET Norway (api.met.no, Locationforecast 2.0).
@@ -42,18 +46,22 @@ class MetNorwayWeatherProvider @Inject constructor(
         .callTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
-    private data class Cached(val result: WeatherResult.Success, val at: Long)
+    private data class Cached(val body: String, val at: Long)
     private val cache = ConcurrentHashMap<String, Cached>()
 
     override suspend fun geocode(query: String): GeoPoint? =
         TurkmenCities.find(query) ?: fallbackGeocoder.geocode(query)
 
-    override suspend fun forecast(point: GeoPoint): WeatherResult = withContext(Dispatchers.IO) {
+    override suspend fun forecast(point: GeoPoint): WeatherResult =
+        load(point) { body -> parse(json, body, point.displayName) }
+
+    override suspend fun forecastDay(point: GeoPoint, date: LocalDate): WeatherResult =
+        load(point) { body -> parseDay(json, body, point.displayName, date, ZoneId.systemDefault()) }
+
+    private suspend fun load(point: GeoPoint, read: (String) -> WeatherResult): WeatherResult = withContext(Dispatchers.IO) {
         val key = String.format(Locale.US, "%.2f,%.2f", point.latitude, point.longitude)
         val now = System.currentTimeMillis()
-        cache[key]?.takeIf { now - it.at < CACHE_MS }?.let {
-            return@withContext it.result.copy(report = it.result.report.copy(locationName = point.displayName))
-        }
+        cache[key]?.takeIf { now - it.at < CACHE_MS }?.let { return@withContext read(it.body) }
 
         val url = String.format(
             Locale.US,
@@ -70,9 +78,7 @@ class MetNorwayWeatherProvider @Inject constructor(
             return@withContext WeatherResult.NetworkRequired(e.localizedMessage ?: "Нет соединения с сервисом погоды")
         }
 
-        val result = parse(json, body, point.displayName)
-        if (result is WeatherResult.Success) cache[key] = Cached(result, now)
-        result
+        read(body).also { if (it is WeatherResult.Success) cache[key] = Cached(body, now) }
     }
 
     companion object {
@@ -92,8 +98,6 @@ class MetNorwayWeatherProvider @Inject constructor(
             val temperature = details?.number("air_temperature")
                 ?: return WeatherResult.Error("В ответе нет температуры")
             val windMs = details.number("wind_speed")
-            val symbol = (first["next_1_hours"] ?: first["next_6_hours"])?.jsonObject
-                ?.get("summary")?.jsonObject?.get("symbol_code")?.jsonPrimitive?.content
 
             return WeatherResult.Success(
                 WeatherReport(
@@ -101,10 +105,48 @@ class MetNorwayWeatherProvider @Inject constructor(
                     temperatureC = temperature,
                     apparentTemperatureC = null,
                     windSpeedKmh = windMs?.let { it * 3.6 },
-                    conditionText = describeSymbol(symbol)
+                    conditionText = describeSymbol(symbolOf(first))
                 )
             )
         }
+
+        private const val NOON = 13
+        private val DAYTIME = 6..23
+        private val PRECIPITATION = Regex("rain|snow|sleet|thunder")
+
+        /** Прогноз на день [date] по местному времени: от и до, погода в полдень и осадки в другие часы. */
+        fun parseDay(json: Json, body: String, locationName: String, date: LocalDate, zone: ZoneId): WeatherResult {
+            val hours = runCatching {
+                json.parseToJsonElement(body).jsonObject["properties"]?.jsonObject?.get("timeseries")?.jsonArray
+                    ?.map { it.jsonObject }
+                    ?.map { Instant.parse(it.getValue("time").jsonPrimitive.content).atZone(zone) to it.getValue("data").jsonObject }
+            }.getOrNull() ?: return WeatherResult.Error("Некорректный ответ сервиса погоды")
+
+            val day = hours.filter { (time, _) -> time.toLocalDate() == date }
+            val details = day.mapNotNull { (_, data) -> data["instant"]?.jsonObject?.get("details")?.jsonObject }
+            val temperatures = details.mapNotNull { it.number("air_temperature") }
+            if (temperatures.isEmpty()) return WeatherResult.Error("прогноза на этот день ещё нет")
+
+            val symbols = day.filter { (time, _) -> time.hour in DAYTIME }
+                .mapNotNull { (time, data) -> symbolOf(data)?.let { time.hour to it } }
+            val noon = symbols.minByOrNull { (hour, _) -> abs(hour - NOON) }?.second
+            val wet = symbols.map { it.second }.firstOrNull { PRECIPITATION.containsMatchIn(it) }
+                ?.takeIf { noon != null && !PRECIPITATION.containsMatchIn(noon) }
+
+            return WeatherResult.Success(
+                WeatherReport(
+                    locationName = locationName,
+                    temperatureC = temperatures.max(),
+                    apparentTemperatureC = null,
+                    windSpeedKmh = details.mapNotNull { it.number("wind_speed") }.maxOrNull()?.let { it * 3.6 },
+                    conditionText = describeSymbol(noon) + wet?.let { ", временами ${describeSymbol(it)}" }.orEmpty(),
+                    minTemperatureC = temperatures.min()
+                )
+            )
+        }
+
+        private fun symbolOf(data: JsonObject): String? = (data["next_1_hours"] ?: data["next_6_hours"])?.jsonObject
+            ?.get("summary")?.jsonObject?.get("symbol_code")?.jsonPrimitive?.content
 
         private fun JsonObject.number(key: String): Double? = get(key)?.jsonPrimitive?.doubleOrNull
 

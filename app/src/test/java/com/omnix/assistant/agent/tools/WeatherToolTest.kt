@@ -17,6 +17,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.*
 import org.junit.Test
+import java.time.LocalDate
 
 /**
  * Тесты WeatherTool.
@@ -78,6 +79,38 @@ class WeatherToolTest {
         assertEquals("Берлин", provider.geocodedQuery)
         assertTrue(result.summary.contains("Берлин"))
         assertTrue(result.summary.contains("21"))
+    }
+
+    /** Прогноз «сейчас» на вопрос про завтра — тоже выдумка. */
+    @Test
+    fun `tomorrow asks for the forecast of that day`() = runBlocking {
+        val provider = object : WeatherProvider {
+            var day: LocalDate? = null
+            override suspend fun geocode(query: String) = GeoPoint(37.96, 58.32, "Ашхабад")
+            override suspend fun forecast(point: GeoPoint): WeatherResult = error("спросили погоду на сейчас")
+            override suspend fun forecastDay(point: GeoPoint, date: LocalDate): WeatherResult {
+                day = date
+                return WeatherResult.Success(WeatherReport(point.displayName, 11.0, null, 14.0, "ясно", minTemperatureC = 2.0))
+            }
+        }
+        val result = tool(provider = provider).execute(
+            buildJsonObject {
+                put("location", "Ашхабад")
+                put("days_ahead", 1)
+            }
+        )
+
+        assertEquals("Ашхабад, завтра: ясно, от 2 до 11°C, ветер до 14 км/ч", result.summary)
+        assertEquals(LocalDate.now().plusDays(1), provider.day)
+    }
+
+    @Test
+    fun `a day without a forecast is refused, not replaced by today`() = runBlocking {
+        val far = tool().execute(buildJsonObject { put("days_ahead", 30) })
+        val unsupported = tool().execute(buildJsonObject { put("days_ahead", 3) })
+
+        assertEquals(ToolExecutionStatus.FAILURE, far.status)
+        assertEquals(ToolExecutionStatus.FAILURE, unsupported.status)
     }
 
     @Test
