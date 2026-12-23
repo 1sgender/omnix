@@ -30,6 +30,10 @@ class ModelDigestMismatch(
  * и переиспользуются на каждый 80-мс чанк. Создание OrtSession на каждый чанк
  * (как в Re-MENTIA) — production-киллер для CPU и батареи.
  *
+ * Каждая сессия считает в одном потоке. Без этого ONNX Runtime заводит на сессию пул по числу
+ * ядер, и потоки ждут следующий кадр в холостом цикле: на Alcatel 3L «Омни» занимала почти
+ * 4 ядра всё время, пока слушала (замер 23.12), а VPN и запросы к серверу не успевали.
+ *
  * Не потокобезопасен: вызывается только из однопоточного цикла
  * NeuralWakeWordEngine.
  */
@@ -37,6 +41,10 @@ class OrtOwwSessions(
     private val assets: AssetManager,
     private val config: WakeWordConfig,
 ) : MelComputer, EmbeddingComputer, WakeClassifier, Closeable {
+
+    private companion object {
+        const val ALLOW_SPINNING = "session.intra_op.allow_spinning"
+    }
 
     private val env: OrtEnvironment by lazy { OrtEnvironment.getEnvironment() }
     private var melSession: OrtSession? = null
@@ -77,7 +85,12 @@ class OrtOwwSessions(
                 )
             }
         }
-        return env.createSession(bytes)
+        return OrtSession.SessionOptions().use { options ->
+            options.setIntraOpNumThreads(1)
+            options.setInterOpNumThreads(1)
+            options.addConfigEntry(ALLOW_SPINNING, "0")
+            env.createSession(bytes, options)
+        }
     }
 
     override fun compute(samples: FloatArray): Array<FloatArray> {
