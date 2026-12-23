@@ -576,6 +576,20 @@ class ExecutionDecisionEngineTest {
         assertEquals(1, tool.calls)
     }
 
+    /** 23.12: просьбу про компьютер ИИ не должен выполнять на телефоне — других инструментов у него нет. */
+    @Test
+    fun `the AI never changes the phone when asked about the computer`() = runBlocking {
+        val tool = ScriptedTool("device.brightness", result = ToolExecutionResult.success("Яркость 80"))
+        val plan = simplePlan().copy(steps = listOf(PlanStep(toolCall = ToolCall("device.brightness", buildJsonObject { }))))
+        val cloud = FakeCloudAi(Resource.Success("""{"tool":"device.brightness"}"""))
+        val engine = buildEngine(tools = setOf(tool), cloudAi = cloud, agent = FakeAgent(plan = null, planForLlmOutput = plan))
+
+        val result = engine.execute(request("сделай ярче экран на компьютере"))
+
+        assertEquals(0, tool.calls)
+        assertTrue("result=$result", (result as ExecutionResult.Success).text.contains("На компьютере я так пока не умею"))
+    }
+
     /**
      * AGENT-CORE: LLM предлагает — policy решает. Многошаговый план из ответа
      * модели с внешними инструментами при не-NORMAL приватности блокируется
