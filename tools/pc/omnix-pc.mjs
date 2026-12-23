@@ -215,7 +215,7 @@ export async function startPage(pc, port = 0) {
     pairing: ({ on }) => { pc.pairing = Boolean(on) },
     answer: ({ ok }) => { pc.request?.answer?.(Boolean(ok)) },
     forget: ({ id }) => { pc.forget(String(id)) },
-    mode: ({ mode }) => { if (mode in MODES) { pc.config.data.mode = mode; pc.config.save() } },
+    mode: ({ mode }) => { if (Object.hasOwn(MODES, mode)) { pc.config.data.mode = mode; pc.config.save() } },
     autostart: ({ on }) => { setAutostart(Boolean(on)) }
   }
   const server = http.createServer((req, res) => {
