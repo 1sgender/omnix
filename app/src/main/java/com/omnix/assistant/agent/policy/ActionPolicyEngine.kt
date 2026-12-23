@@ -1,6 +1,7 @@
 package com.omnix.assistant.agent.policy
 
 import com.omnix.assistant.agent.messages.autochat.AutoChatCommand
+import com.omnix.assistant.agent.pc.PcPowerTool
 import com.omnix.assistant.agent.core.OmniTool
 import com.omnix.assistant.agent.model.ToolCall
 import com.omnix.assistant.agent.model.ToolRisk
@@ -165,7 +166,11 @@ class ActionPolicyEngine @Inject constructor(
         val floor = tool.riskLevel.policyFloor()
         if (floor != null) {
             return PolicyDecision.RequireConfirmation(
-                prompt = "Действие «${tool.description}» требует подтверждения. Подтвердить выполнение?",
+                prompt = if (call.toolId == PcPowerTool.TOOL_ID) {
+                    PcPowerTool.prompt(call.arguments)
+                } else {
+                    "Действие «${tool.description}» требует подтверждения. Подтвердить выполнение?"
+                },
                 forced = tool.riskLevel == ToolRisk.HIGH || tool.riskLevel == ToolRisk.CRITICAL,
                 risk = floor,
                 rationale = "Static tool risk ${tool.riskLevel} is a policy floor"

@@ -22,6 +22,9 @@ import com.omnix.assistant.agent.messages.autochat.AutoChatCommand
 import com.omnix.assistant.agent.messages.autochat.AutoChatRequest
 import com.omnix.assistant.agent.messages.autochat.AutoChatState
 import com.omnix.assistant.agent.metrics.VoiceLatencyMetrics
+import com.omnix.assistant.agent.pc.PcCommand
+import com.omnix.assistant.agent.pc.PcCommands
+import com.omnix.assistant.agent.pc.PcPowerTool
 import com.omnix.assistant.agent.tools.communication.AutoChatTool
 import com.omnix.assistant.agent.model.ToolExecutionStatus
 import com.omnix.assistant.agent.tools.productivity.ReminderTool
@@ -110,7 +113,9 @@ class ExecutionDecisionEngine @Inject constructor(
     private val texts: ApiErrorTexts = ApiErrorTexts.Russian,
     private val missLog: RouterMissLog = RouterMissLog.NONE,
     // Переписка вместо пользователя: «стоп» и ответ на «где переписываться?».
-    private val autoChat: AutoChatState = AutoChatState()
+    private val autoChat: AutoChatState = AutoChatState(),
+    // Компьютер в домашней сети и Claude Code на нём.
+    private val pc: PcCommands = PcCommands.NONE
 ) {
 
     private fun recordLaneStage(lane: VoiceLatencyMetrics.VoiceLane, stage: VoiceLatencyMetrics.VoiceStage, fromMs: Long) {
@@ -229,6 +234,7 @@ class ExecutionDecisionEngine @Inject constructor(
         val command = request.copy(text = CommandText.normalize(request.text))
         val routing = FastRouteConfidence.from(fastCommandRouter.route(command.text))
         tryAutoChat(command)?.let { return it }
+        tryPc(command)?.let { return it }
         tryFastLane(command, routing, decidedAt)?.let { return it }
         // Вторая попытка для вопросов о сообщениях с исправленными опечатками («важрые смс»).
         // Только чтение сообщений: команды телефона по исправленной фразе не выполняются —
@@ -489,6 +495,21 @@ class ExecutionDecisionEngine @Inject constructor(
             return ExecutionResult.ClarificationRequired(AutoChatTool.whereQuestion(command.contact))
         }
         return autoChatCall(request, AutoChatCommand.START_TOOL_ID, command)
+    }
+
+    /** «Открой хром на компьютере», «скажи Клоду, чтобы…»: до быстрых команд, иначе хром откроется на телефоне. */
+    private suspend fun tryPc(request: ExecutionRequest): ExecutionResult? {
+        val command = PcCommand.parse(request.text) ?: return null
+        logRoute(ExecutionType.DEVICE_TOOL, DecisionReason.FAST_ROUTER_CONFIDENT, FastRouteConfidence.TOOL_MATCH, request.requestId)
+        metrics.noteToolExecution()
+        if (command is PcCommand.Power && (command.action == PcCommand.SHUTDOWN || command.action == PcCommand.RESTART)) {
+            val call = com.omnix.assistant.agent.model.ToolCall(
+                toolId = PcPowerTool.TOOL_ID,
+                arguments = buildJsonObject { put(PcPowerTool.ARG_ACTION, command.action) }
+            )
+            return executeSingleToolCall(request, call, FastRouteConfidence.TOOL_MATCH)
+        }
+        return messengerText(request, pc.run(command))
     }
 
     private suspend fun autoChatCall(request: ExecutionRequest, toolId: String, command: AutoChatRequest?): ExecutionResult {

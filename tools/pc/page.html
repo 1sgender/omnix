@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OMNIX на компьютере</title>
+<style>
+  :root { --bg: #f4f3f0; --card: #fff; --line: #dcdad4; --text: #17171a; --dim: #6a6a70; --main: #17171a; --on-main: #fff; --ok: #1c7c4a }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0c0c0e; --card: #16161a; --line: #2b2b31; --text: #f3f2ee; --dim: #9a9aa2; --main: #f3f2ee; --on-main: #0c0c0e; --ok: #5fce93 } }
+  * { box-sizing: border-box }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 "Segoe UI", system-ui, sans-serif }
+  main { max-width: 620px; margin: 0 auto; padding: 40px 20px 64px; display: grid; gap: 16px }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0 }
+  h2 { font-size: 17px; margin: 0 0 8px }
+  p { margin: 0 0 12px }
+  .dim { color: var(--dim) }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px }
+  ol { margin: 0 0 12px; padding-left: 22px }
+  button { font: inherit; font-weight: 600; border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 12px; padding: 10px 18px; cursor: pointer }
+  button.main { background: var(--main); color: var(--on-main); border-color: var(--main) }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px }
+  .code { font-size: 52px; font-weight: 700; letter-spacing: .12em; font-variant-numeric: tabular-nums; margin: 4px 0 12px }
+  .row { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--line) }
+  .row:first-of-type { border-top: 0 }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap }
+  label { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; cursor: pointer }
+  .on { color: var(--ok) }
+  #error { color: #c2412d }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>OMNIX на компьютере</h1>
+    <p class="dim" id="name"></p>
+    <p id="error" role="alert" hidden>Программа OMNIX на компьютере закрыта. Запустите её снова.</p>
+  </header>
+  <section id="pair" aria-live="polite"></section>
+  <section><h2>Телефоны</h2><div id="phones"></div></section>
+  <section>
+    <h2>Claude Code</h2>
+    <div id="claude"></div>
+  </section>
+  <section><label><input type="checkbox" id="autostart"> Запускать вместе с Windows</label></section>
+</main>
+<script>
+const secret = location.pathname.slice(1)
+const $ = (id) => document.getElementById(id)
+const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e }
+let shown = ''
+async function call(path, body) {
+  const options = { headers: { 'x-omnix': secret } }
+  if (body) Object.assign(options, { method: 'POST', body: JSON.stringify(body) })
+  const res = await fetch('/' + path, options)
+  if (!res.ok) throw new Error(res.status)
+  draw(await res.json())
+}
+const button = (text, main, path, body) => el('button', { textContent: text, className: main ? 'main' : '', onclick: () => call(path, body) })
+function draw(s) {
+  $('error').hidden = true
+  // Без изменений страницу не трогаем: иначе фокус слетал бы каждую секунду.
+  const key = JSON.stringify(s)
+  if (key === shown) return
+  shown = key
+  $('name').textContent = s.name + ' · ' + (s.addresses.join(', ') || 'нет сети')
+  const pair = $('pair')
+  if (s.request) {
+    pair.replaceChildren(
+      el('h2', { textContent: `«${s.request.name}» хочет подключиться` }),
+      el('p', { className: 'dim', textContent: 'На телефоне должен быть такой же код:' }),
+      el('div', { className: 'code', textContent: s.request.code.slice(0, 3) + ' ' + s.request.code.slice(3) }),
+      el('div', { className: 'actions' }, button('Код совпадает', true, 'answer', { ok: true }), button('Нет, отклонить', false, 'answer', { ok: false })))
+  } else if (s.pairing) {
+    const steps = el('ol')
+    for (const t of ['Подключите телефон к той же сети Wi-Fi, что и компьютер.', 'В OMNIX откройте «Я» → «Компьютер» и нажмите «Найти компьютер».', 'Сверьте код на телефоне и здесь.']) steps.append(el('li', { textContent: t }))
+    pair.replaceChildren(el('h2', { textContent: 'Жду телефон' }), steps,
+      el('p', { className: 'dim', textContent: `Если телефон не находит компьютер, введите в нём адрес: ${s.addresses[0] ?? '—'}. Если Windows спросит про доступ к сети, разрешите его для частных сетей.` }),
+      button('Не подключать', false, 'pairing', { on: false }))
+  } else {
+    pair.replaceChildren(el('h2', { textContent: s.phones.length ? 'Компьютер готов' : 'Телефон не подключён' }),
+      el('p', { className: 'dim', textContent: s.phones.length ? 'Скажите: «открой хром на компьютере», «громкость на компьютере 30», «скажи Клоду, чтобы…».' : 'Подключите телефон, чтобы управлять компьютером голосом.' }),
+      button('Подключить телефон', !s.phones.length, 'pairing', { on: true }))
+  }
+  $('phones').replaceChildren(...(s.phones.length ? s.phones.map((p) => el('div', { className: 'row' },
+    el('span', {}, p.name + ' ', el('span', { className: p.online ? 'on' : 'dim', textContent: p.online ? 'на связи' : 'подключён' })),
+    button('Отключить', false, 'forget', { id: p.id }))) : [el('p', { className: 'dim', textContent: 'Пока никто не подключён.' })]))
+  const c = $('claude')
+  if (!s.claude.available) c.replaceChildren(el('p', { className: 'dim', textContent: 'Claude Code на этом компьютере не найден. Установите его и перезапустите программу.' }))
+  else {
+    const list = Object.entries(s.claude.modes).map(([mode, text]) => el('label', {},
+      el('input', { type: 'radio', name: 'mode', checked: s.claude.mode === mode, onchange: () => call('mode', { mode }) }), text))
+    const projects = s.claude.projects.join(', ')
+    const running = s.claude.job?.state === 'running'
+    const login = s.claude.job?.reason === 'LOGIN'
+    c.replaceChildren(el('p', { className: 'dim', textContent: 'Что Claude Code может делать по заданию с телефона:' }), ...list,
+      el('p', { className: 'dim', textContent: projects ? `Проекты, которым вы доверяете в Claude Code: ${projects}` : 'Нет проектов: откройте папку в Claude Code и подтвердите, что доверяете ей.' }),
+      ...(login ? [el('p', { textContent: 'Claude Code вышел из аккаунта. Откройте терминал, введите claude и войдите командой /login.' })] : []),
+      ...(running ? [el('p', { textContent: `Сейчас работает: ${s.claude.job.prompt.slice(0, 120)}` })] : []))
+  }
+  $('autostart').checked = s.autostart
+}
+$('autostart').onchange = (e) => call('autostart', { on: e.target.checked })
+const tick = () => call('state').catch(() => { $('error').hidden = false; shown = '' })
+tick(); setInterval(tick, 1000)
+</script>
+</body>
+</html>

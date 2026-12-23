@@ -13,6 +13,9 @@ import com.omnix.assistant.agent.messages.ReplyTarget
 import com.omnix.assistant.agent.messages.autochat.AutoChatCommand
 import com.omnix.assistant.agent.messages.autochat.AutoChatSession
 import com.omnix.assistant.agent.messages.autochat.AutoChatState
+import com.omnix.assistant.agent.pc.PcCommand
+import com.omnix.assistant.agent.pc.PcCommands
+import com.omnix.assistant.agent.pc.PcPowerTool
 import kotlinx.serialization.json.jsonPrimitive
 import com.omnix.assistant.agent.capability.FakeCapabilityRegistry
 import com.omnix.assistant.agent.core.OmniTool
@@ -141,7 +144,8 @@ class ExecutionDecisionEngineTest {
         messageStore: IncomingMessageStore = IncomingMessageStore(),
         journal: JournalStore = JournalStore(JournalStorage.InMemory()),
         config: ExecutionDecisionConfig = ExecutionDecisionConfig(),
-        autoChat: AutoChatState = AutoChatState()
+        autoChat: AutoChatState = AutoChatState(),
+        pc: PcCommands = PcCommands.NONE
     ): ExecutionDecisionEngine {
         val registry = ToolRegistry(tools, ToolDiscoveryEngine(SemanticTextMatcher()))
         val toolExecutor = ToolExecutor(registry, ToolPermissionManager(FakeCapabilityRegistry.create()))
@@ -160,7 +164,8 @@ class ExecutionDecisionEngineTest {
             modelChoice = AiModelChoiceSource.fixed(choice),
             messageStore = messageStore,
             journal = journal,
-            autoChat = autoChat
+            autoChat = autoChat,
+            pc = pc
         )
     }
 
@@ -1026,6 +1031,33 @@ class ExecutionDecisionEngineTest {
         val answered = engine.execute(request("В телеграм"))
         assertEquals(0, cloud.calls)
         assertTrue("result=$answered", start.received.size == 1 || answered is ExecutionResult.ConfirmationRequired)
+    }
+
+    @Test
+    fun `commands for the computer go to the computer and never open anything on the phone`() = runBlocking {
+        val sent = mutableListOf<PcCommand>()
+        val openApp = RecordingTool("device.open_app")
+        val engine = buildEngine(tools = setOf(openApp), pc = PcCommands { command -> sent += command; "Готово." })
+
+        val result = engine.execute(request("Омни, открой хром на компьютере"))
+        engine.execute(request("скажи Клоду, чтобы проверил тесты"))
+
+        assertEquals("Готово.", (result as ExecutionResult.Success).text)
+        assertEquals(listOf(PcCommand.Open("хром"), PcCommand.ClaudeStart("Проверил тесты", fresh = false)), sent)
+        assertEquals(0, openApp.received.size)
+    }
+
+    @Test
+    fun `turning the computer off asks first and locking it does not`() = runBlocking {
+        val sent = mutableListOf<PcCommand>()
+        val power = RecordingTool(PcPowerTool.TOOL_ID)
+        val engine = buildEngine(tools = setOf(power), pc = PcCommands { command -> sent += command; "Готово." })
+
+        engine.execute(request("выключи компьютер"))
+        engine.execute(request("заблокируй компьютер"))
+
+        assertEquals(1, power.received.size)
+        assertEquals(listOf<PcCommand>(PcCommand.Power("lock")), sent)
     }
 
     @Test
