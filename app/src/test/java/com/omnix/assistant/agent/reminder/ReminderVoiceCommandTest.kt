@@ -2,7 +2,9 @@ package com.omnix.assistant.agent.reminder
 
 import com.omnix.assistant.agent.reminder.ReminderVoiceCommand.Command
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReminderVoiceCommandTest {
@@ -63,6 +65,31 @@ class ReminderVoiceCommandTest {
 
     @Test
     fun `absurd durations are refused`() = assertNone("отложи на 5000 минут", "snooze for 100 hours")
+
+    /** 23.12: «Отмени напоминание купить хлеб» отвечало «Нет активного напоминания», а оно стояло на завтра. */
+    @Test
+    fun `a reminder that still waits can be cancelled`() {
+        fun about(phrase: String) = (ReminderVoiceCommand.parse(phrase) as? ReminderVoiceCommand.Command.Cancel)?.about
+
+        assertEquals("купить хлеб", about("Отмени напоминание купить хлеб"))
+        assertEquals("про хлеб", about("Омни, удали напоминание про хлеб"))
+        assertEquals("на завтра в 10 00", about("отмени напоминание на завтра в 10:00"))
+        assertEquals("", about("отмени напоминание"))
+        assertEquals("to buy bread", about("cancel the reminder to buy bread"))
+        assertEquals("çörek hakynda", about("çörek hakynda ýatlatmany ýatyr"))
+        assertEquals("ekmek için", about("ekmek için hatırlatmayı iptal et"))
+    }
+
+    @Test
+    fun `the reminder is recognised by any words about it`() {
+        val bread = "Купить хлеб (завтра 09:00)"
+        listOf("купить хлеб", "о хлебе", "про хлеб на завтра", "на 9 00", "").forEach {
+            assertTrue(it, ReminderVoiceCommand.isAbout(it, bread))
+        }
+        listOf("маме", "купить молоко", "сегодня", "10").forEach {
+            assertFalse(it, ReminderVoiceCommand.isAbout(it, bread))
+        }
+    }
 
     @Test
     fun `other phrases are not replies`() = assertNone(

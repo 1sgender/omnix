@@ -17,6 +17,9 @@
     <string name="omnix_reminder_no_text">Не туралы еске салайын?</string>
     <string name="omnix_reminder_voice">Еске салам: %1$s</string>
     <string name="omnix_reminder_voice_none">Белсенді еске салу жоқ</string>
+    <string name="omnix_reminder_voice_cancelled">Еске салуды болдырмадым: %1$s</string>
+    <string name="omnix_reminder_voice_which">Қайсысын болдырмайын? %1$s</string>
+    <string name="omnix_reminder_voice_not_found">Мұндай еске салу жоқ. Барлары: %1$s</string>
     <string name="omnix_reminder_voice_done">Орындалды: %1$s</string>
     <string name="omnix_reminder_voice_snoozed_minutes">%1$d минутқа кейінге қалдырдым: %2$s</string>
     <string name="omnix_reminder_voice_snoozed_hours">%1$d сағатқа кейінге қалдырдым: %2$s</string>

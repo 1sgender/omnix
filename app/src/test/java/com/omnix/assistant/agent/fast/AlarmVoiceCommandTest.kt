@@ -1,6 +1,7 @@
 package com.omnix.assistant.agent.fast
 
 import com.omnix.assistant.agent.fast.AlarmVoiceCommand.Command.Alarm
+import com.omnix.assistant.agent.fast.AlarmVoiceCommand.Command.CancelAlarm
 import com.omnix.assistant.agent.fast.AlarmVoiceCommand.Command.Timer
 import com.omnix.assistant.agent.model.ToolCall
 import kotlinx.serialization.json.int
@@ -42,11 +43,25 @@ class AlarmVoiceCommandTest {
         assertEquals(Timer(300), AlarmVoiceCommand.parse("5 minutlyk taýmer goý"))
     }
 
+    /** 23.12: на «Отмени будильник на 7:05» OMNIX предлагал ввести на экране слово «Отмена». */
     @Test
-    fun `questions cancellations and invalid times are not commands`() {
+    fun `an alarm can be switched off`() {
+        assertEquals(CancelAlarm(7, 5), AlarmVoiceCommand.parse("Отмени будильник на 7:05"))
+        assertEquals(CancelAlarm(7, 0), AlarmVoiceCommand.parse("будильник на 7 отмени"))
+        assertEquals(CancelAlarm(19, 0), AlarmVoiceCommand.parse("убери будильник в 7 вечера."))
+        assertEquals(CancelAlarm(null, 0), AlarmVoiceCommand.parse("Омни, выключи будильник"))
+        assertEquals(CancelAlarm(6, 30), AlarmVoiceCommand.parse("turn off my alarm for 6:30 am"))
+        assertEquals(CancelAlarm(7, 0), AlarmVoiceCommand.parse("sagat 7-däki budilnigi öçür"))
+        assertEquals(AlarmVoiceCommand.Command.CancelTimer, AlarmVoiceCommand.parse("отмени таймер"))
+        assertNull(AlarmVoiceCommand.parse("выключи все будильники"))
+        assertNull(AlarmVoiceCommand.parse("выключи будильник и свет на кухне"))
+        assertNull(AlarmVoiceCommand.parse("не выключай будильник"))
+    }
+
+    @Test
+    fun `questions and invalid times are not commands`() {
         assertNull(AlarmVoiceCommand.parse("какой будильник на завтра"))
         assertNull(AlarmVoiceCommand.parse("будильник на 7?"))
-        assertNull(AlarmVoiceCommand.parse("будильник на 7 отмени"))
         assertNull(AlarmVoiceCommand.parse("будильник в 7 не прозвенел"))
         assertNull(AlarmVoiceCommand.parse("разбуди в 25:00"))
         assertNull(AlarmVoiceCommand.parse("разбуди через 20 минут"))

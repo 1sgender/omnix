@@ -72,16 +72,22 @@ class FastCommandRouter @Inject constructor() {
         //     Только фраза целиком; есть ли что отмечать, решает инструмент
         //     («нет активного напоминания»). Раньше правила 0.9: «напомни позже».
         ReminderVoiceCommand.parse(q)?.let { command ->
-            val (action, minutes) = when (command) {
-                ReminderVoiceCommand.Command.Done -> ReminderVoiceCommand.ACTION_DONE to 0
-                is ReminderVoiceCommand.Command.Snooze -> ReminderVoiceCommand.ACTION_SNOOZE to command.minutes
+            val action = when (command) {
+                ReminderVoiceCommand.Command.Done -> ReminderVoiceCommand.ACTION_DONE
+                is ReminderVoiceCommand.Command.Snooze -> ReminderVoiceCommand.ACTION_SNOOZE
+                is ReminderVoiceCommand.Command.Cancel -> ReminderVoiceCommand.ACTION_CANCEL
             }
             return FastRouteResult.HandledLocally(
                 toolCall = ToolCall(
                     toolId = ReminderVoiceCommand.TOOL_ID,
                     arguments = buildJsonObject {
                         put(ReminderVoiceCommand.ARG_ACTION, action)
-                        if (minutes > 0) put(ReminderVoiceCommand.ARG_MINUTES, minutes)
+                        if (command is ReminderVoiceCommand.Command.Snooze) {
+                            put(ReminderVoiceCommand.ARG_MINUTES, command.minutes)
+                        }
+                        if (command is ReminderVoiceCommand.Command.Cancel) {
+                            put(ReminderVoiceCommand.ARG_ABOUT, command.about)
+                        }
                     }
                 ),
                 immediateVoiceResponse = "Секунду."
@@ -118,6 +124,16 @@ class FastCommandRouter @Inject constructor() {
                     put("value", ((command.seconds + SECONDS_PER_MINUTE - 1) / SECONDS_PER_MINUTE).coerceAtLeast(1))
                     put("seconds", command.seconds)
                 } to "Ставлю таймер."
+                is AlarmVoiceCommand.Command.CancelAlarm -> buildJsonObject {
+                    put("type", "alarm")
+                    put("action", "cancel")
+                    command.hour?.let { put("value", it) }
+                    if (command.hour != null) put("minute", command.minute)
+                } to "Выключаю будильник."
+                AlarmVoiceCommand.Command.CancelTimer -> buildJsonObject {
+                    put("type", "timer")
+                    put("action", "cancel")
+                } to "Открываю таймеры."
             }
             return FastRouteResult.HandledLocally(
                 toolCall = ToolCall(toolId = AlarmVoiceCommand.TOOL_ID, arguments = arguments),

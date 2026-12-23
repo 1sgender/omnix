@@ -17,6 +17,9 @@
     <string name="omnix_reminder_no_text">Ne hakkında hatırlatayım?</string>
     <string name="omnix_reminder_voice">Hatırlatıyorum: %1$s</string>
     <string name="omnix_reminder_voice_none">Etkin hatırlatma yok</string>
+    <string name="omnix_reminder_voice_cancelled">Hatırlatmayı iptal ettim: %1$s</string>
+    <string name="omnix_reminder_voice_which">Hangisini iptal edeyim? %1$s</string>
+    <string name="omnix_reminder_voice_not_found">Böyle bir hatırlatma yok. Olanlar: %1$s</string>
     <string name="omnix_reminder_voice_done">Tamamlandı: %1$s</string>
     <string name="omnix_reminder_voice_snoozed_minutes">%1$d dakika erteledim: %2$s</string>
     <string name="omnix_reminder_voice_snoozed_hours">%1$d saat erteledim: %2$s</string>
