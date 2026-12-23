@@ -169,6 +169,10 @@ class ProviderManager(
     @Volatile
     private var mainModelSilentUntil = 0L
 
+    /** Сколько раз подряд она не ответила: с каждым разом отдых вдвое длиннее. */
+    @Volatile
+    private var mainModelFailures = 0
+
     suspend fun execute(
         request: ProviderRequest,
         requirements: ProviderRequirements
@@ -258,11 +262,13 @@ class ProviderManager(
     /** Основная модель Gemini не ответила — тот же вопрос быстрой модели, пока человек ещё ждёт. */
     private suspend fun executeOrAskQuickModel(provider: AiProvider, request: ProviderRequest): ManagerOutcome {
         val first = executeWithRetry(provider, request)
-        if (first !is ManagerOutcome.Failure || first.lastKind !in QUICK_MODEL_HELPS) return first
         val quick = request.onQuickModel()
         if (provider.id != ProviderId.GEMINI || quick == request) return first
+        if (first !is ManagerOutcome.Failure) mainModelFailures = 0
+        if (first !is ManagerOutcome.Failure || first.lastKind !in QUICK_MODEL_HELPS) return first
         // Следующие вопросы не должны ждать ту же молчащую модель.
-        mainModelSilentUntil = clock() + MAIN_MODEL_REST_MS
+        mainModelSilentUntil = clock() + (MAIN_MODEL_REST_MS shl mainModelFailures.coerceAtMost(MAIN_MODEL_REST_DOUBLINGS))
+        mainModelFailures++
         val remainingMs = request.deadlineEpochMs?.let { it - clock() }
         if (remainingMs != null && remainingMs < MIN_ATTEMPT_MS) return first
         logger.warn("main model failed, asking the quick one", "requestId" to request.requestId, "provider" to provider.id.name)
@@ -421,6 +427,9 @@ class ProviderManager(
 
         /** Сколько не обращаться к основной модели Gemini после сбоя. */
         const val MAIN_MODEL_REST_MS = 10 * 60_000L
+
+        /** 10 минут, 20, 40 … и не больше 5 часов 20 минут. */
+        const val MAIN_MODEL_REST_DOUBLINGS = 5
 
         /** Сбои, при которых другая модель того же провайдера может ответить (ключ и запрос ни при чём). */
         val QUICK_MODEL_HELPS = setOf(

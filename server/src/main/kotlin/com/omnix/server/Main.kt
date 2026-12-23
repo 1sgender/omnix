@@ -806,10 +806,10 @@ private suspend fun handleExchange(
                     else -> minOf(SERVER_REQUEST_DEADLINE_MS, clientDeadlineMs - startMs)
                         .coerceAtLeast(1L)
                 }
-                val deadlineEpochMs = startMs + effectiveDeadlineMs
+                val mayCarryFiles = exchange.requestURI.path == OmnixApiHandler.PATH_EXECUTE
 
                 val rawBody = try {
-                    withTimeout(effectiveDeadlineMs) {
+                    withTimeout(if (mayCarryFiles) UPLOAD_LIMIT_MS else effectiveDeadlineMs) {
                         exchange.requestBody.readNBytes((maxBody + 1).toInt())
                     }
                 } catch (_: TimeoutCancellationException) {
@@ -821,6 +821,11 @@ private suspend fun handleExchange(
                     )
                     return
                 }
+
+                // Фото по медленной сети шло 14 с, и на ответ ИИ почти не оставалось времени (24.12):
+                // срок ответа считаем с момента, когда вопрос получен целиком.
+                val deadlineEpochMs =
+                    (if (mayCarryFiles) System.currentTimeMillis() else startMs) + effectiveDeadlineMs
 
                 val ctx = HttpRequestContext(
                     method = exchange.requestMethod,
@@ -839,8 +844,7 @@ private suspend fun handleExchange(
                     viaTrustedProxy = origin.origin.viaTrustedProxy,
                     deadlineEpochMs = deadlineEpochMs
                 )
-                val handlerBudgetMs = (effectiveDeadlineMs - (System.currentTimeMillis() - startMs))
-                    .coerceAtLeast(1L)
+                val handlerBudgetMs = (deadlineEpochMs - System.currentTimeMillis()).coerceAtLeast(1L)
                 val response = try {
                     withTimeout(handlerBudgetMs) {
                         handler.handle(ctx)
@@ -894,6 +898,9 @@ private suspend fun handleExchange(
 // ---------------------------------------------------------------------------
 private const val SERVER_REQUEST_DEADLINE_MS = 28_000L
 private const val X_REQUEST_DEADLINE_HEADER = "X-Request-Deadline"
+
+/** Сколько ждать сам вопрос с фото; то же число — в sun.net.httpserver.maxReqTime (server/build.gradle.kts). */
+private const val UPLOAD_LIMIT_MS = 60_000L
 private const val HEALTH_RESPONSE_CACHE_MS = 2_000L
 private const val DB_BUSY_RETRY_AFTER_SECONDS = 5
 

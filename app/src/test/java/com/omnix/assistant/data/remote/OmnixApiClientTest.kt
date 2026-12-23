@@ -321,6 +321,20 @@ class OmnixApiClientTest {
         )
     }
 
+    @Test
+    fun `a request with a photo gets extra time for the upload`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"success":true,"text":"ok","executionType":"CLOUD_AI","requestId":"r"}"""
+            )
+        )
+        val before = System.currentTimeMillis()
+        client.execute("что на фото", "CHAT", "NORMAL", false, images = listOf(OmniAiImageDto("image/jpeg", "AAAA")))
+        val deadline = server.takeRequest().getHeader("X-Request-Deadline")!!.toLong()
+        val seconds = OmnixApiClient.CALL_TIMEOUT_SECONDS + OmnixApiClient.UPLOAD_TIMEOUT_SECONDS
+        assertTrue(deadline - before >= TimeUnit.SECONDS.toMillis(seconds))
+    }
+
     /**
      * Сетевой сбой обязан называть КОНКРЕТУЮ причину, а не безликое
      * «Ошибка сети»: закрытый порт даёт ConnectException → «нет соединения».

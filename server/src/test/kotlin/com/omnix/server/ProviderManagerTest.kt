@@ -51,7 +51,8 @@ class ProviderManagerTest {
         providers: List<com.omnix.server.provider.AiProvider>,
         health: ProviderHealthTracker = ProviderHealthTracker(CircuitBreakerConfig()),
         policy: ExecutionPolicyConfig = ExecutionPolicyConfig(maxRetriesPerProvider = 0),
-        configs: Map<ProviderId, ProviderConfig> = this.configs
+        configs: Map<ProviderId, ProviderConfig> = this.configs,
+        clock: () -> Long = System::currentTimeMillis
     ): ProviderManager = ProviderManager(
         providers = providers,
         configs = configs,
@@ -59,7 +60,8 @@ class ProviderManagerTest {
         policy = policy,
         selectionPolicy = DefaultProviderSelectionPolicy(configs, health),
         logger = ConsoleStructuredLogger(sink = {}),
-        metrics = Metrics()
+        metrics = Metrics(),
+        clock = clock
     )
 
     private fun request() = ProviderRequest(
@@ -181,6 +183,25 @@ class ProviderManagerTest {
         assertTrue(asked.execute(question, ProviderRequirements()) is ManagerOutcome.Success)
         assertEquals("lite", gemini.lastRequest!!.modelOverride)
         assertEquals("основную модель больше не ждём", 3, gemini.calls.get())
+    }
+
+    /** 24.12: каждое первое фото после десяти минут ждало молчащую модель ещё 10 с. */
+    @Test
+    fun `a main model that stays silent rests longer each time`() = runBlocking {
+        val silent = ProviderResult.Failure(ProviderFailureKind.TIMEOUT, "TIMEOUT")
+        val ok = ProviderResult.Success("ответ", "lite", null, null, null)
+        val gemini = FakeAiProvider(ProviderId.GEMINI, listOf(silent, ok, silent, ok, ok))
+        var minute = 0L
+        val asked = manager(listOf(gemini), clock = { minute * 60_000 })
+        val question = request().copy(quickModel = "lite")
+
+        asked.execute(question, ProviderRequirements())
+        minute = 11
+        asked.execute(question, ProviderRequirements())
+        assertEquals("через 10 минут основную пробуем снова", 4, gemini.calls.get())
+        minute = 22
+        asked.execute(question, ProviderRequirements())
+        assertEquals("второй отдых — 20 минут", 5, gemini.calls.get())
     }
 
     @Test
