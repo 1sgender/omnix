@@ -15,6 +15,8 @@
     <string name="omnix_mem2_semantic_body">Телефондағы 135 МБ модель естеліктерді сөз бойынша ғана емес, мағына бойынша табады. Wi-Fi арқылы жүктеледі.</string>
     <string name="omnix_mem2_semantic_download">Жүктеу</string>
     <string name="omnix_mem2_semantic_ready">Қосулы · жою</string>
+    <string name="omnix_mem2_semantic_delete">Мағына бойынша іздеу моделін жою керек пе?</string>
+    <string name="omnix_mem2_semantic_delete_body">Ол 135 МБ орын алады. Жад қалады, бірақ тек сөздер бойынша ізделеді. Қайта қосу үшін модельді қайта жүктеу керек.</string>
     <string name="omnix_mem2_semantic_retry">Қайталау</string>
     <string name="omnix_mem2_export">Жад көшірмесін сақтау</string>
     <string name="omnix_mem2_export_body">Құпиясөзіңізбен шифрланған файл — жадты жаңа телефонға көшіру үшін.</string>

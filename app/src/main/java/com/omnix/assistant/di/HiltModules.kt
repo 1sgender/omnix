@@ -230,6 +230,7 @@ abstract class SecurityAndNetworkBindingModule {
     @Binds @IntoSet abstract fun bindMessengerReplyTool(tool: MessengerReplyTool): OmniTool
     // Переписка вместо пользователя: «пообщайся с …, пока не скажу стоп».
     @Binds @IntoSet abstract fun bindAutoChatTool(tool: com.omnix.assistant.agent.tools.communication.AutoChatTool): OmniTool
+    @Binds @IntoSet abstract fun bindPcPowerTool(tool: com.omnix.assistant.agent.pc.PcPowerTool): OmniTool
     @Binds @IntoSet abstract fun bindAutoChatStopTool(tool: com.omnix.assistant.agent.tools.communication.AutoChatStopTool): OmniTool
     @Binds abstract fun bindNotificationAccess(impl: AndroidNotificationAccess): NotificationAccess
     // Весь ящик SMS телефона (READ_SMS) и почта по IMAP с паролем приложения.

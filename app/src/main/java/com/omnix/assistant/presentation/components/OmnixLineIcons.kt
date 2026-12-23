@@ -95,6 +95,13 @@ val OmnixOnDeviceLineIcon: ImageVector = omnixLineIcon(
     "M10 11h4"
 )
 
+/** Ноутбук: экран и подставка. */
+val OmnixComputerLineIcon: ImageVector = omnixLineIcon(
+    "Computer",
+    "M6 5h12a1.5 1.5 0 0 1 1.5 1.5v8.5h-15v-8.5a1.5 1.5 0 0 1 1.5-1.5z",
+    "M2.5 19h19"
+)
+
 // ---- Translator ----
 
 val OmnixBackLineIcon: ImageVector = omnixLineIcon("Back", "M15 18l-6-6 6-6")
