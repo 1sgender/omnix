@@ -37,7 +37,6 @@ class RetellingSearchProvider(
         val key = keys.current()
         if (excerpts.isEmpty() || key == null) return found
         val answer = retell(key, query, lang, excerpts)
-        if (answer == null) logger?.warn("search answer not retold", "results" to excerpts.size.toString())
         return if (answer == null) found else found.copy(answer = answer)
     }
 
@@ -50,10 +49,14 @@ class RetellingSearchProvider(
                 connectTimeoutMs = CONNECT_TIMEOUT_MS,
                 requestTimeoutMs = REQUEST_TIMEOUT_MS
             )
-        } catch (_: TransportException) {
+        } catch (e: TransportException) {
+            logger?.warn("search answer not retold", "failureKind" to e.kind.name)
             return null
         }
-        if (response.status !in 200..299) return null
+        if (response.status !in 200..299) {
+            logger?.warn("search answer not retold", "httpStatus" to response.status.toString())
+            return null
+        }
         return runCatching {
             json.parseToJsonElement(response.body).jsonObject["candidates"]?.jsonArray?.firstOrNull()
                 ?.jsonObject?.get("content")?.jsonObject?.get("parts")?.jsonArray
@@ -102,8 +105,8 @@ class RetellingSearchProvider(
 
         private const val CONNECT_TIMEOUT_MS = 2_000L
 
-        /** Телефон ждёт весь поиск 9 с, сам поисковик занимает 1–2 с. */
-        private const val REQUEST_TIMEOUT_MS = 5_000L
+        /** Телефон ждёт весь поиск 16 с; поисковик занимает 1–2 с, на загруженном сервере до 6. */
+        private const val REQUEST_TIMEOUT_MS = 8_000L
         private const val TEMPERATURE = 0.2
         private const val MAX_OUTPUT_TOKENS = 300
         private const val MAX_ANSWER_CHARS = 500
