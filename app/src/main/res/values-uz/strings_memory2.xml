@@ -15,6 +15,8 @@
     <string name="omnix_mem2_semantic_body">Telefondagi 135 MB model xotiralarni faqat so‘z bo‘yicha emas, ma’no bo‘yicha ham topadi. Wi-Fi orqali yuklanadi.</string>
     <string name="omnix_mem2_semantic_download">Yuklash</string>
     <string name="omnix_mem2_semantic_ready">Yoqilgan · o‘chirish</string>
+    <string name="omnix_mem2_semantic_delete">Maʼno boʻyicha qidiruv modeli oʻchirilsinmi?</string>
+    <string name="omnix_mem2_semantic_delete_body">U 135 MB joy egallaydi. Xotiralar qoladi, lekin faqat soʻzlar boʻyicha topiladi. Qayta yoqish uchun modelni yana yuklab olish kerak.</string>
     <string name="omnix_mem2_semantic_retry">Qayta urinish</string>
     <string name="omnix_mem2_export">Xotira nusxasini saqlash</string>
     <string name="omnix_mem2_export_body">Parolingiz bilan shifrlangan fayl — xotirani yangi telefonga ko‘chirish uchun.</string>
