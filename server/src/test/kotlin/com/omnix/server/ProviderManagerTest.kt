@@ -140,6 +140,7 @@ class ProviderManagerTest {
         val outcome = manager(listOf(groq, gemini)).execute(request(), ProviderRequirements())
 
         assertEquals("со второго раза", (outcome as ManagerOutcome.Success).text)
+        assertEquals("low", groq.lastRequest!!.reasoningEffort)
         assertEquals(2, groq.calls.get())
         assertEquals(0, gemini.calls.get())
     }
@@ -153,6 +154,42 @@ class ProviderManagerTest {
 
         assertEquals(ProviderId.GEMINI, (outcome as ManagerOutcome.Success).providerId)
         assertEquals(2, groq.calls.get())
+    }
+
+    /** 23.12: запасным стоял gemini-3.8-flash, который молчал дольше 40 с, — ответа не было ни разу. */
+    @Test
+    fun `the fallback answers on the quick model`() = runBlocking {
+        val groq = FakeAiProvider.failing(ProviderId.GROQ, ProviderFailureKind.TIMEOUT)
+        val gemini = FakeAiProvider.ok(ProviderId.GEMINI)
+
+        manager(listOf(groq, gemini)).execute(request().copy(quickModel = "lite"), ProviderRequirements())
+
+        assertEquals("lite", gemini.lastRequest!!.modelOverride)
+    }
+
+    /** Фото и PDF идут сразу в Gemini: если его основная модель молчит, отвечает быстрая. */
+    @Test
+    fun `a silent main model is replaced and rests for a while`() = runBlocking {
+        val gemini = FakeAiProvider.failThenOk(ProviderId.GEMINI, ProviderFailureKind.TIMEOUT, failures = 1)
+        val asked = manager(listOf(gemini))
+        val question = request().copy(quickModel = "lite")
+
+        assertTrue(asked.execute(question, ProviderRequirements()) is ManagerOutcome.Success)
+        assertEquals("lite", gemini.lastRequest!!.modelOverride)
+        assertEquals(2, gemini.calls.get())
+
+        assertTrue(asked.execute(question, ProviderRequirements()) is ManagerOutcome.Success)
+        assertEquals("lite", gemini.lastRequest!!.modelOverride)
+        assertEquals("основную модель больше не ждём", 3, gemini.calls.get())
+    }
+
+    @Test
+    fun `a healthy main model is not replaced`() = runBlocking {
+        val gemini = FakeAiProvider.ok(ProviderId.GEMINI)
+
+        manager(listOf(gemini)).execute(request().copy(quickModel = "lite"), ProviderRequirements())
+
+        assertEquals(null, gemini.lastRequest!!.modelOverride)
     }
 
     /** Timeout primary → fallback. */

@@ -420,6 +420,7 @@ class AiRouter(
             // Перевод на любом тарифе — тоже Lite: быстрее, а квота у Flash меньше.
             modelOverride = generation.freeTierGeminiModel
                 ?.takeIf { pinned == null && !servePro && servesLite(request.source, client.planId) },
+            quickModel = generation.freeTierGeminiModel,
             // CR-06: прокидываем общий deadline до менеджера провайдеров,
             // чтобы он мог делать early-out между fallback'ами и подрезать
             // per-provider timeout оставшимся бюджетом.

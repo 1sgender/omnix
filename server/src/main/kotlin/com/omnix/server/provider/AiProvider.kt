@@ -172,10 +172,15 @@ data class ProviderRequest(
      * Flash-Lite). Поддерживают провайдеры, у которых модель — часть адреса (Gemini);
      * остальные поле игнорируют.
      */
-    val modelOverride: String? = null
+    val modelOverride: String? = null,
+    /**
+     * Быстрая модель Gemini: когда он запасной или его основная модель не ответила.
+     * 23.12 gemini-3.8-flash молчал дольше 40 с, а Flash-Lite отвечал за 1–4 с. null — не подменять.
+     */
+    val quickModel: String? = null
 )
 
-/** Модель ответила успешно, но без текста: у gpt-oss на Groq случается само собой и со второго раза проходит. */
+/** Начало detail, когда модель ответила успешно, но без текста (у gpt-oss на Groq бывает само собой). */
 internal const val EMPTY_COMPLETION = "empty completion"
 
 /** Классификация сбоя — определяет, можно ли ретраить и делать ли fallback. */

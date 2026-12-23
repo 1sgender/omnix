@@ -165,6 +165,10 @@ class ProviderManager(
     private val performance: ProviderPerformanceTracker = ProviderPerformanceTracker()
 ) {
 
+    /** До этого времени вопросы к Gemini идут сразу быстрой модели: основная только что не ответила. */
+    @Volatile
+    private var mainModelSilentUntil = 0L
+
     suspend fun execute(
         request: ProviderRequest,
         requirements: ProviderRequirements
@@ -227,9 +231,10 @@ class ProviderManager(
 
             if (!health.tryAcquire(provider.id)) continue
 
+            val asked = if (attempted.isNotEmpty() || clock() < mainModelSilentUntil) request.onQuickModel() else request
             attempted += provider.id
 
-            when (val outcome = executeWithRetry(provider, request)) {
+            when (val outcome = executeOrAskQuickModel(provider, asked)) {
                 is ManagerOutcome.Success -> return outcome
                 is ManagerOutcome.Failure -> {
                     lastKind = outcome.lastKind
@@ -249,6 +254,23 @@ class ProviderManager(
             noCandidates = attempted.isEmpty()
         )
     }
+
+    /** Основная модель Gemini не ответила — тот же вопрос быстрой модели, пока человек ещё ждёт. */
+    private suspend fun executeOrAskQuickModel(provider: AiProvider, request: ProviderRequest): ManagerOutcome {
+        val first = executeWithRetry(provider, request)
+        if (first !is ManagerOutcome.Failure || first.lastKind !in QUICK_MODEL_HELPS) return first
+        val quick = request.onQuickModel()
+        if (provider.id != ProviderId.GEMINI || quick == request) return first
+        // Следующие вопросы не должны ждать ту же молчащую модель.
+        mainModelSilentUntil = clock() + MAIN_MODEL_REST_MS
+        val remainingMs = request.deadlineEpochMs?.let { it - clock() }
+        if (remainingMs != null && remainingMs < MIN_ATTEMPT_MS) return first
+        logger.warn("main model failed, asking the quick one", "requestId" to request.requestId, "provider" to provider.id.name)
+        return executeWithRetry(provider, quick)
+    }
+
+    private fun ProviderRequest.onQuickModel(): ProviderRequest =
+        if (modelOverride != null || quickModel == null) this else copy(modelOverride = quickModel)
 
     /**
      * Ограниченный retry у ОДНОГО провайдера (пункт 23 ТЗ).
@@ -288,9 +310,15 @@ class ProviderManager(
                     val first = provider.execute(request)
                     // Пустой ответ приходит за полсекунды: переспросить быстрее, чем ждать запасной ИИ
                     // (23.12 тот не успел за 10 с, и человек прочёл «ИИ перегружен»).
-                    if (first is ProviderResult.Failure && first.detail == EMPTY_COMPLETION) {
-                        logger.warn("empty answer, asking again", "requestId" to request.requestId, "provider" to provider.id.name)
-                        provider.execute(request)
+                    // Повтор — с коротким рассуждением: 23.12 обычный повтор тоже вернулся пустым.
+                    if (first is ProviderResult.Failure && first.detail.startsWith(EMPTY_COMPLETION)) {
+                        logger.warn(
+                            "empty answer, asking again",
+                            "requestId" to request.requestId,
+                            "provider" to provider.id.name,
+                            "detail" to first.detail
+                        )
+                        provider.execute(request.copy(reasoningEffort = "low"))
                     } else {
                         first
                     }
@@ -390,5 +418,17 @@ class ProviderManager(
     private companion object {
         /** Меньше этого остатка запасной ИИ ответить не успеет. */
         const val MIN_ATTEMPT_MS = 3_000L
+
+        /** Сколько не обращаться к основной модели Gemini после сбоя. */
+        const val MAIN_MODEL_REST_MS = 10 * 60_000L
+
+        /** Сбои, при которых другая модель того же провайдера может ответить (ключ и запрос ни при чём). */
+        val QUICK_MODEL_HELPS = setOf(
+            ProviderFailureKind.TIMEOUT,
+            ProviderFailureKind.CONNECTION,
+            ProviderFailureKind.SERVER_ERROR,
+            ProviderFailureKind.RATE_LIMITED,
+            ProviderFailureKind.UNKNOWN
+        )
     }
 }
