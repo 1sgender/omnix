@@ -75,14 +75,15 @@ class MetNorwayWeatherProvider @Inject constructor(
                 else response.body?.readUtf8Bounded(MAX_RESPONSE_BYTES)?.takeIf { it.isNotBlank() }
             } ?: return@withContext WeatherResult.NetworkRequired("Сервис погоды не ответил")
         } catch (e: IOException) {
-            return@withContext WeatherResult.NetworkRequired(e.localizedMessage ?: "Нет соединения с сервисом погоды")
+            return@withContext WeatherResult.NetworkRequired(e.weatherReason())
         }
 
         read(body).also { if (it is WeatherResult.Success) cache[key] = Cached(body, now) }
     }
 
     companion object {
-        private const val TIMEOUT_SECONDS = 5L
+        /** Через бесплатный VPN прогноз на 8 дней не успевал прийти за 5 секунд (Alcatel 3L, 23.12). */
+        private const val TIMEOUT_SECONDS = 12L
         private const val MAX_RESPONSE_BYTES = 1024L * 1024
         const val CACHE_MS = 30 * 60 * 1000L
         private val USER_AGENT = "OMNIX/${BuildConfig.VERSION_NAME} github.com/1sgender/omnix"

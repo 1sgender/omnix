@@ -12,6 +12,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.URLEncoder
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
@@ -61,6 +62,10 @@ interface WeatherProvider {
         WeatherResult.Error("прогноза на этот день нет")
 }
 
+/** Причина словами: «timeout» и имена узлов человеку ничего не говорят. */
+internal fun IOException.weatherReason(): String =
+    if (this is InterruptedIOException) "связь слишком медленная, попробуйте ещё раз" else "нет связи, попробуйте ещё раз"
+
 /**
  * Реализация на Open-Meteo.
  *
@@ -76,7 +81,7 @@ class OpenMeteoWeatherProvider @Inject constructor(
 
     companion object {
         private const val MAX_RESPONSE_BYTES = 512L * 1024
-        private const val PER_REQUEST_TIMEOUT_SECONDS = 4L
+        private const val PER_REQUEST_TIMEOUT_SECONDS = 7L
     }
 
     private val weatherHttpClient = okHttpClient.newBuilder()
@@ -108,9 +113,7 @@ class OpenMeteoWeatherProvider @Inject constructor(
                 "Сервис погоды не ответил"
             )
         } catch (e: IOException) {
-            return@withContext WeatherResult.NetworkRequired(
-                e.localizedMessage ?: "Нет соединения с сервисом погоды"
-            )
+            return@withContext WeatherResult.NetworkRequired(e.weatherReason())
         }
 
         val current = json.parseToJsonElement(body).jsonObject["current"]?.jsonObject

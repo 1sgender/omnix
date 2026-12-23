@@ -12,6 +12,7 @@ import com.omnix.assistant.agent.model.ToolRisk
 import com.omnix.assistant.agent.weather.GeoPoint
 import com.omnix.assistant.agent.weather.WeatherProvider
 import com.omnix.assistant.agent.weather.WeatherResult
+import com.omnix.assistant.agent.weather.weatherReason
 import com.omnix.assistant.core.network.NetworkMonitor
 import kotlinx.serialization.json.*
 import java.io.IOException
@@ -47,7 +48,7 @@ class WeatherTool @Inject constructor(
     override val category: ToolCategory = ToolCategory.INTELLIGENCE
     override val riskLevel: ToolRisk = ToolRisk.SAFE
     override val isOffline: Boolean = false
-    override val executionTimeoutMs: Long = 10_000L
+    override val executionTimeoutMs: Long = 20_000L
 
     override val capabilityContract = ToolCapabilityContract(
         capabilities = setOf(DeviceCapability.READ_LOCATION),
@@ -84,11 +85,15 @@ class WeatherTool @Inject constructor(
             ?: arguments["city"]?.jsonPrimitive?.contentOrNull?.trim()
 
         val point = if (!requestedLocation.isNullOrEmpty() && !isCurrentLocationKeyword(requestedLocation)) {
-            resolveNamedLocation(requestedLocation)
-                ?: return ToolExecutionResult.failure(
-                    summary = "Не удалось найти место «$requestedLocation» на карте",
-                    error = "LOCATION_NOT_FOUND"
-                )
+            val found = try {
+                weatherProvider.geocode(requestedLocation)
+            } catch (e: IOException) {
+                return noConnection(e.weatherReason())
+            }
+            found ?: return ToolExecutionResult.failure(
+                summary = "Не удалось найти место «$requestedLocation» на карте",
+                error = "LOCATION_NOT_FOUND"
+            )
         } else {
             when (val current = locationProvider.currentLocation()) {
                 is LocationResult.Available -> GeoPoint(
@@ -142,10 +147,7 @@ class WeatherTool @Inject constructor(
                 )
             }
 
-            is WeatherResult.NetworkRequired -> ToolExecutionResult.failure(
-                summary = "Сервис погоды недоступен: ${result.reason}",
-                error = "NETWORK_REQUIRED"
-            )
+            is WeatherResult.NetworkRequired -> noConnection(result.reason)
 
             is WeatherResult.ConfigurationRequired -> ToolExecutionResult.failure(
                 summary = "Погодный провайдер не настроен: ${result.reason}",
@@ -164,11 +166,10 @@ class WeatherTool @Inject constructor(
         }
     }
 
-    private suspend fun resolveNamedLocation(query: String): GeoPoint? = try {
-        weatherProvider.geocode(query)
-    } catch (_: IOException) {
-        null
-    }
+    private fun noConnection(reason: String) = ToolExecutionResult.failure(
+        summary = "Погода не загрузилась: $reason",
+        error = "NETWORK_REQUIRED"
+    )
 
     private fun dayName(daysAhead: Int, date: LocalDate): String = when (daysAhead) {
         1 -> "завтра"
@@ -179,7 +180,7 @@ class WeatherTool @Inject constructor(
     private suspend fun safeForecast(point: GeoPoint, day: LocalDate?): WeatherResult = try {
         if (day == null) weatherProvider.forecast(point) else weatherProvider.forecastDay(point, day)
     } catch (e: IOException) {
-        WeatherResult.NetworkRequired(e.localizedMessage ?: "сетевая ошибка")
+        WeatherResult.NetworkRequired(e.weatherReason())
     }
 
     private fun isCurrentLocationKeyword(value: String): Boolean {

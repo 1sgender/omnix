@@ -17,6 +17,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.*
 import org.junit.Test
+import java.net.SocketTimeoutException
 import java.time.LocalDate
 
 /**
@@ -165,6 +166,19 @@ class WeatherToolTest {
         val result = tool(provider = provider).execute(buildJsonObject { put("location", "Нетакогогорода") })
 
         assertEquals("LOCATION_NOT_FOUND", result.error)
+    }
+
+    @Test
+    fun `a slow connection is not called an unknown city`() = runBlocking {
+        val slow = object : WeatherProvider {
+            override suspend fun geocode(query: String): GeoPoint? = throw SocketTimeoutException("timeout")
+            override suspend fun forecast(point: GeoPoint): WeatherResult = error("не должен вызываться")
+        }
+
+        val result = tool(provider = slow).execute(buildJsonObject { put("location", "Берлин") })
+
+        assertEquals("NETWORK_REQUIRED", result.error)
+        assertEquals("Погода не загрузилась: связь слишком медленная, попробуйте ещё раз", result.summary)
     }
 
     @Test
