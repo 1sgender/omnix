@@ -11,7 +11,7 @@ export type AdminPermission =
   | 'LICENSES_READ' | 'LICENSES_WRITE' | 'SUBSCRIPTIONS_READ'
   | 'PROVIDERS_READ' | 'PROVIDERS_CONFIGURE' | 'USAGE_READ' | 'LOGS_READ'
   | 'AUDIT_READ' | 'SETTINGS_READ' | 'SETTINGS_WRITE' | 'ADMINS_MANAGE'
-  | 'FEATURES_READ' | 'FEATURES_WRITE'
+  | 'FEATURES_READ' | 'FEATURES_WRITE' | 'DELETIONS_APPROVE'
 
 export interface LoginResponse { token: string; role: AdminRole; actor: string; expiresAt: string }
 export interface MeResponse { actor: string; role: AdminRole; permissions: AdminPermission[] }
@@ -173,6 +173,14 @@ export interface PaymentRequestRow {
   amountMinor: number; currency: string
   createdAt: string; expiresAt: string; paidAt: string | null
   paidAmountMinor: number | null; method: string | null; note: string | null; resolvedBy: string | null
+}
+
+/** Запрос человека удалить память или историю на его телефоне. Содержимого в нём нет. */
+export interface DeletionRequestRow {
+  id: string; accountId: string; accountRef: string | null
+  kind: 'MEMORY' | 'CHAT_HISTORY'
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELED' | 'DONE'
+  createdAt: string; resolvedAt: string | null; resolvedBy: string | null; doneAt: string | null
 }
 
 export type PaymentMethod = 'cash' | 'bank_transfer' | 'card_terminal' | 'mobile_wallet' | 'other'

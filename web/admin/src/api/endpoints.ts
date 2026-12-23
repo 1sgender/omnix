@@ -9,7 +9,7 @@ import type {
   DeviceRow, FlagRow, HealthResponse, IssueLicenseResponse, LicenseRow,
   LicensesResponse, LimitsSettings, LogRow, LoginResponse, MeResponse,
   OrderRow, PlanRow, ProvidersResponse, SecuritySettings, SettingsResponse,
-  PaymentMethod, PaymentRequestRow, PaymentSettings,
+  PaymentMethod, DeletionRequestRow, PaymentRequestRow, PaymentSettings,
   SystemSettings, UsageCostResponse, UsageResponse, UserDetailResponse, UserRow
 } from './types'
 
@@ -79,6 +79,14 @@ export const endpoints = {
     api.post<{ request: PaymentRequestRow }>(`/v1/admin/payment-requests/${id}/confirm`, body),
   cancelPayment: (id: string, reason: string) =>
     api.post<{ request: PaymentRequestRow }>(`/v1/admin/payment-requests/${id}/cancel`, { reason }),
+  deletions: (params: { status?: string; page?: number }) =>
+    api.get<{ requests: DeletionRequestRow[] }>(`/v1/admin/deletions?${new URLSearchParams({
+      ...(params.status ? { status: params.status } : {}),
+      page: String(params.page ?? 0),
+      size: String(PAGE_SIZE)
+    })}`),
+  resolveDeletion: (id: string, approve: boolean) =>
+    api.post<{ request: DeletionRequestRow }>(`/v1/admin/deletions/${id}/${approve ? 'approve' : 'reject'}`, {}),
   providers: () => api.get<ProvidersResponse>('/v1/admin/providers'),
   configureProvider: (id: string, body: { enabled?: boolean; priority?: number }) =>
     api.post<{ applied: boolean; version: number }>(`/v1/admin/providers/${id}/configure`, body),
