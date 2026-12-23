@@ -524,6 +524,18 @@ object ServerBootstrap {
             logger = logger,
             json = json
         )
+        // Удаление памяти и истории вручную: просит человек, разрешает админ, стирает телефон.
+        val deletionRequests = com.omnix.server.privacy.DeletionRequestRepository(dataSource)
+        val deletionRequestHandler = com.omnix.server.http.DeletionRequestHttpHandler(
+            authenticator = authenticator,
+            requests = deletionRequests,
+            rateLimiter = PostgresRateLimiter(
+                dataSource, "deletion_request", licenseConfig.authenticatedRateLimit
+            ),
+            validation = config.validation,
+            logger = logger,
+            json = json
+        )
         val adminSpaHandler = com.omnix.server.admin.AdminSpaHandler()
         // Публичная политика конфиденциальности (GET /privacy): без авторизации.
         val privacyPageHandler = com.omnix.server.privacy.PrivacyPageHandler(System.getenv("PRIVACY_CONTACT_EMAIL"))
@@ -539,6 +551,7 @@ object ServerBootstrap {
             providerManager = providerManager,
             overrides = providerOverrides,
             manualPayments = manualPaymentAdminApi,
+            deletions = com.omnix.server.admin.DeletionAdminApi(deletionRequests, adminAuditLog),
             json = json
         )
         // Экран «Наушники» (V012): свой префикс /v1/admin/earbuds, ставится
@@ -591,6 +604,7 @@ object ServerBootstrap {
                     clipAdminHandler.handle(request) ?:
                     adminHttpHandler.handle(request) ?:
                     manualPaymentHandler.handle(request) ?:
+                    deletionRequestHandler.handle(request) ?:
                     licenseHttpHandler.handle(request) ?:
                     appUpdateHandler.handle(request) ?:
                     clipHttpHandler.handle(request)

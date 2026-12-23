@@ -30,6 +30,8 @@ enum class AdminPermission {
     SETTINGS_WRITE,
     FEATURES_READ,
     FEATURES_WRITE,
+    /** Разрешать пользователям удаление памяти и истории: только админы. */
+    DELETIONS_APPROVE,
     /** Управление самими admin-аккаунтами. Только [AdminRole.SUPER_ADMIN]. */
     ADMINS_MANAGE
 }

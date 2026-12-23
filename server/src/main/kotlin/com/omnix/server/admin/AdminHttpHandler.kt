@@ -40,6 +40,7 @@ class AdminHttpHandler(
     private val providerManager: ProviderManager,
     private val overrides: com.omnix.server.admin.ProviderRuntimeOverrides,
     private val manualPayments: ManualPaymentAdminApi? = null,
+    private val deletions: DeletionAdminApi? = null,
     private val json: Json = Json
 ) {
 
@@ -140,6 +141,18 @@ class AdminHttpHandler(
                         parts[2] == "confirm" -> manualPayments.confirm(principal, request, parts[1], bodyJson(request))
                         else -> manualPayments.cancel(principal, request, parts[1], bodyJson(request))
                     }
+                }
+            parts.size == 1 && parts[0] == "deletions" && method == "GET" ->
+                requirePermission(principal, AdminPermission.USERS_READ) {
+                    val (size, offset) = pagination(request)
+                    deletions?.list(queryParam(request, "status"), size, offset)
+                        ?: plain(404, buildJsonObject { put("error", "not_found") })
+                }
+            parts.size == 3 && parts[0] == "deletions" && method == "POST" &&
+                (parts[2] == "approve" || parts[2] == "reject") ->
+                requirePermission(principal, AdminPermission.DELETIONS_APPROVE) {
+                    deletions?.resolve(principal, request, parts[1], approve = parts[2] == "approve")
+                        ?: plain(404, buildJsonObject { put("error", "not_found") })
                 }
             parts.size == 1 && parts[0] == "plans" && method == "GET" ->
                 requirePermission(principal, AdminPermission.LICENSES_READ) { handlePlans() }
