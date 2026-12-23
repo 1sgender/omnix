@@ -25,6 +25,7 @@ import com.omnix.assistant.core.permission.PermissionTexts
 import com.omnix.assistant.presentation.permission.PermissionSettingsDialog
 import com.omnix.assistant.presentation.activation.ActivationScreen
 import com.omnix.assistant.presentation.localmodel.OfflinePackDialog
+import com.omnix.assistant.presentation.localmodel.OfflinePackPrompt
 import com.omnix.assistant.voice.offline.OfflinePack
 import com.omnix.assistant.voice.offline.OfflineSpeechModelStore
 import com.omnix.assistant.presentation.launch.LaunchStatus
@@ -301,7 +302,7 @@ class MainActivity : ComponentActivity() {
                             val packMissingMb by produceState(offlinePack.totalSizeMb, modelState, speechStates) {
                                 value = offlinePack.missingSizeMb()
                             }
-                            var packPromptDismissed by rememberSaveable { mutableStateOf(false) }
+                            val packPromptDismissed by OfflinePackPrompt.dismissed.collectAsState()
                             // Свой голос OMNIX — основной: качается сам по Wi-Fi при подходящем языке.
                             LaunchedEffect(Unit) { offlinePack.ensurePrimaryVoice() }
                             // Навграф не убирается, пока локальная модель грузится в
@@ -318,14 +319,14 @@ class MainActivity : ComponentActivity() {
                                 OfflinePackDialog(
                                     totalSizeMb = packMissingMb,
                                     onDownloadAny = {
-                                        packPromptDismissed = true
+                                        OfflinePackPrompt.dismiss()
                                         lifecycleScope.launch { offlinePack.downloadAll(overMetered = true) }
                                     },
                                     onDownloadWifi = {
-                                        packPromptDismissed = true
+                                        OfflinePackPrompt.dismiss()
                                         lifecycleScope.launch { offlinePack.downloadAll(overMetered = false) }
                                     },
-                                    onLater = { packPromptDismissed = true }
+                                    onLater = OfflinePackPrompt::dismiss
                                 )
                             }
                             // Только с наушниками OMNIX (решение владельца 14.12): без

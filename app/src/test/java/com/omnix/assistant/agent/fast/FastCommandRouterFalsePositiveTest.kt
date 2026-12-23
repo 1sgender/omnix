@@ -1,5 +1,6 @@
 package com.omnix.assistant.agent.fast
 
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -38,6 +39,28 @@ class FastCommandRouterFalsePositiveTest {
             "открой карточку товара",
             "забудь об этом"
         ).forEach { phrase -> assertEquals(phrase, null, toolOf(phrase)) }
+    }
+
+    /** 23.12: «Какая громкость на компьютере?» прибавила громкость телефону. */
+    @Test
+    fun `phrases about the computer never run on the phone`() {
+        listOf(
+            "какая громкость на компьютере", "сделай ярче экран на компьютере", "включи блютуз на ноутбуке",
+            "сделай что-нибудь со звуком на компьютере"
+        ).forEach { phrase -> assertEquals(phrase, null, toolOf(phrase)) }
+    }
+
+    @Test
+    fun `a question about the volume changes nothing`() {
+        fun volume(text: String) = (router.route(text) as FastRouteResult.HandledLocally).toolCall!!
+            .let { call -> call.arguments.mapValues { it.value.jsonPrimitive.content } }
+
+        listOf("какая громкость", "какая сейчас громкость на телефоне", "громкость", "сколько громкость", "скажи уровень громкости")
+            .forEach { phrase -> assertEquals(phrase, mapOf("action" to "get"), volume(phrase)) }
+        listOf("громкость 30", "поставь громкость на 30", "звук 30", "громкость 30%")
+            .forEach { phrase -> assertEquals(phrase, mapOf("action" to "set", "percent" to "30"), volume(phrase)) }
+        assertEquals(mapOf("action" to "up"), volume("прибавь громкость на 10"))
+        assertEquals(mapOf("action" to "down"), volume("сделай тише"))
     }
 
     @Test

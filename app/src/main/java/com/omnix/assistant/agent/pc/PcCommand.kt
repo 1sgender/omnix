@@ -6,6 +6,7 @@ import java.net.URLEncoder
 sealed interface PcCommand {
     /** Сайт или программа: «открой хром на компьютере». */
     data class Open(val target: String) : PcCommand
+    /** Без параметров — вопрос «какая громкость на компьютере». */
     data class Volume(val level: Int? = null, val delta: Int? = null, val mute: Boolean? = null) : PcCommand
     data class Media(val action: String) : PcCommand
     data class Power(val action: String) : PcCommand
@@ -63,6 +64,9 @@ sealed interface PcCommand {
         private val POWER_CANCEL = Regex("^(?:отмени|останови)\\s+(?:выключение|перезагрузку|отключение)(?:\\s+$PC)?$|^не выключай\\s+$PC$")
         private val STATUS = Regex("^(?:что с|как там)\\s+(?:(?:моим|мой)\\s+)?$PC$|^$PC\\s+(?:включ[её]н|на связи|работает|подключ[её]н|в сети)$")
 
+        private const val VOLUME_ASK_WORDS = "(?:(?:какая|какой|сколько|насколько|узнай|проверь|скажи|покажи|what is the|what's the)\\s+)?(?:(?:сейчас|там)\\s+)?(?:уровень\\s+)?(?:громкост\\p{L}*|volume)"
+        private val VOLUME_ASK = Regex("^$VOLUME_ASK_WORDS(?:\\s+(?:сейчас|какая|стоит))*$")
+        private val PC_VOLUME_ASK = Regex("^$VOLUME_ASK_WORDS\\s+(?:у\\s+)?$PC$")
         private val VOLUME_TO = Regex("^(?:(?:поставь|сделай|установи|set)\\s+)?(?:громкость|звук|volume)\\D{0,12}?(\\d{1,3})(?:\\s*(?:%|процент\\p{L}*))?$")
         private val VOLUME_MAX = Regex("^(?:(?:поставь|сделай|включи)\\s+)?(?:(?:громкость|звук)\\s+)?(?:на\\s+)?(?:полную|максимум|максимальн\\p{L}+)(?:\\s+громкость)?$")
         private val LOUDER = Regex("^(?:сделай\\s+)?(?:по)?громче$|^(?:прибавь|добавь|увеличь)(?:\\s+(?:громкость|звук))?$|^louder$")
@@ -88,6 +92,12 @@ sealed interface PcCommand {
             return claude(q, original) ?: about(q) ?: onPc(q, original)
         }
 
+        /**
+         * В фразе сказано «на компьютере»: даже непонятую, её нельзя выполнять на телефоне
+         * (23.12: «какая громкость на компьютере?» прибавила громкость телефону).
+         */
+        fun isAboutPc(text: String): Boolean = ON_PC.containsMatchIn(text.lowercase().replace('ё', 'е'))
+
         private fun claude(q: String, original: String): PcCommand? {
             if (CLAUDE_STATUS.matches(q)) return ClaudeStatus
             if (CLAUDE_STOP.matches(q)) return ClaudeStop
@@ -102,6 +112,7 @@ sealed interface PcCommand {
             PC_SCREEN.matches(q) -> Screenshot
             POWER_CANCEL.matches(q) -> Power("cancel")
             STATUS.matches(q) -> Status
+            PC_VOLUME_ASK.matches(q) -> Volume()
             else -> POWER_OBJECT.find(q)?.let { Power(POWER_VERBS.getValue(it.groupValues[1])) }
         }
 
@@ -112,6 +123,7 @@ sealed interface PcCommand {
             val said = cut(original, place.range)
             return when {
                 SCREEN.matches(rest) -> Screenshot
+                VOLUME_ASK.matches(rest) -> Volume()
                 VOLUME_MAX.matches(rest) -> Volume(level = 100)
                 LOUDER.matches(rest) -> Volume(delta = VOLUME_STEP)
                 QUIETER.matches(rest) -> Volume(delta = -VOLUME_STEP)

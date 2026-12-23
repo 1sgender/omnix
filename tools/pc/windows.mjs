@@ -119,7 +119,7 @@ export async function clipboard({ text }) {
 const SPOKEN = {
   'хром': 'google chrome', 'гугл хром': 'google chrome', 'браузер': 'google chrome|microsoft edge|mozilla firefox|яндекс',
   'телеграм': 'telegram', 'тг': 'telegram', 'телега': 'telegram', 'ватсап': 'whatsapp', 'вотсап': 'whatsapp',
-  'блокнот': 'notepad|блокнот', 'калькулятор': 'calculator|калькулятор', 'проводник': 'file explorer|проводник',
+  'блокнот': 'блокнот|notepad', 'калькулятор': 'калькулятор|calculator', 'проводник': 'проводник|file explorer',
   'фотошоп': 'photoshop', 'премьер': 'premiere', 'афтер эффектс': 'after effects', 'капкат': 'capcut', 'кап кут': 'capcut',
   'ворд': 'word', 'эксель': 'excel', 'поверпоинт': 'powerpoint', 'пауэрпоинт': 'powerpoint', 'настройки': 'settings|параметры',
   'спотифай': 'spotify', 'стим': 'steam', 'дискорд': 'discord', 'обс': 'obs studio', 'клод': 'claude', 'зум': 'zoom',

@@ -5,6 +5,7 @@ import com.omnix.assistant.agent.media.MediaIntentParser
 import com.omnix.assistant.agent.media.MusicRequestParser
 import com.omnix.assistant.agent.media.MusicStyle
 import com.omnix.assistant.agent.model.ToolCall
+import com.omnix.assistant.agent.pc.PcCommand
 import com.omnix.assistant.agent.reminder.ReminderTimeParser
 import com.omnix.assistant.agent.reminder.ReminderVoiceCommand
 import com.omnix.assistant.agent.tools.productivity.ReminderTool
@@ -121,6 +122,10 @@ class FastCommandRouter @Inject constructor() {
                 immediateVoiceResponse = reply
             )
         }
+
+        // 0.98 «… на компьютере»: понятые команды уже ушли на компьютер (PcCommand), остальное
+        //      решает ИИ — на телефоне такую фразу выполнять нельзя.
+        if (PcCommand.isAboutPc(q)) return FastRouteResult.ForwardToLlm
 
         // 0.99 Вопрос «как/почему/что такое…» или просьба написать текст — не команда
         //      телефону: «как сделать скриншот», «что такое bluetooth», «почему темнеет»
@@ -340,7 +345,18 @@ class FastCommandRouter @Inject constructor() {
         // Целыми словами и только командой: «громкое дело», «тишина», «прибавка к зарплате»,
         // «какой звук у кота» раньше меняли громкость («Сделал громче»).
         if (!aboutBrightness && isVolumeCommand(q)) {
+            // Вопрос — это не просьба: «какая громкость?» отвечает числом и ничего не меняет.
+            if (VOLUME_ASK.containsMatchIn(q)) {
+                return FastRouteResult.HandledLocally(
+                    toolCall = ToolCall(
+                        toolId = "device.volume",
+                        arguments = buildJsonObject { put("action", "get") }
+                    ),
+                    immediateVoiceResponse = "Смотрю громкость."
+                )
+            }
             val percentMatch = Regex("""(\d+)\s*(%|процент)""").find(q)
+                ?: VOLUME_NUMBER.find(q)?.takeUnless { VOLUME_STEP_WORD.containsMatchIn(q) }
             if (percentMatch != null) {
                 val percent = percentMatch.groupValues[1].toIntOrNull() ?: 50
                 return FastRouteResult.HandledLocally(
@@ -912,6 +928,13 @@ private val BRIEFING_PHRASES = setOf(
 )
 
 private val VOLUME_WORD = Regex("(?<!\\p{L})(?:громкост\\p{L}*|громче|погромче|тише|потише)(?!\\p{L})")
+private val VOLUME_ASK = Regex(
+    "^(?:а\\s+)?(?:какая|какой|сколько|насколько|узнай|проверь|скажи|покажи)(?!\\p{L}).*громкост|" +
+        "^громкост\\p{L}*(?:\\s+(?:телефона|звука|сейчас|какая|сколько))*$"
+)
+/** «громкость 30», «звук на 40»: без слова «процентов» раньше просто делало громче. */
+private val VOLUME_NUMBER = Regex("(?:громкост\\p{L}*|звук)\\s+(?:\\p{L}+\\s+){0,2}(\\d{1,3})$")
+private val VOLUME_STEP_WORD = Regex("прибав|добав|убав|увелич|уменьш|громче|тише")
 private val MUTE_WORD = Regex("(?<!\\p{L})(?:мут|замуть|без звука)(?!\\p{L})")
 private val SOUND_VERB = Regex(
     "(?<!\\p{L})(?:сделай|выключи|включи|отключи|верни|убери|прибавь|убавь|уменьши|увеличь|поставь|установи)(?!\\p{L})"

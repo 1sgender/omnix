@@ -20,8 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -30,7 +28,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -48,6 +45,7 @@ internal sealed interface MdBlock {
     data class Code(val text: String) : MdBlock
     data class Table(val header: List<String>, val rows: List<List<String>>) : MdBlock
     data class Chart(val title: String?, val items: List<ChartItem>) : MdBlock
+    data class Scheme(val kind: SchemeKind, val title: String?, val items: List<SchemeItem>) : MdBlock
 }
 
 /** Строка столбчатой диаграммы: подпись, число для длины столбца и исходный текст числа. */
@@ -94,6 +92,13 @@ internal fun parseChartBlock(body: String): MdBlock.Chart? {
 
 private fun isTableSeparator(line: String): Boolean = line.contains('|') && TABLE_SEPARATOR.matches(line.trim())
 
+/** Блок в ``` ```: диаграмма и схема рисуются, остальное — код. */
+private fun fencedBlock(language: String, body: String): MdBlock = when (language) {
+    "chart" -> parseChartBlock(body)
+    "scheme" -> parseSchemeBlock(body)
+    else -> null
+} ?: MdBlock.Code(body)
+
 /** Строки ответа → блоки. Соседние строки обычного текста склеиваются в абзац. */
 internal fun parseMarkdownBlocks(source: String): List<MdBlock> {
     val blocks = ArrayList<MdBlock>()
@@ -117,7 +122,7 @@ internal fun parseMarkdownBlocks(source: String): List<MdBlock> {
         if (raw.trimStart().startsWith("```")) {
             if (inCode) {
                 val body = code.toString().trimEnd('\n')
-                blocks += (if (codeLang == "chart") parseChartBlock(body) else null) ?: MdBlock.Code(body)
+                blocks += fencedBlock(codeLang, body)
                 code.setLength(0)
                 inCode = false
             } else {
@@ -172,8 +177,8 @@ internal fun parseMarkdownBlocks(source: String): List<MdBlock> {
             }
         }
     }
-    // Незакрытый блок кода (ответ оборвался) всё равно показываем.
-    if (inCode && code.isNotEmpty()) blocks += MdBlock.Code(code.toString().trimEnd('\n'))
+    // Незакрытый блок (ответ оборвался) всё равно показываем.
+    if (inCode && code.isNotEmpty()) blocks += fencedBlock(codeLang, code.toString().trimEnd('\n'))
     flushParagraph()
     return blocks
 }
@@ -250,6 +255,7 @@ internal fun ChatMarkdown(
                 is MdBlock.Paragraph -> Text(text = markdownInline(block.text, codeBackground), style = style, color = color)
                 is MdBlock.Table -> MarkdownTable(block, style, color, codeBackground)
                 is MdBlock.Chart -> MarkdownChart(block, style, color, accent, codeBackground)
+                is MdBlock.Scheme -> MarkdownScheme(block, style, color, accent, codeBackground)
                 is MdBlock.Code -> CodeBlock(block.text, style, color, codeBackground)
             }
         }
@@ -283,110 +289,6 @@ private fun CodeBlock(code: String, style: TextStyle, color: Color, background: 
         )
     }
 }
-
-/**
- * Таблица с общей сеткой: ширина столбца одна на все строки, поэтому колонки
- * стоят ровно (раньше каждая строка мерилась отдельно и столбцы «плыли»).
- * Помещается в ширину экрана — длинные ячейки переносятся; не помещается даже
- * с переносами — таблица листается вбок.
- */
-@Composable
-private fun MarkdownTable(table: MdBlock.Table, style: TextStyle, color: Color, background: Color) {
-    val cellStyle = style.copy(fontSize = 14.sp, lineHeight = 20.sp)
-    val headerStyle = cellStyle.copy(fontWeight = FontWeight.SemiBold)
-    val columns = remember(table) { maxOf(table.header.size, table.rows.maxOfOrNull { it.size } ?: 0) }
-    if (columns == 0) return
-    val rows = remember(table) { listOf(table.header) + table.rows }
-    val divider = color.copy(alpha = 0.14f)
-    val density = LocalDensity.current
-    val gapPx = with(density) { TABLE_COLUMN_GAP.roundToPx() }
-    val rowGapPx = with(density) { TABLE_ROW_GAP.roundToPx() }
-    val linePx = with(density) { 1.dp.roundToPx() }
-    val maxCellPx = with(density) { TABLE_MAX_CELL.roundToPx() }
-    val minCellPx = with(density) { TABLE_MIN_CELL.roundToPx() }
-
-    Layout(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(background)
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        content = {
-            rows.forEachIndexed { index, row ->
-                repeat(columns) { column ->
-                    Text(
-                        text = markdownInline(row.getOrElse(column) { "" }, background),
-                        style = if (index == 0) headerStyle else cellStyle,
-                        color = color
-                    )
-                }
-            }
-            repeat(rows.size - 1) { Box(Modifier.background(divider)) }
-        }
-    ) { measurables, constraints ->
-        val cells = measurables.take(rows.size * columns)
-        val lines = measurables.drop(rows.size * columns)
-        val natural = List(columns) { column ->
-            rows.indices.maxOf { cells[it * columns + column].maxIntrinsicWidth(Constraints.Infinity) }
-                .coerceAtMost(maxCellPx)
-        }
-        val narrowest = List(columns) { column ->
-            rows.indices.maxOf { cells[it * columns + column].minIntrinsicWidth(Constraints.Infinity) }
-                .coerceAtLeast(minCellPx)
-        }
-        // Прокрутка вбок отдаёт видимую ширину как минимальную.
-        val widths = fitTableColumns(natural, narrowest, constraints.minWidth - gapPx * (columns - 1))
-        val placeables = cells.mapIndexed { index, cell ->
-            cell.measure(Constraints(maxWidth = widths[index % columns]))
-        }
-        val heights = rows.indices.map { row -> (0 until columns).maxOf { placeables[row * columns + it].height } }
-        val tableWidth = maxOf(widths.sum() + gapPx * (columns - 1), constraints.minWidth)
-        val rules = lines.map { it.measure(Constraints.fixed(tableWidth, linePx)) }
-        val tableHeight = heights.sum() + (rows.size - 1) * (rowGapPx * 2 + linePx)
-
-        layout(tableWidth, tableHeight) {
-            var y = 0
-            rows.indices.forEach { row ->
-                var x = 0
-                repeat(columns) { column ->
-                    placeables[row * columns + column].placeRelative(x, y)
-                    x += widths[column] + gapPx
-                }
-                y += heights[row]
-                rules.getOrNull(row)?.let { rule ->
-                    rule.placeRelative(0, y + rowGapPx)
-                    y += rowGapPx * 2 + linePx
-                }
-            }
-        }
-    }
-}
-
-/**
- * Ширина столбцов таблицы. Всё помещается — у каждого своя естественная ширина
- * [natural]. Не помещается — сжимаются самые широкие (текст переносится), но не
- * уже самого длинного слова [narrowest]; тогда таблица шире экрана и листается.
- */
-internal fun fitTableColumns(natural: List<Int>, narrowest: List<Int>, available: Int): List<Int> {
-    if (natural.sum() <= available) return natural
-    val floor = natural.indices.map { minOf(natural[it], narrowest[it]) }
-    if (floor.sum() >= available) return floor
-    // Общий предел ширины: чем он меньше, тем больше столбцов переносят текст.
-    var low = 0
-    var high = natural.max()
-    fun widthsFor(cap: Int) = natural.indices.map { cap.coerceIn(floor[it], natural[it]) }
-    while (low < high) {
-        val middle = (low + high + 1) / 2
-        if (widthsFor(middle).sum() <= available) low = middle else high = middle - 1
-    }
-    return widthsFor(low)
-}
-
-private val TABLE_COLUMN_GAP = 16.dp
-private val TABLE_ROW_GAP = 7.dp
-private val TABLE_MIN_CELL = 40.dp
-private val TABLE_MAX_CELL = 260.dp
 
 @Composable
 private fun MarkdownChart(chart: MdBlock.Chart, style: TextStyle, color: Color, accent: Color, background: Color) {
