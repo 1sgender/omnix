@@ -46,7 +46,10 @@ class FastCommandRouterFalsePositiveTest {
     fun `no phrase deletes memory`() {
         listOf(
             "забудь, где я живу", "forget my name", "unut meniň adymy", "ýatdan çykar meniň adymy",
-            "удали мой адрес из памяти", "сотри всю память", "delete my address from your memory"
+            "удали мой адрес из памяти", "сотри всю память", "delete my address from your memory",
+            // 23.12, Alcatel: ИИ ответил «я удаляю все данные», хотя память осталась цела.
+            "удали всё, что ты обо мне помнишь", "удали все что ты обо мне знаешь", "очисти память",
+            "пожалуйста, сотри все воспоминания обо мне", "удали всё, что запомнил", "очисти свою память"
         ).forEach { phrase ->
             val result = router.route(phrase)
             assertEquals(phrase, FastRouteResult.HandledLocally(immediateVoiceResponse = MEMORY_IS_NOT_DELETED), result)
@@ -55,6 +58,17 @@ class FastCommandRouterFalsePositiveTest {
             "unutma, men çaý halaýaryn", "unutma meniň adym Aman", "don't forget my birthday", "forget it",
             "unut gitsin", "не забудь купить хлеб", "не запоминай мой адрес", "забудь обо мне", "я забыл ключи"
         ).forEach { phrase -> assertEquals(phrase, null, toolOf(phrase)) }
+    }
+
+    @Test
+    fun `memory of the phone is not the memory of OMNIX`() {
+        listOf(
+            "очисти память телефона", "удали фото из памяти телефона", "очисти кэш", "удали письмо про меня",
+            "удали напоминание про маму"
+        ).forEach { phrase ->
+            val answer = (router.route(phrase) as? FastRouteResult.HandledLocally)?.immediateVoiceResponse
+            assertEquals(phrase, false, answer == MEMORY_IS_NOT_DELETED)
+        }
     }
 
     /** 23.12: «Какая громкость на компьютере?» прибавила громкость телефону. */
