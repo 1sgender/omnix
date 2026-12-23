@@ -54,8 +54,7 @@ class VoiceCommandRoutingOnDeviceTest {
             "Напомни в 18:00 позвонить маме" to ReminderTool.TOOL_ID,
             "Напомни через 20 минут выключить плиту" to ReminderTool.TOOL_ID,
             "Разбуди меня в 6:30" to AlarmVoiceCommand.TOOL_ID,
-            "Таймер на 30 секунд" to AlarmVoiceCommand.TOOL_ID,
-            "Забудь про машину" to "memory.forget"
+            "Таймер на 30 секунд" to AlarmVoiceCommand.TOOL_ID
         )
         val wrong = expected.mapNotNull { (phrase, tool) ->
             val actual = toolOf(phrase)

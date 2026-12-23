@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.omnix.assistant.agent.memory.dao.FactDao
 import com.omnix.assistant.agent.memory.dao.MemoryDao
-import com.omnix.assistant.agent.memory.dao.PreferenceDao
 import com.omnix.assistant.agent.memory.dao.ProcedureDao
 import com.omnix.assistant.agent.memory.manager.OmniMemoryManager
 import com.omnix.assistant.agent.memory.model.MemoryType
@@ -77,7 +76,6 @@ class PrivacyPolicyViewModel @Inject constructor(
     private val accessibilityStore: AccessibilityPrivacyStore,
     private val memoryDao: MemoryDao,
     private val factDao: FactDao,
-    private val preferenceDao: PreferenceDao,
     private val procedureDao: ProcedureDao,
     private val memoryManager: OmniMemoryManager
 ) : ViewModel() {
@@ -175,24 +173,6 @@ class PrivacyPolicyViewModel @Inject constructor(
     }
 
     /**
-     * Точное удаление одного воспоминания по id (браузер памяти):
-     * без семантического матчинга — строка, которую видит пользователь,
-     * и есть строка, которая удаляется. Если у записи есть ключ, уходят и
-     * структурированные близнецы (факт/предпочтение) — та же семантика,
-     * что у голосового «забудь»: юнит знания удаляется целиком, а не
-     * наполовину (иначе ответы продолжали бы идти через копию в memories).
-     */
-    fun forgetMemory(memoryId: Long, keyName: String?) {
-        viewModelScope.launch {
-            memoryDao.deleteMemoryById(memoryId)
-            if (keyName != null) {
-                factDao.deleteFact(keyName)
-                preferenceDao.deletePreference(keyName)
-            }
-        }
-    }
-
-    /**
      * «Запомнить» с экрана «Память» — тот же путь, что голосовое «запомни,
      * что…»: дедупликация и поиск работают для записи так же.
      */
@@ -201,25 +181,6 @@ class PrivacyPolicyViewModel @Inject constructor(
         if (clean.isEmpty()) return
         viewModelScope.launch {
             memoryManager.remember(type = MemoryType.FACT, content = clean, importance = 0.8f)
-        }
-    }
-
-    /** Удаление факта — вместе с его близнецом-воспоминанием по ключу. */
-    fun removeFact(factKey: String) {
-        viewModelScope.launch {
-            factDao.deleteFact(factKey)
-            memoryDao.deleteMemoryByKey(factKey)
-            preferenceDao.deletePreference(factKey)
-        }
-    }
-
-    /**
-     * Удаление записанной процедуры по триггеру. В отличие от фактов у
-     * процедуры нет близнецов в других таблицах — сущность самостоятельная.
-     */
-    fun removeProcedure(trigger: String) {
-        viewModelScope.launch {
-            procedureDao.deleteProcedure(trigger)
         }
     }
 

@@ -101,28 +101,29 @@ object ScenariosRetrieval {
         }
 
         // -------------------------------------------------------------- удаление
-        scenario("DEL-RU-01", DELETE, "ru") { say("Хочу купить BMW"); forget("BMW"); deleted("BMW") }
-        scenario("DEL-RU-02", DELETE, "ru") { say("Меня зовут Аман"); say("Я живу в Мары"); forget("всё"); deleted("Аман"); deleted("Мары") }
-        scenario("DEL-RU-03", DELETE, "ru") { say("Я люблю плов"); say("Забудь, что я люблю плов"); deleted("плов") }
+        // Удаляет только рука на экране; «забудь …» ничего не стирает (владелец, 23.12).
+        scenario("DEL-RU-01", DELETE, "ru") { say("Хочу купить BMW"); deleteByHand("BMW"); deleted("BMW") }
+        scenario("DEL-RU-02", DELETE, "ru") { say("Меня зовут Аман"); say("Я живу в Мары"); say("Забудь всё"); kept("Аман"); kept("Мары") }
+        scenario("DEL-RU-03", DELETE, "ru") { say("Я люблю плов"); say("Забудь, что я люблю плов"); kept("плов") }
         scenario("DEL-RU-04", DELETE, "ru") {
-            say("Меня зовут Аман"); forget("это")
-            custom(CheckKind.DELETE, "местоимение ничего не стирает") { run -> run.memory.store.count(MemoryStore.ALL_STATUSES) == 1 }
+            say("Меня зовут Аман"); say("Забудь это")
+            custom(CheckKind.DELETE, "«забудь это» ничего не стирает и не сохраняет") { run -> run.memory.store.count(MemoryStore.ALL_STATUSES) == 1 }
         }
-        scenario("DEL-RU-05", DELETE, "ru") { say("Я живу в Мары"); say("Забудь, где я живу"); deleted("Мары") }
+        scenario("DEL-RU-05", DELETE, "ru") { say("Я живу в Мары"); say("Забудь, где я живу"); kept("Мары") }
         scenario("DEL-RU-06", DELETE, "ru") {
-            say("Я переехал из Ашхабада в Мары"); say("Забудь, где я живу")
-            deleted("Мары"); deleted("Ашхабад")
+            say("Я переехал из Ашхабада в Мары"); deleteByHand("Мары")
+            deleted("Мары")
         }
         scenario("DEL-RU-07", DELETE, "ru") {
-            say("Я люблю плов"); say("Я люблю чай"); say("Забудь, что я люблю плов")
+            say("Я люблю плов"); say("Я люблю чай"); deleteByHand("плов")
             deleted("плов"); active(P.LIKES, "чай", kind = CheckKind.DELETE)
         }
-        scenario("DEL-EN-01", DELETE, "en") { say("My name is John"); say("Forget my name"); deleted("John") }
-        scenario("DEL-EN-02", DELETE, "en") { say("I want to buy a Tesla"); say("Forget about Tesla"); deleted("Tesla") }
-        scenario("DEL-TK-01", DELETE, "tk") { say("Meniň adym Aman"); say("Ýatdan çykar, meniň adym"); deleted("Aman") }
+        scenario("DEL-EN-01", DELETE, "en") { say("My name is John"); say("Forget my name"); kept("John") }
+        scenario("DEL-EN-02", DELETE, "en") { say("I want to buy a Tesla"); say("Delete Tesla from your memory"); kept("Tesla") }
+        scenario("DEL-TK-01", DELETE, "tk") { say("Meniň adym Aman"); say("Ýatdan çykar, meniň adym"); kept("Aman") }
         scenario("DEL-RU-08", DELETE, "ru") {
             say("Мой проект называется FreelanceTM"); say("В FreelanceTM мы используем TON")
-            forget("TON"); deleted("TON")
+            deleteByHand("TON"); deleted("TON")
         }
 
         // ------------------------------------------------------- обратная связь

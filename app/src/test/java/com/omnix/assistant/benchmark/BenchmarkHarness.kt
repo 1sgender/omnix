@@ -302,7 +302,7 @@ object BenchmarkHarness {
         "media.control", "location.navigation", "communication.call", "communication.sms",
         "system.battery", "system.time", "system.device_info", "system.network_status",
         "intelligence.weather", "intelligence.translate", "intelligence.web_search",
-        "memory.forget", "memory.recall", "memory.remember",
+        "memory.recall", "memory.remember",
         "productivity.create_automation", "productivity.ear_briefing",
         "productivity.alarm_timer", "productivity.calendar",
         "accessibility.screen_reader", "accessibility.ui_click", "accessibility.type_text"

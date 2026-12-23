@@ -41,6 +41,22 @@ class FastCommandRouterFalsePositiveTest {
         ).forEach { phrase -> assertEquals(phrase, null, toolOf(phrase)) }
     }
 
+    /** Владелец, 23.12: память не удаляется ни сама, ни по просьбе. «Unutma» — вообще «не забудь». */
+    @Test
+    fun `no phrase deletes memory`() {
+        listOf(
+            "забудь, где я живу", "forget my name", "unut meniň adymy", "ýatdan çykar meniň adymy",
+            "удали мой адрес из памяти", "сотри всю память", "delete my address from your memory"
+        ).forEach { phrase ->
+            val result = router.route(phrase)
+            assertEquals(phrase, FastRouteResult.HandledLocally(immediateVoiceResponse = MEMORY_IS_NOT_DELETED), result)
+        }
+        listOf(
+            "unutma, men çaý halaýaryn", "unutma meniň adym Aman", "don't forget my birthday", "forget it",
+            "unut gitsin", "не забудь купить хлеб", "не запоминай мой адрес", "забудь обо мне", "я забыл ключи"
+        ).forEach { phrase -> assertEquals(phrase, null, toolOf(phrase)) }
+    }
+
     /** 23.12: «Какая громкость на компьютере?» прибавила громкость телефону. */
     @Test
     fun `phrases about the computer never run on the phone`() {
@@ -85,8 +101,7 @@ class FastCommandRouterFalsePositiveTest {
             "включи фонарик" to "device.flashlight",
             "открой карты" to "device.open_app",
             "открой тг" to "device.open_app",
-            "что нового" to "productivity.ear_briefing",
-            "забудь мой адрес" to "memory.forget"
+            "что нового" to "productivity.ear_briefing"
         ).forEach { (phrase, tool) -> assertEquals(phrase, tool, toolOf(phrase)) }
     }
 }

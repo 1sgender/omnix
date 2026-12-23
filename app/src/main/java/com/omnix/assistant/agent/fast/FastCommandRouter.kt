@@ -5,6 +5,7 @@ import com.omnix.assistant.agent.media.MediaIntentParser
 import com.omnix.assistant.agent.media.MusicRequestParser
 import com.omnix.assistant.agent.media.MusicStyle
 import com.omnix.assistant.agent.model.ToolCall
+import com.omnix.assistant.agent.memory.v2.MemoryExtractionEngine
 import com.omnix.assistant.agent.pc.PcCommand
 import com.omnix.assistant.agent.reminder.ReminderTimeParser
 import com.omnix.assistant.agent.reminder.ReminderVoiceCommand
@@ -127,6 +128,17 @@ class FastCommandRouter @Inject constructor() {
         //      решает ИИ — на телефоне такую фразу выполнять нельзя.
         if (PcCommand.isAboutPc(q)) return FastRouteResult.ForwardToLlm
 
+        // 0.985 «Забудь …»: память не удаляется ни сама, ни по просьбе (владелец, 23.12).
+        //       Раньше вопросов: «забудь, где я живу» — приказ, а не вопрос «где».
+        MemoryExtractionEngine.forgetTarget(q)?.let { said ->
+            val target = said.replace(FORGET_LEADING, "").trim(',', '.', '!', ' ', '-', '—')
+            // «забудь об этом», «забудь, неважно» — реплика в разговоре, а не что стереть.
+            // «забудь всё, что я говорил про отпуск, мы не едем» — тоже.
+            if (target.isNotEmpty() && target !in FORGET_NOT_A_TARGET && !target.startsWith("это") && !target.contains(',')) {
+                return FastRouteResult.HandledLocally(immediateVoiceResponse = MEMORY_IS_NOT_DELETED)
+            }
+        }
+
         // 0.99 Вопрос «как/почему/что такое…» или просьба написать текст — не команда
         //      телефону: «как сделать скриншот», «что такое bluetooth», «почему темнеет»
         //      раньше выполняли действие вместо ответа. Такое решает ИИ.
@@ -134,24 +146,6 @@ class FastCommandRouter @Inject constructor() {
         // Разговор о предмете, а не просьба: «скриншот это что», «блютуз наушники какие
         // купить», «громкость у телевизора как настроить», «яркость солнца вредна».
         if (ABOUT_A_THING.containsMatchIn(q) && !WEATHER_ASK.containsMatchIn(q)) return FastRouteResult.ForwardToLlm
-
-        // 1. Команды забывания / очистки памяти (Memory 2.0 Governance)
-        if (q.startsWith("забудь") || q.startsWith("удали из памяти") || q.startsWith("сотри из памяти")) {
-            val target = q.replace(Regex("^(забудь|удали из памяти|сотри из памяти)\\s*"), "")
-                .replace(Regex("^(что я|что у меня|обо мне|про|мою|мой)\\s*"), "").trim()
-            // «забудь об этом», «забудь, неважно» — реплика в разговоре, а не что стереть.
-            val cleanTarget = target.trim(',', '.', '!', ' ', '-', '—')
-            // «забудь всё, что я говорил про отпуск, мы не едем» — реплика, а не что стереть.
-            if (cleanTarget.isNotEmpty() && cleanTarget !in FORGET_NOT_A_TARGET && !cleanTarget.startsWith("это") && !cleanTarget.contains(',')) {
-                return FastRouteResult.HandledLocally(
-                    toolCall = ToolCall(
-                        toolId = "memory.forget",
-                        arguments = buildJsonObject { put("target", target) }
-                    ),
-                    immediateVoiceResponse = "Удаляю информацию о \"$target\" из памяти."
-                )
-            }
-        }
 
         // 1.1 Создание голосовых сценариев автоматизации ("Когда подключатся наушники — включи музыку")
         //     Только с глаголом-приказом и без признаков вопроса: «Когда зарядится
@@ -921,7 +915,15 @@ private val KNOWLEDGE_REQUEST = Regex(
         "можно|лучше|часто|долго))(?!\\p{L})"
 )
 
-private val FORGET_NOT_A_TARGET = setOf("это", "об этом", "про это", "неважно", "не важно", "забей")
+/** Ответ на «забудь …» — и когда удалить память вздумал ИИ. */
+internal const val MEMORY_IS_NOT_DELETED =
+    "Я ничего не удаляю из памяти: ни сам, ни по просьбе. Удалить можно только вручную в приложении."
+
+private val FORGET_LEADING = Regex("^(?:что у меня|мою|мой)\\s+")
+private val FORGET_NOT_A_TARGET = setOf(
+    "это", "неважно", "не важно", "забей", "мне", "меня", "нем", "ней", "них",
+    "it", "that", "this", "me", "him", "her", "them", "bu", "muny", "ony", "bunu", "onu", "gitsin", "meni"
+)
 
 private val BRIEFING_PHRASES = setOf(
     "что нового", "что нового у меня", "сводка", "сводка дня", "дай сводку", "утренняя сводка", "вечерняя сводка"

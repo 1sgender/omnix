@@ -42,7 +42,6 @@ import com.omnix.assistant.agent.tools.accessibility.UiClickTool
 import com.omnix.assistant.agent.tools.accessibility.UiTypeTextTool
 import com.omnix.assistant.agent.tools.communication.*
 import com.omnix.assistant.agent.tools.device.*
-import com.omnix.assistant.agent.tools.intelligence.ForgetMemoryTool
 import com.omnix.assistant.agent.tools.intelligence.RecallMemoryTool
 import com.omnix.assistant.agent.tools.intelligence.RememberFactTool
 import com.omnix.assistant.agent.tools.intelligence.TranslateTool
@@ -265,7 +264,6 @@ abstract class SecurityAndNetworkBindingModule {
     // 6. Интеллект, память и поиск (Intelligence & Memory 2.0)
     @Binds @IntoSet abstract fun bindRememberFactTool(tool: RememberFactTool): OmniTool
     @Binds @IntoSet abstract fun bindRecallMemoryTool(tool: RecallMemoryTool): OmniTool
-    @Binds @IntoSet abstract fun bindForgetMemoryTool(tool: ForgetMemoryTool): OmniTool
     @Binds @IntoSet abstract fun bindWebSearchTool(tool: WebSearchTool): OmniTool
     @Binds @IntoSet abstract fun bindTranslateTool(tool: TranslateTool): OmniTool
     @Binds @IntoSet abstract fun bindWeatherTool(tool: WeatherTool): OmniTool

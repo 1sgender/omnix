@@ -52,16 +52,7 @@ class RememberFactTool @Inject constructor(
             importance = 0.9f
         )
 
-        val rollbackData = buildJsonObject {
-            put("rollback_key", key)
-        }
-
-        return ToolExecutionResult.success("Запомнил: $key — $value", rollbackData = rollbackData)
-    }
-
-    override suspend fun rollback(arguments: JsonObject, rollbackData: JsonObject?): Boolean {
-        val key = rollbackData?.get("rollback_key")?.jsonPrimitive?.contentOrNull ?: return false
-        memoryManager.forgetMemory(key)
-        return true
+        // Отката нет намеренно: сбой следующего шага плана не повод стирать то, что просили запомнить.
+        return ToolExecutionResult.success("Запомнил: $key — $value")
     }
 }

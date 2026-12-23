@@ -111,6 +111,23 @@ class MailInboxTest {
         }
     }
 
+    /** 23.12: через VPN первое соединение зависло, а повтор прошёл сразу. */
+    @Test
+    fun `a hung first connection is tried once more`() = runBlocking {
+        FakeImapServer(listOf(ahmed)).use { server ->
+            var attempts = 0
+            val flaky = MailSocketFactory { host, port, timeoutMs ->
+                attempts++
+                if (attempts == 1) throw java.net.SocketTimeoutException("hung")
+                server.sockets.open(host, port, timeoutMs)
+            }
+            val inbox = MailInbox(MailAccountStore.InMemory(MailAccount("me@gmail.com", PASSWORD, "imap.gmail.com")), flaky) { now }
+
+            assertTrue(inbox.read(newOnly = true) is MailReadResult.Messages)
+            assertEquals(2, attempts)
+        }
+    }
+
     @Test
     fun `unreachable server is reported as network`() = runBlocking {
         val dead = MailSocketFactory { _, _, _ -> throw java.net.ConnectException("refused") }

@@ -252,7 +252,7 @@ class CreateAutomationTool @Inject constructor(
             "accessibility.type_text" to "Вводить текст в чужих приложениях протокол не может: рядом может не быть вас.",
             "accessibility.screen_reader" to "Читать чужой экран протокол не может: рядом может не быть вас.",
             "intelligence.vision" to "Камера и экран в протоколе недоступны.",
-            "memory.forget" to "Удалять из памяти можно только вашей командой, не протоколом.",
+            "memory.forget" to "Память удаляют только вручную в приложении.",
             "productivity.create_automation" to "Протокол не может создавать другие протоколы."
         )
 

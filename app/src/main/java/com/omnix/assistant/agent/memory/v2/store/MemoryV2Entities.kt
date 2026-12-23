@@ -112,8 +112,8 @@ interface MemoryV2Dao {
     @Query("SELECT * FROM memory_facts WHERE legacy_id = :legacyId LIMIT 1")
     suspend fun byLegacyId(legacyId: Long): MemoryFactEntity?
 
-    @Query("SELECT * FROM memory_facts WHERE key_version != :version LIMIT :limit")
-    suspend fun withOtherKeyVersion(version: Int, limit: Int): List<MemoryFactEntity>
+    @Query("SELECT * FROM memory_facts WHERE key_version != :version AND id > :afterId ORDER BY id LIMIT :limit")
+    suspend fun withOtherKeyVersion(version: Int, afterId: Long, limit: Int): List<MemoryFactEntity>
 
     @Query("UPDATE memory_facts SET access_count = access_count + 1, last_accessed_at = :now WHERE id IN (:ids)")
     suspend fun recordAccess(ids: List<Long>, now: Long)

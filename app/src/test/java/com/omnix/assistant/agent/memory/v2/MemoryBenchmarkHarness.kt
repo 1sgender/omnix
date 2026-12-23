@@ -144,8 +144,22 @@ class Scenario(val id: String, val category: BenchCategory, val language: String
         }
     }
 
-    fun forget(target: String) {
-        steps += { run -> run.memory.forget(target); null }
+    /** Ручное удаление на экране «Память»: другого пути стереть запись нет. */
+    fun deleteByHand(contains: String) {
+        steps += { run ->
+            run.memory.store.find(null, null, MemoryStore.ALL_STATUSES)
+                .filter { folded(it.obj + " " + it.text).contains(folded(contains)) }
+                .forEach { run.memory.delete(it.id) }
+            null
+        }
+    }
+
+    fun kept(contains: String) {
+        steps += { run ->
+            run.check(CheckKind.DELETE, "KEPT «$contains»") {
+                run.memory.store.find(null, null, MemoryStore.ALL_STATUSES).any { folded(it.obj + " " + it.text).contains(folded(contains)) }
+            }
+        }
     }
 
     fun deleted(contains: String) {

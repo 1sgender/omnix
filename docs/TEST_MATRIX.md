@@ -45,7 +45,7 @@ hard-run в build.yml) + device-validation 01–05.
 | 21 | «Переведи на английский …» | intelligence.translate (Ear Mode — мгновенный перевод) | AUTO `InterpreterPresetTest` |
 | 22 | «Запомни: ключ у консьержа» | memory.remember | AUTO |
 | 23 | «Что ты помнишь про X» | memory.recall | AUTO |
-| 24 | «Забудь про BMW» | memory.forget (FastCommandRouter §1) | AUTO |
+| 24 | «Забудь про BMW» | ничего не удаляется, ответ «только вручную» (FastCommandRouter §1) | AUTO |
 | 25 | «Когда подключатся наушники — включи музыку» | productivity.create_automation | AUTO |
 | 26 | «Брифинг» | productivity.ear_briefing | AUTO |
 | 27 | «Я ухожу / я дома / ко сну / доброе утро / на встрече / еду / экономь / статус телефона / презентация / отмени всё» | Сценарии 1–10 → планы 2–4 шага | AUTO `CognitivePlannerTest`+`ScenarioMatcher` |

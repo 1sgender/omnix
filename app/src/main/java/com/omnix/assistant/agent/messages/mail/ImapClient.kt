@@ -198,6 +198,10 @@ internal class ImapClient private constructor(
     companion object {
         const val PORT = 993
         const val TIMEOUT_MS = 15_000
+
+        /** Через VPN первое соединение иногда зависает, а второе проходит сразу (23.12). */
+        private const val CONNECT_TIMEOUT_MS = 7_000
+        private const val CONNECT_ATTEMPTS = 2
         private const val MAX_UNTAGGED = 2_000
         private const val HEADER_FIELDS = "FROM SUBJECT DATE CONTENT-TYPE CONTENT-TRANSFER-ENCODING ${MailPriority.HEADER_FIELDS}"
         private val UIDVALIDITY = Regex("\\[UIDVALIDITY (\\d+)]", RegexOption.IGNORE_CASE)
@@ -205,17 +209,10 @@ internal class ImapClient private constructor(
 
         /** Соединение и приветствие сервера; ошибки сети — [MailException.Kind.NETWORK]. */
         fun connect(host: String, port: Int = PORT, sockets: MailSocketFactory = MailSocketFactory.TLS): ImapClient {
-            val socket = try {
-                sockets.open(host, port, TIMEOUT_MS)
-            } catch (e: UnknownHostException) {
-                throw MailException("unknown host", MailException.Kind.NETWORK)
-            } catch (e: SocketTimeoutException) {
-                throw MailException("connect timeout", MailException.Kind.NETWORK)
-            } catch (e: IOException) {
-                throw MailException("connect failed: ${e.javaClass.simpleName}", MailException.Kind.NETWORK)
-            }
+            val socket = openSocket(host, port, sockets)
             var ready = false
             try {
+                socket.soTimeout = TIMEOUT_MS
                 val reader = ImapReader(BufferedInputStream(socket.getInputStream()))
                 val client = ImapClient(socket, reader, socket.getOutputStream())
                 val greeting = reader.read()
@@ -230,6 +227,22 @@ internal class ImapClient private constructor(
             } finally {
                 if (!ready) runCatching { socket.close() }
             }
+        }
+
+        private fun openSocket(host: String, port: Int, sockets: MailSocketFactory): Socket {
+            var reason = ""
+            repeat(CONNECT_ATTEMPTS) {
+                try {
+                    return sockets.open(host, port, CONNECT_TIMEOUT_MS)
+                } catch (e: UnknownHostException) {
+                    reason = "unknown host"
+                } catch (e: SocketTimeoutException) {
+                    reason = "connect timeout"
+                } catch (e: IOException) {
+                    reason = "connect failed: ${e.javaClass.simpleName}"
+                }
+            }
+            throw MailException(reason, MailException.Kind.NETWORK)
         }
 
         private fun parseCapabilities(line: String): Set<String>? =
