@@ -309,12 +309,13 @@ fun OmnixNavGraph(
             composable(OmnixDestination.Privacy.route) {
                 // Privacy states facts, but its two actions must be real:
                 // "manage permissions" opens this app's system page, and
-                // "delete history" clears the one shared log (§3).
+                // deletion goes through the administrator (owner, 2026-12-23).
                 // Working controls (rebuild plan 2026-09-26): policies,
                 // trusted contacts and the screen-reading boundary write
                 // through immediately — no batch save.
                 val context = LocalContext.current
-                val privacyChatViewModel: ChatViewModel = hiltViewModel()
+                val deletionViewModel: com.omnix.assistant.presentation.settings.PrivacyDeletionViewModel = hiltViewModel()
+                val deletion by deletionViewModel.ui.collectAsStateWithLifecycle()
                 PrivacyScreen(
                     microphoneAllowed =
                         uiState.systemState != SystemStateType.MICROPHONE_DENIED,
@@ -332,7 +333,9 @@ fun OmnixNavGraph(
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                     },
-                    onDeleteHistory = privacyChatViewModel::clearAllHistory
+                    deletion = deletion,
+                    onDelete = deletionViewModel::delete,
+                    onCancelDelete = deletionViewModel::cancel
                 )
             }
 

@@ -213,7 +213,6 @@
     <string name="omnix_chat_suggestion_2">Emeli aňyň nähili işleýändigini ýönekeý düşündir</string>
     <string name="omnix_chat_suggestion_3">Dosta gysga gutlag ýazmaga kömek et</string>
     <string name="omnix_chat_empty_title">Size nähili kömek edip bilerin?</string>
-    <string name="omnix_chat_clear_confirm_title">Bu söhbedi arassalaýaýmyňyz?</string>
     <string name="omnix_chat_clear_confirm_body">Ähli habarlar bu enjamdan pozular.</string>
     <string name="omnix_chat_thinking">OMNIX pikirlenýär…</string>
     <string name="omnix_chat_dictation_start">Ses bilen ýazdyr</string>

@@ -212,7 +212,6 @@
     <string name="omnix_chat_suggestion_2">Объясни просто, как работает ИИ</string>
     <string name="omnix_chat_suggestion_3">Помоги написать короткое поздравление другу</string>
     <string name="omnix_chat_empty_title">Чем могу помочь?</string>
-    <string name="omnix_chat_clear_confirm_title">Очистить этот диалог?</string>
     <string name="omnix_chat_clear_confirm_body">Все сообщения будут удалены с этого устройства.</string>
     <string name="omnix_chat_thinking">OMNIX думает…</string>
     <string name="omnix_chat_dictation_start">Голосовой ввод</string>

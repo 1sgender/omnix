@@ -214,7 +214,6 @@
     <string name="omnix_chat_suggestion_2">Explain simply how AI works</string>
     <string name="omnix_chat_suggestion_3">Help me write a short greeting to a friend</string>
     <string name="omnix_chat_empty_title">What can I help with?</string>
-    <string name="omnix_chat_clear_confirm_title">Clear this conversation?</string>
     <string name="omnix_chat_clear_confirm_body">All messages will be deleted from this device.</string>
     <string name="omnix_chat_thinking">OMNIX is thinking…</string>
     <string name="omnix_chat_dictation_start">Dictate</string>

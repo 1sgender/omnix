@@ -74,7 +74,7 @@ export default function Deletions() {
         </div>
       </div>
 
-      {list.isLoading ? <SkeletonRows rows={6} cols={5} /> : null}
+      {list.isLoading ? <SkeletonRows rows={6} cols={4} /> : null}
       {list.isError ? <ErrorState error={list.error} retry={() => void list.refetch()} /> : null}
       {!list.isLoading && !list.isError ? (
         rows.length === 0 ? (
@@ -83,22 +83,25 @@ export default function Deletions() {
           </div>
         ) : (
           <>
-            <DataTable headers={['Аккаунт', 'Что удалить', 'Статус', 'Попросили', 'Решение', '']}>
+            <DataTable headers={['Что удалить', 'Статус', 'Попросили', 'Решение']}>
               {rows.map((row) => (
                 <tr key={row.id}>
-                  <td className="mono dim" title={row.accountId}>{row.accountRef ?? row.accountId.slice(0, 8)}</td>
-                  <td>{KINDS[row.kind]}</td>
-                  <td><Badge tone={STATUSES[row.status].tone}>{STATUSES[row.status].label}</Badge></td>
-                  <td className="dim">{formatDateTime(row.createdAt)}</td>
-                  <td className="dim">{row.resolvedAt ? `${formatDateTime(row.resolvedAt)} · ${row.resolvedBy ?? ''}` : '—'}</td>
+                  <td>
+                    {KINDS[row.kind]}
+                    <div className="mono dim" title={row.accountId}>{row.accountRef ?? row.accountId.slice(0, 8)}</div>
+                  </td>
                   <td>
                     {canDecide && row.status === 'PENDING' ? (
-                      <>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                         <Button size="sm" variant="danger" onClick={() => setDialog({ row, approve: true })}>Разрешить</Button>
                         <Button size="sm" onClick={() => setDialog({ row, approve: false })}>Отклонить</Button>
-                      </>
-                    ) : null}
+                      </div>
+                    ) : (
+                      <Badge tone={STATUSES[row.status].tone}>{STATUSES[row.status].label}</Badge>
+                    )}
                   </td>
+                  <td className="dim">{formatDateTime(row.createdAt)}</td>
+                  <td className="dim">{row.resolvedAt ? `${formatDateTime(row.resolvedAt)} · ${row.resolvedBy ?? ''}` : '—'}</td>
                 </tr>
               ))}
             </DataTable>

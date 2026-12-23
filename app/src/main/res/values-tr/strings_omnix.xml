@@ -165,7 +165,6 @@
     <string name="omnix_chat_suggestion_2">Yapay zekânın nasıl çalıştığını basitçe anlat</string>
     <string name="omnix_chat_suggestion_3">Bir arkadaşa kısa bir tebrik yazmama yardım et</string>
     <string name="omnix_chat_empty_title">Size nasıl yardımcı olabilirim?</string>
-    <string name="omnix_chat_clear_confirm_title">Bu sohbet temizlensin mi?</string>
     <string name="omnix_chat_clear_confirm_body">Tüm mesajlar bu cihazdan silinecek.</string>
     <string name="omnix_chat_thinking">OMNIX düşünüyor…</string>
     <string name="omnix_chat_dictation_start">Sesle yaz</string>

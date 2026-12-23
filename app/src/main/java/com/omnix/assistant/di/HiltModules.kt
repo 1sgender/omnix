@@ -149,6 +149,13 @@ abstract class SecurityAndNetworkBindingModule {
 
     @Binds
     @Singleton
+    abstract fun bindDeletionApi(impl: com.omnix.assistant.core.privacy.HttpDeletionApi): com.omnix.assistant.core.privacy.DeletionApi
+
+    @Binds
+    abstract fun bindDataEraser(impl: com.omnix.assistant.core.privacy.PhoneDataEraser): com.omnix.assistant.core.privacy.DataEraser
+
+    @Binds
+    @Singleton
     abstract fun bindManualPaymentApi(impl: com.omnix.assistant.core.payments.HttpManualPaymentApi): com.omnix.assistant.core.payments.ManualPaymentApi
 
     @Binds

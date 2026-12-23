@@ -58,6 +58,10 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var experienceStore: OmnixExperienceStore
 
+    /** Просьбы стереть память или историю: ответ админа узнаём, когда приложение открыто. */
+    @Inject
+    lateinit var deletionApprovals: com.omnix.assistant.core.privacy.DeletionApprovals
+
     @Inject
     lateinit var localModelManager: LocalModelManager
 
@@ -172,6 +176,9 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { deletionApprovals.sync() }
         }
         // Чат не начинается заново при каждом открытии: разговор один, большой,
         // и продолжается с того же места (ChatConversationStore).
