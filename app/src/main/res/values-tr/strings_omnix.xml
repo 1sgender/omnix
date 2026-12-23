@@ -230,7 +230,7 @@
     <string name="omnix_privacy_stored_on_device">Bu telefonda saklanır</string>
     <string name="omnix_privacy_not_stored">Saklanmaz</string>
     <string name="omnix_privacy_cloud">Bulutta işleme</string>
-    <string name="omnix_privacy_cloud_controlled">Özel istekleri göndermeden önce sorar</string>
+    <string name="omnix_privacy_cloud_controlled">Sorulmadan hemen gönderilir. Her şey telefonda kalsın derseniz “Yapay zekâ modeli” bölümünde “Yerel” seçin</string>
     <string name="omnix_privacy_permissions">İzinler</string>
     <string name="omnix_privacy_permissions_manage">Yönet</string>
     <string name="omnix_privacy_delete_history">Ses geçmişini sil</string>
@@ -540,7 +540,7 @@
     <string name="omnix_privacy_where_device">TELEFONDA</string>
     <string name="omnix_privacy_where_device_body">Bellek, sohbet geçmişi, protokoller, ses</string>
     <string name="omnix_privacy_where_cloud">BULUTTA</string>
-    <string name="omnix_privacy_where_cloud_body">İsteğin metni. Türkmence konuşma ve çevirmen, tanıma için kısa ses parçaları da gönderir</string>
+    <string name="omnix_privacy_where_cloud_body">İsteğin metni, sohbetin son mesajları, eklenen fotoğraf ve dosyalar, bellekten ilgili bilgiler. Türkmence konuşma ve çevirmen, tanıma için kısa ses parçaları da gönderir</string>
     <string name="omnix_protocols_subtitle">Omni bunu kendisi yapar — zamana, yere veya olaya göre</string>
     <string name="omnix_protocols_new_label">Yeni protokol</string>
     <string name="omnix_protocols_yours_label">Sizin protokolleriniz</string>

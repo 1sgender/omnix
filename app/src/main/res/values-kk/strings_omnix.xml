@@ -230,7 +230,7 @@
     <string name="omnix_privacy_stored_on_device">Осы телефонда сақталады</string>
     <string name="omnix_privacy_not_stored">Сақталмайды</string>
     <string name="omnix_privacy_cloud">Бұлтта өңдеу</string>
-    <string name="omnix_privacy_cloud_controlled">Жеке сұрауларды жібермес бұрын сұрайды</string>
+    <string name="omnix_privacy_cloud_controlled">Сұрамай, бірден жіберіледі. Бәрі телефонда қалсын десеңіз, «Жасанды интеллект моделі» бөлімінде «Жергілікті» таңдаңыз</string>
     <string name="omnix_privacy_permissions">Рұқсаттар</string>
     <string name="omnix_privacy_permissions_manage">Басқару</string>
     <string name="omnix_privacy_delete_history">Дауыс тарихын жою</string>
@@ -540,7 +540,7 @@
     <string name="omnix_privacy_where_device">ТЕЛЕФОНДА</string>
     <string name="omnix_privacy_where_device_body">Жад, чат тарихы, протоколдар, дауыс</string>
     <string name="omnix_privacy_where_cloud">БҰЛТТА</string>
-    <string name="omnix_privacy_where_cloud_body">Сұрау мәтіні. Түрікмен сөзі мен аудармашы танылу үшін қысқа аудионы да жібереді</string>
+    <string name="omnix_privacy_where_cloud_body">Сұрау мәтіні, чаттың соңғы хабарлары, тіркелген фото мен файлдар, жадтан сәйкес деректер. Түрікмен сөзі мен аудармашы танылу үшін қысқа аудионы да жібереді</string>
     <string name="omnix_protocols_subtitle">Omni мұны өзі жасайды — уақытқа, орынға немесе оқиғаға қарай</string>
     <string name="omnix_protocols_new_label">Жаңа протокол</string>
     <string name="omnix_protocols_yours_label">Сіздікі</string>

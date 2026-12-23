@@ -230,7 +230,7 @@
     <string name="omnix_privacy_stored_on_device">Shu telefonda saqlanadi</string>
     <string name="omnix_privacy_not_stored">Saqlanmaydi</string>
     <string name="omnix_privacy_cloud">Bulutda qayta ishlash</string>
-    <string name="omnix_privacy_cloud_controlled">Shaxsiy soʻrovlarni yuborishdan oldin soʻraydi</string>
+    <string name="omnix_privacy_cloud_controlled">So‘ramasdan darhol yuboriladi. Hammasi telefonda qolishi uchun «Sunʼiy intellekt modeli» bo‘limida «Lokal»ni tanlang</string>
     <string name="omnix_privacy_permissions">Ruxsatlar</string>
     <string name="omnix_privacy_permissions_manage">Boshqarish</string>
     <string name="omnix_privacy_delete_history">Ovoz tarixini oʻchirish</string>
@@ -540,7 +540,7 @@
     <string name="omnix_privacy_where_device">TELEFONDA</string>
     <string name="omnix_privacy_where_device_body">Xotira, chatlar tarixi, protokollar, ovoz</string>
     <string name="omnix_privacy_where_cloud">BULUTDA</string>
-    <string name="omnix_privacy_where_cloud_body">So‘rov matni. Turkman tilidagi nutq va tarjimon tanish uchun qisqa audio ham yuboradi</string>
+    <string name="omnix_privacy_where_cloud_body">So‘rov matni, chatning oxirgi xabarlari, biriktirilgan rasm va fayllar, xotiradan mos ma’lumotlar. Turkman tilidagi nutq va tarjimon tanish uchun qisqa audio ham yuboradi</string>
     <string name="omnix_protocols_subtitle">Omni buni o‘zi bajaradi — vaqt, joy yoki voqeaga ko‘ra</string>
     <string name="omnix_protocols_new_label">Yangi protokol</string>
     <string name="omnix_protocols_yours_label">Sizniki</string>
