@@ -1,5 +1,6 @@
 package com.omnix.assistant.core.privacy
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
@@ -107,6 +108,8 @@ class DeletionApprovals @Inject constructor(
 
     private fun queue(key: String): Set<String> = prefs.getStringSet(key, null)?.toSet().orEmpty()
 
+    // commit, а не apply: отозванный запрос не должен забыться, если приложение закроют сразу после нажатия.
+    @SuppressLint("ApplySharedPref")
     private fun enqueue(key: String, id: String) {
         prefs.edit().putStringSet(key, queue(key) + id).commit()
     }
@@ -118,6 +121,7 @@ class DeletionApprovals @Inject constructor(
         return DeletionState.entries.firstOrNull { it.name == saved } ?: DeletionState.NONE
     }
 
+    @SuppressLint("ApplySharedPref")
     private fun save(kind: DeletionKind, state: DeletionState, id: String?) {
         prefs.edit().putString(stateKey(kind), state.name).putString(idKey(kind), id).commit()
         _states.update { it + (kind to state) }
