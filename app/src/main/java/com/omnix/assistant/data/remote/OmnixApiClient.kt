@@ -220,7 +220,7 @@ class OmnixApiClient @Inject constructor(
          */
         const val CALL_TIMEOUT_SECONDS: Long = 30L
 
-        /** Фото и файлы по медленной сети идут дольше самого ответа: чек на 40 КБ отправлялся 14 с (24.12). */
+        /** Фото и файлы по медленной сети идут дольше самого ответа: чек на 40 КБ шёл через VPN 14–64 с (24.12). */
         const val UPLOAD_TIMEOUT_SECONDS: Long = 60L
 
         private const val SOURCE_VOICE = "VOICE"
@@ -235,6 +235,15 @@ class OmnixApiClient @Inject constructor(
         .followSslRedirects(false)
         .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
+
+    /** VPN принимает фото сразу, а передаёт минуту: всё это время от сервера тишина, и она не должна обрывать запрос. */
+    private val uploadHttpClient = (CALL_TIMEOUT_SECONDS + UPLOAD_TIMEOUT_SECONDS).let { seconds ->
+        apiHttpClient.newBuilder()
+            .callTimeout(seconds, TimeUnit.SECONDS)
+            .readTimeout(seconds, TimeUnit.SECONDS)
+            .writeTimeout(seconds, TimeUnit.SECONDS)
+            .build()
+    }
 
     /**
      * @param source        VOICE или CHAT.
@@ -342,8 +351,7 @@ class OmnixApiClient @Inject constructor(
             cloudMonitor.requestStarted()
             try {
                 suspendCancellableCoroutine<Resource<String>> { cont ->
-                    val call = apiHttpClient.newCall(request)
-                    call.timeout().timeout(waitSeconds, TimeUnit.SECONDS)
+                    val call = (if (hasFiles) uploadHttpClient else apiHttpClient).newCall(request)
                     cont.invokeOnCancellation { call.cancel() }
                     call.enqueue(object : Callback {
                         override fun onFailure(call: Call, e: IOException) {

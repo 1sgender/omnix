@@ -321,6 +321,25 @@ class OmnixApiClientTest {
         )
     }
 
+    /** 24.12: фото шло через VPN минуту, а запрос обрывался по тишине от сервера на 30-й секунде. */
+    @Test
+    fun `silence while a photo is on its way does not end the request`() = runBlocking {
+        val impatient = OkHttpClient.Builder()
+            .readTimeout(200, TimeUnit.MILLISECONDS)
+            .addInterceptor { chain ->
+                val original = chain.request()
+                chain.proceed(original.newBuilder().url(server.url(original.url.encodedPath)).build())
+            }
+            .build()
+        val body = """{"success":true,"text":"сыр 38.50","executionType":"CLOUD_AI","requestId":"r"}"""
+        server.enqueue(MockResponse().setBody(body).setHeadersDelay(900, TimeUnit.MILLISECONDS))
+        val slow = OmnixApiClient(impatient, security, Json { ignoreUnknownKeys = true }, cloudMonitor)
+
+        val answer = slow.execute("чек", "CHAT", "NORMAL", false, images = listOf(OmniAiImageDto("image/jpeg", "AAAA")))
+
+        assertEquals("сыр 38.50", (answer as Resource.Success).data)
+    }
+
     @Test
     fun `a request with a photo gets extra time for the upload`() = runBlocking {
         server.enqueue(
