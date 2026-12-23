@@ -1,5 +1,6 @@
 package com.omnix.assistant.agent.weather
 
+import com.omnix.assistant.core.network.connectionReason
 import com.omnix.assistant.core.network.readUtf8Bounded
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,7 +13,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
-import java.io.InterruptedIOException
 import java.net.URLEncoder
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
@@ -62,10 +62,6 @@ interface WeatherProvider {
         WeatherResult.Error("прогноза на этот день нет")
 }
 
-/** Причина словами: «timeout» и имена узлов человеку ничего не говорят. */
-internal fun IOException.weatherReason(): String =
-    if (this is InterruptedIOException) "связь слишком медленная, попробуйте ещё раз" else "нет связи, попробуйте ещё раз"
-
 /**
  * Реализация на Open-Meteo.
  *
@@ -113,7 +109,7 @@ class OpenMeteoWeatherProvider @Inject constructor(
                 "Сервис погоды не ответил"
             )
         } catch (e: IOException) {
-            return@withContext WeatherResult.NetworkRequired(e.weatherReason())
+            return@withContext WeatherResult.NetworkRequired(e.connectionReason())
         }
 
         val current = json.parseToJsonElement(body).jsonObject["current"]?.jsonObject

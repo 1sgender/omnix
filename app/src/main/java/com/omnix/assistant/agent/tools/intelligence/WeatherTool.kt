@@ -12,7 +12,7 @@ import com.omnix.assistant.agent.model.ToolRisk
 import com.omnix.assistant.agent.weather.GeoPoint
 import com.omnix.assistant.agent.weather.WeatherProvider
 import com.omnix.assistant.agent.weather.WeatherResult
-import com.omnix.assistant.agent.weather.weatherReason
+import com.omnix.assistant.core.network.connectionReason
 import com.omnix.assistant.core.network.NetworkMonitor
 import kotlinx.serialization.json.*
 import java.io.IOException
@@ -88,7 +88,7 @@ class WeatherTool @Inject constructor(
             val found = try {
                 weatherProvider.geocode(requestedLocation)
             } catch (e: IOException) {
-                return noConnection(e.weatherReason())
+                return noConnection(e.connectionReason())
             }
             found ?: return ToolExecutionResult.failure(
                 summary = "Не удалось найти место «$requestedLocation» на карте",
@@ -180,7 +180,7 @@ class WeatherTool @Inject constructor(
     private suspend fun safeForecast(point: GeoPoint, day: LocalDate?): WeatherResult = try {
         if (day == null) weatherProvider.forecast(point) else weatherProvider.forecastDay(point, day)
     } catch (e: IOException) {
-        WeatherResult.NetworkRequired(e.weatherReason())
+        WeatherResult.NetworkRequired(e.connectionReason())
     }
 
     private fun isCurrentLocationKeyword(value: String): Boolean {

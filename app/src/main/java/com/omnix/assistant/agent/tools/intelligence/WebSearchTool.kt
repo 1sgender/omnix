@@ -2,6 +2,8 @@ package com.omnix.assistant.agent.tools.intelligence
 
 import com.omnix.assistant.agent.core.OmniTool
 import com.omnix.assistant.core.network.ResponseBodyTooLargeException
+import com.omnix.assistant.core.network.SLOW_CONNECTION
+import com.omnix.assistant.core.network.connectionReason
 import com.omnix.assistant.core.network.readUtf8Bounded
 import com.omnix.assistant.agent.core.ToolCategory
 import com.omnix.assistant.agent.model.ToolExecutionResult
@@ -46,7 +48,7 @@ class WebSearchTool @Inject constructor(
     override val category: ToolCategory = ToolCategory.INTELLIGENCE
     override val riskLevel: ToolRisk = ToolRisk.SAFE
     override val isOffline: Boolean = false
-    override val executionTimeoutMs: Long = 20000L
+    override val executionTimeoutMs: Long = 30_000L
     override val requiresForeground: Boolean = false
 
     override val parametersSchema: JsonObject = buildJsonObject {
@@ -127,8 +129,10 @@ class WebSearchTool @Inject constructor(
                 error = "RESPONSE_TOO_LARGE"
             )
         } catch (e: IOException) {
+            // Запасные сайты в Туркменистане закрыты: их отказ не значит, что нет интернета.
+            val slow = (serverOutcome as? ServerSearchOutcome.Unavailable)?.reason == ServerSearchOutcome.SLOW
             ToolExecutionResult.failure(
-                summary = "Нет подключения к интернету для поиска",
+                summary = "Поиск не ответил: ${if (slow) SLOW_CONNECTION else e.connectionReason()}",
                 error = "NO_INTERNET"
             )
         } catch (e: Exception) {

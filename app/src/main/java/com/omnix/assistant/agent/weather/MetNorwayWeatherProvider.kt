@@ -1,5 +1,6 @@
 package com.omnix.assistant.agent.weather
 
+import com.omnix.assistant.core.network.connectionReason
 import com.omnix.assistant.BuildConfig
 import com.omnix.assistant.core.network.readUtf8Bounded
 import kotlinx.coroutines.Dispatchers
@@ -75,7 +76,7 @@ class MetNorwayWeatherProvider @Inject constructor(
                 else response.body?.readUtf8Bounded(MAX_RESPONSE_BYTES)?.takeIf { it.isNotBlank() }
             } ?: return@withContext WeatherResult.NetworkRequired("Сервис погоды не ответил")
         } catch (e: IOException) {
-            return@withContext WeatherResult.NetworkRequired(e.weatherReason())
+            return@withContext WeatherResult.NetworkRequired(e.connectionReason())
         }
 
         read(body).also { if (it is WeatherResult.Success) cache[key] = Cached(body, now) }

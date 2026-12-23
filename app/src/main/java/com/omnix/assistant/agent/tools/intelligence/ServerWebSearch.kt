@@ -11,6 +11,11 @@ data class ServerSearchResult(val title: String, val url: String, val snippet: S
 sealed interface ServerSearchOutcome {
     data class Found(val answer: String?, val results: List<ServerSearchResult>) : ServerSearchOutcome
     data class Unavailable(val reason: String) : ServerSearchOutcome
+
+    companion object {
+        /** Сервер на связи, но ответ не дошёл вовремя. */
+        const val SLOW = "SLOW"
+    }
 }
 
 /** Серверный веб-поиск; реализует OmnixApiClient (токен клиента и таймауты там). */

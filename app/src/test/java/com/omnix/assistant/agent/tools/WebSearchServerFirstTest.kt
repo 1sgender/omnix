@@ -103,6 +103,17 @@ class WebSearchServerFirstTest {
         assertEquals("Ответ DuckDuckGo", result.summary)
     }
 
+    /** 23.12: сервер не успел за 9 с, DuckDuckGo закрыт, а человек прочёл «Нет подключения к интернету». */
+    @Test
+    fun `a slow server is not called a missing internet`() = runBlocking {
+        val blocked = OkHttpClient.Builder().addInterceptor { throw IOException("blocked") }.build()
+        val slow = ServerWebSearch { _, _ -> ServerSearchOutcome.Unavailable(ServerSearchOutcome.SLOW) }
+
+        val result = WebSearchTool(blocked, slow).execute(query)
+
+        assertEquals("Поиск не ответил: связь слишком медленная, попробуйте ещё раз", result.summary)
+    }
+
     @Test
     fun `no server configured keeps the previous behaviour`() = runBlocking {
         val calls = AtomicInteger()
