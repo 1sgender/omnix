@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="omnix_auto_chat_channel">Siziň ýeriňize ýazyşmak</string>
+    <string name="omnix_auto_chat_title">Ýazyşýaryn: %1$s, %2$s</string>
+    <string name="omnix_auto_chat_body">OMNIX siziň ýeriňize jogap berýär. Gutarmak üçin «stop» diýiň ýa-da ýazyň.</string>
+    <string name="omnix_auto_chat_who">%1$s — bu %2$s?</string>
+    <string name="omnix_auto_chat_who_yes">Hawa, jogap ber</string>
+    <string name="omnix_auto_chat_log">%1$s: «%2$s»\n\nMen jogap berdim: «%3$s»</string>
+    <string name="omnix_auto_chat_log_first">Ilki özüm ýazdym, %1$s: «%2$s»</string>
+    <string name="omnix_auto_chat_log_failed">%1$s: «%2$s»\n\nJogap berip bolmady: aragatnaşyk ýok ýa-da çat telefonda açyk.</string>
+    <string name="omnix_auto_chat_ended">«%1$s» bilen ýazyşma gutardy. Jogaplar: %2$d.</string>
+</resources>

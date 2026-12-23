@@ -381,8 +381,6 @@
     <string name="omnix_appearance_dark">Garaňky</string>
     <string name="omnix_appearance_night">Gije kemeltmek</string>
     <string name="omnix_appearance_night_body">Garaňkyda ýagtylygy we kontrasty peseldýär.</string>
-    <string name="omnix_appearance_reduce_motion">Hereketleri azalt</string>
-    <string name="omnix_appearance_reduce_motion_body">Ulgamyň sazlamasyny yzarlaň ýa-da şu ýerde animasiýany öçüriň.</string>
 
     <string name="omnix_about_title">Barada</string>
     <string name="omnix_about_access">OMNIX Access</string>
@@ -426,11 +424,14 @@
     <!-- Ynançly mümkinçilik ýagdaýlary (§3, §33) -->
     <string name="omnix_not_configured">Entäk düzülmedik</string>
     <!-- Yzygiderli bahalaryň ady (§42) -->
-    <string name="omnix_level_lowest">Iň haýal</string>
     <string name="omnix_level_low">Haýal</string>
     <string name="omnix_level_normal">Adaty</string>
     <string name="omnix_level_high">Çalt</string>
-    <string name="omnix_level_highest">Iň çalt</string>
+    <string name="omnix_sensitivity_lowest">Pes</string>
+    <string name="omnix_sensitivity_low">Adatydan pes</string>
+    <string name="omnix_sensitivity_normal">Adaty</string>
+    <string name="omnix_sensitivity_high">Ýokary</string>
+    <string name="omnix_sensitivity_highest">Iň ýokary</string>
     <!-- OMNIX DIAGNOSTIKA (§21) -->
     <string name="omnix_diagnostics_title">OMNIX DIAGNOSTIKASY</string>
     <string name="omnix_diagnostics_run">DOLU SYNAGY GEÇIR</string>
@@ -491,6 +492,7 @@
     <string name="omnix_automations_trigger_unknown">Öz tetigi</string>
     <string name="omnix_automations_no_actions">Hereket ýok</string>
     <string name="omnix_automations_action_app">%1$s aç</string>
+    <string name="omnix_automations_app_calendar">senenama</string>
     <string name="omnix_automations_action_weather">Howa</string>
     <string name="omnix_automations_action_time">Wagt</string>
     <string name="omnix_automations_action_memory">Ýat</string>

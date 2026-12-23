@@ -124,6 +124,15 @@ class TextToSpeechManager @Inject constructor(
     private val _isInitialized = MutableStateFlow(false)
     val isInitialized: StateFlow<Boolean> = _isInitialized.asStateFlow()
 
+    /**
+     * Фразы, которые ждут, пока договорит другой голос. Свой офлайн-голос и системный играют
+     * независимо: поставленные «в очередь» разным голосам, они зазвучали бы одновременно.
+     */
+    private val waiting = java.util.concurrent.ConcurrentLinkedDeque<PendingUtterance>()
+
+    /** Последнюю фразу взял офлайн-голос (иначе системный). Меняется под [speakMutex]. */
+    private var offlineTurn = false
+
     private data class PendingUtterance(
         val text: String,
         val speechRate: Float,
@@ -152,6 +161,7 @@ class TextToSpeechManager @Inject constructor(
                 _ttsState.value = TtsState.Error
                 // Сбрасываем pending, чтобы он не «завис» навечно.
                 pendingUtterance = null
+                waiting.clear()
                 runCatching { candidate?.shutdown() }
                 tts = null
             }
@@ -180,6 +190,7 @@ class TextToSpeechManager @Inject constructor(
                 _ttsState.value = TtsState.Error
                 Log.e(TAG, "TTS initialization failed with status: $status")
                 pendingUtterance = null
+                waiting.clear()
             }
         }
         tts = candidate
@@ -221,23 +232,19 @@ class TextToSpeechManager @Inject constructor(
                 override fun onDone(utteranceId: String?) {
                     // Ответ идёт по предложению: «Done» — только после последней фразы очереди,
                     // иначе оркестратор открывает микрофон, пока OMNIX ещё говорит.
-                    if (utteranceTexts.finish(utteranceId)) _ttsState.value = TtsState.Done
+                    if (utteranceTexts.finish(utteranceId) && !continueWaiting()) _ttsState.value = TtsState.Done
                     onUtteranceFinished()
                     Log.d(TAG, "TTS done: $utteranceId")
                 }
 
                 @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) {
-                    utteranceTexts.finish(utteranceId)
-                    _ttsState.value = TtsState.Error
-                    onUtteranceFinished()
+                    onSystemVoiceError(utteranceId)
                     Log.e(TAG, "TTS error: $utteranceId")
                 }
 
                 override fun onError(utteranceId: String?, errorCode: Int) {
-                    utteranceTexts.finish(utteranceId)
-                    _ttsState.value = TtsState.Error
-                    onUtteranceFinished()
+                    onSystemVoiceError(utteranceId)
                     Log.e(TAG, "TTS error: $utteranceId, code: $errorCode")
                 }
 
@@ -278,18 +285,64 @@ class TextToSpeechManager @Inject constructor(
             return
         }
 
-        // Голос — по языку самого текста: ответ бывает не на языке интерфейса.
-        val language = SpeechLanguage.voiceLanguageFor(text)
+        // Голос — по языку самого текста: ответ бывает не на языке интерфейса, а цитата
+        // («Мама в Telegram: «Nirede sen?»») — не на языке ответа.
+        val phrases = VoiceSegments.split(text).mapIndexed { i, segment ->
+            PendingUtterance(
+                text = segment.text,
+                speechRate = speechRate,
+                pitch = pitch,
+                queueMode = if (i == 0) queueMode else TextToSpeech.QUEUE_ADD,
+                stream = stream,
+                language = segment.language
+            )
+        }
         scope.launch {
             speakMutex.withLock {
-                // Собственный офлайн-голос OMNIX (туркменский): системный движок не нужен.
-                if (offlineVoice.canSpeak(language)) {
-                    speakOffline(text, speechRate, pitch, queueMode, stream, language)
-                    return@withLock
+                if (disposed.get()) return@withLock
+                if (queueMode == TextToSpeech.QUEUE_FLUSH) waiting.clear()
+                for (phrase in phrases) {
+                    if (mustWait(phrase)) waiting.add(phrase) else speakNowLocked(phrase)
                 }
-                speakWithSystemLocked(text, speechRate, pitch, queueMode, stream, language)
             }
         }
+    }
+
+    /** Фраза в очередь другого голоса, пока этот ещё говорит, — ждёт в [waiting]. */
+    private fun mustWait(phrase: PendingUtterance): Boolean {
+        if (phrase.queueMode == TextToSpeech.QUEUE_FLUSH) return false
+        if (waiting.isNotEmpty() || pendingUtterance != null) return true
+        return activeUtterances.get() > 0 && offlineVoice.canSpeak(phrase.language) != offlineTurn
+    }
+
+    private fun speakNowLocked(phrase: PendingUtterance) {
+        // Собственный офлайн-голос OMNIX: системный движок не нужен.
+        offlineTurn = offlineVoice.canSpeak(phrase.language)
+        with(phrase) {
+            if (offlineTurn) speakOffline(text, speechRate, pitch, queueMode, stream, language)
+            else speakWithSystemLocked(text, speechRate, pitch, queueMode, stream, language)
+        }
+    }
+
+    /**
+     * Голос договорил всё своё: очередь следующего.
+     * @return false — ждать некому, ответ договорён целиком.
+     */
+    private fun continueWaiting(): Boolean {
+        if (waiting.isEmpty()) return false
+        scope.launch {
+            speakMutex.withLock {
+                var next = waiting.poll() ?: return@withLock
+                val offline = offlineVoice.canSpeak(next.language)
+                while (true) {
+                    speakNowLocked(next)
+                    val following = waiting.peek() ?: break
+                    if (pendingUtterance != null || offlineVoice.canSpeak(following.language) != offline) break
+                    next = waiting.poll() ?: break
+                }
+            }
+        }
+        return true
     }
 
     /** Системный голос Android. Вызывать под [speakMutex]. */
@@ -320,6 +373,13 @@ class TextToSpeechManager @Inject constructor(
         if (_ttsState.value == TtsState.Error || _ttsState.value == TtsState.Idle || tts == null) {
             initializeTts()
         }
+    }
+
+    /** Фраза сорвалась: остальное ещё можно договорить другим голосом. */
+    private fun onSystemVoiceError(utteranceId: String?) {
+        val last = utteranceTexts.finish(utteranceId)
+        if (!last || !continueWaiting()) _ttsState.value = TtsState.Error
+        onUtteranceFinished()
     }
 
     /** Число фраз офлайн-голоса, поставленных и ещё не завершённых. */
@@ -354,7 +414,8 @@ class TextToSpeechManager @Inject constructor(
                 override fun onFinished(completed: Boolean) {
                     if (offlineActive.decrementAndGet() <= 0) {
                         offlineActive.set(0)
-                        _ttsState.value = if (completed) TtsState.Done else TtsState.Ready
+                        if (!completed) _ttsState.value = TtsState.Ready
+                        else if (!continueWaiting()) _ttsState.value = TtsState.Done
                     }
                     onUtteranceFinished()
                 }
@@ -485,6 +546,7 @@ class TextToSpeechManager @Inject constructor(
     private fun onUtteranceFinished() {
         if (activeUtterances.decrementAndGet() <= 0) {
             activeUtterances.set(0)
+            if (waiting.isNotEmpty()) return
             _spokenSentence.value = null
             releaseFocusIfIdle()
         }
@@ -506,6 +568,7 @@ class TextToSpeechManager @Inject constructor(
         scope.launch {
             speakMutex.withLock {
                 pendingUtterance = null
+                waiting.clear()
                 tts?.stop()
                 offlineVoice.stop()
                 // EAR-MODE: tts.stop() шлёт onStop только для ГОВОРЯЩЕЙ фразы —
@@ -527,7 +590,7 @@ class TextToSpeechManager @Inject constructor(
      * есть невыданные фразы. Нужен стражу субтитров: [isSpeaking] видит офлайн-голос
      * только после первого звука.
      */
-    fun isBusy(): Boolean = !disposed.get() && (activeUtterances.get() > 0 || isSpeaking())
+    fun isBusy(): Boolean = !disposed.get() && (activeUtterances.get() > 0 || waiting.isNotEmpty() || isSpeaking())
 
     /** Проверяет, идёт ли сейчас воспроизведение. */
     fun isSpeaking(): Boolean {
@@ -544,6 +607,7 @@ class TextToSpeechManager @Inject constructor(
         Log.d(TAG, "Shutting down TTS")
         initializationGeneration++
         pendingUtterance = null
+        waiting.clear()
         abandonFocus() // EAR-MODE: не держим audio focus после уничтожения движка
         activeUtterances.set(0)
         utteranceTexts.clear()

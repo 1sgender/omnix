@@ -10,6 +10,9 @@ import com.omnix.assistant.agent.messages.MessengerVoiceCommand
 import com.omnix.assistant.agent.messages.ParsedMessage
 import com.omnix.assistant.agent.messages.ReplyChannel
 import com.omnix.assistant.agent.messages.ReplyTarget
+import com.omnix.assistant.agent.messages.autochat.AutoChatCommand
+import com.omnix.assistant.agent.messages.autochat.AutoChatSession
+import com.omnix.assistant.agent.messages.autochat.AutoChatState
 import kotlinx.serialization.json.jsonPrimitive
 import com.omnix.assistant.agent.capability.FakeCapabilityRegistry
 import com.omnix.assistant.agent.core.OmniTool
@@ -137,7 +140,8 @@ class ExecutionDecisionEngineTest {
         choice: AiModelChoice = AiModelChoice.AUTO,
         messageStore: IncomingMessageStore = IncomingMessageStore(),
         journal: JournalStore = JournalStore(JournalStorage.InMemory()),
-        config: ExecutionDecisionConfig = ExecutionDecisionConfig()
+        config: ExecutionDecisionConfig = ExecutionDecisionConfig(),
+        autoChat: AutoChatState = AutoChatState()
     ): ExecutionDecisionEngine {
         val registry = ToolRegistry(tools, ToolDiscoveryEngine(SemanticTextMatcher()))
         val toolExecutor = ToolExecutor(registry, ToolPermissionManager(FakeCapabilityRegistry.create()))
@@ -155,7 +159,8 @@ class ExecutionDecisionEngineTest {
             latency = latency,
             modelChoice = AiModelChoiceSource.fixed(choice),
             messageStore = messageStore,
-            journal = journal
+            journal = journal,
+            autoChat = autoChat
         )
     }
 
@@ -988,6 +993,61 @@ class ExecutionDecisionEngineTest {
         }
     }
 
+    // ---- переписка вместо пользователя (скриншот 22.12)
+
+    @Test
+    fun `chatting with a person starts the auto chat instead of a made up answer`() = runBlocking {
+        val start = RecordingTool(AutoChatCommand.START_TOOL_ID)
+        val cloud = FakeCloudAi()
+        val result = buildEngine(tools = setOf(start), cloudAi = cloud)
+            .execute(request("По общайся с zyrokomek в тг пока я не скажу стоп отвечай на вопросы говори о чем угодно"))
+
+        assertEquals(0, cloud.calls)
+        val args = start.received.singleOrNull()
+        if (args != null) {
+            assertEquals("zyrokomek", args["recipient"]?.jsonPrimitive?.content)
+            assertEquals("TELEGRAM", args["app"]?.jsonPrimitive?.content)
+        } else {
+            assertTrue("result=$result", result is ExecutionResult.ConfirmationRequired)
+            val prompt = (result as ExecutionResult.ConfirmationRequired).promptMessage
+            assertTrue(prompt, prompt.contains("zyrokomek") && prompt.contains("стоп"))
+        }
+    }
+
+    @Test
+    fun `without a messenger OMNIX asks where and understands the short answer`() = runBlocking {
+        val start = RecordingTool(AutoChatCommand.START_TOOL_ID)
+        val cloud = FakeCloudAi()
+        val engine = buildEngine(tools = setOf(start), cloudAi = cloud)
+
+        val asked = engine.execute(request("пообщайся с Ахмедом, пока не скажу стоп"))
+        assertTrue("result=$asked", asked is ExecutionResult.ClarificationRequired)
+
+        val answered = engine.execute(request("В телеграм"))
+        assertEquals(0, cloud.calls)
+        assertTrue("result=$answered", start.received.size == 1 || answered is ExecutionResult.ConfirmationRequired)
+    }
+
+    @Test
+    fun `stop ends the auto chat and is an ordinary stop otherwise`() = runBlocking {
+        val stop = RecordingTool(AutoChatCommand.STOP_TOOL_ID)
+        val state = AutoChatState()
+        val engine = buildEngine(tools = setOf(stop), autoChat = state)
+
+        engine.execute(request("стоп"))
+        assertEquals(0, stop.received.size)
+
+        state.set(
+            AutoChatSession(
+                contact = "zyrokomek", app = MessengerApp.TELEGRAM, topic = null, conversationId = 1,
+                chatKey = null, chatName = null, introduced = true, startedAt = 0L
+            )
+        )
+        val result = engine.execute(request("стоп"))
+        assertTrue("result=$result", result is ExecutionResult.Success)
+        assertEquals(1, stop.received.size)
+    }
+
     @Test
     fun `question that only looks like a messenger command goes to ai`() = runBlocking {
         val cloud = FakeCloudAi()
@@ -1208,5 +1268,62 @@ class ExecutionDecisionEngineTest {
 
         assertEquals(ExecutionType.LOCAL_AI, (result as ExecutionResult.Success).executionType)
         assertEquals(0, cloud.calls)
+    }
+
+    // ------------------- без связи: файл и действие не достаются модели на телефоне (22.12)
+
+    @Test
+    fun `a file without the cloud gets an honest answer, not the phone model`() = runBlocking {
+        val local = ForcedLocalAi(LocalAiOutcome.Handled("Привет, Slide!"))
+        val cloud = FakeCloudAi(response = Resource.Error(java.net.ConnectException("failed to connect")))
+        val text = com.omnix.assistant.domain.files.ChatAttachmentCodec.encode("a.pptx", "Slide 1", "Как тебе?")
+        val result = buildEngine(localAi = local, cloudAi = cloud).execute(request(text))
+
+        assertTrue(result.toString(), result is ExecutionResult.Error)
+        assertTrue((result as ExecutionResult.Error).message.contains("Файлы и фото разбирает облако"))
+        assertEquals(0, local.forcedCalls)
+    }
+
+    @Test
+    fun `an unknown action without the cloud gets an honest answer, not the phone model`() = runBlocking {
+        val local = ForcedLocalAi(LocalAiOutcome.Handled("Привет! Чем могу помочь?"))
+        val cloud = FakeCloudAi(response = Resource.Error(java.io.InterruptedIOException("timeout")))
+        val result = buildEngine(localAi = local, cloudAi = cloud).execute(request("закажи такси до аэропорта"))
+
+        assertTrue(result.toString(), result is ExecutionResult.Error)
+        assertTrue((result as ExecutionResult.Error).message.contains("мне нужно облако"))
+        assertEquals(0, local.forcedCalls)
+    }
+
+    @Test
+    fun `call timeout counts as an unreachable server`() = runBlocking {
+        val local = ForcedLocalAi(LocalAiOutcome.Handled("Локальный ответ"))
+        val cloud = FakeCloudAi(response = Resource.Error(java.io.InterruptedIOException("timeout")))
+        val result = buildEngine(localAi = local, cloudAi = cloud)
+            .execute(request("расскажи что-нибудь интересное про космос"))
+
+        assertEquals(ExecutionType.LOCAL_AI, (result as ExecutionResult.Success).executionType)
+    }
+
+    @Test
+    fun `dropped connection is retried once`() = runBlocking {
+        val cloud = FlakyCloudAi(java.net.SocketException("Connection reset"))
+        val result = buildEngine(cloudAi = cloud).execute(request("расскажи что-нибудь интересное про космос"))
+
+        assertEquals("Облачный ответ", (result as ExecutionResult.Success).text)
+        assertEquals(2, cloud.calls)
+    }
+
+    /** Первый запрос обрывается, второй проходит. */
+    private class FlakyCloudAi(private val failure: java.io.IOException) : CloudAiExecutor {
+        var calls = 0
+            private set
+
+        override fun isAvailable(): Boolean = true
+
+        override suspend fun complete(request: ExecutionRequest): Resource<String> {
+            calls++
+            return if (calls == 1) Resource.Error(failure) else Resource.Success("Облачный ответ")
+        }
     }
 }

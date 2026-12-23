@@ -18,15 +18,24 @@ import com.omnix.assistant.agent.messages.ReplyTarget
 import com.omnix.assistant.agent.messages.sms.SmsInbox
 import com.omnix.assistant.agent.messages.sms.SmsInboxSource
 import com.omnix.assistant.agent.metrics.ExecutionRouterMetrics
+import com.omnix.assistant.agent.messages.autochat.AutoChatCommand
+import com.omnix.assistant.agent.messages.autochat.AutoChatRequest
+import com.omnix.assistant.agent.messages.autochat.AutoChatState
 import com.omnix.assistant.agent.metrics.VoiceLatencyMetrics
+import com.omnix.assistant.agent.tools.communication.AutoChatTool
 import com.omnix.assistant.agent.model.ToolExecutionStatus
 import com.omnix.assistant.agent.tools.productivity.ReminderTool
 import com.omnix.assistant.core.result.Resource
+import com.omnix.assistant.agent.localai.LocalReplyGuard
 import com.omnix.assistant.data.remote.ApiErrorTexts
+import com.omnix.assistant.data.remote.NetworkErrorMessages
+import com.omnix.assistant.domain.files.ChatAttachmentCodec
+import com.omnix.assistant.domain.files.ChatImageCodec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -99,7 +108,9 @@ class ExecutionDecisionEngine @Inject constructor(
     private val journal: JournalStore = JournalStore(JournalStorage.InMemory()),
     // Тексты ошибок на языке приложения; дефолт — русские (JVM-тесты).
     private val texts: ApiErrorTexts = ApiErrorTexts.Russian,
-    private val missLog: RouterMissLog = RouterMissLog.NONE
+    private val missLog: RouterMissLog = RouterMissLog.NONE,
+    // Переписка вместо пользователя: «стоп» и ответ на «где переписываться?».
+    private val autoChat: AutoChatState = AutoChatState()
 ) {
 
     private fun recordLaneStage(lane: VoiceLatencyMetrics.VoiceLane, stage: VoiceLatencyMetrics.VoiceStage, fromMs: Long) {
@@ -121,6 +132,9 @@ class ExecutionDecisionEngine @Inject constructor(
         private const val TAG = "DecisionEngine"
 
         private const val JOURNAL_PREVIEW_CHARS = 60
+
+        private const val DROPPED_RETRY_WINDOW_MS = 6_000L
+        private const val DROPPED_RETRY_DELAY_MS = 800L
 
         /** Точка в конце итога, если её ещё нет: «Почта..» и «нет..» были в чате (16.12). */
         fun withFinalStop(text: String): String {
@@ -214,6 +228,7 @@ class ExecutionDecisionEngine @Inject constructor(
         // в конце и с числами цифрами («разбуди в семь»). ИИ получает фразу как есть.
         val command = request.copy(text = CommandText.normalize(request.text))
         val routing = FastRouteConfidence.from(fastCommandRouter.route(command.text))
+        tryAutoChat(command)?.let { return it }
         tryFastLane(command, routing, decidedAt)?.let { return it }
         // Вторая попытка для вопросов о сообщениях с исправленными опечатками («важрые смс»).
         // Только чтение сообщений: команды телефона по исправленной фразе не выполняются —
@@ -459,6 +474,42 @@ class ExecutionDecisionEngine @Inject constructor(
      * Фраза, похожая на команду, но без такого чата («что Пушкин написал о любви»,
      * «ответь на вопрос»), идёт дальше обычным путём — к ИИ.
      */
+    /**
+     * «Пообщайся с … в тг, пока не скажу стоп» и «стоп» во время такой переписки. Стоит первым:
+     * иначе «стоп» останавливает музыку, а просьба уходит модели, которая отвечает словами.
+     */
+    private suspend fun tryAutoChat(request: ExecutionRequest): ExecutionResult? {
+        if (autoChat.active && AutoChatCommand.isStop(request.text)) {
+            return autoChatCall(request, AutoChatCommand.STOP_TOOL_ID, null)
+        }
+        val asked = autoChat.takeQuestion()
+        val command = asked?.let { AutoChatCommand.answerWhere(it, request.text) } ?: AutoChatCommand.parse(request.text) ?: return null
+        if (command.app == null && messageStore.findTarget(command.contact) == null) {
+            autoChat.askWhere(command)
+            return ExecutionResult.ClarificationRequired(AutoChatTool.whereQuestion(command.contact))
+        }
+        return autoChatCall(request, AutoChatCommand.START_TOOL_ID, command)
+    }
+
+    private suspend fun autoChatCall(request: ExecutionRequest, toolId: String, command: AutoChatRequest?): ExecutionResult {
+        logRoute(ExecutionType.DEVICE_TOOL, DecisionReason.FAST_ROUTER_CONFIDENT, FastRouteConfidence.TOOL_MATCH, request.requestId)
+        metrics.noteToolExecution()
+        return executeSingleToolCall(
+            request,
+            com.omnix.assistant.agent.model.ToolCall(
+                toolId = toolId,
+                arguments = buildJsonObject {
+                    command?.let {
+                        put(MessengerVoiceCommand.ARG_RECIPIENT, it.contact)
+                        it.app?.let { app -> put(MessengerVoiceCommand.ARG_APP, app.name) }
+                        it.topic?.let { topic -> put(AutoChatCommand.ARG_TOPIC, topic) }
+                    }
+                }
+            ),
+            FastRouteConfidence.TOOL_MATCH
+        )
+    }
+
     private suspend fun tryMessenger(request: ExecutionRequest, routing: CommandRoutingResult): ExecutionResult? {
         val command = MessengerVoiceCommand.parse(request.text)
         // Ответ после озвучки — только голосом: напечатанное в чат туда не уходит.
@@ -832,7 +883,7 @@ class ExecutionDecisionEngine @Inject constructor(
             }
             Log.i(TAG, "route=BLOCKED reason=${if (blocked == null) "OFFLINE" else "NO_OMNIX_PAIR"}")
             return ExecutionResult.Error(
-                message = blocked ?: offlineMessage,
+                message = blocked ?: cloudNeededMessage(request) ?: offlineMessage,
                 reason = DecisionReason.CLOUD_FAILED
             )
         }
@@ -947,8 +998,9 @@ class ExecutionDecisionEngine @Inject constructor(
 
             is Resource.Error -> {
                 Log.w(TAG, "route=CLOUD_AI outcome=FAILED reason=${DecisionReason.CLOUD_FAILED}")
+                val needed = if (NetworkErrorMessages.isUnreachable(cloudResult.exception)) cloudNeededMessage(request) else null
                 ExecutionResult.Error(
-                    message = cloudResult.message
+                    message = needed ?: cloudResult.message
                         ?: "Не удалось связаться с сервером AI. Проверьте ключ в настройках.",
                     reason = DecisionReason.CLOUD_FAILED
                 )
@@ -1007,9 +1059,9 @@ class ExecutionDecisionEngine @Inject constructor(
     private suspend fun cloudOrLocalOnSilence(request: ExecutionRequest): SilenceOutcome = coroutineScope {
         val silenceMs = config.cloudSilenceFallbackMs
         if (silenceMs <= 0 || request.requiresWeb || modelChoice.current().cloudOnly) {
-            return@coroutineScope localIfUnreachable(request, cloudAi.complete(request))
+            return@coroutineScope localIfUnreachable(request, askCloud(request))
         }
-        val cloud = async { cloudAi.complete(request) }
+        val cloud = async { askCloud(request) }
         val early = withTimeoutOrNull(silenceMs) { cloud.await() }
         if (early != null) return@coroutineScope localIfUnreachable(request, early)
         Log.w(TAG, "route=CLOUD_AI silent > ${silenceMs}ms — пробую модель на телефоне")
@@ -1028,13 +1080,27 @@ class ExecutionDecisionEngine @Inject constructor(
     }
 
     /**
+     * Запрос в облако с одним повтором, если соединение оборвалось сразу: VPN переключил
+     * сервер, телефон сменил сеть. Ответ, который уже звучит, не повторяется.
+     */
+    private suspend fun askCloud(request: ExecutionRequest): Resource<String> {
+        val startedAt = latency.nowMs()
+        val first = cloudAi.complete(request)
+        val dropped = first is Resource.Error && NetworkErrorMessages.isDropped(first.exception)
+        if (!dropped || request.onSentence != null || latency.nowMs() - startedAt > DROPPED_RETRY_WINDOW_MS) return first
+        Log.w(TAG, "route=CLOUD_AI connection dropped, one retry")
+        delay(DROPPED_RETRY_DELAY_MS)
+        return cloudAi.complete(request)
+    }
+
+    /**
      * Сервер OMNIX недоступен: сеть у телефона есть, а соединения нет
      * (адрес заблокирован, сервер перезапускается). Вместо «ошибки сети»
      * отвечает модель на телефоне (скриншот владельца 15.12: «Как называется
      * фильм про Стива Джобса?» → «нет соединения с сервером»).
      */
     private suspend fun localIfUnreachable(request: ExecutionRequest, result: Resource<String>): SilenceOutcome {
-        if (result !is Resource.Error || !isServerUnreachable(result.exception)) return SilenceOutcome.Cloud(result)
+        if (result !is Resource.Error || !NetworkErrorMessages.isUnreachable(result.exception)) return SilenceOutcome.Cloud(result)
         Log.w(TAG, "route=CLOUD_AI unreachable (${result.exception.javaClass.simpleName}) — пробую модель на телефоне")
         repairedCommand(request.copy(text = CommandText.normalize(request.text)), latency.nowMs())?.let {
             return SilenceOutcome.Command(it)
@@ -1052,6 +1118,8 @@ class ExecutionDecisionEngine @Inject constructor(
      * сама не берёт — здесь лучше ответ по её знаниям, чем ошибка.
      */
     private suspend fun phoneAnswer(request: ExecutionRequest): String? {
+        // Файл или просьба что-то сделать: модель на телефоне не справится, ждём облако.
+        if (cloudOnlyTask(request) != null) return null
         val forced = request.copy(localOnly = true, preferCloud = false, requiresWeb = false)
         val local = try {
             localAi.tryHandle(forced)
@@ -1061,7 +1129,26 @@ class ExecutionDecisionEngine @Inject constructor(
             Log.w(TAG, "phone model failed: ${e.javaClass.simpleName}")
             null
         }
-        return (local as? LocalAiOutcome.Handled)?.text?.takeIf { it.isNotBlank() }
+        // «Без интернета гадать не буду» — не ответ: медленное облако ответит точно.
+        val refusal = texts.local(ApiErrorTexts.Local.LOCAL_FACTS_NEED_CLOUD)
+        return (local as? LocalAiOutcome.Handled)?.text?.takeIf { it.isNotBlank() && it != refusal }
+    }
+
+    /** Что умеет только облако: разобрать файл, выполнить непонятую телефоном просьбу. */
+    private fun cloudOnlyTask(request: ExecutionRequest): ApiErrorTexts.Local? = when {
+        ChatAttachmentCodec.hasFile(request.text) || ChatImageCodec.hasImage(request.text) -> ApiErrorTexts.Local.CLOUD_NEEDED_FILE
+        LocalReplyGuard.isActionRequest(request.text) -> ApiErrorTexts.Local.CLOUD_NEEDED_ACTION
+        else -> null
+    }
+
+    /**
+     * Связи с облаком нет, а без него никак: что именно не вышло и что сделать. null — обычный
+     * текст ошибки сети.
+     */
+    private fun cloudNeededMessage(request: ExecutionRequest): String? {
+        val task = cloudOnlyTask(request)
+            ?: ApiErrorTexts.Local.CLOUD_NEEDED_FACTS.takeIf { LocalReplyGuard.isFactQuestion(request.text) }
+        return task?.let { texts.local(it) }
     }
 
     private fun phoneAnswerResult(request: ExecutionRequest, text: String): ExecutionResult.Success {
@@ -1076,14 +1163,6 @@ class ExecutionDecisionEngine @Inject constructor(
             )
         )
     }
-
-    /** Соединение с сервером не установлено: ответа сервера не было вовсе. */
-    private fun isServerUnreachable(e: Throwable): Boolean =
-        e is java.net.ConnectException ||
-            e is java.net.UnknownHostException ||
-            e is java.net.NoRouteToHostException ||
-            e is java.net.SocketTimeoutException ||
-            e is javax.net.ssl.SSLException
 
     /** Номер созданного напоминания: по нему чат рисует карточку вместо обычного ответа. */
     private fun reminderIdMetadata(

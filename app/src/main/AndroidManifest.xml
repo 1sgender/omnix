@@ -142,6 +142,18 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- «Поделиться → OMNIX»: текст, фото или документ ложится в поле ввода чата. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/*" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
+            </intent-filter>
         </activity>
 
         <!-- Background Voice Service for Ear Mode -->
@@ -171,6 +183,11 @@
 
         <!-- System Event Receiver (Hardware Triggers & Automation Engine) -->
         <!-- Кнопки «Подтвердить» / «Отмена» в уведомлении протокола. -->
+        <!-- «Стоп» и «Да, это он» в уведомлении о переписке вместо пользователя. -->
+        <receiver
+            android:name=".agent.messages.autochat.AutoChatReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".agent.automation.engine.AutomationConfirmReceiver"
             android:exported="false" />

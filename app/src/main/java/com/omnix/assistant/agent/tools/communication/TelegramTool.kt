@@ -152,7 +152,13 @@ class TelegramTool @Inject constructor(
                 error = "AMBIGUOUS_RECIPIENT"
             )
             is ContactResolution.PermissionRequired,
-            is ContactResolution.NotFound -> shareText(text, telegram)
+            is ContactResolution.NotFound ->
+                // Имени нет в контактах, но латиницей одним словом — это ник: открываем его чат.
+                if (recipient.length >= MIN_USERNAME && USERNAME.matches(recipient)) {
+                    openChatAndSend(telegram, "domain=$recipient", "@$recipient", text)
+                } else {
+                    shareText(text, telegram)
+                }
         }
     }
 
@@ -250,6 +256,8 @@ class TelegramTool @Inject constructor(
 
     private companion object {
         const val MAX_CANDIDATES = 3
+        /** Ники Telegram короче пяти символов бывают только купленными. */
+        const val MIN_USERNAME = 5
         const val MAX_TEXT_CHARS = 4_000
         const val SEND_WAIT_MS = 4_000L
         const val SEND_POLL_MS = 400L

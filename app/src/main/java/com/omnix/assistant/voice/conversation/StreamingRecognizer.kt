@@ -56,7 +56,6 @@ class StreamingRecognizer(
     private var loudest = 0f
     private var heardText = false
     private var deafSessions = 0
-    private var lastIntent: Intent? = null
 
     /**
      * Последний промежуточный текст, ещё не отданный как фраза. Распознаватель Google на телефоне
@@ -138,7 +137,6 @@ class StreamingRecognizer(
         listenStartedAt = SystemClock.elapsedRealtime()
         loudest = 0f
         heardText = false
-        lastIntent = intent
         beepMuter.mute(includeMusic = !translationPlaying())
         runCatching { current.startListening(intent) }.onFailure {
             Log.w(TAG, "start failed: ${it.javaClass.simpleName}")
@@ -228,8 +226,9 @@ class StreamingRecognizer(
                 return
             }
             ERROR_LANGUAGE_NOT_SUPPORTED, ERROR_LANGUAGE_UNAVAILABLE, SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
-                // Пакета языка на телефоне нет — просим скачать: со следующего разговора заработает офлайн.
-                if (onDevice && error == ERROR_LANGUAGE_UNAVAILABLE) requestLanguagePack()
+                // Пакета языка на телефоне нет. Сами его не запрашиваем: Google показывал своё окно
+                // «Скачать 62 МБ» поверх перевода (22.12). Скачивание — в карточке на экране
+                // переводчика ([SpeechPacks]), по кнопке пользователя.
                 fallBack("error $error")
                 return
             }
@@ -241,14 +240,6 @@ class StreamingRecognizer(
         }
         destroy()
         main.postDelayed({ listen() }, RETRY_DELAY_MS)
-    }
-
-    private fun requestLanguagePack() {
-        val intent = lastIntent ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            runCatching { recognizer?.triggerModelDownload(intent) }
-                .onSuccess { Log.i(TAG, "language pack download requested: $languageTag") }
-        }
     }
 
     /** Распознаватель на устройстве не справился — пробуем системный, потом сдаёмся. */

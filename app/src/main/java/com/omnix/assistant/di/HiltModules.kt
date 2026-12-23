@@ -228,6 +228,9 @@ abstract class SecurityAndNetworkBindingModule {
     // Мессенджеры голосом: чтение уведомлений и ответ через кнопку «Ответить».
     @Binds @IntoSet abstract fun bindMessengerReadTool(tool: MessengerReadTool): OmniTool
     @Binds @IntoSet abstract fun bindMessengerReplyTool(tool: MessengerReplyTool): OmniTool
+    // Переписка вместо пользователя: «пообщайся с …, пока не скажу стоп».
+    @Binds @IntoSet abstract fun bindAutoChatTool(tool: com.omnix.assistant.agent.tools.communication.AutoChatTool): OmniTool
+    @Binds @IntoSet abstract fun bindAutoChatStopTool(tool: com.omnix.assistant.agent.tools.communication.AutoChatStopTool): OmniTool
     @Binds abstract fun bindNotificationAccess(impl: AndroidNotificationAccess): NotificationAccess
     // Весь ящик SMS телефона (READ_SMS) и почта по IMAP с паролем приложения.
     // Журнал фраз, которые быстрый разбор не понял (только на телефоне).

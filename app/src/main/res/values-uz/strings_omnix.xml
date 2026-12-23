@@ -322,8 +322,6 @@
     <string name="omnix_appearance_dark">Toʻq</string>
     <string name="omnix_appearance_night">Tungi xiralashtirish</string>
     <string name="omnix_appearance_night_body">Qorongʻida yorqinlik va kontrastni pasaytirish.</string>
-    <string name="omnix_appearance_reduce_motion">Harakatni kamaytirish</string>
-    <string name="omnix_appearance_reduce_motion_body">Tizim sozlamasiga amal qiling yoki animatsiyani shu yerda oʻchiring.</string>
     <string name="omnix_about_title">Ilova haqida</string>
     <string name="omnix_about_access">OMNIX kirish</string>
     <string name="omnix_about_access_active">Faol</string>
@@ -354,11 +352,14 @@
     <string name="omnix_clip_battery_low_title">Clip batareyasi kam</string>
     <string name="omnix_voice_yes">Ha</string>
     <string name="omnix_not_configured">Hali sozlanmagan</string>
-    <string name="omnix_level_lowest">Eng sekin</string>
     <string name="omnix_level_low">Sekinroq</string>
     <string name="omnix_level_normal">Oddiy</string>
     <string name="omnix_level_high">Tezroq</string>
-    <string name="omnix_level_highest">Eng tez</string>
+    <string name="omnix_sensitivity_lowest">Past</string>
+    <string name="omnix_sensitivity_low">Odatdagidan past</string>
+    <string name="omnix_sensitivity_normal">Odatdagi</string>
+    <string name="omnix_sensitivity_high">Yuqori</string>
+    <string name="omnix_sensitivity_highest">Eng yuqori</string>
     <string name="omnix_diagnostics_title">OMNIX DIAGNOSTIKASI</string>
     <string name="omnix_diagnostics_run">TOʻLIQ TESTNI ISHGA TUSHIRISH</string>
     <string name="omnix_diagnostics_running">BAJARILMOQDA %1$d/%2$d</string>
@@ -415,6 +416,7 @@
     <string name="omnix_automations_trigger_unknown">Maxsus trigger</string>
     <string name="omnix_automations_no_actions">Amallar yoʻq</string>
     <string name="omnix_automations_action_app">%1$s ni ochish</string>
+    <string name="omnix_automations_app_calendar">taqvim</string>
     <string name="omnix_automations_action_weather">Ob-havo</string>
     <string name="omnix_automations_action_time">Vaqt</string>
     <string name="omnix_automations_action_memory">Xotira</string>

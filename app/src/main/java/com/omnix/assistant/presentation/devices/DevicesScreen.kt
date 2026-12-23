@@ -87,13 +87,13 @@ fun DevicesScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = OmnixTheme.spacing.screenHorizontal)
     ) {
         // Подэкран «Я» и плашки на «Главной» (с 2026-10-21 не вкладка): со стрелкой назад.
         OmnixScreenHeader(
             title = stringResource(R.string.omnix_devices_title),
             onBack = onBack,
-            modifier = Modifier.padding(top = 8.dp)
+            modifier = Modifier.padding(top = OmnixTheme.spacing.lg)
         )
 
         Text(

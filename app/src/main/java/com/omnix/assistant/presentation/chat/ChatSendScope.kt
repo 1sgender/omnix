@@ -32,6 +32,8 @@ class ChatSendScope @Inject constructor() {
     /** Разговор, в котором сейчас ждут ответа; null — ничего не отправляется. */
     val sendingConversationId: StateFlow<Long?> = _sendingConversationId.asStateFlow()
 
+    private var current: Job? = null
+
     fun launch(conversationId: Long, block: suspend CoroutineScope.() -> Unit): Job {
         _sendingConversationId.value = conversationId
         return scope.launch {
@@ -40,6 +42,12 @@ class ChatSendScope @Inject constructor() {
             } finally {
                 _sendingConversationId.value = null
             }
-        }
+        }.also { current = it }
+    }
+
+    /** «Остановить» под вопросом: ответ больше не ждём. */
+    fun cancel() {
+        current?.cancel()
+        current = null
     }
 }

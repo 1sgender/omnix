@@ -581,7 +581,7 @@ class OmnixApiClient @Inject constructor(
         // Безликое «Ошибка сети» не даёт пользователю понять, что именно
         // сломалось (нет интернета? DNS оператора? SSL?) — называем причину.
         val reason = NetworkErrorMessages.reasonFor(e)
-        Log.w(TAG, "network error | requestId=$requestId | reason=$reason", e)
+        Log.w(TAG, "network error | requestId=$requestId | type=${e.javaClass.simpleName} | reason=$reason", e)
         return Resource.Error(e, errorTexts.network(e))
     }
 }

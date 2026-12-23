@@ -297,23 +297,23 @@ private fun AutomationCard(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Column(modifier = Modifier.width(64.dp)) {
-                if (isTime) {
-                    Text(
-                        text = rule.triggerParam.orEmpty(),
-                        style = OmnixTheme.typography.headline,
-                        color = if (rule.isEnabled) colors.textPrimary else colors.textTertiary
-                    )
-                } else {
+            if (isTime) {
+                Text(
+                    text = rule.triggerParam.orEmpty(),
+                    style = OmnixTheme.typography.headline,
+                    color = if (rule.isEnabled) colors.textPrimary else colors.textTertiary,
+                    modifier = Modifier.width(64.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Условие — строкой над именем: в узком столбце слева длинные слова рвались по букве.
+                if (!isTime) {
                     Text(
                         text = triggerText(rule).uppercase(Locale.getDefault()),
                         style = OmnixMonoLabelStyle.copy(fontSize = 10.sp),
-                        color = colors.textTertiary,
-                        maxLines = 3
+                        color = colors.textTertiary
                     )
                 }
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = ruleName(rule),
                     style = OmnixTheme.typography.headline.copy(fontSize = 15.sp),
@@ -335,23 +335,23 @@ private fun AutomationCard(
             )
         }
         OmnixGroupDivider()
-        OmnixSettingRow(
-            title = triggerStats(rule),
-            inset = true,
-            titleColor = OmnixTheme.colors.textTertiary,
-            trailing = {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    OmnixTextButton(
-                        text = stringResource(R.string.omnix_automations_test),
-                        onClick = onTest
-                    )
-                    OmnixTextButton(
-                        text = stringResource(R.string.omnix_automations_delete_confirm),
-                        onClick = onDelete
-                    )
-                }
+        Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
+            Text(
+                text = triggerStats(rule),
+                style = OmnixTheme.typography.caption,
+                color = colors.textTertiary
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                OmnixTextButton(
+                    text = stringResource(R.string.omnix_automations_test),
+                    onClick = onTest
+                )
+                OmnixTextButton(
+                    text = stringResource(R.string.omnix_automations_delete_confirm),
+                    onClick = onDelete
+                )
             }
-        )
+        }
     }
 }
 
@@ -444,7 +444,11 @@ private fun actionLabels(rule: AutomationUiModel): List<String> {
 
 @Composable
 private fun actionLabel(label: AutomationActionLabel, param: String?): String = when (label) {
-    AutomationActionLabel.OPEN_APP -> stringResource(R.string.omnix_automations_action_app, param.orEmpty())
+    AutomationActionLabel.OPEN_APP -> stringResource(
+        R.string.omnix_automations_action_app,
+        // Встроенное правило хранит техническое имя приложения.
+        if (param == "calendar") stringResource(R.string.omnix_automations_app_calendar) else param.orEmpty()
+    )
     AutomationActionLabel.WEATHER -> stringResource(R.string.omnix_automations_action_weather)
     AutomationActionLabel.TIME -> stringResource(R.string.omnix_automations_action_time)
     AutomationActionLabel.MEMORY -> stringResource(R.string.omnix_automations_action_memory)

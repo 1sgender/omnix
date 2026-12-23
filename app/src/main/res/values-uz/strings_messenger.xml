@@ -7,7 +7,7 @@
     <string name="omnix_messages_access_on">Yoqilgan</string>
     <string name="omnix_messages_access_off">Yoqish</string>
     <string name="omnix_messages_announce">Yangi xabarlarni ovoz chiqarib o‘qish</string>
-    <string name="omnix_messages_announce_body">Faqat quloqchinda va OMNIX bo‘sh bo‘lganda. Keyin javobingizni ayting.</string>
+    <string name="omnix_messages_announce_body">Faqat ekran o‘chiq paytda, quloqchinda va OMNIX bo‘sh bo‘lganda. Turkmancha xabarlarni turkmancha o‘qiydi. Keyin javobingizni ayting.</string>
     <!-- Whole SMS inbox (READ_SMS) and mailbox over IMAP with an app password. -->
     <string name="omnix_messages_sms">Barcha SMS</string>
     <string name="omnix_messages_sms_body">OMNIX faqat yangi bildirishnomalarni emas, barcha SMSlarni ovoz chiqarib o‘qiydi. SMS telefonda qoladi.</string>

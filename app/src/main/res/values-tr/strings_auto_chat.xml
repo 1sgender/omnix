@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="omnix_auto_chat_channel">Sizin yerinize yazışma</string>
+    <string name="omnix_auto_chat_title">Yazışıyorum: %1$s, %2$s</string>
+    <string name="omnix_auto_chat_body">OMNIX sizin yerinize yanıtlıyor. Bitirmek için «dur» deyin veya yazın.</string>
+    <string name="omnix_auto_chat_who">%1$s — bu %2$s mi?</string>
+    <string name="omnix_auto_chat_who_yes">Evet, yanıtla</string>
+    <string name="omnix_auto_chat_log">%1$s: “%2$s”\n\nYanıtladım: “%3$s”</string>
+    <string name="omnix_auto_chat_log_first">İlk ben yazdım, %1$s: “%2$s”</string>
+    <string name="omnix_auto_chat_log_failed">%1$s: “%2$s”\n\nYanıtlanamadı: bağlantı yok veya sohbet telefonda açık.</string>
+    <string name="omnix_auto_chat_ended">%1$s ile yazışma bitti. Yanıt: %2$d.</string>
+</resources>

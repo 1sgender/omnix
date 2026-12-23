@@ -322,8 +322,6 @@
     <string name="omnix_appearance_dark">Қараңғы</string>
     <string name="omnix_appearance_night">Түнгі күңгірттеу</string>
     <string name="omnix_appearance_night_body">Қараңғыда жарықтық пен контрастты төмендету.</string>
-    <string name="omnix_appearance_reduce_motion">Қозғалысты азайту</string>
-    <string name="omnix_appearance_reduce_motion_body">Жүйе баптауына сүйеніңіз немесе анимацияны осы жерде өшіріңіз.</string>
     <string name="omnix_about_title">Қолданба туралы</string>
     <string name="omnix_about_access">OMNIX қолжетімділігі</string>
     <string name="omnix_about_access_active">Белсенді</string>
@@ -354,11 +352,14 @@
     <string name="omnix_clip_battery_low_title">Clip батареясы аз</string>
     <string name="omnix_voice_yes">Иә</string>
     <string name="omnix_not_configured">Әлі бапталмаған</string>
-    <string name="omnix_level_lowest">Ең баяу</string>
     <string name="omnix_level_low">Баяуырақ</string>
     <string name="omnix_level_normal">Қалыпты</string>
     <string name="omnix_level_high">Жылдамырақ</string>
-    <string name="omnix_level_highest">Ең жылдам</string>
+    <string name="omnix_sensitivity_lowest">Төмен</string>
+    <string name="omnix_sensitivity_low">Қалыптыдан төмен</string>
+    <string name="omnix_sensitivity_normal">Қалыпты</string>
+    <string name="omnix_sensitivity_high">Жоғары</string>
+    <string name="omnix_sensitivity_highest">Ең жоғары</string>
     <string name="omnix_diagnostics_title">OMNIX ДИАГНОСТИКАСЫ</string>
     <string name="omnix_diagnostics_run">ТОЛЫҚ ТЕСТІ ІСКЕ ҚОСУ</string>
     <string name="omnix_diagnostics_running">ОРЫНДАЛУДА %1$d/%2$d</string>
@@ -415,6 +416,7 @@
     <string name="omnix_automations_trigger_unknown">Арнайы триггер</string>
     <string name="omnix_automations_no_actions">Әрекеттер жоқ</string>
     <string name="omnix_automations_action_app">%1$s ашу</string>
+    <string name="omnix_automations_app_calendar">күнтізбе</string>
     <string name="omnix_automations_action_weather">Ауа райы</string>
     <string name="omnix_automations_action_time">Уақыт</string>
     <string name="omnix_automations_action_memory">Жад</string>

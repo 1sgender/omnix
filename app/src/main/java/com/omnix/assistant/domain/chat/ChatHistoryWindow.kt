@@ -1,0 +1,33 @@
+package com.omnix.assistant.domain.chat
+
+import com.omnix.assistant.domain.models.Message
+import com.omnix.assistant.domain.models.MessageRole
+
+/**
+ * Сколько прошлых реплик видит модель. Чат теперь один длинный, и десяти последних мало: «а
+ * второй вариант?» относится к сказанному раньше. Короткие реплики берутся до [MAX_MESSAGES], но
+ * не длиннее [CHAR_BUDGET] вместе: с большей историей сервер считает запрос тяжёлым.
+ */
+object ChatHistoryWindow {
+
+    const val MAX_MESSAGES = 20
+    const val ALWAYS = 10
+    private const val CHAR_BUDGET = 3_900
+
+    /** Сколько сообщений читать из базы: само окно и только что сохранённый вопрос. */
+    const val FETCH = MAX_MESSAGES + 1
+
+    /** [recent] — старые первыми; последняя запись — сам вопрос [prompt], он уходит модели отдельно. */
+    fun select(recent: List<Message>, prompt: String): List<Message> {
+        val last = recent.lastOrNull()
+        val past = if (last != null && last.role == MessageRole.USER && last.text == prompt) recent.dropLast(1) else recent
+        var count = minOf(ALWAYS, past.size)
+        var chars = past.takeLast(count).sumOf { it.text.length }
+        while (count < minOf(MAX_MESSAGES, past.size)) {
+            chars += past[past.size - count - 1].text.length
+            if (chars > CHAR_BUDGET) break
+            count++
+        }
+        return past.takeLast(count)
+    }
+}

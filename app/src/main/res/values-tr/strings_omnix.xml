@@ -322,8 +322,6 @@
     <string name="omnix_appearance_dark">Koyu</string>
     <string name="omnix_appearance_night">Gece karartma</string>
     <string name="omnix_appearance_night_body">Karanlıkta parlaklığı ve kontrastı düşür.</string>
-    <string name="omnix_appearance_reduce_motion">Hareketi azalt</string>
-    <string name="omnix_appearance_reduce_motion_body">Sistem ayarını izleyin ya da animasyonu buradan kapatın.</string>
     <string name="omnix_about_title">Hakkında</string>
     <string name="omnix_about_access">OMNIX Erişimi</string>
     <string name="omnix_about_access_active">Etkin</string>
@@ -354,11 +352,14 @@
     <string name="omnix_clip_battery_low_title">Clip pili azaldı</string>
     <string name="omnix_voice_yes">Evet</string>
     <string name="omnix_not_configured">Henüz ayarlanmadı</string>
-    <string name="omnix_level_lowest">En yavaş</string>
     <string name="omnix_level_low">Daha yavaş</string>
     <string name="omnix_level_normal">Normal</string>
     <string name="omnix_level_high">Daha hızlı</string>
-    <string name="omnix_level_highest">En hızlı</string>
+    <string name="omnix_sensitivity_lowest">Düşük</string>
+    <string name="omnix_sensitivity_low">Normalin altında</string>
+    <string name="omnix_sensitivity_normal">Normal</string>
+    <string name="omnix_sensitivity_high">Yüksek</string>
+    <string name="omnix_sensitivity_highest">En yüksek</string>
     <string name="omnix_diagnostics_title">OMNIX TANILAMA</string>
     <string name="omnix_diagnostics_run">TAM TESTİ ÇALIŞTIR</string>
     <string name="omnix_diagnostics_running">ÇALIŞIYOR %1$d/%2$d</string>
@@ -415,6 +416,7 @@
     <string name="omnix_automations_trigger_unknown">Özel tetikleyici</string>
     <string name="omnix_automations_no_actions">İşlem yok</string>
     <string name="omnix_automations_action_app">%1$s aç</string>
+    <string name="omnix_automations_app_calendar">takvim</string>
     <string name="omnix_automations_action_weather">Hava durumu</string>
     <string name="omnix_automations_action_time">Saat</string>
     <string name="omnix_automations_action_memory">Hafıza</string>

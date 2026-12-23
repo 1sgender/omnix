@@ -103,6 +103,12 @@ fun OmnixNavGraph(
         if (translatorRequested != null) navController.navigateSingleTop(OmnixDestination.Translator)
     }
 
+    // «Поделиться → OMNIX» из другого приложения открывает чат; содержимое забирает он сам.
+    val shared by com.omnix.assistant.presentation.chat.ChatShareRequest.pending.collectAsState()
+    LaunchedEffect(shared) {
+        if (shared != null) navController.navigateSingleTop(OmnixDestination.Chat)
+    }
+
     val a11yWizardRequested by AccessibilityWizardRequest.pending.collectAsState()
     LaunchedEffect(a11yWizardRequested) {
         if (a11yWizardRequested) {
@@ -160,6 +166,11 @@ fun OmnixNavGraph(
                 LaunchedEffect(Unit) {
                     chatHandoff.take()?.let { chatViewModel.sendTextMessage(it) }
                 }
+                LaunchedEffect(shared) {
+                    if (shared != null) {
+                        com.omnix.assistant.presentation.chat.ChatShareRequest.consume()?.let(chatViewModel::acceptShared)
+                    }
+                }
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                 OmnixChatScreen(
                     state = chatState,
@@ -170,6 +181,11 @@ fun OmnixNavGraph(
                         chatViewModel.sendTextMessage()
                     },
                     onResend = chatViewModel::resend,
+                    onEditMessage = chatViewModel::startEditing,
+                    onCancelEditing = chatViewModel::cancelEditing,
+                    onDeleteMessage = chatViewModel::deleteMessage,
+                    onShowEarlier = chatViewModel::showEarlier,
+                    onStop = chatViewModel::stopSending,
                     onConfirm = chatViewModel::confirmPendingAction,
                     onCancel = chatViewModel::cancelPendingAction,
                     onAttachmentPicked = chatViewModel::onAttachmentPicked,
@@ -419,7 +435,7 @@ fun OmnixNavGraph(
         // (design v2 canvas: the Translator artboard).
         if (currentRoute != OmnixDestination.Translator.route) {
             OmnixNavigationBar(
-                currentTab = tabForRoute(currentRoute),
+                currentTab = tabForRoute(currentRoute, navController.previousBackStackEntry?.destination?.route),
                 onNavigate = { navController.navigateSingleTop(it) }
             )
         }

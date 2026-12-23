@@ -1,5 +1,6 @@
 package com.omnix.assistant.agent.policy
 
+import com.omnix.assistant.agent.messages.autochat.AutoChatCommand
 import com.omnix.assistant.agent.core.OmniTool
 import com.omnix.assistant.agent.model.ToolCall
 import com.omnix.assistant.agent.model.ToolRisk
@@ -127,7 +128,9 @@ class ActionPolicyEngine @Inject constructor(
                 } || amount != null || origin == ActionOrigin.AUTOMATION
                 return if (mustConfirm) {
                     PolicyDecision.RequireConfirmation(
-                        prompt = if (call.toolId == MESSENGER_REPLY_TOOL_ID && amount == null && origin != ActionOrigin.AUTOMATION) {
+                        prompt = if (call.toolId == AutoChatCommand.START_TOOL_ID) {
+                            autoChatPrompt(recipient)
+                        } else if (call.toolId == MESSENGER_REPLY_TOOL_ID && amount == null && origin != ActionOrigin.AUTOMATION) {
                             messengerReplyPrompt(recipient, message, call)
                         } else {
                             messagePrompt(recipient, message, amount, origin)
@@ -228,6 +231,9 @@ class ActionPolicyEngine @Inject constructor(
     }
 
     /** «Ответить в чат «Мама», Telegram: «Скоро буду»? Подтвердите.» — чат виден до отправки. */
+    private fun autoChatPrompt(recipient: String): String =
+        "Отвечать «$recipient» вместо вас, пока не скажете «стоп»? Подтвердите."
+
     private fun messengerReplyPrompt(recipient: String, message: String?, call: ToolCall): String {
         val app = (call.arguments["app_label"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim().orEmpty()
         val chat = when {
@@ -279,7 +285,7 @@ class ActionPolicyEngine @Inject constructor(
             toolId == "communication.call" -> ActionCategory.CALL
 
             toolId == "communication.sms" || toolId == "communication.telegram" ||
-                toolId == MESSENGER_REPLY_TOOL_ID -> ActionCategory.MESSAGE
+                toolId == MESSENGER_REPLY_TOOL_ID || toolId == AutoChatCommand.START_TOOL_ID -> ActionCategory.MESSAGE
 
             toolId.startsWith("communication.") -> ActionCategory.OTHER // contacts, share
 

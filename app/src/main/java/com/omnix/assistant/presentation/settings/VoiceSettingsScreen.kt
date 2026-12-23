@@ -99,7 +99,7 @@ fun VoiceSettingsScreen(
             OmnixSliderRow(
                 title = stringResource(R.string.omnix_voice_sensitivity),
                 value = wakeSensitivity,
-                valueLabel = levelLabel(wakeSensitivity, 0f, 1f),
+                valueLabel = sensitivityLabel(wakeSensitivity),
                 valueRange = 0f..1f,
                 // Сохраняется на каждом изменении (onWakeWordSensitivityChanged);
                 // общий «сохранить всё» здесь не нужен.
@@ -277,15 +277,14 @@ private const val SPEED_FAST = 1.3f
  * underlying value stays continuous — only the label is quantised.
  */
 @Composable
-private fun levelLabel(value: Float, min: Float, max: Float): String {
-    val normalised = ((value - min) / (max - min)).coerceIn(0f, 1f)
+private fun sensitivityLabel(value: Float): String {
     return stringResource(
         when {
-            normalised < 0.2f -> R.string.omnix_level_lowest
-            normalised < 0.4f -> R.string.omnix_level_low
-            normalised < 0.6f -> R.string.omnix_level_normal
-            normalised < 0.8f -> R.string.omnix_level_high
-            else -> R.string.omnix_level_highest
+            value < 0.2f -> R.string.omnix_sensitivity_lowest
+            value < 0.4f -> R.string.omnix_sensitivity_low
+            value < 0.6f -> R.string.omnix_sensitivity_normal
+            value < 0.8f -> R.string.omnix_sensitivity_high
+            else -> R.string.omnix_sensitivity_highest
         }
     )
 }

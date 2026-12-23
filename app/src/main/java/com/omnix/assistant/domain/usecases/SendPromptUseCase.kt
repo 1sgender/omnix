@@ -20,6 +20,7 @@ import com.omnix.assistant.agent.pipeline.AgentPipeline
 import com.omnix.assistant.agent.tools.accessibility.ScreenContentPrivacy
 import com.omnix.assistant.core.request.RequestIds
 import com.omnix.assistant.core.result.Resource
+import com.omnix.assistant.domain.chat.ChatHistoryWindow
 import com.omnix.assistant.domain.models.Message
 import com.omnix.assistant.domain.models.MessageRole
 import com.omnix.assistant.domain.models.PromptExecutionResult
@@ -131,10 +132,7 @@ class SendPromptUseCase @Inject constructor(
         // Реплика пользователя уже сохранена выше: последняя запись истории —
         // она же, а prompt уходит модели отдельно. Без отсечения модель видела
         // текущий вопрос дважды.
-        val history = messageRepository.getRecentMessages(limit = 11).let { recent ->
-            val last = recent.lastOrNull()
-            if (last != null && last.role == MessageRole.USER && last.text == trimmedPrompt) recent.dropLast(1) else recent.takeLast(10)
-        }
+        val history = ChatHistoryWindow.select(messageRepository.getRecentMessages(limit = ChatHistoryWindow.FETCH), trimmedPrompt)
         val systemPrompt = settingsRepository.systemPromptFlow.first()
 
         // MEMORY: Query → Memory retrieval → Relevant memories only → AI.

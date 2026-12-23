@@ -7,7 +7,7 @@
     <string name="omnix_messages_access_on">Açyk</string>
     <string name="omnix_messages_access_off">Aç</string>
     <string name="omnix_messages_announce">Täze habarlary sesli oka</string>
-    <string name="omnix_messages_announce_body">Diňe gulakçynda we OMNIX boş wagty. Soňra jogabyňy aýt.</string>
+    <string name="omnix_messages_announce_body">Diňe ekran öçük wagty, gulakçynda we OMNIX boş wagty. Türkmençe habarlary türkmençe okaýar. Soňra jogabyňy aýt.</string>
     <!-- Whole SMS inbox (READ_SMS) and mailbox over IMAP with an app password. -->
     <string name="omnix_messages_sms">Ähli SMS</string>
     <string name="omnix_messages_sms_body">OMNIX diňe täze bildirişleri däl, ähli SMS-leri sesli okaýar. SMS telefonda galýar.</string>

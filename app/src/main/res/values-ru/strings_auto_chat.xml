@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="omnix_auto_chat_channel">Переписка вместо вас</string>
+    <string name="omnix_auto_chat_title">Переписываюсь: %1$s, %2$s</string>
+    <string name="omnix_auto_chat_body">OMNIX отвечает вместо вас. Чтобы закончить, скажите или напишите «стоп».</string>
+    <string name="omnix_auto_chat_who">%1$s — это %2$s?</string>
+    <string name="omnix_auto_chat_who_yes">Да, отвечать</string>
+    <string name="omnix_auto_chat_log">%1$s: «%2$s»\n\nЯ ответил: «%3$s»</string>
+    <string name="omnix_auto_chat_log_first">Написал первым, %1$s: «%2$s»</string>
+    <string name="omnix_auto_chat_log_failed">%1$s: «%2$s»\n\nОтветить не вышло: нет связи или чат открыт на телефоне.</string>
+    <string name="omnix_auto_chat_ended">Переписка с «%1$s» закончена. Ответов: %2$d.</string>
+</resources>

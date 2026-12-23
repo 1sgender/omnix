@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="omnix_a11y_title">Aýratyn mümkinçilikler hyzmaty</string>
+    <string name="omnix_a11y_title">Aýratyn mümkinçilikler</string>
     <string name="omnix_a11y_why">Näme üçin: aýratyn mümkinçilikler hyzmaty Android programmalary fondan açmaga ýol bermeýän wagty (meselem, ekran öçükkä) OMNIX-e programmalary ses bilen açmaga mümkinçilik berýär.</string>
     <string name="omnix_a11y_optional">Hyzmat hökmany däl. Ol bolmasa, OMNIX bildiriş iberýär: oňa basyň, programma açylar.</string>
     <string name="omnix_a11y_block_warning">Android näme eder: OMNIX dükandan däl-de (meselem, APK faýlyndan) guralan bolsa, Android 13 we ondan täze wersiýalar hyzmatyň açylmagyny ilki bilen petikleýär. Sanawda ol çäklendirilen sazlamalar bilen dolandyrylýan diýip bellenýär, basanyňyzda bolsa girmek gadagan edilen penjire çykýar (sözleýiş telefona görä üýtgeýär). Bu näsazlyk däl: çäklendirme aşakdaky ädimler bilen elde aýrylýar.</string>
