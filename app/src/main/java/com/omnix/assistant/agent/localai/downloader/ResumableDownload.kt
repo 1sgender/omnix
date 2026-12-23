@@ -18,7 +18,12 @@ import java.util.concurrent.TimeUnit
  * голос на 65 МБ после 71 % начался с нуля (Alcatel 3L, 23.12). Целостность целого файла проверяет
  * [ModelFileIntegrity], поэтому части с разных зеркал смешивать безопасно.
  */
-internal class ResumableDownload(private val http: OkHttpClient, private val stepPauseMs: Long = STEP_PAUSE_MS) {
+internal class ResumableDownload(
+    private val http: OkHttpClient,
+    private val stepPauseMs: Long = STEP_PAUSE_MS,
+    /** Человек ждёт ответа из сети: загрузка освобождает канал и продолжит с того же байта. */
+    private val personWaits: () -> Boolean = { false }
+) {
 
     enum class End { DONE, INTERRUPTED, REFUSED, NO_SPACE }
 
@@ -43,6 +48,10 @@ internal class ResumableDownload(private val http: OkHttpClient, private val ste
         var source = 0
         var idle = 0
         while (!stopped && idle < MAX_IDLE_STEPS) {
+            if (personWaits()) {
+                stopSignal.await(stepPauseMs, TimeUnit.MILLISECONDS)
+                continue
+            }
             val url = urls[source % urls.size]
             when (step(url, dest)) {
                 Step.DONE -> return End.DONE
@@ -115,6 +124,8 @@ internal class ResumableDownload(private val http: OkHttpClient, private val ste
                 if (read < 0) break
                 if (stopped) return Step.PROGRESS
                 out.write(buffer, 0, read)
+                // Просто не читать мало: сервер продолжал бы слать в открытое соединение.
+                if (personWaits()) return Step.PROGRESS
             }
         }
         return when {

@@ -68,6 +68,25 @@ class ResumableDownloadTest {
     }
 
     @Test
+    fun `the download gives way to a question and goes on from the same byte`() {
+        val starts = mutableListOf<Int?>()
+        var looks = 0
+        // Вопрос пришёл посреди загрузки и длится несколько проверок.
+        val asking = { looks++ in 2..6 }
+        answer { request ->
+            starts += from(request)
+            file(request)
+        }
+
+        val end = ResumableDownload(http, stepPauseMs = 1, personWaits = asking).run(listOf(url("/a")), dest)
+
+        assertEquals(End.DONE, end)
+        assertEquals("канал отдали и вернулись за остатком", 2, starts.size)
+        assertTrue("продолжили, а не начали заново", starts[1]!! > 0)
+        assertArrayEquals(content, dest.readBytes())
+    }
+
+    @Test
     fun `a broken connection costs nothing that was downloaded`() {
         var breaks = 3
         val starts = mutableListOf<Int?>()

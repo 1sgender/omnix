@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.omnix.assistant.core.network.PersonFirst
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -18,7 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class ModelDownloadWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
 
-    private val download = ResumableDownload(http)
+    private val download = ResumableDownload(http, personWaits = { PersonFirst.shared.isWaiting })
 
     override fun doWork(): Result {
         val urls = inputData.getStringArray(KEY_URLS)?.toList().orEmpty()

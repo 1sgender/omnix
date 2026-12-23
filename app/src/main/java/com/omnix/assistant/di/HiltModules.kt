@@ -363,6 +363,7 @@ object NetworkModule {
         return OkHttpClient.Builder()
             // Адрес из имени sslip.io: роутер может подменять DNS (127.0.0.1), VPN его часто не перехватывает.
             .dns(com.omnix.assistant.core.network.EmbeddedIpDns)
+            .addInterceptor(com.omnix.assistant.core.network.PersonFirst.shared)
             .addInterceptor(authInterceptor)
             .addInterceptor(loggingInterceptor)
             .connectTimeout(AppConstants.CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
