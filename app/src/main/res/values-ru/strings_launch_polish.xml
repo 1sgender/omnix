@@ -4,4 +4,5 @@
     <string name="omnix_activation_expired_title">Подписка закончилась</string>
     <string name="omnix_activation_expired_body">Продлите тариф, чтобы продолжить.</string>
     <string name="omnix_activation_renew">Продлить подписку</string>
+    <string name="omnix_activation_admin_code">Код от администратора</string>
 </resources>

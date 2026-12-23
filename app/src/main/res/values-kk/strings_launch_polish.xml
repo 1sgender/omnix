@@ -4,4 +4,5 @@
     <string name="omnix_activation_expired_title">Жазылым мерзімі өтті</string>
     <string name="omnix_activation_expired_body">Жалғастыру үшін тарифті ұзартыңыз.</string>
     <string name="omnix_activation_renew">Жазылымды ұзарту</string>
+    <string name="omnix_activation_admin_code">Әкімші берген код</string>
 </resources>

@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.omnix.assistant.R
 import com.omnix.assistant.core.clip.ClipPairOutcome
 import com.omnix.assistant.core.clip.ClipPairService
+import com.omnix.assistant.core.license.ActivationResult
 import com.omnix.assistant.core.license.LicenseInfo
 import com.omnix.assistant.core.license.LicenseManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,6 +27,9 @@ data class ActivationUiState(
 /**
  * Активация только наушниками OMNIX: вход по коду убран 14.12 (решение владельца).
  * Код активации остался лишь на сервере — для поддержки и старых установок.
+ *
+ * Исключение для отдельного телефона (владелец, 23.12): в сборке для своих код от
+ * администратора вводится после долгого нажатия на знак — см. [isCodeEntryAllowed].
  */
 @HiltViewModel
 class ActivationViewModel @Inject constructor(
@@ -53,6 +57,28 @@ class ActivationViewModel @Inject constructor(
                         isActivated = info.isActivated && !info.isExpired
                     )
                 }
+            }
+        }
+    }
+
+    /** Одноразовый код от администратора; сервер привязывает его к этому телефону. */
+    fun activateWithCode(code: String) {
+        if (_uiState.value.isLoading || code.isBlank()) return
+        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        viewModelScope.launch {
+            val error = when (val result = licenseManager.activateWithCode(code)) {
+                is ActivationResult.Success -> null
+                is ActivationResult.InvalidCode -> result.reason
+                is ActivationResult.ServiceUnavailable -> result.message
+                is ActivationResult.AlreadyExpired -> result.message
+            }
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    errorMessage = error,
+                    isActivated = licenseManager.isActivatedAndValid(),
+                    licenseInfo = licenseManager.getLicenseInfo()
+                )
             }
         }
     }
@@ -85,3 +111,6 @@ class ActivationViewModel @Inject constructor(
         }
     }
 }
+
+/** Вход по коду есть только в сборке для своих (staging); у покупателей — только наушники OMNIX. */
+internal fun isCodeEntryAllowed(flavor: String): Boolean = flavor == "staging"
