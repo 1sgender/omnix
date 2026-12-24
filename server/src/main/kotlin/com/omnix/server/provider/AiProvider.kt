@@ -177,8 +177,16 @@ data class ProviderRequest(
      * Быстрая модель Gemini: когда он запасной или его основная модель не ответила.
      * 23.12 gemini-3.8-flash молчал дольше 40 с, а Flash-Lite отвечал за 1–4 с. null — не подменять.
      */
-    val quickModel: String? = null
-)
+    val quickModel: String? = null,
+    /**
+     * Маленькая модель Groq вместо основной: проверка команд телефона. Отвечает за 0,3 с, и у неё
+     * свой суточный лимит, поэтому её сбои не трогают ни ключи, ни здоровье основной модели.
+     */
+    val smallGroqModel: String? = null
+) {
+    /** Провайдер [id] ответит на этот запрос не основной моделью, а маленькой. */
+    fun usesSmallModel(id: ProviderId): Boolean = id == ProviderId.GROQ && smallGroqModel != null
+}
 
 /** Начало detail, когда модель ответила успешно, но без текста (у gpt-oss на Groq бывает само собой). */
 internal const val EMPTY_COMPLETION = "empty completion"

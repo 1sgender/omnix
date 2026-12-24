@@ -224,6 +224,9 @@ class OmnixApiClient @Inject constructor(
         const val UPLOAD_TIMEOUT_SECONDS: Long = 60L
 
         private const val SOURCE_VOICE = "VOICE"
+
+        /** Проверка команды: у неё свой счётчик на сервере, в «Сегодня осталось» она не видна. */
+        const val SOURCE_COMMAND = "COMMAND"
         private const val HEADER_RETRY_AFTER = "Retry-After"
         private const val HEADER_QUOTA_SCOPE = "X-Quota-Scope"
     }
@@ -307,7 +310,7 @@ class OmnixApiClient @Inject constructor(
                 // CR-03: отсылаем только непустые сообщения. Роли подгоняем под
                 // OpenAI-каноничный вид (user/assistant/system).
                 history = history.filter { it.content.isNotBlank() },
-                adminProvider = (adminModels.pin() as? AdminModelPin.Cloud)?.provider,
+                adminProvider = (adminModels.pin() as? AdminModelPin.Cloud)?.provider?.takeIf { source != SOURCE_COMMAND },
                 tier = tier.takeIf { it == AiTier.PRO }?.wireValue,
                 images = images,
                 attachments = attachments,
@@ -317,7 +320,8 @@ class OmnixApiClient @Inject constructor(
         val callContext = CallContext(
             requestId = effectiveRequestId,
             requestedPro = tier == AiTier.PRO,
-            voice = source.equals(SOURCE_VOICE, ignoreCase = true)
+            voice = source.equals(SOURCE_VOICE, ignoreCase = true),
+            commandCheck = source == SOURCE_COMMAND
         )
 
         val hasFiles = images.isNotEmpty() || attachments.isNotEmpty() || documents.isNotEmpty()
@@ -547,6 +551,7 @@ class OmnixApiClient @Inject constructor(
             val parsed = json.decodeFromString(OmniAiResponseDto.serializer(), body)
             if (parsed.success && parsed.text.isNotBlank()) {
                 Log.d(TAG, "ai request ok | requestId=${parsed.requestId}")
+                if (call.commandCheck) return Resource.Success(parsed.text)
                 adminModels.onCloudAnswer(parsed.provider, parsed.model)
                 tierLedger.onAnswered(
                     requestId = requestId,
@@ -575,9 +580,12 @@ class OmnixApiClient @Inject constructor(
             voice = call.voice,
             nowMs = System.currentTimeMillis()
         )
-        quota?.let { tierLedger.onQuotaExceeded(requestId, it) }
-        ServerBusy.parse(error.code, response.header(HEADER_RETRY_AFTER), error.retryAfter)
-            ?.let { tierLedger.onServerBusy(requestId, it) }
+        // Кончились проверки команд — голос и чат по-прежнему открыты.
+        if (!call.commandCheck) {
+            quota?.let { tierLedger.onQuotaExceeded(requestId, it) }
+            ServerBusy.parse(error.code, response.header(HEADER_RETRY_AFTER), error.retryAfter)
+                ?.let { tierLedger.onServerBusy(requestId, it) }
+        }
         return Resource.Error(
             OmnixApiException(error.code, error.requestId, error.message, quota),
             errorTexts.forCode(error.code)
@@ -585,7 +593,12 @@ class OmnixApiClient @Inject constructor(
     }
 
     /** Что нужно разбору ответа о самом запросе: id, просили ли Pro, голос ли это. */
-    private data class CallContext(val requestId: String, val requestedPro: Boolean, val voice: Boolean)
+    private data class CallContext(
+        val requestId: String,
+        val requestedPro: Boolean,
+        val voice: Boolean,
+        val commandCheck: Boolean
+    )
 
     /** CR-05: маппинг сетевых исключений на Resource.Error (вызывается из onFailure). */
     private fun exceptionToResource(e: IOException, requestId: String): Resource<String> {

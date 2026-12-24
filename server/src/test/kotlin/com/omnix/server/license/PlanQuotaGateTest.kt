@@ -5,6 +5,7 @@ import com.omnix.server.auth.AuthenticatedClient
 import com.omnix.server.auth.ClientTier
 import com.omnix.server.usage.AiUsageRecord
 import com.omnix.server.usage.InMemoryUsageRepository
+import com.omnix.server.usage.ModelTokens
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -61,6 +62,18 @@ class PlanQuotaGateTest {
         val gate = PlanQuotaGate(usage, clock)
 
         assertTrue(gate.check(client("free"), PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Allowed)
+    }
+
+    /** Команды телефона не съедают голосовые вопросы бесплатного тарифа. */
+    @Test
+    fun `command checks have their own bucket`() = runBlocking {
+        val usage = InMemoryUsageRepository()
+        repeat(15) { usage.record(record("acct-1", "command_ai")) }
+        val gate = PlanQuotaGate(usage, clock)
+
+        assertTrue(gate.check(client("free"), PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Allowed)
+        assertTrue(gate.check(client("free"), PlanFeature.COMMAND_AI) is PlanQuotaGate.Verdict.Limited)
+        assertTrue(gate.check(client("pro"), PlanFeature.COMMAND_AI) is PlanQuotaGate.Verdict.Allowed)
     }
 
     @Test
@@ -197,5 +210,15 @@ class PlanQuotaGateTest {
         gate.release(client("free"), PlanFeature.VOICE_AI)
         assertTrue(gate.acquire(client("free"), PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Allowed)
         assertTrue(gate.acquire(client("free"), PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Limited)
+    }
+
+    /** Проверки команд идут из того же денежного бюджета: на чат должно остаться не меньше 70%. */
+    @Test
+    fun `command checks never take more than a third of the ai budget`() {
+        val checkUsd = AiPrices().costUsd(listOf(ModelTokens("GROQ", "openai/gpt-oss-20b", 503, 43)))
+        listOf(PlanCatalog.FREE, PlanCatalog.PRO, PlanCatalog.OMNIX).forEach { plan ->
+            val limits = PlanCatalog.forPlanId(plan)
+            assertTrue(plan, limits.dailyCommandAi * 7 * checkUsd < limits.weeklyAiBudgetUsd / 3)
+        }
     }
 }

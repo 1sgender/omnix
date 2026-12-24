@@ -163,7 +163,8 @@ class OmnixApiAiClient @Inject constructor(
             systemContext = systemPrompt.ifBlank { null },
             cloudExplicitlyAllowed = cloudExplicitlyAllowed,
             requestId = requestId,
-            tier = tierPreference.requestedTier(),
+            // Проверка команды всегда быстрая: выбранный в чате Pro к ней не относится.
+            tier = if (source == com.omnix.assistant.data.remote.OmnixApiClient.SOURCE_COMMAND) com.omnix.assistant.agent.decision.AiTier.FLASH else tierPreference.requestedTier(),
             // CR-03: преобразуем доменные Message → DTO, исключаем SYSTEM
             // (systemPrompt отправляется отдельно и серверный базовый промпт
             // не должен дублироваться через историю).

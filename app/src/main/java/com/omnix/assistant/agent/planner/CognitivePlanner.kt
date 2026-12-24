@@ -120,29 +120,25 @@ open class CognitivePlanner @Inject constructor(
             }
         }
 
-        // =========================================================================
-        // LLM-BASED PLANNING: Парсинг tool_calls из ответа AI
-        // =========================================================================
-        if (!llmRawOutput.isNullOrBlank()) {
-            val toolCalls = toolCallParser.parse(llmRawOutput)
-            if (toolCalls.isNotEmpty()) {
-                val steps = toolCalls.map { call ->
-                    PlanStep(
-                        toolCall = call,
-                        description = "Выполнение ${call.toolId}",
-                        condition = PlanCondition.Always,
-                        isCritical = false
-                    )
-                }
-                return ExecutionPlan(
-                    goal = userPrompt,
-                    explanation = "План выполнения действий для задачи",
-                    steps = steps
+        return llmRawOutput?.let { planFromModel(userPrompt, it) }
+    }
+
+    /** План из tool_calls в ответе ИИ. */
+    fun planFromModel(userPrompt: String, llmRawOutput: String): ExecutionPlan? {
+        val toolCalls = toolCallParser.parse(llmRawOutput)
+        if (toolCalls.isEmpty()) return null
+        return ExecutionPlan(
+            goal = userPrompt,
+            explanation = "План выполнения действий для задачи",
+            steps = toolCalls.map { call ->
+                PlanStep(
+                    toolCall = call,
+                    description = "Выполнение ${call.toolId}",
+                    condition = PlanCondition.Always,
+                    isCritical = false
                 )
             }
-        }
-
-        return null
+        )
     }
 
     /**

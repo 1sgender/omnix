@@ -7,11 +7,16 @@ import com.omnix.assistant.agent.planner.ExecutionPlan
 import com.omnix.assistant.agent.registry.ToolRegistry
 import com.omnix.assistant.core.constants.AppConstants
 import com.omnix.assistant.core.network.NetworkMonitor
+import com.omnix.assistant.core.request.RequestIds
 import com.omnix.assistant.core.result.Resource
+import com.omnix.assistant.data.remote.OmnixApiClient
 import com.omnix.assistant.domain.models.MessageRole
 import com.omnix.assistant.domain.repository.AIRepository
 import com.omnix.assistant.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.first
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -58,6 +63,7 @@ class RepositoryCloudAiExecutor @Inject constructor(
         const val MAX_SYSTEM_CONTEXT_CHARS = 7_800
         const val SEPARATORS_CHARS = 8
         const val MIN_TOOLS_BUDGET = 2_500
+        val CHECK_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm, EEEE", Locale.forLanguageTag("ru"))
     }
 
     override fun isAvailable(): Boolean = isAvailableFor(RequestSource.VOICE)
@@ -144,6 +150,31 @@ class RepositoryCloudAiExecutor @Inject constructor(
             requestId = request.requestId
         )
     }
+
+    /** Короткий запрос: только фраза, предложенное действие и схема его параметров — без памяти и истории. */
+    override suspend fun checkCommand(request: ExecutionRequest, guess: CommandGuess): Resource<String> {
+        val tool = guess.call?.let { toolRegistry.getTool(it.toolId) }
+        val context = buildString {
+            append("Предложенное действие: ").append(guess.action)
+            if (tool == null) {
+                append("\nПараметры менять нельзя: ответь только {\"ok\":true} или {\"ok\":false}.")
+            } else {
+                append("\nИнструмент: ").append(tool.description)
+                append("\nСхема параметров: ").append(tool.parametersSchema.toString())
+                append("\nСейчас: ").append(LocalDateTime.now().format(CHECK_TIME))
+            }
+        }
+        return aiRepository.generateResponse(
+            prompt = request.text,
+            systemPrompt = context.take(MAX_SYSTEM_CONTEXT_CHARS),
+            source = OmnixApiClient.SOURCE_COMMAND,
+            privacyLevel = request.effectivePrivacyLevel.name,
+            requiresWeb = false,
+            cloudExplicitlyAllowed = request.cloudExplicitlyAllowed,
+            // Свой id: под id самого запроса придёт ответ, если это окажется не команда.
+            requestId = RequestIds.newId()
+        )
+    }
 }
 
 /**
@@ -160,6 +191,9 @@ class CognitiveAgentExecutor @Inject constructor(
 
     override fun planFor(request: ExecutionRequest, llmRawOutput: String?): ExecutionPlan? =
         cognitivePlanner.planForGoal(request.text, llmRawOutput)?.takeIf { it.steps.isNotEmpty() }
+
+    override fun planFromModel(request: ExecutionRequest, llmRawOutput: String): ExecutionPlan? =
+        cognitivePlanner.planFromModel(request.text, llmRawOutput)?.takeIf { it.steps.isNotEmpty() }
 
     override suspend fun run(plan: ExecutionPlan): ExecutionResult {
         val summary = agentCognitiveLoop.runPlan(plan)

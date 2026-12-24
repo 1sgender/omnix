@@ -16,8 +16,9 @@ import kotlinx.serialization.Serializable
 /**
  * Откуда запрос. TRANSLATE — переводчик: модель получает роль переводчика вместо роли
  * ассистента (иначе она отвечала на переведённую фразу и пересказывала её, 17.12).
+ * COMMAND — телефон разобрал команду сам и спрашивает, правильно ли он понял человека (24.12).
  */
-enum class ApiRequestSource { VOICE, CHAT, TRANSLATE }
+enum class ApiRequestSource { VOICE, CHAT, TRANSLATE, COMMAND }
 
 /** Уровень приватности (зеркалит Android `PrivacyLevel`). */
 enum class ApiPrivacyLevel { UNKNOWN, NORMAL, PRIVATE, SENSITIVE }

@@ -72,6 +72,22 @@ class ProviderManagerTest {
         temperature = 0.5
     )
 
+    /** Сбои маленькой модели Groq (проверка команд) не выключают основную. */
+    @Test
+    fun `small model failures do not open the breaker of the main one`() = runBlocking {
+        val health = ProviderHealthTracker(CircuitBreakerConfig())
+        val groq = FakeAiProvider.failing(ProviderId.GROQ, ProviderFailureKind.RATE_LIMITED, 429)
+        val manager = manager(listOf(groq), health)
+
+        repeat(20) { manager.execute(request().copy(smallGroqModel = "small"), ProviderRequirements()) }
+        assertEquals(20, groq.calls.get())
+        assertTrue(health.tryAcquire(ProviderId.GROQ))
+
+        val broken = manager(listOf(groq), health)
+        repeat(20) { broken.execute(request(), ProviderRequirements()) }
+        assertFalse("основная модель после своих сбоев отдыхает", health.tryAcquire(ProviderId.GROQ))
+    }
+
     /** Здоровый primary выбирается по приоритету. */
     @Test
     fun `healthy primary is selected`() = runBlocking {

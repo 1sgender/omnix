@@ -13,6 +13,9 @@ import com.omnix.assistant.core.license.ClientPlanGate
 import com.omnix.assistant.core.license.ClientQuotaFeature
 import com.omnix.assistant.agent.safety.ToolPermissionManager
 import kotlinx.coroutines.*
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import java.util.UUID
 import java.util.concurrent.ConcurrentLinkedQueue
 import javax.inject.Inject
@@ -85,6 +88,11 @@ class ToolExecutor @Inject constructor(
     /** Used by routing before any tool that may disclose arguments externally. */
     fun mayDiscloseExternally(toolId: String): Boolean? =
         registry.getTool(toolId)?.mayDiscloseUserContentExternally
+
+    /** Обязательные параметры инструмента по его схеме. */
+    fun requiredArguments(toolId: String): Set<String> =
+        (registry.getTool(toolId)?.parametersSchema?.get("required") as? JsonArray)
+            ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.toSet().orEmpty()
 
     /** @return первый ожидающий подтверждения вызов (голова очереди) или null. */
     fun peekPendingConfirmation(): PendingConfirmationRequest? =

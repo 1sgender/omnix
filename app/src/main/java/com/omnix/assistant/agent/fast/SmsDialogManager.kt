@@ -17,7 +17,8 @@ class SmsDialogManager @Inject constructor() {
     sealed interface Step {
         object NotHandled : Step
         data class Ask(val prompt: String) : Step
-        data class Send(val recipient: String, val message: String) : Step
+        /** [answered] — фраза ответила на вопрос «Кому?» или «Что написать?», а не была новой командой. */
+        data class Send(val recipient: String, val message: String, val answered: Boolean = false) : Step
         data class Cancelled(val text: String) : Step
     }
 
@@ -63,9 +64,9 @@ class SmsDialogManager @Inject constructor() {
         if (recipient == null) {
             // Ответ на «Кому?»: имя, возможно сразу с текстом («Осману привет»).
             val parsed = SmsCommandParser.parse("смс $answer") ?: return ask(null, nowMs)
-            return intentToStep(parsed, nowMs)
+            return intentToStep(parsed, nowMs).let { if (it is Step.Send) it.copy(answered = true) else it }
         }
-        return Step.Send(recipient, answer)
+        return Step.Send(recipient, answer, answered = true)
     }
 
     private fun ask(recipient: String?, nowMs: Long): Step {

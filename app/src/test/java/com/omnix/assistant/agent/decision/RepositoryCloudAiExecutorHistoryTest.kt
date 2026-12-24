@@ -1,5 +1,6 @@
 package com.omnix.assistant.agent.decision
 
+import com.omnix.assistant.agent.model.ToolCall
 import com.omnix.assistant.agent.registry.ToolRegistry
 import com.omnix.assistant.core.network.NetworkMonitor
 import com.omnix.assistant.core.result.Resource
@@ -13,6 +14,8 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -146,5 +149,30 @@ class RepositoryCloudAiExecutorHistoryTest {
                 requestId = any()
             )
         }
+    }
+
+    /** Проверке команды нужны фраза и действие; переписка и память туда не идут. */
+    @Test
+    fun `command check sends the guess without history and memory`() = runBlocking {
+        val call = ToolCall("device.volume", buildJsonObject { put("action", "up") })
+        every { tools.getTool("device.volume") } returns null
+        executor.checkCommand(
+            ExecutionRequest(
+                text = "громче", source = RequestSource.VOICE,
+                history = listOf(m(MessageRole.USER, "СЕКРЕТ")), memoryContext = "ПАМЯТЬ", requestId = "omx_main"
+            ),
+            CommandGuess.of(call)
+        )
+        val context = mutableListOf<String>()
+        val history = mutableListOf<List<Message>>()
+        val id = mutableListOf<String>()
+        coVerify(exactly = 1) {
+            aiRepo.generateResponse("громче", capture(context), "COMMAND", any(), false,
+                cloudExplicitlyAllowed = any(), history = capture(history), requestId = capture(id))
+        }
+        assertTrue(context.single().contains("\"tool\":\"device.volume\""))
+        assertTrue(listOf("СЕКРЕТ", "ПАМЯТЬ", "BASE-SYS").none { it in context.single() })
+        assertTrue(history.single().isEmpty())
+        assertTrue(id.single() != "omx_main")
     }
 }

@@ -544,6 +544,31 @@ class OmnixApiClientTest {
         assertEquals(null, ledger.takeQuotaExceeded("omx_req_4"))
     }
 
+    /** У проверки команд свой счётчик на сервере: в «Сегодня осталось» и в лимитах чата её нет. */
+    @Test
+    fun `a command check is not counted and its limit does not close the voice`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"success":true,"text":"{\"ok\":true}","executionType":"CLOUD_AI","requestId":"r","tier":"flash"}"""
+            )
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(429)
+                .addHeader("Retry-After", "7200")
+                .setBody("""{"success":false,"error":{"code":"QUOTA_EXCEEDED","message":"x","requestId":"r"}}""")
+        )
+        val ledger = AiTierLedger()
+        val api = tierClient(ledger)
+
+        val answer = api.execute("включи фонарик", OmnixApiClient.SOURCE_COMMAND, "NORMAL", requiresWeb = false)
+        val refused = api.execute("включи фонарик", OmnixApiClient.SOURCE_COMMAND, "NORMAL", requiresWeb = false)
+
+        assertEquals(Resource.Success("{\"ok\":true}"), answer)
+        assertTrue(refused is Resource.Error)
+        assertTrue(ledger.answers.value.isEmpty())
+        assertTrue(ledger.exhausted.value.isEmpty())
+    }
+
     private companion object {
         const val VALID_TOKEN = "test-access-token-abcdefghijklmnopqrstuvwxyz"
     }

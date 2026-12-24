@@ -17,7 +17,7 @@ class SmsDialogManagerTest {
     @Test
     fun `missing text is asked and next reply becomes the text`() {
         assertEquals(Step.Ask("Что написать Осману?"), dialog.handle("отправь смс Осману", 0))
-        assertEquals(Step.Send("Осману", "буду через час"), dialog.handle("буду через час", 1_000))
+        assertEquals(Step.Send("Осману", "буду через час", answered = true), dialog.handle("буду через час", 1_000))
         // диалог завершён: обычная реплика больше не перехватывается
         assertEquals(Step.NotHandled, dialog.handle("какая погода", 2_000))
     }
@@ -26,13 +26,13 @@ class SmsDialogManagerTest {
     fun `missing recipient is asked first and then the text`() {
         assertEquals(Step.Ask("Кому отправить SMS?"), dialog.handle("отправь смс", 0))
         assertEquals(Step.Ask("Что написать Осману?"), dialog.handle("Осману", 1_000))
-        assertEquals(Step.Send("Осману", "привет"), dialog.handle("привет", 2_000))
+        assertEquals(Step.Send("Осману", "привет", answered = true), dialog.handle("привет", 2_000))
     }
 
     @Test
     fun `recipient answer may already contain the text`() {
         dialog.handle("отправь смс", 0)
-        assertEquals(Step.Send("Осману", "привет"), dialog.handle("Осману привет", 1_000))
+        assertEquals(Step.Send("Осману", "привет", answered = true), dialog.handle("Осману привет", 1_000))
     }
 
     @Test
