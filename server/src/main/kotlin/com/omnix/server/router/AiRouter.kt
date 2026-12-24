@@ -440,6 +440,7 @@ class AiRouter(
                 ApiRequestSource.MEMORY -> generation.memoryGroqModel
                 else -> null
             }?.takeIf { pinned == null },
+            jsonAnswer = request.source == ApiRequestSource.MEMORY,
             // CR-06: прокидываем общий deadline до менеджера провайдеров,
             // чтобы он мог делать early-out между fallback'ами и подрезать
             // per-provider timeout оставшимся бюджетом.

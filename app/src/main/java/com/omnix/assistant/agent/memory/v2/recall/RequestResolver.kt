@@ -65,16 +65,26 @@ object RequestResolver {
     }
 
     /** Ответ ИИ → проверенное решение; null — ответа нет или он не разобран. */
+    private fun read(reply: String): JsonObject? {
+        val start = reply.indexOf('{').takeIf { it >= 0 } ?: return null
+        val end = reply.lastIndexOf('}') + 1
+        return (if (end > start) json(reply.substring(start, end)) else null) ?: json(completed(reply.substring(start)))
+    }
+
+    private fun json(text: String): JsonObject? = try {
+        Json.parseToJsonElement(text) as? JsonObject
+    } catch (_: SerializationException) {
+        null
+    }
+
+    /** Длинный ответ обрывается на середине списка: всё, что до обрыва, — готовые строки. */
+    private fun completed(text: String): String {
+        val lastWhole = text.lastIndexOf("]}")
+        return if (lastWhole < 0) "" else text.substring(0, lastWhole + 2) + "]}"
+    }
+
     fun parse(reply: String, lines: List<Line>, holds: List<HiddenSpan>): ResolvedRequest? {
-        val json = try {
-            Json.parseToJsonElement(reply.substring(reply.indexOf('{').coerceAtLeast(0), reply.lastIndexOf('}') + 1)).jsonObject
-        } catch (_: SerializationException) {
-            return null
-        } catch (_: IllegalArgumentException) {
-            return null
-        } catch (_: IndexOutOfBoundsException) {
-            return null
-        }
+        val json = read(reply) ?: return null
         val named = json["kind"]?.jsonPrimitive?.contentOrNull
         if (named == NOT_A_REQUEST) return ResolvedRequest(kind = null)
         val kind = KINDS[named] ?: return null
@@ -96,7 +106,13 @@ object RequestResolver {
         val missed = ArrayList<String>()
         for (entry in (json["lines"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()) {
             val number = entry["n"]?.jsonPrimitive?.intOrNull
-            for (value in texts(entry["hide"])) {
+            val quotes = texts(entry["hide"])
+            if (WHOLE_LINE in quotes) {
+                // Сама просьба скрывается отдельно, прошлая реплика — целиком.
+                lines.firstOrNull { it.number == number && it.number != current.number }?.let { hide += it.turn.id to "" }
+                continue
+            }
+            for (value in quotes.filter { quote -> quote.any(Char::isLetterOrDigit) }) {
                 // Номер строки ИИ иногда путает: слова ищутся во всех строках, номер нужен только для пересказа.
                 val places = lines.filter { it.number != current.number || it.number == number }
                     .flatMap { line -> places(line.turn, value).map { line.turn.id to it } }
@@ -145,6 +161,7 @@ object RequestResolver {
 
     /** Сколько последних реплик ИИ видит всегда: «забудь, что я сейчас сказал». */
     const val RECENT = 6
+    private const val WHOLE_LINE = "*"
     private const val MAX_LINE = 700
     /** Вместе с инструкцией и номерами — в пределах 8000 знаков, которые принимает сервер. */
     private const val MAX_CHARS = 7_000

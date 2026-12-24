@@ -37,6 +37,18 @@ class RequestResolverTest {
     }
 
     @Test
+    fun `answer cut in the middle keeps the finished lines`() {
+        val whole = """{"kind":"forget","scope":"parts","lines":[{"n":1,"hide":["Hiňlen"]},{"n":1,"hide":["14 тысяч"]}"""
+        assertEquals(listOf("Hiňlen", "14 тысяч"), parse("$whole,{\"n\":2,\"hide\":[\"бухга")!!.values)
+        assertEquals(listOf("Hiňlen", "14 тысяч"), parse("$whole,{\"n\":2")!!.values)
+    }
+
+    @Test
+    fun `a line about nothing but the subject is hidden whole`() {
+        assertEquals(listOf(1L to ""), parse("""{"kind":"hold","scope":"parts","lines":[{"n":1,"hide":["*"]},{"n":3,"hide":["*"]},{"n":2,"hide":["[…]"]}]}""")!!.hide)
+    }
+
+    @Test
     fun `whole messages`() {
         assertEquals(listOf(3L to ""), parse("""{"kind":"do_not_keep","scope":"current_message"}""")!!.hide)
         assertEquals(listOf(1L to ""), parse("""{"kind":"forget","scope":"previous_message"}""")!!.hide)

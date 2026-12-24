@@ -111,11 +111,13 @@ class HttpProvidersTest {
     @Test
     fun `qwen on groq answers without reasoning`() = runBlocking {
         val transport = FakeTransport(HttpTransportResponse(200, """{"choices":[{"message":{"role":"assistant","content":"ok"}}]}"""))
-        val req = request().copy(smallGroqModel = "qwen/qwen3.8-27b", reasoningEffort = "low")
+        val req = request().copy(smallGroqModel = "qwen/qwen3.8-27b", reasoningEffort = "low", jsonAnswer = true)
 
         GroqProvider(config(ProviderId.GROQ), transport, json).execute(req)
 
-        assertEquals("none", json.parseToJsonElement(transport.captured!!.body).jsonObject["reasoning_effort"]!!.jsonPrimitive.content)
+        val body = json.parseToJsonElement(transport.captured!!.body).jsonObject
+        assertEquals("none", body["reasoning_effort"]!!.jsonPrimitive.content)
+        assertEquals("json_object", body["response_format"]!!.jsonObject["type"]!!.jsonPrimitive.content)
     }
 
     /** У маленькой модели свой лимит: её 429 не отнимает ключ у основной. */

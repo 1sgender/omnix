@@ -43,11 +43,12 @@ class MemoryRequests(
 
     /** Просьбы, разобранные без ИИ: спросить его теперь. */
     suspend fun refine() {
-        val rough = hidden.load().spans.value.filter { it.rough }.map { it.requestTurnId }.distinct()
+        val rough = hidden.load().spans.value.filter { it.rough }.map { it.requestTurnId }.distinct().filter { retries.getOrDefault(it, 0) < RETRIES }
         for (id in rough) {
             // Скрытая просьба в самой истории уже не видна, поэтому текст берётся из неё же.
             val span = hidden.spans.value.firstOrNull { it.requestTurnId == id } ?: continue
             val ask = MemoryAsk.of(SaidTurn(id, 0, span.createdAt, span.topic)) ?: continue
+            retries.merge(id, 1, Int::plus)
             val (resolved, stillRough) = resolve(ask, retry = true)
             if (stillRough) return
             hidden.update { all -> HiddenRules.apply(all, ask, merged(resolved, all.filter { it.requestTurnId == id })) }
@@ -77,7 +78,11 @@ class MemoryRequests(
         return answer.copy(hide = covered.distinct()) to false
     }
 
+    /** Просьба, которую ИИ не может разобрать, не должна уходить к нему после каждого ответа. */
+    private val retries = java.util.concurrent.ConcurrentHashMap<Long, Int>()
+
     private companion object {
+        const val RETRIES = 3
         const val PUNCTUATION = 2
 
         /** Столько похожих кусков заведомо больше, чем помещается в вопрос к ИИ. */

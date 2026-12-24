@@ -182,7 +182,9 @@ data class ProviderRequest(
      * Маленькая модель Groq вместо основной: проверка команд телефона. Отвечает за 0,3 с, и у неё
      * свой суточный лимит, поэтому её сбои не трогают ни ключи, ни здоровье основной модели.
      */
-    val smallGroqModel: String? = null
+    val smallGroqModel: String? = null,
+    /** Ответ читает программа: модель обязана вернуть JSON, а не рассуждение словами. */
+    val jsonAnswer: Boolean = false
 ) {
     /** Провайдер [id] ответит на этот запрос не основной моделью, а маленькой. */
     fun usesSmallModel(id: ProviderId): Boolean = id == ProviderId.GROQ && smallGroqModel != null

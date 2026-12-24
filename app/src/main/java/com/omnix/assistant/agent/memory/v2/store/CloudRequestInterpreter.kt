@@ -15,12 +15,15 @@ import javax.inject.Singleton
 @Singleton
 class CloudRequestInterpreter @Inject constructor(
     private val ai: AIRepository,
-    private val choice: AiModelChoiceSource
+    private val choice: AiModelChoiceSource,
+    private val settings: MemorySettingsStore
 ) : RequestInterpreter {
 
     override suspend fun ask(prompt: String): String? {
         // Человек выбрал модель на телефоне — в облако не уходит ничего.
         if (choice.current() == AiModelChoice.ON_DEVICE) return null
+        // «Личное из памяти — не в облако» касается и строк, по которым ИИ ищет, что скрыть.
+        if (!settings.current().cloudPersonal) return null
         if (prompt.length > MAX_PROMPT) return null
         val answer = withTimeoutOrNull(TIMEOUT_MS) {
             ai.generateResponse(
