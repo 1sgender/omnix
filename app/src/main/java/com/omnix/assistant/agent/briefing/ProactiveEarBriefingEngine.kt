@@ -43,8 +43,8 @@ class ProactiveEarBriefingEngine @Inject constructor(
 ) {
     private val TAG = "EarBriefing"
 
-    /** Сколько ждём погоду внутри брифинга (у самого WeatherTool бюджет 10 с). */
-    private val WEATHER_BUDGET_MS = 5_000L
+    /** Сколько ждём погоду внутри брифинга: без координат город ещё нужно найти в памяти. */
+    private val WEATHER_BUDGET_MS = 8_000L
 
     suspend fun generateBriefing(): String = withContext(Dispatchers.IO) {
         val userName = settingsRepository.userNameFlow.first().trim()
@@ -79,14 +79,14 @@ class ProactiveEarBriefingEngine @Inject constructor(
 
         if (isOnline) {
             // Погода по ТЕКУЩЕМУ местоположению: город не зашит в код.
-            // Если местоположение недоступно, брифинг просто не содержит погоду —
-            // выдумывать её нельзя.
+            // Координат нет — WeatherTool берёт город, который OMNIX уже знает; не знает —
+            // брифинг просто не содержит погоду, выдумывать её нельзя.
             // Медленная сеть не должна ронять весь брифинг: без погоды он всё равно полезен.
             val weatherResult = kotlinx.coroutines.withTimeoutOrNull(WEATHER_BUDGET_MS) {
                 weatherTool.execute(JsonObject(emptyMap()))
             }
             if (weatherResult != null && weatherResult.isSuccess && weatherResult.summary.isNotBlank()) {
-                sb.append("Погода: ${weatherResult.summary.take(140)}. ")
+                sb.append("Погода: ${weatherResult.summary.take(180)}. ")
             }
         } else {
             sb.append("Интернета нет — работаю офлайн. ")

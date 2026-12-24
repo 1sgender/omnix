@@ -126,6 +126,22 @@ class ToolExecutorBehaviorTest {
         assertEquals(0, second.rollbacks.get())
     }
 
+    /** Утренний протокол: погоду узнать не вышло, но время и напоминания прозвучать должны. */
+    @Test
+    fun `a step that may fail does not stop or roll back the others`() = runBlocking {
+        val done = ScriptedTool("done") {
+            ToolExecutionResult.success("done", rollbackData = buildJsonObject { put("previous", false) })
+        }
+        val weather = ScriptedTool("weather") { ToolExecutionResult.failure("нет координат", "LOCATION_UNAVAILABLE") }
+        val time = ScriptedTool("time") { ToolExecutionResult.success("07:00") }
+
+        val results = executor(done, weather, time)
+            .executeAll(listOf(call("done"), call("weather"), call("time"))) { it.toolId == "weather" }
+
+        assertEquals(listOf(true, false, true), results.map { it.isSuccess })
+        assertEquals(0, done.rollbacks.get())
+    }
+
     // ============================================================
     // Единый контракт: Execution → Verification → Result
     // ============================================================

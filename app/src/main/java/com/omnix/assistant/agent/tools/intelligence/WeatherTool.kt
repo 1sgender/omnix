@@ -5,6 +5,8 @@ import com.omnix.assistant.agent.capability.DeviceCapability
 import com.omnix.assistant.agent.capability.ToolCapabilityContract
 import com.omnix.assistant.agent.core.CapabilityAwareTool
 import com.omnix.assistant.agent.core.ToolCategory
+import com.omnix.assistant.agent.location.KnownPlace
+import com.omnix.assistant.agent.location.KnownPlaces
 import com.omnix.assistant.agent.location.LocationProvider
 import com.omnix.assistant.agent.location.LocationResult
 import com.omnix.assistant.agent.model.ToolExecutionResult
@@ -14,6 +16,9 @@ import com.omnix.assistant.agent.weather.WeatherProvider
 import com.omnix.assistant.agent.weather.WeatherResult
 import com.omnix.assistant.core.network.connectionReason
 import com.omnix.assistant.core.network.NetworkMonitor
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.serialization.json.*
 import java.io.IOException
 import java.time.LocalDate
@@ -33,12 +38,14 @@ import kotlin.math.roundToInt
  *   weather(location=Берлин)  → погода по явно названному городу
  *
  * Поток: WeatherTool → LocationProvider → координаты → WeatherProvider → API.
- * Если местоположение недоступно и город не назван — честный отказ с указанием
- * причины, а не выдуманная погода.
+ * Координат нет — берётся место, которое OMNIX уже знает ([KnownPlaces]): из памяти, из
+ * разговоров, по часовому поясу. Ничего не известно — честный отказ с указанием причины,
+ * а не выдуманная погода.
  */
 @Singleton
 class WeatherTool @Inject constructor(
     private val locationProvider: LocationProvider,
+    private val knownPlaces: KnownPlaces,
     private val weatherProvider: WeatherProvider,
     private val networkMonitor: NetworkMonitor
 ) : CapabilityAwareTool {
@@ -84,6 +91,7 @@ class WeatherTool @Inject constructor(
         val requestedLocation = arguments["location"]?.jsonPrimitive?.contentOrNull?.trim()
             ?: arguments["city"]?.jsonPrimitive?.contentOrNull?.trim()
 
+        var note = ""
         val point = if (!requestedLocation.isNullOrEmpty() && !isCurrentLocationKeyword(requestedLocation)) {
             val found = try {
                 weatherProvider.geocode(requestedLocation)
@@ -101,15 +109,21 @@ class WeatherTool @Inject constructor(
                     longitude = current.longitude,
                     displayName = current.cityName ?: "текущее местоположение"
                 )
-                is LocationResult.PermissionRequired -> return ToolExecutionResult.permissionRequired(
-                    summary = "Чтобы сообщить погоду поблизости, нужен доступ к местоположению. " +
-                        "Либо назовите город, например «погода в Берлине».",
-                    permissions = current.permissions
-                )
-                is LocationResult.Unavailable -> return ToolExecutionResult.failure(
-                    summary = "Текущее местоположение неизвестно: ${current.reason}. Назовите город.",
-                    error = "LOCATION_UNAVAILABLE"
-                )
+                // Город по часовому поясу — догадка: пока доступ к месту можно спросить, лучше спросить.
+                is LocationResult.PermissionRequired -> knownPoint(guess = false)?.first
+                    ?: return ToolExecutionResult.permissionRequired(
+                        summary = "Чтобы сообщить погоду поблизости, нужен доступ к местоположению. " +
+                            "Либо назовите город, например «погода в Берлине».",
+                        permissions = current.permissions
+                    )
+                is LocationResult.Unavailable -> {
+                    val (known, source) = knownPoint(guess = true) ?: return ToolExecutionResult.failure(
+                        summary = "Текущее местоположение неизвестно: ${current.reason}. Назовите город.",
+                        error = "LOCATION_UNAVAILABLE"
+                    )
+                    if (source == KnownPlace.Source.TIME_ZONE) note = " (город — по часовому поясу)"
+                    known
+                }
             }
         }
 
@@ -128,7 +142,7 @@ class WeatherTool @Inject constructor(
                 val temp = report.temperatureC.roundToInt()
                 val low = report.minTemperatureC?.roundToInt()
                 val summary = buildString {
-                    append(report.locationName)
+                    append(report.locationName).append(note)
                     if (daysAhead > 0) append(", ${dayName(daysAhead, date)}")
                     append(": ${report.conditionText}, ")
                     append(if (low == null || low == temp) "$temp°C" else "от $low до $temp°C")
@@ -165,6 +179,18 @@ class WeatherTool @Inject constructor(
             )
         }
     }
+
+    /** Первое известное место, которое нашлось на карте. Без сети чужой город не найти — пробуем следующее. */
+    private suspend fun knownPoint(guess: Boolean): Pair<GeoPoint, KnownPlace.Source>? = knownPlaces.candidates()
+        .filter { guess || it.source != KnownPlace.Source.TIME_ZONE }
+        .mapNotNull { place ->
+            try {
+                weatherProvider.geocode(place.name)?.let { it to place.source }
+            } catch (_: IOException) {
+                null
+            }
+        }
+        .firstOrNull()
 
     private fun noConnection(reason: String) = ToolExecutionResult.failure(
         summary = "Погода не загрузилась: $reason",

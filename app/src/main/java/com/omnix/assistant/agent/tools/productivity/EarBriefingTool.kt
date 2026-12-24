@@ -26,9 +26,9 @@ class EarBriefingTool @Inject constructor(
     override val riskLevel: ToolRisk = ToolRisk.SAFE
     override val isOffline: Boolean = true
 
-    // Погода внутри брифинга — до 5 с (ниже), плюс заряд, напоминания и память. Общие 4 с
+    // Погода внутри брифинга — до 8 с (ниже), плюс заряд, напоминания и память. Общие 4 с
     // обрывали утренний протокол «брифинг» на медленной сети (аудит 13.12).
-    override val executionTimeoutMs: Long = 12_000L
+    override val executionTimeoutMs: Long = 15_000L
 
     override val parametersSchema: JsonObject = buildJsonObject {
         put("type", "object")

@@ -9,7 +9,6 @@ import com.omnix.assistant.agent.automation.model.TimeRangeCondition
 import com.omnix.assistant.agent.automation.scheduler.AutomationScheduleManager
 import com.omnix.assistant.agent.executor.ToolExecutor
 import com.omnix.assistant.agent.model.ToolCall
-import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.model.ToolExecutionStatus
 import com.omnix.assistant.agent.model.ToolRisk
 import com.omnix.assistant.agent.policy.ActionOrigin
@@ -66,14 +65,41 @@ class PersonalAutomationEngine @Inject constructor(
         /** Защита от повторных срабатываний при «дребезге» системных событий. */
         private const val DEFAULT_COOLDOWN_MS = 60_000L
 
+        private const val MORNING_RULE = "default_morning_schedule"
+
         /** Встроенные правила, которые меняют громкость, яркость или говорят сами. */
         private val QUIET_BY_DEFAULT = listOf(
-            "default_morning_schedule",
+            MORNING_RULE,
             "default_morning_headphones",
             "default_home_wifi",
             "default_battery_low"
         )
+
+        /**
+         * Шаги утреннего правила до 24.12: одна неудавшаяся погода отменяла всё, а обещанных
+         * напоминаний и сообщений среди них не было вовсе.
+         */
+        private val OLD_MORNING_ACTIONS = buildJsonArray {
+            addJsonObject {
+                put("tool", "device.open_app")
+                putJsonObject("arguments") { put("app_name", "calendar") }
+            }
+            addJsonObject {
+                put("tool", "intelligence.weather")
+                putJsonObject("arguments") { }
+            }
+            addJsonObject {
+                put("tool", "system.time")
+                putJsonObject("arguments") { }
+            }
+            addJsonObject {
+                put("tool", "memory.recall")
+                putJsonObject("arguments") { put("query", "важные задачи") }
+            }
+        }.toString()
     }
+
+    private val speech = AutomationSpeech { toolRegistry.getTool(it.toolId)?.riskLevel == ToolRisk.SAFE }
 
     private val initMutex = Mutex()
     private val eventMutex = Mutex()
@@ -119,8 +145,8 @@ class PersonalAutomationEngine @Inject constructor(
     /**
      * Обработка расписания: точное время (TIME_SCHEDULE, triggerParam "HH:MM").
      *
-     * Пример: 07:00 → открыть календарь, сказать погоду, прочитать расписание,
-     * сообщить важные задачи — ВСЕ правила на 07:00 выполняются.
+     * Пример: 07:00 → открыть календарь и рассказать брифинг (погода, напоминания,
+     * сообщения) — ВСЕ правила на 07:00 выполняются.
      */
     suspend fun onTimeSchedule(hour: Int, minute: Int) = withContext(Dispatchers.IO) {
         eventMutex.withLock {
@@ -172,21 +198,21 @@ class PersonalAutomationEngine @Inject constructor(
                 // S-3: автоматизация НЕ имеет права выполнять действия в обход
                 // политики — origin=AUTOMATION заставляет Policy Engine требовать
                 // подтверждение для коммуникаций (звонки/сообщения).
-                val results = toolExecutor.executeAll(calls, ActionOrigin.AUTOMATION)
-                val completedSuccessfully =
-                    results.size == calls.size && results.all { it.isSuccess }
+                val results = toolExecutor.executeAll(calls, ActionOrigin.AUTOMATION, speech.isInfo)
+                val completedSuccessfully = speech.completed(calls, results)
 
                 if (completedSuccessfully) {
                     automationDao.recordTrigger(rule.id, nowMillis)
-                    val voiceFeedback = spokenFeedback(custom, calls, results)
+                    val voiceFeedback = speech.text(custom, calls, results)
                     if (voiceFeedback.isNotBlank()) voiceMessages.add(voiceFeedback)
                     voiceMessages.addAll(phrases.filter { it != voiceFeedback })
                 } else {
                     // Не записываем cooldown и не произносим ложное «выполнено».
                     // Раньше такой протокол молчал; теперь звонок/сообщение ждут
                     // кнопки «Подтвердить» в уведомлении, а сбой виден с причиной.
-                    val failed = results.lastOrNull()
-                    val failedCall = calls.getOrNull(results.size - 1)
+                    val failedAt = results.indexOfLast { !it.isSuccess }
+                    val failed = results.getOrNull(failedAt)
+                    val failedCall = calls.getOrNull(failedAt)
                     Log.w(TAG, "Rule id=${rule.id} not completed: status=${failed?.status}")
                     if (failed?.status == ToolExecutionStatus.REQUIRES_USER_CONFIRMATION && failedCall != null) {
                         toolExecutor.removePendingConfirmation(failedCall)
@@ -210,22 +236,6 @@ class PersonalAutomationEngine @Inject constructor(
             withContext(Dispatchers.Main) {
                 textToSpeechManager.speak(voiceMessages.joinToString(" "))
             }
-        }
-    }
-
-    /**
-     * Что сказать после протокола. Ответы-сведения (погода, время, заряд…) звучат
-     * всегда: раньше фраза «Автоматизация выполнена» заменяла саму погоду.
-     */
-    private fun spokenFeedback(custom: String, calls: List<ToolCall>, results: List<ToolExecutionResult>): String {
-        val info = calls.zip(results)
-            .filter { (call, _) -> toolRegistry.getTool(call.toolId)?.riskLevel == ToolRisk.SAFE }
-            .map { it.second.summary.trim() }
-            .filter { it.isNotEmpty() }
-        return if (custom.isNotBlank()) {
-            (listOf(custom) + info).joinToString(" ")
-        } else {
-            results.map { it.summary.trim() }.filter { it.isNotEmpty() }.joinToString(". ")
         }
     }
 
@@ -299,6 +309,8 @@ class PersonalAutomationEngine @Inject constructor(
             ),
             deletionStore.deletedRuleIds()
         )
+        val morning = createMorningScheduleRule()
+        automationDao.replaceActions(MORNING_RULE, OLD_MORNING_ACTIONS, morning.actionsJson, morning.voiceAnnouncement)
 
         for (rule in defaultRules) {
             try {
@@ -315,8 +327,8 @@ class PersonalAutomationEngine @Inject constructor(
     }
 
     /**
-     * Дефолтное правило 07:00 — пример «одно событие → много действий»:
-     *   открыть календарь, сказать погоду, прочитать расписание, сообщить задачи.
+     * Дефолтное правило 07:00: открыть календарь и рассказать брифинг — время, погоду,
+     * напоминания на сегодня и непрочитанные сообщения.
      */
     private fun createMorningScheduleRule(): AutomationEntity {
         val actions = buildJsonArray {
@@ -327,29 +339,20 @@ class PersonalAutomationEngine @Inject constructor(
                 }
             })
             add(buildJsonObject {
-                put("tool", "intelligence.weather")
+                put("tool", "productivity.ear_briefing")
                 putJsonObject("arguments") { }
-            })
-            add(buildJsonObject {
-                put("tool", "system.time")
-                putJsonObject("arguments") { }
-            })
-            add(buildJsonObject {
-                put("tool", "memory.recall")
-                putJsonObject("arguments") {
-                    put("query", "важные задачи")
-                }
             })
         }.toString()
 
         return AutomationEntity(
-            ruleId = "default_morning_schedule",
+            ruleId = MORNING_RULE,
             name = "Утреннее расписание 07:00",
             triggerType = AutomationTriggerType.TIME_SCHEDULE.name,
             triggerParam = "07:00",
             conditionsJson = "",
             actionsJson = actions,
-            voiceAnnouncement = "Доброе утро. Вот ваш план на день: календарь, погода, расписание и задачи.",
+            // Брифинг здоровается и рассказывает сам.
+            voiceAnnouncement = "",
             isEnabled = false,
             priority = 30,
             // Точное время — срабатываем раз в сутки, а не каждую минуту.

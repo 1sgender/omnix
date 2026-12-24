@@ -504,7 +504,9 @@ class ToolExecutor @Inject constructor(
      */
     suspend fun executeAll(
         calls: List<ToolCall>,
-        origin: ActionOrigin = ActionOrigin.USER_REQUEST
+        origin: ActionOrigin = ActionOrigin.USER_REQUEST,
+        /** Сбой этого шага не отменяет остальные: он только сообщает и ничего не меняет. */
+        mayFail: (ToolCall) -> Boolean = { false }
     ): List<ToolExecutionResult> = withContext(Dispatchers.IO) {
         val results = mutableListOf<ToolExecutionResult>()
         val executedHistory = mutableListOf<Pair<OmniTool, ToolExecutionResult>>()
@@ -517,7 +519,7 @@ class ToolExecutor @Inject constructor(
 
                 if (result.isSuccess && tool != null) {
                     executedHistory.add(tool to result)
-                } else if (!result.isSuccess) {
+                } else if (!result.isSuccess && !mayFail(call)) {
                     // Если шаг упал с ошибкой -> запускаем транзакционный откат (Rollback)
                     performRollback(executedHistory)
                     break

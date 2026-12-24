@@ -1,5 +1,7 @@
 package com.omnix.assistant.agent.tools
 
+import com.omnix.assistant.agent.location.KnownPlace
+import com.omnix.assistant.agent.location.KnownPlaces
 import com.omnix.assistant.agent.location.LocationProvider
 import com.omnix.assistant.agent.location.LocationResult
 import com.omnix.assistant.agent.model.ToolExecutionStatus
@@ -10,6 +12,7 @@ import com.omnix.assistant.agent.weather.WeatherReport
 import com.omnix.assistant.agent.weather.WeatherResult
 import com.omnix.assistant.core.network.NetworkMonitor
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
@@ -68,8 +71,54 @@ class WeatherToolTest {
     private fun tool(
         location: LocationResult = LocationResult.Available(55.75, 37.62, "Москва"),
         provider: WeatherProvider = FakeWeatherProvider(),
-        online: Boolean = true
-    ) = WeatherTool(FakeLocationProvider(location), provider, FakeNetworkMonitor(online))
+        online: Boolean = true,
+        known: List<KnownPlace> = emptyList()
+    ) = WeatherTool(FakeLocationProvider(location), KnownPlaces { known.asFlow() }, provider, FakeNetworkMonitor(online))
+
+    private fun mapOf(vararg places: String) = object : WeatherProvider {
+        val asked = mutableListOf<String>()
+        override suspend fun geocode(query: String): GeoPoint? {
+            asked += query
+            return if (query in places) GeoPoint(37.96, 58.32, query) else null
+        }
+
+        override suspend fun forecast(point: GeoPoint) =
+            WeatherResult.Success(WeatherReport(point.displayName, 9.0, 7.0, 10.0, "ясно"))
+    }
+
+    /** 23.12, 07:00: геолокация выключена, а город уже звучал в разговорах. */
+    @Test
+    fun `no coordinates - the city from memory is used and later guesses are not even tried`() = runBlocking {
+        val map = mapOf("Ашхабад", "Мары")
+        val known = listOf(KnownPlace("Ашхабад", KnownPlace.Source.MEMORY), KnownPlace("Мары", KnownPlace.Source.TALK))
+        val result = tool(location = LocationResult.Unavailable("нет фиксации"), provider = map, known = known)
+            .execute(JsonObject(emptyMap()))
+
+        assertEquals(ToolExecutionStatus.SUCCESS, result.status)
+        assertTrue(result.summary.startsWith("Ашхабад: ясно"))
+        assertEquals(listOf("Ашхабад"), map.asked)
+    }
+
+    @Test
+    fun `a city that is not on the map gives way to the next one`() = runBlocking {
+        val known = listOf(KnownPlace("Дальний хутор", KnownPlace.Source.MEMORY), KnownPlace("Ashgabat", KnownPlace.Source.TIME_ZONE))
+        val result = tool(location = LocationResult.Unavailable("нет фиксации"), provider = mapOf("Ashgabat"), known = known)
+            .execute(JsonObject(emptyMap()))
+
+        assertEquals(ToolExecutionStatus.SUCCESS, result.status)
+        assertTrue("догадка названа догадкой: ${result.summary}", result.summary.contains("по часовому поясу"))
+    }
+
+    @Test
+    fun `without permission memory answers but a time zone guess still asks for it`() = runBlocking {
+        val denied = LocationResult.PermissionRequired(listOf("android.permission.ACCESS_FINE_LOCATION"))
+        val map = mapOf("Ашхабад", "Ashgabat")
+        val fromMemory = tool(location = denied, provider = map, known = listOf(KnownPlace("Ашхабад", KnownPlace.Source.MEMORY)))
+        val guess = tool(location = denied, provider = map, known = listOf(KnownPlace("Ashgabat", KnownPlace.Source.TIME_ZONE)))
+
+        assertEquals(ToolExecutionStatus.SUCCESS, fromMemory.execute(JsonObject(emptyMap())).status)
+        assertEquals(ToolExecutionStatus.PERMISSION_REQUIRED, guess.execute(JsonObject(emptyMap())).status)
+    }
 
     @Test
     fun `named location is geocoded and used`() = runBlocking {
