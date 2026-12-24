@@ -4,6 +4,7 @@
     <string name="omnix_reminder_label">Напоминание</string>
     <string name="omnix_reminder_today">сегодня</string>
     <string name="omnix_reminder_tomorrow">завтра</string>
+    <string name="omnix_reminder_every_day">каждый день %1$s</string>
     <string name="omnix_reminder_edit">Изменить</string>
     <string name="omnix_reminder_cancel">Отменить</string>
     <string name="omnix_reminder_done">Готово</string>
@@ -19,6 +20,7 @@
     <string name="omnix_reminder_no_text">О чём напомнить?</string>
     <string name="omnix_reminder_voice">Напоминаю: %1$s</string>
     <string name="omnix_reminder_voice_none">Нет активного напоминания</string>
+    <string name="omnix_reminder_voice_list">Напоминания: %1$s</string>
     <string name="omnix_reminder_voice_cancelled">Отменил напоминание: %1$s</string>
     <string name="omnix_reminder_voice_which">Какое отменить? %1$s</string>
     <string name="omnix_reminder_voice_not_found">Такого напоминания нет. Есть: %1$s</string>

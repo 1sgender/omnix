@@ -91,6 +91,18 @@ class ReminderVoiceCommandTest {
         }
     }
 
+    /** 24.12: на «покажи мои напоминания» ИИ, не видя их, отвечал «напоминаний нет», а их было два. */
+    @Test
+    fun `asking what reminders there are lists them`() {
+        listOf(
+            "покажи мои напоминания", "Омни, какие у меня напоминания на завтра?", "напоминания", "сколько у меня напоминаний",
+            "есть ли у меня напоминания", "о чём ты мне напомнишь завтра?",
+            "show my reminders", "what reminders do I have?", "ýatlatmalarymy görkez", "haýsy ýatlatmalar bar",
+            "hatırlatmalarımı göster", "eslatmalarimni ko‘rsat", "ескертулерімді көрсет", "қандай еске салулар бар"
+        ).forEach { assertEquals(it, ReminderVoiceCommand.Command.ShowAll, ReminderVoiceCommand.parse(it)) }
+        assertNone("поставь напоминания на завтра", "как работают напоминания", "отключи звук напоминаний", "напоминание")
+    }
+
     @Test
     fun `other phrases are not replies`() = assertNone(
         "", "привет",

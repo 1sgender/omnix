@@ -4,6 +4,7 @@
     <string name="omnix_reminder_label">Ýatlatma</string>
     <string name="omnix_reminder_today">şu gün</string>
     <string name="omnix_reminder_tomorrow">ertir</string>
+    <string name="omnix_reminder_every_day">her gün %1$s</string>
     <string name="omnix_reminder_edit">Üýtget</string>
     <string name="omnix_reminder_cancel">Ýatyr</string>
     <string name="omnix_reminder_done">Taýýar</string>
@@ -19,6 +20,7 @@
     <string name="omnix_reminder_no_text">Näme barada ýatladaýyn?</string>
     <string name="omnix_reminder_voice">Ýatladýaryn: %1$s</string>
     <string name="omnix_reminder_voice_none">Işjeň ýatlatma ýok</string>
+    <string name="omnix_reminder_voice_list">Ýatlatmalar: %1$s</string>
     <string name="omnix_reminder_voice_cancelled">Ýatlatmany ýatyrdym: %1$s</string>
     <string name="omnix_reminder_voice_which">Haýsysyny ýatyraýyn? %1$s</string>
     <string name="omnix_reminder_voice_not_found">Beýle ýatlatma ýok. Barlary: %1$s</string>

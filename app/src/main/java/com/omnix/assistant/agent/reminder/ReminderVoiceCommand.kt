@@ -2,7 +2,7 @@ package com.omnix.assistant.agent.reminder
 
 /**
  * Голосовой ответ на сработавшее напоминание: «готово» / «отложи на 10 минут» — и отмена
- * того, что ещё ждёт: «отмени напоминание про хлеб».
+ * того, что ещё ждёт: «отмени напоминание про хлеб». И вопрос «какие у меня напоминания».
  * Языки: русский, английский, туркменский, турецкий, узбекский (латиница), казахский.
  *
  * Берём только фразу целиком: «отложи звонок маме» или «готово, поехали» сюда не
@@ -19,6 +19,7 @@ object ReminderVoiceCommand {
     const val ACTION_DONE = "done"
     const val ACTION_SNOOZE = "snooze"
     const val ACTION_CANCEL = "cancel"
+    const val ACTION_LIST = "list"
     const val ARG_ABOUT = "about"
 
     /** На сколько откладываем, если срок не назван. */
@@ -33,6 +34,9 @@ object ReminderVoiceCommand {
 
         /** [about] — о чём напоминание или на когда; пусто — человек не уточнил. */
         data class Cancel(val about: String) : Command
+
+        /** «Покажи мои напоминания»: раньше отвечал ИИ, не видя их, — «напоминаний нет» (аудит 24.12). */
+        data object ShowAll : Command
     }
 
     private val APOSTROPHES = Regex("['’ʼ‘ʻ`´]")
@@ -155,7 +159,37 @@ object ReminderVoiceCommand {
     fun parse(text: String): Command? {
         val q = normalize(text)
         if (q.isEmpty()) return null
-        return parseCancel(q) ?: parseSnooze(q) ?: parseDone(q)
+        return parseCancel(q) ?: parseSnooze(q) ?: parseList(q) ?: parseDone(q)
+    }
+
+    // ---------- «Какие у меня напоминания» ----------
+
+    private val LIST_NOUN = Regex(
+        L0 + "(?:напоминани[яй]|напоминалк[иу]|reminders|ýatlatma(?:lar\\p{L}*|m)|" +
+            "hatırlat(?:ma|ıcı)lar\\p{L}*|eslatmalar\\p{L}*|ескертулер\\p{L}*|еске\\s+салулар\\p{L}*)" + L1
+    )
+
+    /** Слова вокруг, с которыми это всё ещё просьба показать, а не поставить или убрать. */
+    private val LIST_FILLER = setOf(
+        "покажи", "покажите", "назови", "перечисли", "прочитай", "скажи", "расскажи", "какие", "сколько", "есть", "ли",
+        "у", "меня", "мне", "мои", "моих", "все", "всё", "список", "всех", "стоят", "стоит", "поставлены", "поставлено",
+        "запланированы", "запланировано", "активные", "ближайшие", "сейчас", "сегодня", "завтра", "на", "неделю", "эту",
+        "про", "а", "и", "пожалуйста", "будут",
+        "show", "list", "read", "tell", "me", "what", "which", "are", "do", "i", "have", "any", "all", "my", "the", "of",
+        "active", "upcoming", "set", "for", "today", "tomorrow", "there", "please", "how", "many",
+        "görkez", "aýt", "oka", "haýsy", "näçe", "bar", "barmy", "meniň", "mende", "ähli", "hemme", "şu", "gün", "ertir",
+        "göster", "söyle", "oku", "hangi", "kaç", "var", "mı", "benim", "tüm", "bütün", "bugün", "yarın", "neler", "bugünkü",
+        "korsat", "ayt", "oqi", "qanday", "qaysi", "nechta", "bor", "bormi", "mening", "menda", "barcha", "hamma", "bugun", "ertaga",
+        "көрсет", "айт", "оқы", "қандай", "қайсы", "қанша", "бар", "ма", "менің", "менде", "барлық", "бүгін", "ертең", "бүгінгі"
+    )
+
+    private val LIST_ABOUT_WHAT = Regex("^о\\s+ч[её]м\\s+(?:ты\\s+)?(?:мне\\s+)?(?:должен\\s+|должна\\s+)?напомни(?:шь|ть)(?:\\s+мне)?(?:\\s+(?:сегодня|завтра))?$")
+
+    private fun parseList(q: String): Command? {
+        if (LIST_ABOUT_WHAT.matches(q)) return Command.ShowAll
+        val noun = LIST_NOUN.find(q) ?: return null
+        val around = q.removeRange(noun.range).split(' ').filter { it.isNotEmpty() }
+        return if (around.all { it in LIST_FILLER }) Command.ShowAll else null
     }
 
     private val CANCEL = listOf(

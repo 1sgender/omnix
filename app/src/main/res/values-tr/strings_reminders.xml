@@ -4,6 +4,7 @@
     <string name="omnix_reminder_label">Hatırlatma</string>
     <string name="omnix_reminder_today">bugün</string>
     <string name="omnix_reminder_tomorrow">yarın</string>
+    <string name="omnix_reminder_every_day">her gün %1$s</string>
     <string name="omnix_reminder_edit">Değiştir</string>
     <string name="omnix_reminder_cancel">İptal</string>
     <string name="omnix_reminder_done">Tamam</string>
@@ -19,6 +20,7 @@
     <string name="omnix_reminder_no_text">Ne hakkında hatırlatayım?</string>
     <string name="omnix_reminder_voice">Hatırlatıyorum: %1$s</string>
     <string name="omnix_reminder_voice_none">Etkin hatırlatma yok</string>
+    <string name="omnix_reminder_voice_list">Hatırlatmalar: %1$s</string>
     <string name="omnix_reminder_voice_cancelled">Hatırlatmayı iptal ettim: %1$s</string>
     <string name="omnix_reminder_voice_which">Hangisini iptal edeyim? %1$s</string>
     <string name="omnix_reminder_voice_not_found">Böyle bir hatırlatma yok. Olanlar: %1$s</string>

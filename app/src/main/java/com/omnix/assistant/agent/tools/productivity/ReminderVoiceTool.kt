@@ -6,8 +6,8 @@ import com.omnix.assistant.agent.core.OmniTool
 import com.omnix.assistant.agent.core.ToolCategory
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.model.ToolRisk
+import com.omnix.assistant.agent.reminder.DailyReminders
 import com.omnix.assistant.agent.reminder.ReminderAnnouncer
-import com.omnix.assistant.agent.reminder.ReminderEntity
 import com.omnix.assistant.agent.reminder.ReminderLabels
 import com.omnix.assistant.agent.reminder.ReminderManager
 import com.omnix.assistant.agent.reminder.ReminderNotifier
@@ -39,13 +39,14 @@ class ReminderVoiceTool @Inject constructor(
     @ApplicationContext private val context: Context,
     private val manager: ReminderManager,
     private val notifier: ReminderNotifier,
-    private val announcer: ReminderAnnouncer
+    private val announcer: ReminderAnnouncer,
+    private val daily: DailyReminders
 ) : OmniTool {
 
     override val toolId: String = ReminderVoiceCommand.TOOL_ID
     override val description: String =
-        "Отвечает на сработавшее напоминание: «готово» отмечает выполненным, " +
-            "«отложи на 10 минут» переносит его; cancel отменяет напоминание, которое ещё не сработало"
+        "Напоминания на телефоне: list — какие есть; done — сработавшее выполнено; snooze — отложить его; " +
+            "cancel — отменить то, которое ещё не сработало"
     override val category: ToolCategory = ToolCategory.PRODUCTIVITY
     override val riskLevel: ToolRisk = ToolRisk.LOW
     override val isOffline: Boolean = true
@@ -56,7 +57,7 @@ class ReminderVoiceTool @Inject constructor(
         putJsonObject("properties") {
             putJsonObject(ReminderVoiceCommand.ARG_ACTION) {
                 put("type", "string")
-                put("description", "done (выполнено), snooze (отложить) или cancel (отменить)")
+                put("description", "list (назвать все), done (выполнено), snooze (отложить) или cancel (отменить)")
             }
             putJsonObject(ReminderVoiceCommand.ARG_MINUTES) {
                 put("type", "integer")
@@ -75,6 +76,7 @@ class ReminderVoiceTool @Inject constructor(
         if (action == ReminderVoiceCommand.ACTION_CANCEL) {
             return cancel(arguments[ReminderVoiceCommand.ARG_ABOUT]?.jsonPrimitive?.contentOrNull.orEmpty())
         }
+        if (action == ReminderVoiceCommand.ACTION_LIST) return list()
         if (action != ReminderVoiceCommand.ACTION_DONE && action != ReminderVoiceCommand.ACTION_SNOOZE) {
             return ToolExecutionResult.failure("Не указано, что сделать с напоминанием", "MISSING_PARAM")
         }
@@ -102,24 +104,41 @@ class ReminderVoiceTool @Inject constructor(
         return reply(text, applied = true, id = target.id)
     }
 
+    /** Напоминание для человека: разовое или ежедневное. [label] — «Купить хлеб (завтра 09:00)». */
+    private class Item(val label: String, val id: Long?, val cancel: suspend () -> Unit)
+
+    private suspend fun items(): List<Item> =
+        manager.active.first().map { reminder ->
+            Item("${reminder.text} (${ReminderLabels.whenText(context, reminder.triggerAt)})", reminder.id) {
+                manager.cancel(reminder.id)
+                notifier.cancel(reminder.id)
+                if (reminder.status == ReminderStatus.FIRED) announcer.stop()
+            }
+        } + daily.active().map { rule ->
+            Item("${rule.text} (${context.getString(R.string.omnix_reminder_every_day, rule.clock)})", id = null) {
+                daily.cancel(rule.ruleId)
+            }
+        }
+
+    private suspend fun list(): ToolExecutionResult {
+        val all = items()
+        if (all.isEmpty()) return reply(context.getString(R.string.omnix_reminder_voice_none), applied = false)
+        return reply(context.getString(R.string.omnix_reminder_voice_list, all.joinToString("; ") { it.label }), applied = false)
+    }
+
     /** Отменяет одно напоминание. Подходит несколько или ни одного — называет, какие есть, и не угадывает. */
     private suspend fun cancel(about: String): ToolExecutionResult {
-        val active = manager.active.first()
+        val active = items()
         if (active.isEmpty()) return reply(context.getString(R.string.omnix_reminder_voice_none), applied = false)
-        fun label(reminder: ReminderEntity) =
-            "${reminder.text} (${ReminderLabels.whenText(context, reminder.triggerAt)})"
-
-        val found = active.filter { ReminderVoiceCommand.isAbout(about, label(it)) }
+        val found = active.filter { ReminderVoiceCommand.isAbout(about, it.label) }
         val target = found.singleOrNull()
         if (target == null) {
             val question = if (found.isEmpty()) R.string.omnix_reminder_voice_not_found else R.string.omnix_reminder_voice_which
-            val named = found.ifEmpty { active }.take(MAX_NAMED).joinToString("; ", transform = ::label)
+            val named = found.ifEmpty { active }.take(MAX_NAMED).joinToString("; ") { it.label }
             return reply(context.getString(question, named), applied = false)
         }
-        manager.cancel(target.id)
-        notifier.cancel(target.id)
-        if (target.status == ReminderStatus.FIRED) announcer.stop()
-        return reply(context.getString(R.string.omnix_reminder_voice_cancelled, label(target)), applied = true, id = target.id)
+        target.cancel()
+        return reply(context.getString(R.string.omnix_reminder_voice_cancelled, target.label), applied = true, id = target.id)
     }
 
     /** Итог озвучивается с точкой в конце (ExecutionDecisionEngine): свою убираем. */

@@ -85,7 +85,7 @@ class FastCommandRouter @Inject constructor() {
             )
         }
 
-        // 0.8 Ответ на сработавшее напоминание: «готово», «отложи на 10 минут».
+        // 0.8 Ответ на сработавшее напоминание: «готово», «отложи на 10 минут» — и «какие у меня напоминания».
         //     Только фраза целиком; есть ли что отмечать, решает инструмент
         //     («нет активного напоминания»). Раньше правила 0.9: «напомни позже».
         ReminderVoiceCommand.parse(q)?.let { command ->
@@ -93,6 +93,7 @@ class FastCommandRouter @Inject constructor() {
                 ReminderVoiceCommand.Command.Done -> ReminderVoiceCommand.ACTION_DONE
                 is ReminderVoiceCommand.Command.Snooze -> ReminderVoiceCommand.ACTION_SNOOZE
                 is ReminderVoiceCommand.Command.Cancel -> ReminderVoiceCommand.ACTION_CANCEL
+                ReminderVoiceCommand.Command.ShowAll -> ReminderVoiceCommand.ACTION_LIST
             }
             return FastRouteResult.HandledLocally(
                 toolCall = ToolCall(

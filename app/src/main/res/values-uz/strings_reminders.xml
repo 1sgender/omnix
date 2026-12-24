@@ -4,6 +4,7 @@
     <string name="omnix_reminder_label">Eslatma</string>
     <string name="omnix_reminder_today">bugun</string>
     <string name="omnix_reminder_tomorrow">ertaga</string>
+    <string name="omnix_reminder_every_day">har kuni %1$s</string>
     <string name="omnix_reminder_edit">Oʻzgartirish</string>
     <string name="omnix_reminder_cancel">Bekor qilish</string>
     <string name="omnix_reminder_done">Tayyor</string>
@@ -19,6 +20,7 @@
     <string name="omnix_reminder_no_text">Nima haqida eslatay?</string>
     <string name="omnix_reminder_voice">Eslatib qoʻyaman: %1$s</string>
     <string name="omnix_reminder_voice_none">Faol eslatma yoʻq</string>
+    <string name="omnix_reminder_voice_list">Eslatmalar: %1$s</string>
     <string name="omnix_reminder_voice_cancelled">Eslatmani bekor qildim: %1$s</string>
     <string name="omnix_reminder_voice_which">Qaysi birini bekor qilay? %1$s</string>
     <string name="omnix_reminder_voice_not_found">Bunday eslatma yoʻq. Borlari: %1$s</string>
