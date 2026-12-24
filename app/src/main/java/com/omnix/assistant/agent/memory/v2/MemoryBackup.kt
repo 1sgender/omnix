@@ -386,11 +386,11 @@ class MemoryBackupService(
         val said = if (payload.chat.isEmpty()) null else chat?.add(payload.chat)
         // Просьба, которой на этом телефоне нет, — отрицательный номер: с чужой репликой не совпадёт.
         fun request(id: Long) = said?.ids?.get(id) ?: -kotlin.math.abs(id)
-        // То, о чём этот телефон уже решил (скрыто или разрешено снова), копия не меняет.
-        val decided = hiding?.load()?.spans?.value.orEmpty().mapTo(HashSet()) { it.turnId to it.quote }
+        // Уже скрытое второй раз не записывается; скрытое в копии скрыто и здесь, даже если реплика уже была.
+        val already = hiding?.load()?.spans?.value.orEmpty().mapTo(HashSet()) { it.turnId to it.quote }
         hiding?.hideCopied(
             payload.hiddenTalks.mapNotNull { talk ->
-                said?.ids?.get(talk.turnId)?.takeIf { (it to talk.quote) !in decided }
+                said?.ids?.get(talk.turnId)?.takeIf { (it to talk.quote) !in already }
                     ?.let { here -> talk.copy(turnId = here, requestTurnId = request(talk.requestTurnId)) }
             }
         )

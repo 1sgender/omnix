@@ -136,10 +136,10 @@ class MemoryCopiesTest {
         assertTrue(usable.none { "Навои" in it })
         val request = fresh.hidden.requests().single()
         assertEquals("забудь мой адрес", request.topic)
-        fresh.hidden.restore(request.requestTurnId)
-        assertTrue(fresh.past.turns().any { "Навои" in it.text })
-        // Человек уже разрешил снова: та же копия второй раз этого не отменяет.
+        // Та же копия второй раз ничего не удваивает.
         fresh.restore(old.downloads.files.single(), old.notes.code!!)
+        assertEquals(1, fresh.hidden.spans.value.size)
+        fresh.hidden.restore(request.requestTurnId)
         assertTrue(fresh.past.turns().any { "Навои" in it.text })
     }
 
