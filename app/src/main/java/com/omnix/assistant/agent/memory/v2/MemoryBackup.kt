@@ -1,5 +1,7 @@
 package com.omnix.assistant.agent.memory.v2
 
+import com.omnix.assistant.agent.memory.v2.recall.HiddenMemory
+import com.omnix.assistant.agent.memory.v2.recall.HiddenSpan
 import com.omnix.assistant.agent.memory.v2.recall.RequestKind
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -38,6 +40,20 @@ class MemoryBackupException(val kind: Kind, message: String, cause: Throwable? =
 /** Запись, которую просили не вспоминать: [request] объединяет скрытое одной просьбой. */
 data class HiddenFact(val factId: Long, val kind: RequestKind, val topic: String, val createdAt: Long, val request: Long)
 
+/** Реплика из истории чата. Фото и документы в копию не входят, только текст. */
+data class CopiedMessage(val id: Long, val role: String, val atMs: Long, val conversation: Long, val text: String)
+
+/** История чата для копии: на телефоне — Room, в тестах — список. */
+interface ChatCopy {
+    suspend fun all(): List<CopiedMessage>
+
+    /** Добавляет то, чего на телефоне ещё нет. */
+    suspend fun add(messages: List<CopiedMessage>): Added
+
+    /** @param ids номер из копии → номер на этом телефоне. @param count сколько реплик здесь не было. */
+    class Added(val ids: Map<Long, Long>, val count: Int)
+}
+
 /** Что лежит в резервной копии. Ключи Android Keystore туда не входят: на новом телефоне — свои. */
 data class BackupPayload(
     val schemaVersion: Int,
@@ -50,8 +66,13 @@ data class BackupPayload(
     /** Модель векторов: на новом телефоне векторы пересчитываются, в файл они не пишутся. */
     val embeddingModel: String?,
     /** Без этого списка новый телефон снова вспомнил бы то, что просили забыть. */
-    val hidden: List<HiddenFact> = emptyList()
-)
+    val hidden: List<HiddenFact> = emptyList(),
+    val chat: List<CopiedMessage> = emptyList(),
+    /** Скрытое в разговорах: номера реплик — из [chat]. */
+    val hiddenTalks: List<HiddenSpan> = emptyList()
+) {
+    val isEmpty: Boolean get() = facts.isEmpty() && chat.isEmpty() && (journal.isNullOrBlank() || journal.trim() == "[]")
+}
 
 /**
  * OMNIX Memory Backup — переносимый зашифрованный файл памяти.
@@ -69,10 +90,14 @@ data class BackupPayload(
 object MemoryBackupCodec {
 
     const val FORMAT_VERSION = 1
-    const val SCHEMA_VERSION = 2
+    const val SCHEMA_VERSION = 3
 
-    /** Копия без скрытого пишется по-старому: её откроет и прежняя версия OMNIX. */
-    const val SCHEMA_WITHOUT_HIDDEN = 1
+    /** Номер — самый старый из возможных: копию без нового откроет и прежняя версия OMNIX. */
+    fun schemaFor(hidden: List<HiddenFact>, chat: List<CopiedMessage>): Int = when {
+        chat.isNotEmpty() -> SCHEMA_VERSION
+        hidden.isNotEmpty() -> 2
+        else -> 1
+    }
     const val MIN_PASSWORD = 8
     const val DEFAULT_ITERATIONS = 600_000
     private const val MAGIC = "OMNIXMEM"
@@ -226,6 +251,10 @@ internal object PayloadText {
         for (r in p.relations) lines += "R\t${r.fromId}\t${r.toId}\t${r.type.name}\t${r.createdAt}"
         p.journal?.let { lines += "J\t${b64(it)}" }
         for (h in p.hidden) lines += "H\t${h.factId}\t${h.kind.name}\t${b64(h.topic)}\t${h.createdAt}\t${h.request}"
+        for (m in p.chat) lines += "M\t${m.id}\t${m.role}\t${m.atMs}\t${m.conversation}\t${b64(m.text)}"
+        for (s in p.hiddenTalks) {
+            lines += "T\t${s.kind.name}\t${s.turnId}\t${b64(s.quote)}\t${b64(s.topic)}\t${s.createdAt}\t${s.requestTurnId}\t${if (s.rough) 1 else 0}"
+        }
         val body = lines.joinToString("\n")
         return "$body\nEND\t${p.facts.size}\t${p.relations.size}\t${sha256(body)}"
     }
@@ -244,6 +273,8 @@ internal object PayloadText {
         val relations = ArrayList<MemoryRelation>()
         var journal: String? = null
         val hidden = ArrayList<HiddenFact>()
+        val chat = ArrayList<CopiedMessage>()
+        val talks = ArrayList<HiddenSpan>()
         try {
             for (line in lines.drop(1)) {
                 val p = line.split('\t')
@@ -260,6 +291,11 @@ internal object PayloadText {
                     "R" -> relations += MemoryRelation(0L, p[1].toLong(), p[2].toLong(), enumValueOf(p[3]), p[4].toLong())
                     "J" -> journal = unb64(p[1])
                     "H" -> hidden += HiddenFact(p[1].toLong(), enumValueOf(p[2]), unb64(p[3]), p[4].toLong(), p[5].toLong())
+                    "M" -> chat += CopiedMessage(p[1].toLong(), p[2], p[3].toLong(), p[4].toLong(), unb64(p[5]))
+                    "T" -> talks += HiddenSpan(
+                        id = talks.size + 1L, kind = enumValueOf(p[1]), turnId = p[2].toLong(), quote = unb64(p[3]), topic = unb64(p[4]),
+                        createdAt = p[5].toLong(), requestTurnId = p[6].toLong(), rough = p[7] == "1"
+                    )
                     else -> throw corrupted("unknown record")
                 }
             }
@@ -275,7 +311,9 @@ internal object PayloadText {
             journal = journal,
             preferences = prefs,
             embeddingModel = head[3].takeIf { it != "-" }?.let(::unb64),
-            hidden = hidden
+            hidden = hidden,
+            chat = chat,
+            hiddenTalks = talks
         )
     }
 
@@ -293,15 +331,20 @@ internal object PayloadText {
  * Экспорт и импорт памяти: снимок всех фактов (с историей) и связей; при
  * импорте — слияние без дублей, id пересчитываются, связи переносятся.
  */
-class MemoryBackupService(private val store: MemoryStore, private val nowMs: () -> Long = System::currentTimeMillis) {
+class MemoryBackupService(
+    private val store: MemoryStore,
+    private val chat: ChatCopy? = null,
+    private val nowMs: () -> Long = System::currentTimeMillis
+) {
 
-    data class ImportReport(val added: Int, val skipped: Int, val relations: Int)
+    data class ImportReport(val added: Int, val skipped: Int, val relations: Int, val messages: Int = 0)
 
     suspend fun snapshot(
         journal: String?,
         preferences: MemoryPreferences,
         embeddingModel: String?,
-        hidden: List<HiddenFact> = emptyList()
+        hidden: List<HiddenFact> = emptyList(),
+        hiddenTalks: List<HiddenSpan> = emptyList()
     ): BackupPayload {
         val facts = ArrayList<MemoryFact>()
         var after = 0L
@@ -314,15 +357,43 @@ class MemoryBackupService(private val store: MemoryStore, private val nowMs: () 
         val ids = facts.map { it.id }.toSet()
         val relations = store.allRelations().filter { it.fromId in ids && it.toId in ids }
         val kept = hidden.filter { it.factId in ids }
-        val schema = if (kept.isEmpty()) MemoryBackupCodec.SCHEMA_WITHOUT_HIDDEN else MemoryBackupCodec.SCHEMA_VERSION
-        return BackupPayload(schema, nowMs(), facts, relations, journal, preferences, embeddingModel, kept)
+        val said = newest(chat?.all().orEmpty())
+        val turns = said.mapTo(HashSet()) { it.id }
+        return BackupPayload(
+            MemoryBackupCodec.schemaFor(kept, said), nowMs(), facts, relations, journal, preferences, embeddingModel,
+            kept, said, hiddenTalks.filter { it.turnId in turns }
+        )
+    }
+
+    /** Очень длинная история целиком в файл не войдёт: остаётся самое новое. */
+    private fun newest(messages: List<CopiedMessage>): List<CopiedMessage> {
+        var left = MAX_CHAT_CHARS
+        val kept = messages.sortedByDescending { it.atMs }.takeWhile { m ->
+            left -= m.text.length
+            left >= 0
+        }
+        return kept.sortedWith(compareBy({ it.atMs }, { it.id }))
     }
 
     /**
-     * Слияние: такой же факт (субъект, предикат, значение, актуальность) не дублируется.
-     * [hide] получает скрытую запись с её новым номером сразу после вставки: ни одного ответа с ней не будет.
+     * Слияние: такой же факт (субъект, предикат, значение, актуальность) и такая же реплика не дублируются.
+     * Пока скрытое из копии не встало на место, [hidden] не даёт пользоваться памятью: ни одного ответа с ним не будет.
      */
-    suspend fun restore(payload: BackupPayload, hide: (HiddenFact) -> Unit = {}): ImportReport {
+    suspend fun restore(payload: BackupPayload, hidden: HiddenMemory? = null): ImportReport =
+        if (hidden == null) add(payload, null) else hidden.whileRestoring { add(payload, hidden) }
+
+    private suspend fun add(payload: BackupPayload, hiding: HiddenMemory?): ImportReport {
+        val said = if (payload.chat.isEmpty()) null else chat?.add(payload.chat)
+        // Просьба, которой на этом телефоне нет, — отрицательный номер: с чужой репликой не совпадёт.
+        fun request(id: Long) = said?.ids?.get(id) ?: -kotlin.math.abs(id)
+        // Уже скрытое второй раз не записывается; скрытое в копии скрыто и здесь, даже если реплика уже была.
+        val already = hiding?.load()?.spans?.value.orEmpty().mapTo(HashSet()) { it.turnId to it.quote }
+        hiding?.hideCopied(
+            payload.hiddenTalks.mapNotNull { talk ->
+                said?.ids?.get(talk.turnId)?.takeIf { (it to talk.quote) !in already }
+                    ?.let { here -> talk.copy(turnId = here, requestTurnId = request(talk.requestTurnId)) }
+            }
+        )
         val hidden = payload.hidden.associateBy { it.factId }
         val existing = HashSet<String>()
         var after = 0L
@@ -343,7 +414,9 @@ class MemoryBackupService(private val store: MemoryStore, private val nowMs: () 
             }
             val newId = store.insert(f.copy(id = 0L, source = if (f.source == FactSource.LEGACY) FactSource.BACKUP else f.source, legacyId = null))
             idMap[f.id] = newId
-            hidden[f.id]?.let { hide(it.copy(factId = newId)) }
+            hidden[f.id]?.let { h ->
+                hiding?.hideCopied(listOf(HiddenSpan(0, h.kind, -newId, "", h.topic, h.createdAt, requestTurnId = request(h.request))))
+            }
             existing += key
             added++
         }
@@ -354,7 +427,7 @@ class MemoryBackupService(private val store: MemoryStore, private val nowMs: () 
             store.addRelation(r.copy(id = 0L, fromId = from, toId = to))
             relations++
         }
-        return ImportReport(added, skipped, relations)
+        return ImportReport(added, skipped, relations, said?.count ?: 0)
     }
 
     private fun identity(f: MemoryFact): String =
@@ -362,5 +435,8 @@ class MemoryBackupService(private val store: MemoryStore, private val nowMs: () 
 
     private companion object {
         const val PAGE = 500
+
+        /** Годы переписки: дальше файл не поместился бы в память слабого телефона. */
+        const val MAX_CHAT_CHARS = 12_000_000
     }
 }

@@ -1,6 +1,6 @@
 # OMNIX Privacy Policy
 
-Version 1.2. Effective date: 24 December 2026. The Russian text is the primary version; this is a faithful translation.
+Version 1.3. Effective date: 24 December 2026. The Russian text is the primary version; this is a faithful translation.
 
 OMNIX is a voice AI assistant for OMNIX earbuds: an Android app plus our server. This document describes what data is actually processed, why, who receives it and how long it is kept. It is written from the product code; if the code differs from what is said here, that is a defect, and you can report it at {{CONTACT_EMAIL}}.
 
@@ -9,6 +9,7 @@ OMNIX is a voice AI assistant for OMNIX earbuds: an Android app plus our server.
 - Simple everyday requests can be handled on the phone (the "Local" mode): the text of such a request does not leave the phone.
 - If you choose "Flash" or "Pro" (or "Auto" sends a request to the cloud), the request text goes to our server and from there to an external model provider.
 - Our server does not store the text of requests and answers in its database. Usage records contain only technical numbers: lengths, tokens, time, status.
+- Every night OMNIX saves memory and chat history to an encrypted file on your phone, so that reinstalling the app erases nothing. The file reaches Google Drive or another cloud only if you chose a place for it there yourself (section 4).
 - We do not sell data and do not use it for advertising. The app contains no advertising or analytics SDKs and no crash-reporting service.
 - There is no "delete account" button in the app yet: deletion is done on request through an administrator (section 8).
 
@@ -25,7 +26,7 @@ When a request goes to the cloud, the following is sent to our server:
 - if you ask to forget something or not to use it for now ("forget my address"): the text of that request and up to 7000 characters of lines from past conversations related to it, so that the model can find which words to hide. Our server does not store these lines;
 - technical fields: source (voice or chat), the request privacy level, the selected tier (Flash or Pro), a request identifier.
 
-Entries and conversation lines in which the phone recognised health, money, documents, passwords or card numbers by keywords are not sent from memory to the cloud. This check is incomplete: it can miss something said in other words. You can turn off sending personal memory in the app's "Memory" section; in "Local" mode nothing is sent from memory.
+Entries and conversation lines in which the phone recognised health, money, documents, passwords or card numbers by keywords are not sent from memory to the cloud. This check is incomplete: it can miss something said in other words. You can turn off sending personal memory in the app's "Privacy" section; in "Local" mode nothing is sent from memory.
 
 Text read from other apps' screens (screen reading through the accessibility service) is not saved to chat history and is not added to cloud requests; banking, payment, password-manager and one-time-code apps are not read at all.
 
@@ -88,6 +89,7 @@ Sent directly from your phone, bypassing our server:
 - music requests to Hiňlen (the name of a song or artist);
 - connections to your mail server, if you have set up mail;
 - downloads of models for working without the internet (our server, GitHub, Hugging Face): your data is not sent, only the network address is visible;
+- an encrypted copy of memory to Google Drive or another cloud, if you chose a place for it there yourself (section 4): without your code neither we nor Google can read it;
 - actions you ask for in other apps (a call, a message, maps, etc.): they are carried out by the phone itself.
 
 We do not sell data and do not pass it to advertising networks. The product code has no recipients other than those listed; data may be disclosed when required by law.
@@ -101,7 +103,16 @@ We do not sell data and do not pass it to advertising networks. The product code
 - The "Local" mode model and offline speech recognition models.
 - Screen content read by the accessibility service and the contacts list you granted access to: they are used on the phone to carry out commands.
 
-Android cloud backup of the app is disabled: history and keys do not enter backups and are not transferred to other devices automatically. When you say "forget …", the assistant stops recalling and using those words, but they remain in the history on the phone: this is hiding, not deletion, and you can undo it in the "Memory" section. You can ask to delete memory or history in the app's "Privacy" section: the administrator sees only the type of request, not its contents, and once it is approved the data is erased on the phone. Uninstalling the app erases all local data at once.
+### Memory copy
+
+So that memory survives reinstalling the app, OMNIX every night saves memory records, the diary, the list of hidden items and the text of chat history (without photos and documents) to a file in the Downloads → OMNIX folder on your phone. This is on from the start; you can turn it off in the app: "Me" → "Memory copy".
+
+- The file is encrypted on the phone (AES-256) before it is written. The app creates the code for it and shows it to you; you can set your own password instead. Neither the file nor the code is sent to our server. Without the code nobody can open the copy, including us.
+- If you choose a place in Google Drive or another cloud yourself, the same encrypted file is updated there too. OMNIX gets access to that file only. The service you chose stores it under its own rules and may keep earlier versions of the file for some time (Google Drive usually up to 30 days).
+- The phone keeps the two latest copies, the cloud keeps the latest one.
+- When memory or history is deleted with the administrator's approval, OMNIX deletes from the phone the copies made by this installation of the app and replaces the file in the cloud. The app cannot see copies made before a reinstall: if you did not bring memory back from them, delete them yourself.
+
+Android's own backup of the app is disabled: history and keys do not enter it. When you say "forget …", the assistant stops recalling and using those words, but they remain in the history on the phone: this is hiding, not deletion, and you can undo it in the "Privacy" section. You can ask to delete memory or history in the app's "Privacy" section: the administrator sees only the type of request, not its contents, and once it is approved the data is erased on the phone. Uninstalling the app at once erases everything stored inside it; memory copy files in the Downloads folder and in the cloud remain until you delete them.
 
 ## 5. How to control what goes to the cloud
 

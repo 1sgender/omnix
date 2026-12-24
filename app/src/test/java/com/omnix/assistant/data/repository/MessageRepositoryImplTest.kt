@@ -207,6 +207,8 @@ class MessageRepositoryImplTest {
             inserted = message
             return nextInsertId
         }
+        override suspend fun getPage(afterId: Long, limit: Int): List<MessageEntity> = recent.filter { it.id > afterId }.take(limit)
+        override suspend fun insertMessages(messages: List<MessageEntity>): List<Long> = messages.map { insertMessage(it) }
         override suspend fun clearAllMessages() {
             clearCalls++
         }

@@ -250,6 +250,8 @@ fun SettingsSectionRoute(
 
         SECTION_LANGUAGE -> LanguageSettingsScreen(modifier = modifier, onBack = onBack)
 
+        SECTION_MEMORY_COPY -> MemoryCopyRoute(modifier = modifier, onBack = onBack)
+
         SECTION_PROFILE -> {
             val info = state.licenseInfo
             val planViewModel: MePlanViewModel = hiltViewModel()

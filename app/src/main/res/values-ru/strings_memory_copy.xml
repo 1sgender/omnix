@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="omnix_copy_title">Копия памяти</string>
+    <string name="omnix_copy_intro">Каждую ночь OMNIX сохраняет память в зашифрованный файл. Переустановка приложения его не удаляет.</string>
+    <string name="omnix_copy_enabled">Сохранять каждую ночь</string>
+    <string name="omnix_copy_enabled_body">Записи памяти, дневник, скрытое и история чата. Без фото и документов.</string>
+    <string name="omnix_copy_phone">На телефоне</string>
+    <string name="omnix_copy_phone_body">Папка «Загрузки» → OMNIX</string>
+    <string name="omnix_copy_cloud">Google Drive или другое облако</string>
+    <string name="omnix_copy_cloud_none">Выберите место один раз: копия спасёт память, если телефон потеряется.</string>
+    <string name="omnix_copy_cloud_on">OMNIX обновляет только этот файл, остального в облаке он не видит.</string>
+    <string name="omnix_copy_cloud_failed">Не получилось обновить. Проверьте интернет или выберите место заново.</string>
+    <string name="omnix_copy_cloud_off">Больше не сохранять в облако</string>
+    <string name="omnix_copy_now">Сохранить сейчас</string>
+    <string name="omnix_copy_code">Код копии</string>
+    <string name="omnix_copy_code_body">Запишите его не в этот телефон. Без кода копию не откроет никто, даже мы.</string>
+    <string name="omnix_copy_code_show">Показать код</string>
+    <string name="omnix_copy_code_saved">Код записан</string>
+    <string name="omnix_copy_own_password">Поставить свой пароль</string>
+    <string name="omnix_copy_own_password_body">Не короче 8 символов. Запишите его: без него копию не открыть. Прежние копии открываются прежним кодом.</string>
+    <string name="omnix_copy_restore_section">После переустановки</string>
+    <string name="omnix_copy_restore">Вернуть память из копии</string>
+    <string name="omnix_copy_restore_body">Выберите файл в «Загрузки» → OMNIX или в облаке. Нынешняя память останется, повторы пропускаются.</string>
+    <string name="omnix_copy_enter_body">Введите код копии или свой пароль.</string>
+    <string name="omnix_copy_busy">Одну минуту…</string>
+    <string name="omnix_copy_done">Копия сохранена</string>
+    <string name="omnix_copy_nothing">Сохранять пока нечего</string>
+    <string name="omnix_copy_failed">Копия не получилась. Попробуйте ещё раз.</string>
+    <string name="omnix_copy_restored">Вернулось: записей — %1$d, сообщений чата — %2$d</string>
+    <string name="omnix_copy_home_restore">Уже пользовались OMNIX? Верните память из копии.</string>
+    <string name="omnix_copy_home_restore_action">Вернуть</string>
+    <string name="omnix_copy_home_code">OMNIX сохраняет память каждую ночь. Запишите код: без него копию не открыть.</string>
+</resources>

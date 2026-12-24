@@ -111,6 +111,27 @@ class JournalStore @Inject constructor(private val storage: JournalStorage) {
 
     fun clearAwaitingEntry() = synchronized(lock) { awaitingEntryUntil = 0L }
 
+    /** Дневник как есть — для копии памяти. */
+    fun export(): String? = synchronized(lock) { loaded().takeIf { it.isNotEmpty() }?.let { json.encodeToString(it.toList()) } }
+
+    /** Записи из копии: повторы (то же время и текст) пропускаются, свои остаются. */
+    fun merge(raw: String) = synchronized(lock) {
+        val copied = runCatching { json.decodeFromString<List<JournalEntry>>(raw) }.getOrNull().orEmpty()
+        val list = loaded()
+        val known = list.mapTo(HashSet()) { it.at to it.text }
+        var id = list.maxOfOrNull { it.id } ?: 0L
+        copied.filter { known.add(it.at to it.text) }.forEach { list.add(it.copy(id = ++id)) }
+        list.sortBy { it.at }
+        persist(list)
+    }
+
+    /** Стереть весь дневник: и файл, и прочитанное — иначе следующая запись вернула бы стёртое на диск. */
+    fun clear() = synchronized(lock) {
+        entries = mutableListOf()
+        pendingPromise = null
+        storage.save("[]")
+    }
+
     private fun loaded(): MutableList<JournalEntry> {
         entries?.let { return it }
         val parsed = storage.load()?.let { raw ->

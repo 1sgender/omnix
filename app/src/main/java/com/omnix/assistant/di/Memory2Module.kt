@@ -1,6 +1,13 @@
 package com.omnix.assistant.di
 
+import android.content.Context
 import com.omnix.assistant.agent.localai.LocalModelManager
+import com.omnix.assistant.agent.memory.copy.CloudCopyPlace
+import com.omnix.assistant.agent.memory.copy.CopyNotes
+import com.omnix.assistant.agent.memory.copy.MemoryCopies
+import com.omnix.assistant.agent.memory.copy.OmnixCopySource
+import com.omnix.assistant.agent.memory.copy.PhoneCopyNotes
+import com.omnix.assistant.agent.memory.copy.PhoneCopyPlace
 import com.omnix.assistant.agent.memory.manager.Memory2Access
 import com.omnix.assistant.agent.memory.manager.OmnixTalkMemory
 import com.omnix.assistant.agent.memory.manager.TalkMemory
@@ -20,6 +27,7 @@ import com.omnix.assistant.data.local.OmnixDatabase
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
@@ -68,4 +76,18 @@ object Memory2Module {
     @Provides
     @Singleton
     fun provideTalkMemory(talks: OmnixTalkMemory): TalkMemory = talks
+
+    @Provides
+    @Singleton
+    fun provideCopyNotes(notes: PhoneCopyNotes): CopyNotes = notes
+
+    @Provides
+    @Singleton
+    fun provideMemoryCopies(
+        source: OmnixCopySource,
+        notes: CopyNotes,
+        phone: PhoneCopyPlace,
+        cloud: CloudCopyPlace,
+        @ApplicationContext context: Context
+    ): MemoryCopies = MemoryCopies(source, notes, phone, cloud, { context.cacheDir })
 }
