@@ -2,7 +2,7 @@
 <!-- Заглушка «только с наушниками OMNIX» (14.12). -->
 <resources>
     <string name="omnix_gate_connect_title">OMNIX quloqchinlarini ulang</string>
-    <string name="omnix_gate_connect_body">OMNIX faqat OMNIX quloqchinlari bilan ishlaydi. Ularni taqing va Bluetooth orqali ulang.</string>
+    <string name="omnix_gate_connect_body">OMNIX faqat OMNIX quloqchinlari bilan ishlaydi.</string>
     <string name="omnix_gate_checking">Quloqchinlar tekshirilmoqda…</string>
     <string name="omnix_gate_bind_title">OMNIX quloqchinlari topildi</string>
     <string name="omnix_gate_bind_body">Ularni hisobingizga bogʻlang — shundan soʻng ular ulanganda OMNIX ochiladi.</string>

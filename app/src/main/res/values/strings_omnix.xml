@@ -13,9 +13,9 @@
 
     <!-- ===== Clip status (header) ===== -->
     <string name="omnix_status_clip_connected">Connected</string>
-    <string name="omnix_status_clip_disconnected">Clip disconnected</string>
+    <string name="omnix_status_clip_disconnected">Not connected</string>
     <string name="omnix_status_clip_connecting">Connecting…</string>
-    <string name="omnix_status_clip_searching">Looking for your Clip…</string>
+    <string name="omnix_status_clip_searching">Looking for your earbuds…</string>
     <string name="omnix_status_bluetooth_off">Bluetooth is off</string>
     <string name="omnix_status_offline">Offline</string>
 
@@ -144,7 +144,7 @@
     <!-- ===== Devices (§23, §40, §41) ===== -->
     <string name="omnix_devices_title">Headphones</string>
     <string name="omnix_devices_clip_name">Headphones</string>
-    <string name="omnix_devices_battery">BATTERY</string>
+    <string name="omnix_devices_battery">Battery</string>
     <string name="omnix_devices_translate_title">Translation to headphones</string>
     <string name="omnix_devices_translate_sub">The other person sounds in your language</string>
     <string name="omnix_devices_live_mic_title">Microphone in live translation</string>
@@ -231,15 +231,14 @@
     <string name="omnix_translator_title">Translator</string>
     <string name="omnix_translator_i_speak">Translate into</string>
     <string name="omnix_translator_partner">From</string>
-    <string name="omnix_translator_status_online">ONLINE</string>
-    <string name="omnix_translator_status_offline">OFFLINE</string>
+    <string name="omnix_translator_status_online">Online</string>
+    <string name="omnix_translator_status_offline">Offline</string>
     <string name="omnix_translator_to_ears">To my earbud</string>
     <string name="omnix_translator_to_phone">Aloud on the phone</string>
     <string name="omnix_translator_pause">Pause</string>
     <string name="omnix_translator_speak">Start</string>
     <string name="omnix_translator_end">End and clear</string>
     <string name="omnix_translator_auto_detect">I’ll detect it</string>
-    <string name="omnix_translator_hint">OMNIX listens to the other person and translates their speech into your language: into your earbud or aloud on the phone. Your own speech is not translated. Say stop to finish.</string>
     <string name="omnix_translator_hearing">Listening…</string>
     <string name="omnix_translator_working">Translating…</string>
     <string name="omnix_translator_waiting">Waiting for the other person’s first phrase to learn their language</string>
@@ -267,8 +266,8 @@
     <string name="omnix_voice_speaking_speed">Speaking speed</string>
     <string name="omnix_voice_haptics">Haptic feedback</string>
     <string name="omnix_voice_haptics_body">A light tap on “Omni” and when sending</string>
-    <string name="omnix_voice_listening">Listening</string>
-    <string name="omnix_voice_listening_body">Keep OMNIX listening for “Omni” in the background.</string>
+    <string name="omnix_voice_listening">Listen in the background</string>
+    <string name="omnix_voice_listening_body">OMNIX waits for “Omni” even when the app is closed.</string>
     <string name="omnix_voice_sensitivity">Wake sensitivity</string>
     <string name="omnix_voice_background">Background</string>
     <string name="omnix_voice_background_body">Allow OMNIX to keep working when the screen is off.</string>
@@ -284,10 +283,8 @@
     <string name="omnix_privacy_voice_history">Voice history</string>
     <string name="omnix_privacy_stored_on_device">Stored on this phone</string>
     <string name="omnix_privacy_not_stored">Not stored</string>
-    <string name="omnix_privacy_cloud">Cloud processing</string>
     <string name="omnix_privacy_cloud_controlled">Sent right away, without asking. To keep everything on the phone, choose “Local” in “AI model”</string>
     <string name="omnix_privacy_permissions">Permissions</string>
-    <string name="omnix_privacy_permissions_manage">Manage</string>
     <string name="omnix_privacy_delete_history">Delete voice history</string>
     <string name="omnix_privacy_confirmations">Confirmations</string>
     <string name="omnix_privacy_confirmations_body">Calls, messages, trusted contacts</string>
@@ -387,7 +384,6 @@
     <string name="omnix_about_access_expired">Expired</string>
     <string name="omnix_about_access_not_configured">Not set up</string>
     <string name="omnix_about_renewal">Renewal</string>
-    <string name="omnix_about_version">Version</string>
     <string name="omnix_about_device_code">Device code</string>
 
     <string name="omnix_advanced_title">Advanced</string>
@@ -416,7 +412,7 @@
 
     <!-- ===== Clip flow states (§40, §70, §71) ===== -->
     <string name="omnix_error_clip_failed_title">Couldn\'t connect</string>
-    <string name="omnix_clip_battery_low_title">Clip battery is low</string>
+    <string name="omnix_clip_battery_low_title">Earbuds battery is low</string>
 
     <!-- Spoken decision words shown as hints (§17) -->
     <string name="omnix_voice_yes">Yes</string>
@@ -433,10 +429,10 @@
     <string name="omnix_sensitivity_high">High</string>
     <string name="omnix_sensitivity_highest">Maximum</string>
     <!-- OMNIX DIAGNOSTICS (§21) -->
-    <string name="omnix_diagnostics_title">OMNIX DIAGNOSTICS</string>
-    <string name="omnix_diagnostics_run">RUN FULL TEST</string>
-    <string name="omnix_diagnostics_running">RUNNING %1$d/%2$d</string>
-    <string name="omnix_diagnostics_export">EXPORT REPORT</string>
+    <string name="omnix_diagnostics_title">Diagnostics</string>
+    <string name="omnix_diagnostics_run">Check everything</string>
+    <string name="omnix_diagnostics_running">Checking: %1$d of %2$d</string>
+    <string name="omnix_diagnostics_export">Share the report</string>
     <string name="omnix_diagnostics_share_title">Share diagnostics report</string>
     <string name="omnix_diag_wake_word">Wake word «Omni»</string>
     <string name="omnix_diag_mic">Microphone</string>
@@ -444,7 +440,7 @@
     <string name="omnix_diag_local_ai">Local AI</string>
     <string name="omnix_diag_cloud_ai">Cloud AI</string>
     <string name="omnix_diag_bluetooth">Bluetooth</string>
-    <string name="omnix_diag_clip">Clip</string>
+    <string name="omnix_diag_clip">Earbuds</string>
     <string name="omnix_diag_accessibility">Accessibility service</string>
     <string name="omnix_diag_permissions">Permissions</string>
     <string name="omnix_diag_tts">Text to speech</string>
@@ -542,18 +538,7 @@
     <string name="omnix_privacy_contact_add_hint">Name or phone number</string>
     <string name="omnix_privacy_add">Add</string>
     <string name="omnix_privacy_remove">Remove</string>
-    <string name="omnix_privacy_contacts_empty">No trusted contacts yet</string>
     <string name="omnix_memory_remembered">Got it: “%1$s”.</string>
-    <string name="omnix_fact_name">Name</string>
-    <string name="omnix_fact_city">City</string>
-    <string name="omnix_fact_car">Car</string>
-    <string name="omnix_fact_wishlist">Wants</string>
-    <string name="omnix_fact_occupation">Work</string>
-    <string name="omnix_fact_preference">Likes</string>
-    <string name="omnix_fact_mother">Mother</string>
-    <string name="omnix_fact_father">Father</string>
-    <string name="omnix_fact_wife">Wife</string>
-    <string name="omnix_fact_husband">Husband</string>
     <string name="omnix_privacy_memories_empty">Nothing is remembered yet</string>
     <string name="omnix_privacy_forget">Forget</string>
     <string name="omnix_privacy_forget_confirm_title">Forget this?</string>
@@ -562,16 +547,10 @@
     <string name="omnix_memory_intro">OMNIX remembers what you asked it to and uses it in answers. Say “Omni, remember that…” or add it here.</string>
     <string name="omnix_memory_add_hint">E.g. my doctor is Dr. Aman</string>
     <string name="omnix_memory_add">Remember</string>
-    <string name="omnix_memory_section_about">About you</string>
     <string name="omnix_memory_section_saved">Remembered</string>
     <string name="omnix_memory_section_habits">Routines</string>
-    <string name="omnix_memory_type_fact">Fact</string>
-    <string name="omnix_memory_type_preference">Preference</string>
-    <string name="omnix_memory_type_episodic">Event</string>
-    <string name="omnix_memory_type_procedural">Scenario</string>
-    <string name="omnix_memory_type_other">Memory</string>
-    <string name="omnix_voice_wake_word">Wake word «Omni»</string>
-    <string name="omnix_voice_wake_word_body">Respond to «Omni» and «Omnix» — turn this off if you do not want it listening</string>
+    <string name="omnix_voice_wake_word">Answer to “Omni”</string>
+    <string name="omnix_voice_wake_word_body">Turn off if you call OMNIX only with the earbud button.</string>
     <string name="omnix_devices_on_this_phone">On this phone</string>
     <string name="omnix_capability_bluetooth">Bluetooth</string>
     <string name="omnix_capability_wifi">Wi-Fi</string>
@@ -588,7 +567,6 @@
     <string name="omnix_capability_status_permission">Needs permission</string>
     <string name="omnix_capability_status_user_action">Turn on in system settings</string>
     <string name="omnix_capability_status_unsupported">Not available</string>
-    <string name="omnix_capability_grant_hint">Tap to grant the permission</string>
     <string name="omnix_diagnostics_dev_metrics">Metrics (dev)</string>
     <string name="omnix_metrics_local_execution">Local execution</string>
     <string name="omnix_metrics_cloud_execution">Cloud execution</string>
@@ -612,17 +590,16 @@
     <string name="omnix_profile_active_until">Active until %1$s</string>
     <string name="omnix_profile_inactive">Not activated</string>
     <string name="omnix_profile_expired">Expired</string>
-    <string name="omnix_profile_devices">DEVICES</string>
+    <string name="omnix_profile_devices">Devices</string>
     <string name="omnix_profile_this_phone">This phone</string>
-    <string name="omnix_privacy_where_device">ON THE PHONE</string>
+    <string name="omnix_privacy_where_device">On the phone</string>
     <string name="omnix_privacy_where_device_body">Memory, chat history, protocols, voice</string>
-    <string name="omnix_privacy_where_cloud">IN THE CLOUD</string>
+    <string name="omnix_privacy_where_cloud">In the cloud</string>
     <string name="omnix_privacy_where_cloud_body">The text of a request, the latest chat messages, attached photos and files, matching facts from memory. Turkmen and interpreter phrases also go as short audio for recognition</string>
     <string name="omnix_protocols_subtitle">Omni does it on its own — by time, place or event</string>
     <string name="omnix_protocols_new_label">New protocol</string>
-    <string name="omnix_protocols_yours_label">Yours</string>
+    <string name="omnix_protocols_yours_label">Your protocols</string>
     <string name="omnix_protocols_active_count">Active: %d</string>
-    <string name="omnix_devices_eyebrow">Device</string>
 
     <!-- Офлайн-голос (2026-11-09) -->
     <string name="omnix_offline_title">Offline mode</string>
@@ -630,7 +607,6 @@
     <string name="omnix_wake_training_hint">Teach OMNIX to recognise your voice. It also learns by itself: a command right after «Omni» means it was you; silence means a false wake.</string>
     <string name="omnix_wake_training_filter_on">Personal filter is on: «me» samples — %1$d, «not me» — %2$d.</string>
     <string name="omnix_wake_training_filter_off">«Me» samples: %1$d. Still needed for the personal filter: %2$d.</string>
-    <string name="omnix_wake_training_record_header">Say «Omni»</string>
     <string name="omnix_wake_training_record">Record «Omni» (%1$d / %2$d)</string>
     <string name="omnix_wake_training_recording">Say «Omni»… (%1$d / %2$d)</string>
     <string name="omnix_wake_training_accepted">Saved. Say it again differently: quieter, louder, from further away.</string>

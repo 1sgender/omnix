@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="omnix_status_clip_connected">Қосылған</string>
-    <string name="omnix_status_clip_disconnected">Clip ажыратылған</string>
+    <string name="omnix_status_clip_disconnected">Қосылмаған</string>
     <string name="omnix_status_clip_connecting">Қосылуда…</string>
-    <string name="omnix_status_clip_searching">Clip ізделуде…</string>
+    <string name="omnix_status_clip_searching">Құлаққап ізделуде…</string>
     <string name="omnix_status_bluetooth_off">Bluetooth өшірулі</string>
     <string name="omnix_status_offline">Офлайн</string>
     <string name="omnix_state_ready">Дайын</string>
@@ -97,7 +97,7 @@
     <string name="omnix_nav_back">Артқа</string>
     <string name="omnix_devices_title">Құлаққап</string>
     <string name="omnix_devices_clip_name">Құлаққап</string>
-    <string name="omnix_devices_battery">БАТАРЕЯ</string>
+    <string name="omnix_devices_battery">Батарея</string>
     <string name="omnix_devices_translate_title">Аударма құлаққапқа</string>
     <string name="omnix_devices_translate_sub">Әңгімелесуші сіздің тіліңізде естіледі</string>
     <string name="omnix_devices_live_mic_title">Тірі аудармадағы микрофон</string>
@@ -180,15 +180,14 @@
     <string name="omnix_translator_title">Аудармашы</string>
     <string name="omnix_translator_i_speak">Аударма тілі</string>
     <string name="omnix_translator_partner">Қай тілден</string>
-    <string name="omnix_translator_status_online">ОНЛАЙН</string>
-    <string name="omnix_translator_status_offline">ОФЛАЙН</string>
+    <string name="omnix_translator_status_online">Онлайн</string>
+    <string name="omnix_translator_status_offline">Офлайн</string>
     <string name="omnix_translator_to_ears">Құлаққабыма</string>
     <string name="omnix_translator_to_phone">Телефонда дауыстап</string>
     <string name="omnix_translator_pause">Кідірту</string>
     <string name="omnix_translator_speak">Бастау</string>
     <string name="omnix_translator_end">Аяқтау және тазалау</string>
     <string name="omnix_translator_auto_detect">Өзім анықтаймын</string>
-    <string name="omnix_translator_hint">OMNIX әңгімелесушіні тыңдап, оның сөзін сіздің тіліңізге аударады — құлаққапқа немесе телефоннан дауыстап. Сіздің сөзіңіз аударылмайды. Аяқтау үшін «стоп» деңіз.</string>
     <string name="omnix_translator_hearing">Тыңдап тұрмын…</string>
     <string name="omnix_translator_working">Аударып жатырмын…</string>
     <string name="omnix_translator_waiting">Тілін білу үшін әңгімелесушінің алғашқы сөйлемін күтудемін</string>
@@ -213,8 +212,8 @@
     <string name="omnix_voice_speaking_speed">Сөйлеу жылдамдығы</string>
     <string name="omnix_voice_haptics">Діріл жауабы</string>
     <string name="omnix_voice_haptics_body">«Омни» дегенде және жібергенде жеңіл діріл</string>
-    <string name="omnix_voice_listening">Тыңдау</string>
-    <string name="omnix_voice_listening_body">OMNIX фонда «Омни» сөзін тыңдай берсін.</string>
+    <string name="omnix_voice_listening">Фонда тыңдау</string>
+    <string name="omnix_voice_listening_body">Қосымша жабық болса да, OMNIX «Омни» сөзін күтеді.</string>
     <string name="omnix_voice_sensitivity">Шақыру сезімталдығы</string>
     <string name="omnix_voice_background">Фондық режим</string>
     <string name="omnix_voice_background_body">Экран өшірулі кезде OMNIX-тің жұмысын жалғастыруына рұқсат беріңіз.</string>
@@ -229,10 +228,8 @@
     <string name="omnix_privacy_voice_history">Дауыс тарихы</string>
     <string name="omnix_privacy_stored_on_device">Осы телефонда сақталады</string>
     <string name="omnix_privacy_not_stored">Сақталмайды</string>
-    <string name="omnix_privacy_cloud">Бұлтта өңдеу</string>
     <string name="omnix_privacy_cloud_controlled">Сұрамай, бірден жіберіледі. Бәрі телефонда қалсын десеңіз, «Жасанды интеллект моделі» бөлімінде «Жергілікті» таңдаңыз</string>
     <string name="omnix_privacy_permissions">Рұқсаттар</string>
-    <string name="omnix_privacy_permissions_manage">Басқару</string>
     <string name="omnix_privacy_delete_history">Дауыс тарихын жою</string>
     <string name="omnix_privacy_confirmations">Растаулар</string>
     <string name="omnix_privacy_confirmations_body">Қоңыраулар, хабарламалар, сенімді контактілер</string>
@@ -326,7 +323,6 @@
     <string name="omnix_about_access_expired">Мерзімі біткен</string>
     <string name="omnix_about_access_not_configured">Бапталмаған</string>
     <string name="omnix_about_renewal">Жаңарту</string>
-    <string name="omnix_about_version">Нұсқа</string>
     <string name="omnix_about_device_code">Құрылғы коды</string>
     <string name="omnix_advanced_title">Қосымша</string>
     <string name="omnix_advanced_body">Диагностика және әзірлеуші баптаулары. OMNIX-ті күнделікті пайдалануға кірмейді.</string>
@@ -347,7 +343,7 @@
     <string name="omnix_a11y_open_settings">Баптауларды ашу</string>
     <string name="omnix_a11y_open_chat">Чатты ашу</string>
     <string name="omnix_error_clip_failed_title">Қосылу мүмкін болмады</string>
-    <string name="omnix_clip_battery_low_title">Clip батареясы аз</string>
+    <string name="omnix_clip_battery_low_title">Құлаққап батареясы аз</string>
     <string name="omnix_voice_yes">Иә</string>
     <string name="omnix_not_configured">Әлі бапталмаған</string>
     <string name="omnix_level_low">Баяуырақ</string>
@@ -358,10 +354,10 @@
     <string name="omnix_sensitivity_normal">Қалыпты</string>
     <string name="omnix_sensitivity_high">Жоғары</string>
     <string name="omnix_sensitivity_highest">Ең жоғары</string>
-    <string name="omnix_diagnostics_title">OMNIX ДИАГНОСТИКАСЫ</string>
-    <string name="omnix_diagnostics_run">ТОЛЫҚ ТЕСТІ ІСКЕ ҚОСУ</string>
-    <string name="omnix_diagnostics_running">ОРЫНДАЛУДА %1$d/%2$d</string>
-    <string name="omnix_diagnostics_export">ЕСЕПТІ ЭКСПОРТТАУ</string>
+    <string name="omnix_diagnostics_title">Диагностика</string>
+    <string name="omnix_diagnostics_run">Бәрін тексеру</string>
+    <string name="omnix_diagnostics_running">Тексерілуде: %1$d / %2$d</string>
+    <string name="omnix_diagnostics_export">Есепті жіберу</string>
     <string name="omnix_diagnostics_share_title">Диагностика есебімен бөлісу</string>
     <string name="omnix_diag_wake_word">Шақыру сөзі «Омни»</string>
     <string name="omnix_diag_mic">Микрофон</string>
@@ -369,7 +365,7 @@
     <string name="omnix_diag_local_ai">Жергілікті жасанды интеллект</string>
     <string name="omnix_diag_cloud_ai">Бұлттық жасанды интеллект</string>
     <string name="omnix_diag_bluetooth">Bluetooth</string>
-    <string name="omnix_diag_clip">Clip</string>
+    <string name="omnix_diag_clip">Құлаққап</string>
     <string name="omnix_diag_accessibility">Арнайы мүмкіндіктер қызметі</string>
     <string name="omnix_diag_permissions">Рұқсаттар</string>
     <string name="omnix_diag_tts">Мәтінді сөйлеуге айналдыру</string>
@@ -460,18 +456,7 @@
     <string name="omnix_privacy_contact_add_hint">Аты немесе телефон нөмірі</string>
     <string name="omnix_privacy_add">Қосу</string>
     <string name="omnix_privacy_remove">Алып тастау</string>
-    <string name="omnix_privacy_contacts_empty">Әзірге сенімді контактілер жоқ</string>
     <string name="omnix_memory_remembered">Есте сақтадым: «%1$s».</string>
-    <string name="omnix_fact_name">Аты</string>
-    <string name="omnix_fact_city">Қала</string>
-    <string name="omnix_fact_car">Көлік</string>
-    <string name="omnix_fact_wishlist">Тілектер</string>
-    <string name="omnix_fact_occupation">Жұмыс</string>
-    <string name="omnix_fact_preference">Ұнататыны</string>
-    <string name="omnix_fact_mother">Анасы</string>
-    <string name="omnix_fact_father">Әкесі</string>
-    <string name="omnix_fact_wife">Әйелі</string>
-    <string name="omnix_fact_husband">Күйеуі</string>
     <string name="omnix_privacy_memories_empty">Әзірге ештеңе есте сақталмаған</string>
     <string name="omnix_privacy_forget">Ұмыту</string>
     <string name="omnix_privacy_forget_confirm_title">Мұны ұмыту керек пе?</string>
@@ -480,16 +465,10 @@
     <string name="omnix_memory_intro">OMNIX сіз есте сақтауды сұрағандарды есте сақтап, жауаптарда қолданады. «Омни, есіңде сақта…» деңіз немесе осында қосыңыз.</string>
     <string name="omnix_memory_add_hint">Мысалы: дәрігерім — доктор Аман</string>
     <string name="omnix_memory_add">Есте сақтау</string>
-    <string name="omnix_memory_section_about">Сіз туралы</string>
     <string name="omnix_memory_section_saved">Есте сақталғандар</string>
     <string name="omnix_memory_section_habits">Сценарийлер</string>
-    <string name="omnix_memory_type_fact">Дерек</string>
-    <string name="omnix_memory_type_preference">Таңдау</string>
-    <string name="omnix_memory_type_episodic">Оқиға</string>
-    <string name="omnix_memory_type_procedural">Сценарий</string>
-    <string name="omnix_memory_type_other">Естелік</string>
-    <string name="omnix_voice_wake_word">Шақыру сөзі «Омни»</string>
-    <string name="omnix_voice_wake_word_body">«Омни» және «Омникс» сөздеріне жауап беру — тыңдағанын қаламасаңыз, өшіріңіз</string>
+    <string name="omnix_voice_wake_word">«Омни» сөзіне жауап беру</string>
+    <string name="omnix_voice_wake_word_body">OMNIX-ті тек құлаққап түймесімен шақырсаңыз, өшіріңіз.</string>
     <string name="omnix_devices_on_this_phone">Осы телефонда</string>
     <string name="omnix_capability_bluetooth">Bluetooth</string>
     <string name="omnix_capability_wifi">Wi-Fi</string>
@@ -506,7 +485,6 @@
     <string name="omnix_capability_status_permission">Рұқсат қажет</string>
     <string name="omnix_capability_status_user_action">Жүйе баптауларында қосыңыз</string>
     <string name="omnix_capability_status_unsupported">Қолжетімсіз</string>
-    <string name="omnix_capability_grant_hint">Рұқсат беру үшін басыңыз</string>
     <string name="omnix_diagnostics_dev_metrics">Көрсеткіштер (әзірлеуші)</string>
     <string name="omnix_metrics_local_execution">Жергілікті орындау</string>
     <string name="omnix_metrics_cloud_execution">Бұлтта орындау</string>
@@ -534,17 +512,16 @@
     <string name="omnix_profile_active_until">%1$s дейін белсенді</string>
     <string name="omnix_profile_inactive">Белсендірілмеген</string>
     <string name="omnix_profile_expired">Мерзімі өтті</string>
-    <string name="omnix_profile_devices">ҚҰРЫЛҒЫЛАР</string>
+    <string name="omnix_profile_devices">Құрылғылар</string>
     <string name="omnix_profile_this_phone">Осы телефон</string>
-    <string name="omnix_privacy_where_device">ТЕЛЕФОНДА</string>
+    <string name="omnix_privacy_where_device">Телефонда</string>
     <string name="omnix_privacy_where_device_body">Жад, чат тарихы, протоколдар, дауыс</string>
-    <string name="omnix_privacy_where_cloud">БҰЛТТА</string>
+    <string name="omnix_privacy_where_cloud">Бұлтта</string>
     <string name="omnix_privacy_where_cloud_body">Сұрау мәтіні, чаттың соңғы хабарлары, тіркелген фото мен файлдар, жадтан сәйкес деректер. Түрікмен сөзі мен аудармашы танылу үшін қысқа аудионы да жібереді</string>
     <string name="omnix_protocols_subtitle">Omni мұны өзі жасайды — уақытқа, орынға немесе оқиғаға қарай</string>
     <string name="omnix_protocols_new_label">Жаңа протокол</string>
-    <string name="omnix_protocols_yours_label">Сіздікі</string>
+    <string name="omnix_protocols_yours_label">Сіздің протоколдарыңыз</string>
     <string name="omnix_protocols_active_count">Белсенді: %d</string>
-    <string name="omnix_devices_eyebrow">Құрылғы</string>
 
     <!-- Офлайн-голос (2026-11-09) -->
     <string name="omnix_offline_title">Офлайн режим</string>
@@ -552,7 +529,6 @@
     <string name="omnix_wake_training_hint">OMNIX-ті дәл сіздің дауысыңызды тануға үйретіңіз. Ол өзі де үйренеді: «Омни»-ден кейін бірден бұйрық келсе — бұл сіз, үнсіздік болса — жалған ояну.</string>
     <string name="omnix_wake_training_filter_on">Жеке сүзгі қосулы: «мен» үлгілері — %1$d, «мен емес» — %2$d.</string>
     <string name="omnix_wake_training_filter_off">«Мен» үлгілері: %1$d. Тағы %2$d — және жеке сүзгі қосылады.</string>
-    <string name="omnix_wake_training_record_header">«Омни» деңіз</string>
     <string name="omnix_wake_training_record">«Омни» жазу (%1$d / %2$d)</string>
     <string name="omnix_wake_training_recording">«Омни» деңіз… (%1$d / %2$d)</string>
     <string name="omnix_wake_training_accepted">Жазылды. Тағы басқаша айтыңыз: ақырын, қатты, алыстан.</string>

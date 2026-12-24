@@ -1,19 +1,13 @@
 package com.omnix.assistant.presentation.settings
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -27,21 +21,6 @@ import com.omnix.assistant.core.license.AiQuotaRemaining
 import com.omnix.assistant.core.license.QuotaLine
 import com.omnix.assistant.presentation.design.OmnixSans
 import com.omnix.assistant.presentation.design.OmnixTheme
-
-/**
- * Раздел «ИИ-модель» в «Я»: только сведения тарифа — сколько ответов
- * осталось на сегодня и что уходит в облако. Сама модель выбирается в чате
- * (чип у поля ввода) или голосом «переключись на Pro».
- */
-@Composable
-fun AiModelInfoSection(
-    modifier: Modifier = Modifier
-) {
-    // Остатки по тарифу теперь в «Профиле» вместе с тарифом (ТЗ 13.12): здесь не дублируем.
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        PrivacyCloudCard()
-    }
-}
 
 /**
  * «Сегодня осталось»: Flash голос и текст, а в тарифах с Pro — ещё Pro на

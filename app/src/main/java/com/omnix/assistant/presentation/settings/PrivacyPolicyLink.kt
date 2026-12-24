@@ -5,30 +5,24 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.omnix.assistant.R
 import com.omnix.assistant.core.constants.AppConstants
-import com.omnix.assistant.presentation.components.OmnixTextButton
-import com.omnix.assistant.presentation.design.OmnixSans
-import com.omnix.assistant.presentation.design.OmnixTheme
+import com.omnix.assistant.presentation.components.OmnixBoltLineIcon
+import com.omnix.assistant.presentation.components.OmnixCloudLineIcon
+import com.omnix.assistant.presentation.components.OmnixDetails
+import com.omnix.assistant.presentation.components.OmnixHintRow
+import com.omnix.assistant.presentation.components.OmnixMemoryLineIcon
+import com.omnix.assistant.presentation.components.OmnixMicLineIcon
+import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
+import com.omnix.assistant.presentation.components.OmnixPill
+import com.omnix.assistant.presentation.components.OmnixSparkLineIcon
 
 /**
  * Адрес публичной политики конфиденциальности: `<адрес сервера>/privacy?lang=…`.
@@ -71,44 +65,21 @@ internal fun rememberOpenPrivacyPolicy(): () -> Unit {
 }
 
 /**
- * «Карточка приватности» на экране выбора модели: что уходит в облако при
- * Flash/Pro и что остаётся при «Локально». Формулировки совпадают с
- * docs/PRIVACY_POLICY.md; ссылка ведёт на полную политику.
+ * «Карточка приватности» в разделе модели: что уходит в облако при Flash/Pro и что
+ * остаётся при «Локально». Формулировки совпадают с docs/PRIVACY_POLICY.md; ссылка
+ * ведёт на полную политику.
  */
 @Composable
 internal fun PrivacyCloudCard(modifier: Modifier = Modifier) {
-    val colors = OmnixTheme.colors
     val openPolicy = rememberOpenPrivacyPolicy()
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(colors.surface)
-            .border(BorderStroke(1.dp, colors.border), RoundedCornerShape(20.dp))
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.omnix_privacy_card_title),
-            style = TextStyle(fontFamily = OmnixSans, fontWeight = FontWeight.Medium, fontSize = 15.sp),
-            color = colors.textPrimary
-        )
-        for (line in listOf(
-            R.string.omnix_privacy_card_local,
-            R.string.omnix_privacy_card_flash,
-            R.string.omnix_privacy_card_pro,
-            R.string.omnix_privacy_card_memory,
-            R.string.omnix_privacy_card_speech
-        )) {
-            Text(
-                text = stringResource(line),
-                style = TextStyle(fontFamily = OmnixSans, fontSize = 13.sp, lineHeight = 18.sp),
-                color = colors.textSecondary
-            )
-        }
-        OmnixTextButton(
-            text = stringResource(R.string.omnix_privacy_policy_link),
-            onClick = openPolicy
-        )
+    OmnixDetails(title = stringResource(R.string.omnix_privacy_card_title), icon = OmnixCloudLineIcon, modifier = modifier) {
+        listOf(
+            OmnixOnDeviceLineIcon to R.string.omnix_privacy_card_local,
+            OmnixBoltLineIcon to R.string.omnix_privacy_card_flash,
+            OmnixSparkLineIcon to R.string.omnix_privacy_card_pro,
+            OmnixMemoryLineIcon to R.string.omnix_privacy_card_memory,
+            OmnixMicLineIcon to R.string.omnix_privacy_card_speech
+        ).forEach { (icon, line) -> OmnixHintRow(icon, stringResource(line), Modifier.padding(vertical = 4.dp)) }
+        OmnixPill(text = stringResource(R.string.omnix_privacy_policy_link), onClick = openPolicy)
     }
 }

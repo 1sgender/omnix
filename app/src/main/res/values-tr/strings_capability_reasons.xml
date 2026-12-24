@@ -15,5 +15,4 @@
     <string name="cap_reason_no_dialer">Bu cihazda telefon uygulaması yok</string>
     <string name="cap_reason_dnd_access">«Rahatsız Etmeyin» erişimi gerekli</string>
     <string name="cap_reason_no_flash">Bu cihazda fener yok</string>
-    <string name="cap_reason_group_missing">Henüz kullanılamıyor</string>
 </resources>

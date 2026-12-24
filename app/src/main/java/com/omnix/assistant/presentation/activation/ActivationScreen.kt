@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,6 +47,7 @@ import com.omnix.assistant.BuildConfig
 import com.omnix.assistant.R
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixSecondaryButton
+import com.omnix.assistant.presentation.components.OmnixSheet
 import com.omnix.assistant.presentation.components.OmnixTextButton
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.firstrun.OmnixRingMark
@@ -82,7 +82,7 @@ fun ActivationScreen(
 
     var codeEntry by rememberSaveable { mutableStateOf(false) }
     if (codeEntry) {
-        AdminCodeDialog(
+        AdminCodeSheet(
             onSubmit = {
                 codeEntry = false
                 viewModel.activateWithCode(it)
@@ -187,28 +187,23 @@ fun ActivationScreen(
 
 /** Код от администратора для телефона-исключения (только сборка для своих). */
 @Composable
-private fun AdminCodeDialog(onSubmit: (String) -> Unit, onDismiss: () -> Unit) {
+private fun AdminCodeSheet(onSubmit: (String) -> Unit, onDismiss: () -> Unit) {
     var code by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.omnix_activation_admin_code)) },
-        text = {
-            OutlinedTextField(
-                value = code,
-                onValueChange = { code = it.take(CODE_MAX_LENGTH) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        confirmButton = {
-            OmnixTextButton(
-                text = stringResource(R.string.omnix_setup_done),
-                onClick = { onSubmit(code) },
-                enabled = code.isNotBlank()
-            )
-        },
-        dismissButton = { OmnixTextButton(text = stringResource(R.string.omnix_cancel), onClick = onDismiss) }
-    )
+    OmnixSheet(onDismiss = onDismiss, title = stringResource(R.string.omnix_activation_admin_code)) {
+        OutlinedTextField(
+            value = code,
+            onValueChange = { code = it.take(CODE_MAX_LENGTH) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(OmnixTheme.spacing.md))
+        OmnixPrimaryButton(
+            text = stringResource(R.string.omnix_setup_done),
+            onClick = { onSubmit(code) },
+            enabled = code.isNotBlank(),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 }
 
 /**

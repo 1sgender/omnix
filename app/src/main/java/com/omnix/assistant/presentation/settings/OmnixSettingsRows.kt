@@ -2,12 +2,14 @@ package com.omnix.assistant.presentation.settings
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,29 +17,50 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.omnix.assistant.presentation.components.OmnixCheckLineIcon
 import com.omnix.assistant.presentation.components.OmnixChevronRightIcon
 import com.omnix.assistant.presentation.components.OmnixHairline
+import com.omnix.assistant.presentation.components.OmnixIconTile
+import com.omnix.assistant.presentation.components.OmnixPill
+import com.omnix.assistant.presentation.components.OmnixPillLabel
+import com.omnix.assistant.presentation.components.OmnixPlusLineIcon
+import com.omnix.assistant.presentation.components.omnixCard
 import com.omnix.assistant.presentation.design.OmnixRadius
 import com.omnix.assistant.presentation.design.OmnixTheme
 
@@ -56,9 +79,7 @@ import com.omnix.assistant.presentation.design.OmnixTheme
  * Press feedback is the iOS row highlight, not a ripple and not a scale: the
  * tapped row briefly fills with the elevated surface colour.
  *
- * @param inset   true inside [OmnixSettingsGroup]: content is padded to the
- *                card gutters while the tap target and highlight stay
- *                full-bleed within the card.
+ * @param action  what a tap does, shown as a pill on the right: «Включить».
  * @param chevron true for rows that open another page. Opt-in: an action or
  *                choice row must never promise navigation.
  * @param titleColor optional title tint for live status rows (mock
@@ -67,7 +88,8 @@ import com.omnix.assistant.presentation.design.OmnixTheme
  * @param verticalAlignment row content alignment; multi-line rows pass
  *                [Alignment.Top] so the chevron and the icon sit at the
  *                top edge instead of floating mid-block (mock 2026-09-25).
- * @param leading optional slot before the title (a status dot, an icon).
+ * @param icon topic icon in a tile, the same as in the lists of «Я».
+ * @param leading optional slot before the title when an icon is not enough.
  * @param trailing optional slot after the value (a checkmark, a badge).
  */
 @Composable
@@ -79,10 +101,11 @@ fun OmnixSettingRow(
     enabled: Boolean = true,
     contentDescription: String? = null,
     onClick: (() -> Unit)? = null,
-    inset: Boolean = false,
     chevron: Boolean = false,
+    action: String? = null,
     titleColor: Color? = null,
     verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
+    icon: ImageVector? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
@@ -121,32 +144,26 @@ fun OmnixSettingRow(
                     Modifier
                 }
             )
-            .then(
-                if (inset) {
-                    Modifier.padding(horizontal = spacing.md)
-                } else {
-                    Modifier
-                }
-            )
-            .defaultMinSize(minHeight = spacing.touchTarget)
-            .padding(vertical = spacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            .defaultMinSize(minHeight = ROW_HEIGHT)
+            .padding(horizontal = ROW_GUTTER, vertical = ROW_PADDING),
+        horizontalArrangement = Arrangement.spacedBy(ROW_GUTTER),
         verticalAlignment = verticalAlignment
     ) {
+        icon?.let { OmnixIconTile(it, tint = titleColor ?: if (enabled) colors.textPrimary else colors.textDisabled) }
         leading?.let {
             it()
         }
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
-                style = OmnixTheme.typography.body,
+                style = OmnixTheme.typography.callout,
                 color = titleColor ?: if (enabled) colors.textPrimary else colors.textDisabled
             )
             subtitle?.let {
                 Text(
                     text = it,
                     style = OmnixTheme.typography.caption,
-                    color = colors.textTertiary
+                    color = colors.textSecondary
                 )
             }
             // Длинное значение идёт строкой под названием на всю ширину:
@@ -162,14 +179,13 @@ fun OmnixSettingRow(
         if (!stackValue && value != null) {
             Text(
                 text = value,
-                style = OmnixTheme.typography.body,
+                style = OmnixTheme.typography.subheadline,
                 color = colors.textSecondary,
                 textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                modifier = Modifier
-                    .widthIn(max = 150.dp)
-                    .padding(start = spacing.sm)
+                modifier = Modifier.widthIn(max = 150.dp)
             )
         }
+        action?.let { OmnixPillLabel(it, enabled = enabled) }
         trailing?.let {
             it()
         }
@@ -187,53 +203,84 @@ fun OmnixToggleRow(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     enabled: Boolean = true,
-    inset: Boolean = false
+    icon: ImageVector? = null
 ) {
-    val spacing = OmnixTheme.spacing
     val colors = OmnixTheme.colors
-
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .then(
-                if (inset) {
-                    Modifier.padding(horizontal = spacing.md)
-                } else {
-                    Modifier
-                }
-            )
-            .defaultMinSize(minHeight = spacing.touchTarget)
-            .padding(vertical = spacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(spacing.md),
+            // Переключает вся строка, а не только маленький переключатель справа.
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+            .defaultMinSize(minHeight = ROW_HEIGHT)
+            .padding(horizontal = ROW_GUTTER, vertical = ROW_PADDING),
+        horizontalArrangement = Arrangement.spacedBy(ROW_GUTTER),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        icon?.let { OmnixIconTile(it, tint = if (enabled) colors.textPrimary else colors.textDisabled) }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
-                style = OmnixTheme.typography.body,
+                style = OmnixTheme.typography.callout,
                 color = if (enabled) colors.textPrimary else colors.textDisabled
             )
             subtitle?.let {
                 Text(
                     text = it,
                     style = OmnixTheme.typography.caption,
-                    color = colors.textTertiary
+                    color = colors.textSecondary
                 )
             }
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            enabled = enabled,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = colors.background,
-                checkedTrackColor = colors.actionPrimary,
-                checkedBorderColor = colors.actionPrimary,
-                uncheckedThumbColor = colors.textTertiary,
-                uncheckedTrackColor = colors.surface,
-                uncheckedBorderColor = colors.border
-            )
+        OmnixSwitch(checked = checked, enabled = enabled)
+    }
+}
+
+/** Переключатель в цветах OMNIX. Без [onCheckedChange] только показывает состояние: нажимается строка. */
+@Composable
+fun OmnixSwitch(checked: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, onCheckedChange: ((Boolean) -> Unit)? = null) {
+    val colors = OmnixTheme.colors
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        enabled = enabled,
+        modifier = modifier,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = colors.background,
+            checkedTrackColor = colors.actionPrimary,
+            checkedBorderColor = colors.actionPrimary,
+            uncheckedThumbColor = colors.textTertiary,
+            uncheckedTrackColor = colors.surfaceElevated,
+            uncheckedBorderColor = colors.textTertiary
         )
+    )
+}
+
+/** Один вариант из списка: кружок слева показывает, что выбрать можно только один. */
+@Composable
+fun OmnixChoiceRow(title: String, selected: Boolean, onSelect: () -> Unit, modifier: Modifier = Modifier, subtitle: String? = null) {
+    val colors = OmnixTheme.colors
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+            .defaultMinSize(minHeight = ROW_HEIGHT)
+            .padding(horizontal = ROW_GUTTER, vertical = ROW_PADDING),
+        horizontalArrangement = Arrangement.spacedBy(ROW_GUTTER),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .background(if (selected) colors.actionPrimary else Color.Transparent, CircleShape)
+                .border(BorderStroke(1.5.dp, if (selected) colors.actionPrimary else colors.textTertiary), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) Icon(OmnixCheckLineIcon, null, tint = colors.onActionPrimary, modifier = Modifier.size(14.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = OmnixTheme.typography.callout, color = colors.textPrimary)
+            subtitle?.let { Text(it, style = OmnixTheme.typography.caption, color = colors.textSecondary) }
+        }
     }
 }
 
@@ -253,36 +300,34 @@ fun OmnixSliderRow(
     valueRange: ClosedFloatingPointRange<Float> = 0.5f..2.0f,
     steps: Int = 0,
     onValueChangeFinished: (() -> Unit)? = null,
-    inset: Boolean = false
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    /** Что означают края шкалы: слово вместо догадки. */
+    ends: Pair<String, String>? = null
 ) {
-    val spacing = OmnixTheme.spacing
     val colors = OmnixTheme.colors
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .then(
-                if (inset) {
-                    Modifier.padding(horizontal = spacing.md)
-                } else {
-                    Modifier
-                }
-            )
-            .padding(vertical = spacing.xs)
+            .padding(horizontal = ROW_GUTTER, vertical = ROW_PADDING)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(ROW_GUTTER),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            icon?.let { OmnixIconTile(it, tint = if (enabled) colors.textPrimary else colors.textDisabled) }
             Text(
                 text = title,
-                style = OmnixTheme.typography.body,
-                color = colors.textPrimary
+                style = OmnixTheme.typography.callout,
+                color = if (enabled) colors.textPrimary else colors.textDisabled,
+                modifier = Modifier.weight(1f)
             )
             Text(
                 text = valueLabel,
-                style = OmnixTheme.typography.body,
-                color = colors.textSecondary
+                style = OmnixTheme.typography.subheadline,
+                color = if (enabled) colors.textSecondary else colors.textDisabled
             )
         }
         Slider(
@@ -291,12 +336,19 @@ fun OmnixSliderRow(
             onValueChangeFinished = onValueChangeFinished,
             valueRange = valueRange,
             steps = steps,
+            enabled = enabled,
             colors = SliderDefaults.colors(
                 thumbColor = colors.actionPrimary,
                 activeTrackColor = colors.actionPrimary,
-                inactiveTrackColor = colors.border
+                inactiveTrackColor = colors.surfaceFilled
             )
         )
+        ends?.let { (low, high) ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(low, style = OmnixTheme.typography.caption, color = colors.textTertiary)
+                Text(high, style = OmnixTheme.typography.caption, color = colors.textTertiary)
+            }
+        }
     }
 }
 
@@ -311,10 +363,9 @@ fun OmnixSettingsSectionHeader(
         text = text.uppercase(java.util.Locale.getDefault()),
         style = com.omnix.assistant.presentation.design.OmnixMonoLabelStyle,
         color = OmnixTheme.colors.textTertiary,
-        modifier = modifier.padding(
-            top = OmnixTheme.spacing.lg,
-            bottom = OmnixTheme.spacing.xs
-        )
+        modifier = modifier
+            .padding(start = OmnixTheme.spacing.xxs, top = OmnixTheme.spacing.xl, bottom = OmnixTheme.spacing.xs)
+            .semantics { heading() }
     )
 }
 
@@ -346,14 +397,14 @@ fun OmnixTextFieldRow(
     Column(modifier = modifier.fillMaxWidth().padding(vertical = spacing.sm)) {
         Text(
             text = title,
-            style = OmnixTheme.typography.body,
+            style = OmnixTheme.typography.callout,
             color = colors.textPrimary
         )
         if (subtitle != null) {
             Text(
                 text = subtitle,
                 style = OmnixTheme.typography.caption,
-                color = colors.textTertiary
+                color = colors.textSecondary
             )
         }
 
@@ -386,9 +437,9 @@ fun OmnixTextFieldRow(
                 unfocusedBorderColor = colors.border,
                 errorBorderColor = colors.stateError,
                 cursorColor = colors.stateIdle,
-                focusedContainerColor = colors.surface,
-                unfocusedContainerColor = colors.surface,
-                errorContainerColor = colors.surface
+                focusedContainerColor = colors.surfaceElevated,
+                unfocusedContainerColor = colors.surfaceElevated,
+                errorContainerColor = colors.surfaceElevated
             )
         )
 
@@ -404,68 +455,91 @@ fun OmnixTextFieldRow(
 }
 
 /**
+ * Строка «добавить»: поле и кнопка. После добавления поле очищается, а запись
+ * сразу появляется в списке выше — отдельного «Сохранить» нет.
+ */
+@Composable
+internal fun AddRow(fieldHint: String, addLabel: String, onAdd: (String) -> Unit) {
+    val colors = OmnixTheme.colors
+    var text by remember { mutableStateOf("") }
+    val commit = {
+        if (text.isNotBlank()) {
+            onAdd(text)
+            text = ""
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = ROW_HEIGHT)
+            .padding(horizontal = ROW_GUTTER),
+        horizontalArrangement = Arrangement.spacedBy(ROW_GUTTER),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        OmnixIconTile(OmnixPlusLineIcon)
+        BasicTextField(
+            value = text,
+            onValueChange = { text = it },
+            singleLine = true,
+            textStyle = OmnixTheme.typography.callout.copy(color = colors.textPrimary),
+            cursorBrush = SolidColor(colors.textPrimary),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { commit() }),
+            decorationBox = { innerField ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (text.isEmpty()) {
+                        Text(fieldHint, style = OmnixTheme.typography.callout, color = colors.textTertiary)
+                    }
+                    innerField()
+                }
+            },
+            modifier = Modifier
+                .weight(1f)
+                .defaultMinSize(minHeight = ROW_HEIGHT)
+        )
+        OmnixPill(text = addLabel, onClick = commit, enabled = text.isNotBlank())
+    }
+}
+
+/**
  * A grouped settings card (§42): rows live inside one rounded surface, with
  * hairline insets between them supplied by the caller. This is the OMNIX
- * reading of the iOS grouped table — surface on background, radius 16,
- * a 6 % hairline, no shadows.
+ * reading of the iOS grouped table — surface on background, one radius and
+ * one hairline for every sub-screen ([omnixCard]), no shadows.
  *
- * Rows inside the group pass `inset = true` to [OmnixSettingRow] so their
- * content aligns to the card gutters while the tap target and the press
- * highlight run full-bleed to the card edges.
+ * Rows align their content to the card gutters while the tap target and the
+ * press highlight run full-bleed to the card edges.
  */
 @Composable
 fun OmnixSettingsGroup(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(OmnixTheme.radius.large),
-        color = OmnixTheme.colors.surface
-    ) {
-        Column {
-            content()
-        }
+    Column(modifier.omnixCard()) {
+        content()
     }
 }
 
 /**
  * The hairline between rows inside an [OmnixSettingsGroup]: inset to the
  * text start, the way the iOS grouped table separates entries — never a
- * full-bleed line.
+ * full-bleed line. [afterIcon] — for rows with an icon tile: the line starts
+ * under the text, not under the icon.
  */
 @Composable
-fun OmnixGroupDivider(modifier: Modifier = Modifier) {
+fun OmnixGroupDivider(modifier: Modifier = Modifier, afterIcon: Boolean = false) {
     Box(
         modifier = modifier
-            .fillMaxWidth()
-            .padding(start = OmnixTheme.spacing.md)
-            .height(OmnixHairline)
-            .background(OmnixTheme.colors.border)
-    )
-}
-
-/**
- * Плоский список без коробки: строки лежат прямо на фоне экрана, между ними
- * тонкие разделители. Строки внутри передают `inset = false`.
- */
-@Composable
-fun OmnixFlatList(
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
-) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        content()
-    }
-}
-
-/** Разделитель плоского списка: на всю ширину, тоньше и тише обычного. */
-@Composable
-fun OmnixFlatDivider(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
+            .padding(start = if (afterIcon) ICON_ROW_TEXT_START else ROW_GUTTER)
             .fillMaxWidth()
             .height(OmnixHairline)
             .background(OmnixTheme.colors.border)
     )
 }
+
+private val ROW_GUTTER = 14.dp
+private val ROW_PADDING = 10.dp
+private val ROW_HEIGHT = 56.dp
+
+/** Отступ, плитка 34dp и промежуток: здесь начинается текст строки с иконкой. */
+private val ICON_ROW_TEXT_START = 62.dp

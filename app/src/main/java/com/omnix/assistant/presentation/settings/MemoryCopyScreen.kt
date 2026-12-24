@@ -4,9 +4,9 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
@@ -15,20 +15,39 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.memory.copy.MemoryCopies
 import com.omnix.assistant.agent.memory.copy.MemoryCopyState
-import com.omnix.assistant.presentation.components.OmnixTextButton
+import com.omnix.assistant.presentation.components.OmnixCloseLineIcon
+import com.omnix.assistant.presentation.components.OmnixCloudLineIcon
+import com.omnix.assistant.presentation.components.OmnixEditLineIcon
+import com.omnix.assistant.presentation.components.OmnixHint
+import com.omnix.assistant.presentation.components.OmnixKeyLineIcon
+import com.omnix.assistant.presentation.components.OmnixMoonLineIcon
+import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
+import com.omnix.assistant.presentation.components.OmnixPrimaryButton
+import com.omnix.assistant.presentation.components.OmnixRefreshLineIcon
+import com.omnix.assistant.presentation.components.OmnixSecondaryButton
+import com.omnix.assistant.presentation.components.OmnixShieldLineIcon
+import com.omnix.assistant.presentation.components.OmnixStatusCard
+import com.omnix.assistant.presentation.components.OmnixTone
 import com.omnix.assistant.presentation.design.OmnixTheme
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.launch
 
 /** Раздел «Я → Копия памяти»: виден каждому, а не только админу. */
 const val SECTION_MEMORY_COPY = "memory_copy"
@@ -72,7 +91,6 @@ fun MemoryCopyScreen(
     onRestore: (Uri, CharArray) -> Unit = { _, _ -> },
     onMessageShown: () -> Unit = {}
 ) {
-    val spacing = OmnixTheme.spacing
     var changingPassword by remember { mutableStateOf(false) }
     var restoring by remember { mutableStateOf<Uri?>(null) }
     val pickCloud = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
@@ -80,104 +98,59 @@ fun MemoryCopyScreen(
     }
     val pickCopy = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restoring = uri }
 
-    SectionScaffold(stringResource(R.string.omnix_copy_title), modifier, onBack) {
-        Caption(stringResource(R.string.omnix_copy_intro))
+    SectionScaffold(
+        stringResource(R.string.omnix_copy_title),
+        modifier,
+        onBack,
+        intro = stringResource(R.string.omnix_copy_intro)
+    ) {
+        CopyStatus(state, screen, onMakeNow, onMessageShown)
+
+        OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_copy_places))
         OmnixSettingsGroup {
             OmnixToggleRow(
                 title = stringResource(R.string.omnix_copy_enabled),
                 subtitle = stringResource(R.string.omnix_copy_enabled_body),
+                icon = OmnixMoonLineIcon,
                 checked = state.enabled,
-                onCheckedChange = onEnabled,
-                inset = true
+                onCheckedChange = onEnabled
             )
-            OmnixGroupDivider()
+            OmnixGroupDivider(afterIcon = true)
             OmnixSettingRow(
                 title = stringResource(R.string.omnix_copy_phone),
-                subtitle = stringResource(R.string.omnix_copy_phone_body),
-                value = dateOf(state.phoneAt),
-                inset = true
+                subtitle = stringResource(R.string.omnix_copy_phone_body) + "\n" + dateOf(state.phoneAt),
+                icon = OmnixOnDeviceLineIcon
             )
-            OmnixGroupDivider()
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_copy_cloud),
-                subtitle = stringResource(
-                    when {
-                        !state.cloudChosen -> R.string.omnix_copy_cloud_none
-                        state.cloudFailed -> R.string.omnix_copy_cloud_failed
-                        else -> R.string.omnix_copy_cloud_on
-                    }
-                ),
-                value = if (state.cloudChosen) dateOf(state.cloudAt) else null,
-                inset = true,
-                chevron = !screen.busy,
-                onClick = if (screen.busy) null else ({ pickCloud.launch(CLOUD_FILE) })
-            )
+            OmnixGroupDivider(afterIcon = true)
+            CloudCopyRow(state, enabled = !screen.busy) { pickCloud.launch(CLOUD_FILE) }
             if (state.cloudChosen) {
-                OmnixGroupDivider()
-                OmnixSettingRow(title = stringResource(R.string.omnix_copy_cloud_off), inset = true, onClick = onDisconnectCloud)
+                OmnixGroupDivider(afterIcon = true)
+                OmnixSettingRow(
+                    title = stringResource(R.string.omnix_copy_cloud_off),
+                    icon = OmnixCloseLineIcon,
+                    onClick = onDisconnectCloud
+                )
             }
-            OmnixGroupDivider()
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_copy_now),
-                inset = true,
-                onClick = if (screen.busy || !state.enabled) null else onMakeNow
-            )
         }
 
         OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_copy_code))
-        Caption(stringResource(R.string.omnix_copy_code_body))
-        OmnixSettingsGroup {
-            val code = screen.code
-            if (code == null) {
-                OmnixSettingRow(title = stringResource(R.string.omnix_copy_code_show), inset = true, chevron = true, onClick = onShowCode)
-            } else {
-                SelectionContainer {
-                    Text(
-                        text = code,
-                        style = OmnixTheme.typography.body.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 20.sp),
-                        color = OmnixTheme.colors.textPrimary,
-                        modifier = Modifier.padding(spacing.md)
-                    )
-                }
-                Row(Modifier.padding(horizontal = spacing.xs)) {
-                    OmnixTextButton(text = stringResource(R.string.omnix_copy_code_saved), onClick = onCodeSaved)
-                }
-            }
-            OmnixGroupDivider()
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_copy_own_password),
-                inset = true,
-                chevron = true,
-                onClick = if (screen.busy) null else ({ changingPassword = true })
-            )
-        }
+        CopyCodeCard(screen.code, onShowCode, onCodeSaved, ownPasswordEnabled = !screen.busy) { changingPassword = true }
 
         OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_copy_restore_section))
         OmnixSettingsGroup {
             OmnixSettingRow(
                 title = stringResource(R.string.omnix_copy_restore),
                 subtitle = stringResource(R.string.omnix_copy_restore_body),
-                inset = true,
-                chevron = !screen.busy,
-                onClick = if (screen.busy) null else ({ pickCopy.launch(arrayOf("*/*")) })
+                icon = OmnixRefreshLineIcon,
+                chevron = true,
+                enabled = !screen.busy,
+                onClick = { pickCopy.launch(arrayOf("*/*")) }
             )
         }
-        if (screen.busy) Caption(stringResource(R.string.omnix_copy_busy))
-        screen.message?.let { message ->
-            val bad = message is CopyMessage.Made && message.outcome == MemoryCopies.Outcome.FAILED ||
-                message is CopyMessage.Restored && message.result is BackupMessage.Failed
-            Text(
-                text = textOf(message),
-                style = OmnixTheme.typography.caption,
-                color = if (bad) OmnixTheme.colors.stateError else OmnixTheme.colors.textSecondary,
-                modifier = Modifier.padding(top = spacing.xs).clickable(onClick = onMessageShown)
-            )
-        }
-        Spacer(Modifier.height(spacing.lg))
     }
 
     if (changingPassword) {
-        PasswordDialog(
+        PasswordSheet(
             title = stringResource(R.string.omnix_mem2_password_title),
             body = stringResource(R.string.omnix_copy_own_password_body),
             repeat = true,
@@ -189,7 +162,7 @@ fun MemoryCopyScreen(
         )
     }
     restoring?.let { uri ->
-        PasswordDialog(
+        PasswordSheet(
             title = stringResource(R.string.omnix_copy_restore),
             body = stringResource(R.string.omnix_copy_enter_body),
             repeat = false,
@@ -202,13 +175,121 @@ fun MemoryCopyScreen(
     }
 }
 
+/** Главное на экране: есть ли копия, когда сделана и кнопка сделать её сейчас. */
 @Composable
-private fun Caption(text: String) = Text(
-    text = text,
-    style = OmnixTheme.typography.caption,
-    color = OmnixTheme.colors.textSecondary,
-    modifier = Modifier.padding(bottom = OmnixTheme.spacing.sm)
-)
+private fun CopyStatus(state: MemoryCopyState, screen: CopyScreenState, onMakeNow: () -> Unit, onMessageShown: () -> Unit) {
+    val latest = maxOf(state.phoneAt, state.cloudAt)
+    val cloudBroken = state.cloudChosen && state.cloudFailed
+    OmnixStatusCard(
+        icon = OmnixShieldLineIcon,
+        title = stringResource(
+            when {
+                !state.enabled -> R.string.omnix_copy_state_off
+                latest > 0 -> R.string.omnix_copy_state_ok
+                else -> R.string.omnix_copy_state_none
+            }
+        ),
+        body = when {
+            cloudBroken -> stringResource(R.string.omnix_copy_cloud_failed)
+            latest > 0 -> stringResource(R.string.omnix_mem2_last_backup, dateOf(latest))
+            else -> null
+        },
+        tone = when {
+            cloudBroken -> OmnixTone.PROBLEM
+            state.enabled && latest > 0 -> OmnixTone.READY
+            else -> OmnixTone.WAITING
+        }
+    ) {
+        OmnixPrimaryButton(
+            text = stringResource(if (screen.busy) R.string.omnix_copy_busy else R.string.omnix_copy_now),
+            onClick = onMakeNow,
+            enabled = !screen.busy && state.enabled,
+            modifier = Modifier.fillMaxWidth()
+        )
+        screen.message?.let { message ->
+            val bad = message is CopyMessage.Made && message.outcome == MemoryCopies.Outcome.FAILED ||
+                message is CopyMessage.Restored && message.result is BackupMessage.Failed
+            OmnixHint(
+                text = textOf(message),
+                color = if (bad) OmnixTheme.colors.stateError else OmnixTheme.colors.textPrimary,
+                modifier = Modifier
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .clickable(onClick = onMessageShown)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CloudCopyRow(state: MemoryCopyState, enabled: Boolean, onChoose: () -> Unit) {
+    val explanation = stringResource(
+        when {
+            !state.cloudChosen -> R.string.omnix_copy_cloud_none
+            state.cloudFailed -> R.string.omnix_copy_cloud_failed
+            else -> R.string.omnix_copy_cloud_on
+        }
+    )
+    OmnixSettingRow(
+        title = stringResource(R.string.omnix_copy_cloud),
+        subtitle = if (state.cloudChosen) explanation + "\n" + dateOf(state.cloudAt) else explanation,
+        icon = OmnixCloudLineIcon,
+        enabled = enabled,
+        // Пока место не выбрано, строка зовёт к действию; потом — тихая стрелка.
+        action = if (state.cloudChosen) null else stringResource(R.string.omnix_copy_choose),
+        chevron = state.cloudChosen,
+        onClick = onChoose
+    )
+}
+
+@Composable
+private fun CopyCodeCard(
+    code: String?,
+    onShow: () -> Unit,
+    onSaved: () -> Unit,
+    ownPasswordEnabled: Boolean,
+    onOwnPassword: () -> Unit
+) {
+    OmnixSettingsGroup {
+        OmnixSettingRow(
+            title = stringResource(R.string.omnix_copy_code_show),
+            subtitle = stringResource(R.string.omnix_copy_code_body),
+            icon = OmnixKeyLineIcon,
+            chevron = code == null,
+            onClick = if (code == null) onShow else null
+        )
+        if (code != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(OmnixTheme.spacing.sm)
+            ) {
+                SelectionContainer {
+                    Text(
+                        text = code,
+                        style = OmnixTheme.typography.body.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 20.sp),
+                        color = OmnixTheme.colors.textPrimary,
+                        textAlign = TextAlign.Center
+                    )
+                }
+                OmnixSecondaryButton(
+                    text = stringResource(R.string.omnix_copy_code_saved),
+                    onClick = onSaved,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+        OmnixGroupDivider(afterIcon = true)
+        OmnixSettingRow(
+            title = stringResource(R.string.omnix_copy_own_password),
+            icon = OmnixEditLineIcon,
+            chevron = true,
+            enabled = ownPasswordEnabled,
+            onClick = onOwnPassword
+        )
+    }
+}
 
 @Composable
 private fun dateOf(at: Long): String =

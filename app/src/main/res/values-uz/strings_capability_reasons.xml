@@ -15,5 +15,4 @@
     <string name="cap_reason_no_dialer">Qurilmada telefon ilovasi yo‘q</string>
     <string name="cap_reason_dnd_access">«Bezovta qilinmasin» rejimiga ruxsat kerak</string>
     <string name="cap_reason_no_flash">Qurilmada chiroq yo‘q</string>
-    <string name="cap_reason_group_missing">Hozircha mavjud emas</string>
 </resources>

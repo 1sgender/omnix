@@ -2,7 +2,6 @@
 <resources>
     <string name="omnix_pc_title">Computer</string>
     <string name="omnix_pc_intro">Control your computer by voice and give tasks to Claude Code. Everything goes directly over your home network, without the internet.</string>
-    <string name="omnix_pc_steps">1. Start OMNIX-PC on the computer.\n2. Connect the phone to the same Wi-Fi.\n3. Tap “Find computer” and compare the code.</string>
     <string name="omnix_pc_search">Find computer</string>
     <string name="omnix_pc_searching">Searching…</string>
     <string name="omnix_pc_found">Found</string>

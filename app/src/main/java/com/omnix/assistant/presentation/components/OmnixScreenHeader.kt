@@ -17,15 +17,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.omnix.assistant.R
 import com.omnix.assistant.presentation.design.OmnixTheme
 
@@ -40,7 +42,9 @@ import com.omnix.assistant.presentation.design.OmnixTheme
 fun OmnixScreenHeader(
     title: String,
     onBack: (() -> Unit)?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Метка или действие справа от заголовка. */
+    trailing: (@Composable () -> Unit)? = null
 ) {
     val spacing = OmnixTheme.spacing
     val colors = OmnixTheme.colors
@@ -64,12 +68,12 @@ fun OmnixScreenHeader(
             ) {
                 OmnixBackIcon(color = colors.textPrimary, size = 20.dp)
             }
-            Spacer(Modifier.width(spacing.md))
+            Spacer(Modifier.width(spacing.sm))
         }
 
         // Заголовок не переносится по слогам: одна строка, при нехватке
-        // ширины шрифт уменьшается ступенями (до 18 sp), затем многоточие.
-        val baseStyle = OmnixTheme.typography.screenTitle
+        // ширины шрифт уменьшается ступенями, затем многоточие.
+        val baseStyle = OmnixTheme.typography.title2
         var shrink by remember(title) { mutableStateOf(1f) }
         Text(
             text = title,
@@ -84,8 +88,11 @@ fun OmnixScreenHeader(
             onTextLayout = { result ->
                 if (result.hasVisualOverflow && shrink > 0.65f) shrink -= 0.07f
             },
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .semantics { heading() }
         )
+        trailing?.invoke()
     }
 }
 

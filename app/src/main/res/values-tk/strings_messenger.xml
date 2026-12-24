@@ -13,7 +13,6 @@
     <string name="omnix_messages_sms_body">OMNIX diňe täze bildirişleri däl, ähli SMS-leri sesli okaýar. SMS telefonda galýar.</string>
     <string name="omnix_mail_title">Poçta</string>
     <string name="omnix_mail_body">Ähli poçta gutusy sesli: Gmail, Mail.ru, Yandex we beýlekiler, programma paroly bilen.</string>
-    <string name="omnix_mail_on">Birikdirildi</string>
     <string name="omnix_mail_connect">Birikdir</string>
     <string name="omnix_mail_dialog_title">Poçtany birikdir</string>
     <string name="omnix_mail_dialog_body">Salgyňy we programma parolyny ýaz, adaty poçta paroly däl. Gmail: myaccount.google.com/apppasswords (iki ädimli barlag açyk bolmaly). Mail.ru: Sazlamalar → Howpsuzlyk → Daşarky programmalar üçin parollar. Yandex: id.yandex.ru → Howpsuzlyk → Programma parollary, poçta sazlamalarynda IMAP-y aç. Parol diňe şu telefonda şifrlenip saklanýar we diňe poçta serweriňe iberilýär. Hatlar okalmadyk bolup galýar.</string>
@@ -40,5 +39,4 @@
     <string name="omnix_messages_found_apps">Tapyldy: %1$s. Bir basyş — sanawda OMNIX-i açyň.</string>
     <string name="omnix_messages_restricted_title">Düwme çal reňkdemi?</string>
     <string name="omnix_messages_restricted_body">Android faýldan gurlan programmalary şeýdip bökdeýär. «Programma barada» → ⋮ → «Çäklendirilen sazlamalara rugsat ber» açyň we elýeterliligi täzeden açyň.</string>
-    <string name="omnix_messages_open_app_info">Programma barada</string>
 </resources>

@@ -1,17 +1,28 @@
 package com.omnix.assistant.presentation.settings
 
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -21,35 +32,34 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import android.Manifest
-import android.app.Activity
-import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.Build
-import android.provider.Settings
-import java.text.DateFormat
-import java.util.Date
-import java.util.Locale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.res.stringResource
-import androidx.hilt.navigation.compose.hiltViewModel
 import com.omnix.assistant.BuildConfig
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.messages.OmnixNotificationListener
 import com.omnix.assistant.core.battery.BatteryOptimizationHelper
+import com.omnix.assistant.presentation.components.OmnixAccessibilityLineIcon
+import com.omnix.assistant.presentation.components.OmnixHairline
+import com.omnix.assistant.presentation.components.OmnixHint
+import com.omnix.assistant.presentation.components.OmnixMicLineIcon
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
-import com.omnix.assistant.presentation.components.OmnixTextButton
 import com.omnix.assistant.presentation.components.OmnixScreenHeader
+import com.omnix.assistant.presentation.components.OmnixTextButton
+import com.omnix.assistant.presentation.components.OmnixTrashLineIcon
 import com.omnix.assistant.presentation.design.OmnixTheme
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.launch
 
 /**
  * Resolves a settings section key to its screen and wires it to the real
@@ -192,8 +202,8 @@ fun SettingsSectionRoute(
                 onBack = onBack,
                 modelChoice = {
                     // Модель выбирается в чате (чип у поля ввода) и голосом;
-                    // здесь — только сведения тарифа.
-                    AiModelInfoSection()
+                    // здесь — что при этом уходит в облако.
+                    PrivacyCloudCard()
                     if (adminModels.isAdmin) {
                         AdminModelSection(
                             state = adminModels,
@@ -334,28 +344,61 @@ fun SettingsSectionRoute(
     }
 }
 
-/** Shared page frame: title, then rows. */
+/**
+ * Общая рамка подвкладки: заголовок с «назад» всегда на месте, под ним — одна фраза
+ * о разделе ([intro]) и прокручиваемое содержимое.
+ */
 @Composable
 internal fun SectionScaffold(
     title: String,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
-    content: @Composable () -> Unit
+    intro: String? = null,
+    content: @Composable ColumnScope.() -> Unit
 ) {
-    val spacing = OmnixTheme.spacing
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = spacing.screenHorizontal)
-    ) {
-        Spacer(Modifier.height(spacing.lg))
-        OmnixScreenHeader(title = title, onBack = onBack)
-        Spacer(Modifier.height(spacing.sm))
-        content()
-        Spacer(Modifier.height(spacing.xl))
+    val scroll = rememberScrollState()
+    SectionFrame(title, modifier, onBack, scrolled = scroll.canScrollBackward) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scroll)
+                .padding(horizontal = SectionGutter)
+        ) {
+            intro?.let { OmnixHint(it, Modifier.padding(bottom = OmnixTheme.spacing.xs)) }
+            content()
+            Spacer(Modifier.height(OmnixTheme.spacing.xxl))
+        }
     }
 }
+
+/** Рамка без прокрутки: для экранов, где список прокручивается сам. */
+@Composable
+internal fun SectionFrame(
+    title: String,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    scrolled: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(modifier = modifier.fillMaxSize()) {
+        OmnixScreenHeader(
+            title = title,
+            onBack = onBack,
+            modifier = Modifier.padding(horizontal = SectionGutter, vertical = OmnixTheme.spacing.sm)
+        )
+        // Линия появляется, когда содержимое ушло под заголовок.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(OmnixHairline)
+                .background(if (scrolled) OmnixTheme.colors.border else Color.Transparent)
+        )
+        content()
+    }
+}
+
+/** Поля подвкладок — те же, что у списка «Я». */
+internal val SectionGutter = 20.dp
 
 @Composable
 private fun AiSettingsScreen(
@@ -373,43 +416,41 @@ private fun AiSettingsScreen(
     onBack: (() -> Unit)? = null
 ) {
     SectionScaffold(stringResource(R.string.omnix_ai_title), modifier, onBack) {
-        val spacing = OmnixTheme.spacing
-        // What answers is picked in the chat; here are the plan limits.
+        // Модель выбирается в чате, поэтому первым стоит то, что меняют здесь: тон ответов.
         // The cloud provider stays server-managed: no provider names, no
         // temperature, no keys on the device.
-        modelChoice()
-
-        Spacer(Modifier.height(spacing.lg))
-
-        OmnixTextFieldRow(
-            title = stringResource(R.string.omnix_ai_personality),
-            subtitle = stringResource(R.string.omnix_ai_personality_body),
-            value = systemPrompt,
-            onValueChange = onSystemPromptChange,
-            singleLine = false
-        )
-
-        Spacer(Modifier.height(spacing.lg))
-
         OmnixSettingsGroup {
-            LocalModelSettingsBlock(
-                state = modelState,
-                onDownloadAny = onDownloadAny,
-                onDownloadWifi = onDownloadWifi,
-                onCancelDownload = onCancelDownload,
-                onDeleteAndRedownload = onDeleteAndRedownload
-            )
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                OmnixTextFieldRow(
+                    title = stringResource(R.string.omnix_ai_personality),
+                    subtitle = stringResource(R.string.omnix_ai_personality_body),
+                    value = systemPrompt,
+                    onValueChange = onSystemPromptChange,
+                    placeholder = stringResource(R.string.omnix_ai_personality_example),
+                    singleLine = false
+                )
+                SaveRow(saved = saved, onSave = onSave)
+                Spacer(Modifier.height(OmnixTheme.spacing.sm))
+            }
         }
 
-        SaveRow(saved = saved, onSave = onSave)
+        OmnixSettingsSectionHeader(stringResource(R.string.omnix_local_model_title))
+        LocalModelSettingsBlock(
+            state = modelState,
+            onDownloadAny = onDownloadAny,
+            onDownloadWifi = onDownloadWifi,
+            onCancelDownload = onCancelDownload,
+            onDeleteAndRedownload = onDeleteAndRedownload
+        )
+        Spacer(Modifier.height(OmnixTheme.spacing.xl))
+        modelChoice()
     }
 }
 
 /** Save control shared by the editable sections. */
 @Composable
 private fun SaveRow(saved: Boolean, onSave: () -> Unit) {
-    val spacing = OmnixTheme.spacing
-    Spacer(Modifier.height(spacing.sm))
+    Spacer(Modifier.height(OmnixTheme.spacing.sm))
     OmnixPrimaryButton(
         text = stringResource(
             if (saved) R.string.omnix_advanced_saved else R.string.omnix_advanced_save
@@ -439,49 +480,50 @@ private fun AdvancedSettingsScreen(
     onNearMissCaptureChange: (Boolean) -> Unit = {},
     onClearNearMissCaptures: () -> Unit = {}
 ) {
-    SectionScaffold(stringResource(R.string.omnix_advanced_title), modifier, onBack) {
+    SectionScaffold(
+        stringResource(R.string.omnix_advanced_title),
+        modifier,
+        onBack,
+        intro = stringResource(R.string.omnix_advanced_body)
+    ) {
         val spacing = OmnixTheme.spacing
-
-        Text(
-            text = stringResource(R.string.omnix_advanced_body),
-            style = OmnixTheme.typography.caption,
-            color = OmnixTheme.colors.textTertiary
-        )
-
-        Spacer(Modifier.height(spacing.sm))
 
         // The token is editable here because a user re-entering it is the
         // documented recovery path when access stops working.
-        OmnixTextFieldRow(
-            title = stringResource(R.string.omnix_advanced_access_token),
-            subtitle = stringResource(R.string.omnix_advanced_access_token_body),
-            value = accessToken,
-            onValueChange = onTokenChange,
-            placeholder = stringResource(R.string.omnix_not_configured),
-            isError = tokenInvalid,
-            errorText = stringResource(R.string.omnix_advanced_token_invalid),
-            visualTransformation = if (tokenHidden) {
-                PasswordVisualTransformation()
-            } else {
-                VisualTransformation.None
-            },
-            trailing = {
-                OmnixTextButton(
-                    text = stringResource(R.string.omnix_advanced_show_hide),
-                    onClick = onToggleVisibility
+        OmnixSettingsGroup {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                OmnixTextFieldRow(
+                    title = stringResource(R.string.omnix_advanced_access_token),
+                    subtitle = stringResource(R.string.omnix_advanced_access_token_body),
+                    value = accessToken,
+                    onValueChange = onTokenChange,
+                    placeholder = stringResource(R.string.omnix_not_configured),
+                    isError = tokenInvalid,
+                    errorText = stringResource(R.string.omnix_advanced_token_invalid),
+                    visualTransformation = if (tokenHidden) {
+                        PasswordVisualTransformation()
+                    } else {
+                        VisualTransformation.None
+                    },
+                    trailing = {
+                        OmnixTextButton(
+                            text = stringResource(R.string.omnix_advanced_show_hide),
+                            onClick = onToggleVisibility
+                        )
+                    }
                 )
+                SaveRow(saved = saved, onSave = onSave)
+                Spacer(Modifier.height(spacing.sm))
             }
-        )
+        }
 
-        SaveRow(saved = saved, onSave = onSave)
-
+        Spacer(Modifier.height(spacing.md))
         OmnixSettingsGroup {
             OmnixSettingRow(
                 title = stringResource(R.string.omnix_advanced_accessibility),
                 subtitle = stringResource(R.string.omnix_advanced_accessibility_body),
-                value = stringResource(R.string.omnix_advanced_accessibility_action),
-                inset = true,
-                chevron = true,
+                icon = OmnixAccessibilityLineIcon,
+                action = stringResource(R.string.omnix_advanced_accessibility_action),
                 onClick = onOpenAccessibilitySettings
             )
         }
@@ -496,16 +538,16 @@ private fun AdvancedSettingsScreen(
                     subtitle = stringResource(R.string.omnix_advanced_nearmiss_body),
                     checked = nearMissCapture,
                     onCheckedChange = onNearMissCaptureChange,
-                    inset = true
+                    icon = OmnixMicLineIcon
                 )
                 if (nearMissCapture) {
                     OmnixGroupDivider()
-                    Row(Modifier.padding(horizontal = spacing.md)) {
-                        OmnixTextButton(
-                            text = stringResource(R.string.omnix_advanced_nearmiss_clear),
-                            onClick = onClearNearMissCaptures
-                        )
-                    }
+                    OmnixSettingRow(
+                        title = stringResource(R.string.omnix_advanced_nearmiss_clear),
+                        icon = OmnixTrashLineIcon,
+                        titleColor = OmnixTheme.colors.stateError,
+                        onClick = onClearNearMissCaptures
+                    )
                 }
             }
         }

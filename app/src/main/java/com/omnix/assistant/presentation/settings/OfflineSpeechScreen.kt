@@ -3,7 +3,9 @@ package com.omnix.assistant.presentation.settings
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,7 +14,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -21,8 +25,22 @@ import com.omnix.assistant.R
 import com.omnix.assistant.agent.localai.LocalModelManager
 import com.omnix.assistant.agent.localai.LocalModelState
 import com.omnix.assistant.presentation.components.ConfirmationSheet
+import com.omnix.assistant.presentation.components.OmnixCheckLineIcon
+import com.omnix.assistant.presentation.components.OmnixDetails
+import com.omnix.assistant.presentation.components.OmnixDownloadLineIcon
+import com.omnix.assistant.presentation.components.OmnixGlobeLineIcon
+import com.omnix.assistant.presentation.components.OmnixHint
+import com.omnix.assistant.presentation.components.OmnixIconButton
+import com.omnix.assistant.presentation.components.OmnixInfoLineIcon
+import com.omnix.assistant.presentation.components.OmnixMicLineIcon
+import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
+import com.omnix.assistant.presentation.components.OmnixPill
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
-import com.omnix.assistant.presentation.components.OmnixTextButton
+import com.omnix.assistant.presentation.components.OmnixProgressBar
+import com.omnix.assistant.presentation.components.OmnixStatusCard
+import com.omnix.assistant.presentation.components.OmnixTone
+import com.omnix.assistant.presentation.components.OmnixTrashLineIcon
+import com.omnix.assistant.presentation.components.OmnixVoiceLineIcon
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.state.ConfirmationRequest
 import com.omnix.assistant.voice.offline.OfflineModelState
@@ -31,11 +49,11 @@ import com.omnix.assistant.voice.offline.OfflineSpeechModel
 import com.omnix.assistant.voice.offline.OfflineSpeechModelStore
 import com.omnix.assistant.voice.offline.OfflineSpeechModels
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /** Раздел «Я → Офлайн-режим»: локальный ИИ, голос и распознавание одним пакетом. */
 const val SECTION_OFFLINE_SPEECH = "offline_speech"
@@ -93,7 +111,7 @@ internal fun OfflineSpeechScreen(
 
     var wifiOnly by rememberSaveable { mutableStateOf(true) }
 
-    val speechParts = listOf(OfflineSpeechModels.TK_VOICE, OfflineSpeechModels.RU_VOICE, OfflineSpeechModels.TK_ASR)
+    val speechParts = PACK_SPEECH
     val allInstalled = localInstalled &&
         speechParts.filter { it.isPublished }.all { states[it.id] == OfflineModelState.Installed }
     // На кнопке — сколько осталось скачать, а не размер всего пакета.
@@ -118,69 +136,60 @@ internal fun OfflineSpeechScreen(
     val onRemoveRequest: (PendingRemove) -> Unit = { pendingRemove = it }
 
     SectionScaffold(stringResource(R.string.omnix_offline_title), modifier, onBack) {
-        Text(
-            text = stringResource(R.string.omnix_offline_hint),
-            style = OmnixTheme.typography.caption,
-            color = OmnixTheme.colors.textSecondary
+        OmnixStatusCard(
+            icon = if (allInstalled) OmnixCheckLineIcon else OmnixDownloadLineIcon,
+            title = if (allInstalled) {
+                stringResource(R.string.omnix_offline_ready)
+            } else {
+                stringResource(R.string.omnix_offline_left, missingMb)
+            },
+            body = stringResource(R.string.omnix_offline_hint),
+            tone = if (allInstalled) OmnixTone.READY else OmnixTone.WAITING,
+            progress = if (allInstalled) null else packProgress(viewModel.totalSizeMb, localState, localInstalled, states),
+            actions = if (showDownloadAll) {
+                {
+                    OmnixPrimaryButton(
+                        text = stringResource(R.string.omnix_offline_download_all, missingMb),
+                        onClick = { viewModel.downloadAll(overMetered = !wifiOnly) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            } else {
+                null
+            }
         )
-        Spacer(Modifier.height(OmnixTheme.spacing.sm))
-        if (showDownloadAll) {
-            OmnixPrimaryButton(
-                text = stringResource(R.string.omnix_offline_download_all, missingMb),
-                onClick = { viewModel.downloadAll(overMetered = !wifiOnly) },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(OmnixTheme.spacing.sm))
-        }
         if (showDownloadAll || rowCanDownload) {
+            Spacer(Modifier.height(OmnixTheme.spacing.md))
             OmnixSettingsGroup {
                 OmnixToggleRow(
                     title = stringResource(R.string.omnix_offline_download_wifi),
+                    icon = OmnixGlobeLineIcon,
                     checked = wifiOnly,
-                    onCheckedChange = { wifiOnly = it },
-                    inset = true
+                    onCheckedChange = { wifiOnly = it }
                 )
             }
         }
         OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_offline_includes))
         OmnixSettingsGroup {
             LocalAiRow(localState, localInstalled, viewModel, onRemoveRequest)
-            OmnixGroupDivider()
-            ModelRow(
-                title = stringResource(R.string.omnix_offline_tk_voice),
-                model = OfflineSpeechModels.TK_VOICE,
-                state = states[OfflineSpeechModels.TK_VOICE.id],
-                viewModel = viewModel,
-                overMetered = !wifiOnly,
-                onRemoveRequest = onRemoveRequest
-            )
-            OmnixGroupDivider()
-            ModelRow(
-                title = stringResource(R.string.omnix_offline_ru_voice),
-                model = OfflineSpeechModels.RU_VOICE,
-                state = states[OfflineSpeechModels.RU_VOICE.id],
-                viewModel = viewModel,
-                overMetered = !wifiOnly,
-                onRemoveRequest = onRemoveRequest
-            )
-            OmnixGroupDivider()
-            ModelRow(
-                title = stringResource(R.string.omnix_offline_tk_asr),
-                model = OfflineSpeechModels.TK_ASR,
-                state = states[OfflineSpeechModels.TK_ASR.id],
-                viewModel = viewModel,
-                overMetered = !wifiOnly,
-                onRemoveRequest = onRemoveRequest
-            )
-            OmnixGroupDivider()
+            listOf(
+                Triple(R.string.omnix_offline_tk_voice, OfflineSpeechModels.TK_VOICE, OmnixVoiceLineIcon),
+                Triple(R.string.omnix_offline_ru_voice, OfflineSpeechModels.RU_VOICE, OmnixVoiceLineIcon),
+                Triple(R.string.omnix_offline_tk_asr, OfflineSpeechModels.TK_ASR, OmnixMicLineIcon)
+            ).forEach { (title, model, icon) ->
+                OmnixGroupDivider(afterIcon = true)
+                ModelRow(stringResource(title), icon, model, states[model.id], viewModel, !wifiOnly, onRemoveRequest)
+            }
+            OmnixGroupDivider(afterIcon = true)
             OmnixSettingRow(
                 title = stringResource(R.string.omnix_offline_ru_asr),
                 subtitle = stringResource(R.string.omnix_offline_state_builtin),
-                inset = true
+                icon = OmnixMicLineIcon
             )
-            OmnixGroupDivider()
+            OmnixGroupDivider(afterIcon = true)
             ModelRow(
                 title = stringResource(R.string.omnix_offline_ru_asr_hq),
+                icon = OmnixMicLineIcon,
                 model = OfflineSpeechModels.RU_ASR,
                 state = states[OfflineSpeechModels.RU_ASR.id],
                 viewModel = viewModel,
@@ -188,18 +197,11 @@ internal fun OfflineSpeechScreen(
                 onRemoveRequest = onRemoveRequest
             )
         }
-        Spacer(Modifier.height(OmnixTheme.spacing.sm))
-        Text(
-            text = stringResource(R.string.omnix_offline_ru_voice_credit),
-            style = OmnixTheme.typography.caption,
-            color = OmnixTheme.colors.textSecondary
-        )
-        Spacer(Modifier.height(OmnixTheme.spacing.xs))
-        Text(
-            text = stringResource(R.string.omnix_offline_tk_asr_credit),
-            style = OmnixTheme.typography.caption,
-            color = OmnixTheme.colors.textSecondary
-        )
+        Spacer(Modifier.height(OmnixTheme.spacing.md))
+        OmnixDetails(title = stringResource(R.string.omnix_offline_credits), icon = OmnixInfoLineIcon) {
+            OmnixHint(stringResource(R.string.omnix_offline_ru_voice_credit))
+            OmnixHint(stringResource(R.string.omnix_offline_tk_asr_credit))
+        }
     }
 
     pendingRemove?.let { request ->
@@ -239,19 +241,71 @@ private fun LocalAiRow(
         installed -> stringResource(R.string.omnix_offline_state_installed)
         else -> stringResource(R.string.omnix_offline_state_not_installed, viewModel.totalSizeMb - speechMb())
     }
+    val downloading = state as? LocalModelState.Downloading
+    PartRow(
+        title = title,
+        subtitle = subtitle,
+        icon = OmnixOnDeviceLineIcon,
+        percent = downloading?.progressPercent,
+        onRemove = if (installed && downloading == null) {
+            { onRemoveRequest(PendingRemove(title) { viewModel.removeLocal() }) }
+        } else {
+            null
+        }
+    )
+}
+
+/** Часть пакета: что это, в каком состоянии, полоса загрузки и одно действие справа. */
+@Composable
+private fun PartRow(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    percent: Int?,
+    onRemove: (() -> Unit)? = null,
+    onDownload: (() -> Unit)? = null
+) {
+    val removeLabel = stringResource(R.string.omnix_offline_action_remove) + ": " + title
     OmnixSettingRow(
         title = title,
         subtitle = subtitle,
-        inset = true,
+        icon = icon,
         trailing = {
-            if (installed && state !is LocalModelState.Downloading) {
-                OmnixTextButton(
-                    text = stringResource(R.string.omnix_offline_action_remove),
-                    onClick = { onRemoveRequest(PendingRemove(title) { viewModel.removeLocal() }) }
-                )
+            if (onDownload != null) {
+                OmnixPill(text = stringResource(R.string.omnix_offline_action_download), onClick = onDownload)
+            } else if (onRemove != null) {
+                OmnixIconButton(onClick = onRemove, contentDescription = removeLabel) {
+                    Icon(OmnixTrashLineIcon, contentDescription = null, tint = OmnixTheme.colors.textSecondary, modifier = Modifier.size(20.dp))
+                }
             }
         }
     )
+    percent?.let { OmnixProgressBar(it / PERCENT, Modifier.padding(start = 62.dp, end = 14.dp, bottom = 14.dp)) }
+}
+
+private const val PERCENT = 100f
+
+/** Сколько пакета уже на телефоне, с учётом идущих загрузок: доля по мегабайтам. */
+private fun packProgress(
+    totalMb: Int,
+    local: LocalModelState,
+    localInstalled: Boolean,
+    states: Map<String, OfflineModelState>
+): Float {
+    val localShare = when {
+        localInstalled -> 1f
+        local is LocalModelState.Downloading -> local.progressPercent / PERCENT
+        else -> 0f
+    }
+    val speech = PACK_SPEECH.filter { it.isPublished }.sumOf { model ->
+        val share = when (val state = states[model.id]) {
+            OfflineModelState.Installed, OfflineModelState.Installing -> 1f
+            is OfflineModelState.Downloading -> state.progressPercent / PERCENT
+            else -> 0f
+        }
+        (model.approxSizeMb * share).toDouble()
+    }
+    return if (totalMb <= 0) 0f else ((totalMb - speechMb()) * localShare + speech.toFloat()) / totalMb
 }
 
 @Composable
@@ -260,13 +314,15 @@ private fun downloadingText(percent: Int, waiting: Boolean): String = stringReso
     percent
 )
 
-private fun speechMb(): Int =
-    listOf(OfflineSpeechModels.TK_VOICE, OfflineSpeechModels.RU_VOICE, OfflineSpeechModels.TK_ASR)
-        .filter { it.isPublished }.sumOf { it.approxSizeMb }
+/** Голоса и распознавание, которые качаются вместе с локальным ИИ. */
+private val PACK_SPEECH = listOf(OfflineSpeechModels.TK_VOICE, OfflineSpeechModels.RU_VOICE, OfflineSpeechModels.TK_ASR)
+
+private fun speechMb(): Int = PACK_SPEECH.filter { it.isPublished }.sumOf { it.approxSizeMb }
 
 @Composable
 private fun ModelRow(
     title: String,
+    icon: ImageVector,
     model: OfflineSpeechModel,
     state: OfflineModelState?,
     viewModel: OfflineSpeechViewModel,
@@ -282,24 +338,22 @@ private fun ModelRow(
         OfflineModelState.Installed -> stringResource(R.string.omnix_offline_state_installed)
         is OfflineModelState.Failed -> stringResource(R.string.omnix_offline_state_failed, current.reason)
     }
-    OmnixSettingRow(
+    val downloading = current as? OfflineModelState.Downloading
+    val canDownload = current == OfflineModelState.NotInstalled || current is OfflineModelState.Failed || downloading?.waiting == true
+    PartRow(
         title = title,
         subtitle = subtitle,
-        inset = true,
-        trailing = {
-            when {
-                current == OfflineModelState.NotInstalled || current is OfflineModelState.Failed ||
-                    (current is OfflineModelState.Downloading && current.waiting) ->
-                    OmnixTextButton(
-                        text = stringResource(R.string.omnix_offline_action_download),
-                        onClick = { viewModel.download(model, overMetered) }
-                    )
-                current == OfflineModelState.Installed ->
-                    OmnixTextButton(
-                        text = stringResource(R.string.omnix_offline_action_remove),
-                        onClick = { onRemoveRequest(PendingRemove(title) { viewModel.remove(model) }) }
-                    )
-            }
+        icon = icon,
+        percent = downloading?.progressPercent,
+        onDownload = if (canDownload) {
+            { viewModel.download(model, overMetered) }
+        } else {
+            null
+        },
+        onRemove = if (current == OfflineModelState.Installed) {
+            { onRemoveRequest(PendingRemove(title) { viewModel.remove(model) }) }
+        } else {
+            null
         }
     )
 }

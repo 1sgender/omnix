@@ -13,7 +13,6 @@
     <string name="omnix_messages_sms_body">OMNIX faqat yangi bildirishnomalarni emas, barcha SMSlarni ovoz chiqarib o‘qiydi. SMS telefonda qoladi.</string>
     <string name="omnix_mail_title">Pochta</string>
     <string name="omnix_mail_body">Butun pochta qutisi ovoz bilan: Gmail, Mail.ru, Yandex va boshqalar, ilova paroli bilan.</string>
-    <string name="omnix_mail_on">Ulangan</string>
     <string name="omnix_mail_connect">Ulash</string>
     <string name="omnix_mail_dialog_title">Pochtani ulash</string>
     <string name="omnix_mail_dialog_body">Manzilingiz va ilova parolini kiriting, oddiy pochta parolini emas. Gmail: myaccount.google.com/apppasswords (ikki bosqichli tekshiruv yoqilgan bo‘lishi kerak). Mail.ru: Sozlamalar → Xavfsizlik → Tashqi ilovalar uchun parollar. Yandex: id.yandex.ru → Xavfsizlik → Ilova parollari, pochta sozlamalarida IMAPni yoqing. Parol faqat shu telefonda shifrlangan holda saqlanadi va faqat pochta serveringizga yuboriladi. Xatlar o‘qilmagan bo‘lib qoladi.</string>
@@ -40,5 +39,4 @@
     <string name="omnix_messages_found_apps">Topildi: %1$s. Bir bosish — ro‘yxatda OMNIXni yoqing.</string>
     <string name="omnix_messages_restricted_title">Tugma kulrangmi?</string>
     <string name="omnix_messages_restricted_body">Android fayldan o‘rnatilgan ilovalarni shunday bloklaydi. «Ilova haqida» → ⋮ → «Cheklangan sozlamalarga ruxsat berish»ni oching va ruxsatni qayta yoqing.</string>
-    <string name="omnix_messages_open_app_info">Ilova haqida</string>
 </resources>

@@ -2,7 +2,6 @@
 <resources>
     <string name="omnix_pc_title">Kompyuter</string>
     <string name="omnix_pc_intro">Kompyuterni ovoz bilan boshqaring va Claude Code’ga topshiriq bering. Hammasi internetsiz, to‘g‘ridan-to‘g‘ri uy tarmog‘i orqali o‘tadi.</string>
-    <string name="omnix_pc_steps">1. Kompyuterda OMNIX-PC dasturini ishga tushiring.\n2. Telefonni o‘sha Wi-Fi tarmog‘iga ulang.\n3. «Kompyuterni topish» tugmasini bosing va kodni solishtiring.</string>
     <string name="omnix_pc_search">Kompyuterni topish</string>
     <string name="omnix_pc_searching">Qidirilmoqda…</string>
     <string name="omnix_pc_found">Topildi</string>

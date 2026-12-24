@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Подэкраны «Я» в едином стиле: состояние сверху, подсказки по шагам (24.12). -->
+    <string name="omnix_a11y_help">Not working?</string>
+    <string name="omnix_a11y_off">Service is off</string>
+    <string name="omnix_a11y_on">Service is on</string>
+    <string name="omnix_ai_personality_example">For example: answer briefly and call me by name</string>
+    <string name="omnix_automations_new_body">Pick from a list: when and what to do</string>
+    <string name="omnix_automations_new_manual">Set it up by hand</string>
+    <string name="omnix_copy_choose">Choose</string>
+    <string name="omnix_copy_places">Where it is kept</string>
+    <string name="omnix_copy_state_none">No copy yet</string>
+    <string name="omnix_copy_state_off">Nightly copy is off</string>
+    <string name="omnix_copy_state_ok">The copy is ready</string>
+    <string name="omnix_diag_status_fail">Not working</string>
+    <string name="omnix_diag_status_na">Not available</string>
+    <string name="omnix_diag_status_ok">Works</string>
+    <string name="omnix_diag_status_pending">Not checked</string>
+    <string name="omnix_diag_status_running">Checking…</string>
+    <string name="omnix_diag_status_warning">Check it</string>
+    <string name="omnix_diagnostics_all_good">Everything works</string>
+    <string name="omnix_diagnostics_idle">Not checked yet</string>
+    <string name="omnix_diagnostics_intro">OMNIX checks the microphone, voice, AI, earbuds and connection one by one.</string>
+    <string name="omnix_diagnostics_problems">Needs attention: %1$d</string>
+    <string name="omnix_gate_step_bluetooth">Choose them in Bluetooth settings</string>
+    <string name="omnix_gate_step_wear">Put the earbuds on</string>
+    <string name="omnix_gate_waiting">Waiting for your earbuds…</string>
+    <string name="omnix_memory_search_clear">Clear search</string>
+    <string name="omnix_memory_tab_saved">Remembered</string>
+    <string name="omnix_memory_updated">Updated %1$s</string>
+    <string name="omnix_offline_credits">Model authors</string>
+    <string name="omnix_offline_left">Left to download: %1$d MB</string>
+    <string name="omnix_offline_ready">Ready to work without internet</string>
+    <string name="omnix_pc_not_connected">Computer is not connected</string>
+    <string name="omnix_pc_step_find">Tap “Find computer” and compare the code</string>
+    <string name="omnix_pc_step_start">Start OMNIX-PC on the computer</string>
+    <string name="omnix_pc_step_wifi">Connect the phone to the same Wi-Fi</string>
+    <string name="omnix_privacy_contacts_title">Trusted contacts</string>
+    <string name="omnix_privacy_delete_section">Deletion</string>
+    <string name="omnix_protocols_formula_title">How to describe a protocol</string>
+    <string name="omnix_reminders_access_title">Reminders need permission</string>
+    <string name="omnix_sensitivity_end_high">More responsive</string>
+    <string name="omnix_sensitivity_end_low">Stricter</string>
+    <string name="omnix_translator_hint_listen">OMNIX listens to the other person and translates into your language. Your own speech is not translated.</string>
+    <string name="omnix_translator_hint_output">You hear the translation in your earbud or aloud on the phone: choose below.</string>
+    <string name="omnix_translator_hint_stop">Say “stop” to finish.</string>
+    <string name="omnix_voice_answer">Voice and response</string>
+    <string name="omnix_wake_training_progress">Recorded: %1$d of %2$d</string>
+    <string name="omnix_me_section_voice">Earbuds and voice</string>
+    <string name="omnix_me_section_data">Memory and privacy</string>
+</resources>

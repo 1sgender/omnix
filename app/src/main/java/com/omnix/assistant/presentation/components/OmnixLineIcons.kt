@@ -284,3 +284,172 @@ val OmnixLockLineIcon: ImageVector = omnixLineIcon(
     "M9 12l2 2 4-4"
 )
 
+// ---- Подвкладки: действия и темы строк (24.12) ----
+
+/** Поделиться: стрелка вверх из лотка. */
+val OmnixShareLineIcon: ImageVector = omnixLineIcon(
+    "Share",
+    "M12 15V4",
+    "M8 8l4-4 4 4",
+    "M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"
+)
+
+/** Скачать: стрелка вниз в лоток. */
+val OmnixDownloadLineIcon: ImageVector = omnixLineIcon(
+    "Download",
+    "M12 4v11",
+    "M8 11l4 4 4-4",
+    "M5 20h14"
+)
+
+/** Выделить текст: буква и курсор. */
+val OmnixSelectTextLineIcon: ImageVector = omnixLineIcon(
+    "SelectText",
+    "M4 8V6h10v2",
+    "M9 6v12",
+    "M7 18h4",
+    "M19 5v14",
+    "M17.5 5h3",
+    "M17.5 19h3"
+)
+
+/** Ещё раз, обновить. */
+val OmnixRefreshLineIcon: ImageVector = omnixLineIcon(
+    "Refresh",
+    "M20 12a8 8 0 1 1-2.3-5.7",
+    "M20 4v4.5h-4.5"
+)
+
+/** Карандаш: изменить. */
+val OmnixEditLineIcon: ImageVector = omnixLineIcon(
+    "Edit",
+    "M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z",
+    "M13.5 7l3.5 3.5"
+)
+
+/** Закрепить. */
+val OmnixPinLineIcon: ImageVector = omnixLineIcon(
+    "Pin",
+    "M9 4h6l-1 6 3 3.5H7L10 10z",
+    "M12 13.5V20"
+)
+
+val OmnixBluetoothLineIcon: ImageVector = omnixLineIcon(
+    "Bluetooth",
+    "M7 8l10 8-5 4V4l5 4-10 8"
+)
+
+/** Ключ: код копии, пароль. */
+val OmnixKeyLineIcon: ImageVector = omnixLineIcon(
+    "Key",
+    "M4 15.5a4 4 0 1 0 8 0a4 4 0 1 0-8 0",
+    "M11 12.5L19.5 4",
+    "M16 7.5l2.5 2.5"
+)
+
+val OmnixFolderLineIcon: ImageVector = omnixLineIcon(
+    "Folder",
+    "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+)
+
+val OmnixMailLineIcon: ImageVector = omnixLineIcon(
+    "Mail",
+    "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z",
+    "M3.5 7.5l8.5 6 8.5-6"
+)
+
+/** Трубка: звонки. */
+val OmnixCallLineIcon: ImageVector = omnixLineIcon(
+    "Call",
+    "M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2z"
+)
+
+/** Щит с галочкой: подтверждения, защита. */
+val OmnixShieldLineIcon: ImageVector = omnixLineIcon(
+    "Shield",
+    "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z",
+    "M9 11.5l2.2 2.2 4-4.2"
+)
+
+/** Шкала: скорость речи. */
+val OmnixSpeedLineIcon: ImageVector = omnixLineIcon(
+    "Speed",
+    "M5 18a9 9 0 1 1 14 0",
+    "M12 14l4-5"
+)
+
+val OmnixVibrationLineIcon: ImageVector = omnixLineIcon(
+    "Vibration",
+    "M9 4h6a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 15 20H9a1.5 1.5 0 0 1-1.5-1.5v-13A1.5 1.5 0 0 1 9 4z",
+    "M4 9v6",
+    "M20 9v6"
+)
+
+/** Два ползунка: чувствительность, управление. */
+val OmnixTuneLineIcon: ImageVector = omnixLineIcon(
+    "Tune",
+    "M4 8h9",
+    "M17 8h3",
+    "M13 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
+    "M4 16h3",
+    "M11 16h9",
+    "M7 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0"
+)
+
+val OmnixBatteryLineIcon: ImageVector = omnixLineIcon(
+    "Battery",
+    "M5 8h12a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z",
+    "M22 11v2",
+    "M7 11v2",
+    "M11 11v2"
+)
+
+val OmnixInfoLineIcon: ImageVector = omnixLineIcon(
+    "Info",
+    "M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18z",
+    "M12 11v5",
+    "M12 8v.01"
+)
+
+/** Карта: тариф и оплата. */
+val OmnixCardLineIcon: ImageVector = omnixLineIcon(
+    "Card",
+    "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z",
+    "M3 10h18",
+    "M7 15h3"
+)
+
+val OmnixDocumentLineIcon: ImageVector = omnixLineIcon(
+    "Document",
+    "M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
+    "M14 3v5h5",
+    "M9 13h6",
+    "M9 17h4"
+)
+
+/** Часы: история, время. */
+val OmnixClockLineIcon: ImageVector = omnixLineIcon(
+    "Clock",
+    "M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18z",
+    "M12 7v5l3.5 2"
+)
+
+val OmnixPlusLineIcon: ImageVector = omnixLineIcon(
+    "Plus",
+    "M12 5v14",
+    "M5 12h14"
+)
+
+val OmnixMoonLineIcon: ImageVector = omnixLineIcon(
+    "Moon",
+    "M20 14a8.2 8.2 0 1 1-10-10a6.8 6.8 0 0 0 10 10z"
+)
+
+/** Человек с раскинутыми руками: специальные возможности. */
+val OmnixAccessibilityLineIcon: ImageVector = omnixLineIcon(
+    "Accessibility",
+    "M12 5.5v.01",
+    "M5 9l5 1.2v3.3L8 20",
+    "M19 9l-5 1.2v3.3L16 20",
+    "M10 13.5h4"
+)

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -44,16 +45,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.datastore.preferences.core.edit
 import com.omnix.assistant.R
 import com.omnix.assistant.domain.files.ChatMessageText
 import com.omnix.assistant.domain.models.Message
 import com.omnix.assistant.domain.models.MessageRole
 import com.omnix.assistant.presentation.components.ConfirmationSheet
 import com.omnix.assistant.presentation.components.OmnixCloseLineIcon
+import com.omnix.assistant.presentation.components.OmnixCopyLineIcon
+import com.omnix.assistant.presentation.components.OmnixEditLineIcon
+import com.omnix.assistant.presentation.components.OmnixGlobeLineIcon
+import com.omnix.assistant.presentation.components.OmnixRefreshLineIcon
+import com.omnix.assistant.presentation.components.OmnixSelectTextLineIcon
+import com.omnix.assistant.presentation.components.OmnixShareLineIcon
 import com.omnix.assistant.presentation.components.OmnixSheet
 import com.omnix.assistant.presentation.components.OmnixSheetAction
+import com.omnix.assistant.presentation.components.OmnixTrashLineIcon
 import com.omnix.assistant.presentation.design.OmnixSans
 import com.omnix.assistant.presentation.design.OmnixTheme
+import com.omnix.assistant.presentation.settings.OmnixGroupDivider
 import com.omnix.assistant.presentation.state.ConfirmationRequest
 
 /** Что можно сделать с сообщением: действия, которых нет, — null. */
@@ -105,40 +115,67 @@ internal fun ChatMessageMenu(message: Message, callbacks: ChatMessageCallbacks, 
 
     OmnixSheet(onDismiss = onDismiss) {
         if (text.isNotBlank()) {
-            OmnixSheetAction(stringResource(R.string.omnix_chat_copy), onClick = {
+            MessagePreview(text)
+            OmnixSheetAction(stringResource(R.string.omnix_chat_copy), icon = OmnixCopyLineIcon, onClick = {
                 clipboard.setText(AnnotatedString(text))
                 onDismiss()
             })
-            OmnixSheetAction(stringResource(R.string.omnix_chat_select_text), onClick = { selecting = true })
+            OmnixSheetAction(
+                stringResource(R.string.omnix_chat_select_text),
+                icon = OmnixSelectTextLineIcon,
+                onClick = { selecting = true }
+            )
         }
         callbacks.onEdit?.let { edit ->
-            OmnixSheetAction(stringResource(R.string.omnix_chat_edit), onClick = {
+            OmnixSheetAction(stringResource(R.string.omnix_chat_edit), icon = OmnixEditLineIcon, onClick = {
                 onDismiss()
                 edit(message)
             })
         }
         callbacks.onSendAgain?.let { again ->
-            OmnixSheetAction(stringResource(R.string.omnix_chat_send_again), onClick = {
+            OmnixSheetAction(stringResource(R.string.omnix_chat_send_again), icon = OmnixRefreshLineIcon, onClick = {
                 onDismiss()
                 again(message)
             })
         }
         links.forEach { link ->
             val host = remember(link) { Uri.parse(link).host ?: link }
-            OmnixSheetAction(stringResource(R.string.omnix_chat_open_link, host), onClick = {
+            OmnixSheetAction(stringResource(R.string.omnix_chat_open_link, host), icon = OmnixGlobeLineIcon, onClick = {
                 onDismiss()
                 openLink(context, link)
             })
         }
         if (text.isNotBlank()) {
-            OmnixSheetAction(stringResource(R.string.omnix_chat_share), onClick = {
+            OmnixSheetAction(stringResource(R.string.omnix_chat_share), icon = OmnixShareLineIcon, onClick = {
                 onDismiss()
                 shareText(context, text)
             })
         }
-        OmnixSheetAction(stringResource(R.string.omnix_chat_message_delete), danger = true, onClick = { deleting = true })
-        OmnixSheetAction(stringResource(R.string.omnix_cancel), muted = true, onClick = onDismiss)
+        OmnixGroupDivider()
+        OmnixSheetAction(
+            stringResource(R.string.omnix_chat_message_delete),
+            danger = true,
+            icon = OmnixTrashLineIcon,
+            onClick = { deleting = true }
+        )
     }
+}
+
+/** Начало сообщения над действиями: видно, к чему они относятся, когда лента закрыта шторкой. */
+@Composable
+private fun MessagePreview(text: String) {
+    Text(
+        text = text,
+        style = OmnixTheme.typography.subheadline,
+        color = OmnixTheme.colors.textSecondary,
+        maxLines = 3,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .padding(top = 12.dp, bottom = 8.dp)
+            .fillMaxWidth()
+            .background(OmnixTheme.colors.surface, RoundedCornerShape(14.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+    )
 }
 
 private const val DELETE_PREVIEW_CHARS = 160

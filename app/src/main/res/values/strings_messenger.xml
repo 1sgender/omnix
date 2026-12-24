@@ -13,7 +13,6 @@
     <string name="omnix_messages_sms_body">OMNIX reads your whole SMS inbox by voice, not only new notifications. SMS stay on your phone.</string>
     <string name="omnix_mail_title">Mail</string>
     <string name="omnix_mail_body">Your whole mailbox by voice: Gmail, Mail.ru, Yandex and others, with an app password.</string>
-    <string name="omnix_mail_on">Connected</string>
     <string name="omnix_mail_connect">Connect</string>
     <string name="omnix_mail_dialog_title">Connect mail</string>
     <string name="omnix_mail_dialog_body">Enter your address and an app password, not your usual mail password. Gmail: myaccount.google.com/apppasswords (2-Step Verification must be on). Mail.ru: Settings → Security → Passwords for external apps. Yandex: id.yandex.ru → Security → App passwords, and turn on IMAP in mail settings. The password is stored encrypted on this phone only and is sent only to your mail server. Letters stay unread.</string>
@@ -40,5 +39,4 @@
     <string name="omnix_messages_found_apps">Found: %1$s. One tap: turn OMNIX on in the list.</string>
     <string name="omnix_messages_restricted_title">The switch is grey?</string>
     <string name="omnix_messages_restricted_body">Android blocks it for apps installed from a file. Open “App info” → ⋮ → “Allow restricted settings”, then turn access on again.</string>
-    <string name="omnix_messages_open_app_info">App info</string>
 </resources>

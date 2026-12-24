@@ -1,9 +1,10 @@
 package com.omnix.assistant.presentation.settings
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -25,11 +27,20 @@ import com.omnix.assistant.R
 import com.omnix.assistant.agent.pc.AndroidPcView
 import com.omnix.assistant.agent.pc.PcJob
 import com.omnix.assistant.presentation.components.ConfirmationSheet
+import com.omnix.assistant.presentation.components.OmnixCheckLineIcon
+import com.omnix.assistant.presentation.components.OmnixCloseLineIcon
+import com.omnix.assistant.presentation.components.OmnixComputerLineIcon
+import com.omnix.assistant.presentation.components.OmnixFolderLineIcon
+import com.omnix.assistant.presentation.components.OmnixHint
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixSecondaryButton
 import com.omnix.assistant.presentation.components.OmnixSheet
 import com.omnix.assistant.presentation.components.OmnixSheetAction
-import com.omnix.assistant.presentation.components.OmnixTextButton
+import com.omnix.assistant.presentation.components.OmnixSparkLineIcon
+import com.omnix.assistant.presentation.components.OmnixStatusCard
+import com.omnix.assistant.presentation.components.OmnixStep
+import com.omnix.assistant.presentation.components.OmnixTone
+import com.omnix.assistant.presentation.components.OmnixVoiceLineIcon
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.state.ConfirmationRequest
 import kotlinx.coroutines.delay
@@ -81,91 +92,112 @@ internal fun ComputerScreen(
 
 @Composable
 private fun ConnectComputer(state: ComputerUiState, viewModel: ComputerViewModel) {
-    val spacing = OmnixTheme.spacing
-    Hint(stringResource(R.string.omnix_pc_intro))
-    Spacer(Modifier.height(spacing.md))
-    Text(
-        text = stringResource(R.string.omnix_pc_steps),
-        style = OmnixTheme.typography.body,
-        color = OmnixTheme.colors.textPrimary
+    OmnixStatusCard(
+        icon = OmnixComputerLineIcon,
+        title = stringResource(R.string.omnix_pc_not_connected),
+        body = stringResource(R.string.omnix_pc_intro)
     )
-    Spacer(Modifier.height(spacing.md))
-    OmnixPrimaryButton(
-        text = stringResource(if (state.searching) R.string.omnix_pc_searching else R.string.omnix_pc_search),
-        onClick = viewModel::search,
-        modifier = Modifier.fillMaxWidth(),
-        enabled = !state.searching && !state.connecting
-    )
+    Spacer(Modifier.height(OmnixTheme.spacing.md))
+    OmnixSettingsGroup {
+        OmnixStep(number = 1, title = stringResource(R.string.omnix_pc_step_start))
+        OmnixStep(number = 2, title = stringResource(R.string.omnix_pc_step_wifi))
+        OmnixStep(number = 3, title = stringResource(R.string.omnix_pc_step_find)) {
+            OmnixPrimaryButton(
+                text = stringResource(if (state.searching) R.string.omnix_pc_searching else R.string.omnix_pc_search),
+                onClick = viewModel::search,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = OmnixTheme.spacing.xs),
+                enabled = !state.searching && !state.connecting
+            )
+        }
+    }
     Message(state.message)
     if (state.found.isNotEmpty()) {
         OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_pc_found))
         OmnixSettingsGroup {
             state.found.forEachIndexed { index, pc ->
-                if (index > 0) OmnixGroupDivider()
+                if (index > 0) OmnixGroupDivider(afterIcon = true)
                 OmnixSettingRow(
                     title = pc.name.ifBlank { pc.host },
                     subtitle = pc.host,
+                    icon = OmnixComputerLineIcon,
                     enabled = !state.connecting,
-                    inset = true,
-                    chevron = true,
+                    action = stringResource(R.string.omnix_pc_connect),
                     onClick = { viewModel.connect(pc) }
                 )
             }
         }
     }
     if (state.askAddress) {
-        Spacer(Modifier.height(spacing.sm))
-        OmnixTextFieldRow(
-            title = stringResource(R.string.omnix_pc_address),
-            subtitle = stringResource(R.string.omnix_pc_address_body),
-            value = state.address,
-            onValueChange = viewModel::setAddress,
-            placeholder = "192.168.1.5"
-        )
-        OmnixSecondaryButton(
-            text = stringResource(R.string.omnix_pc_connect),
-            onClick = viewModel::connectAddress,
-            modifier = Modifier.fillMaxWidth(),
-            enabled = state.address.isNotEmpty() && !state.connecting
-        )
+        Spacer(Modifier.height(OmnixTheme.spacing.md))
+        OmnixSettingsGroup {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                OmnixTextFieldRow(
+                    title = stringResource(R.string.omnix_pc_address),
+                    subtitle = stringResource(R.string.omnix_pc_address_body),
+                    value = state.address,
+                    onValueChange = viewModel::setAddress,
+                    placeholder = "192.168.1.5"
+                )
+                OmnixSecondaryButton(
+                    text = stringResource(R.string.omnix_pc_connect),
+                    onClick = viewModel::connectAddress,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = OmnixTheme.spacing.sm),
+                    enabled = state.address.isNotEmpty() && !state.connecting
+                )
+            }
+        }
     }
 }
 
 @Composable
 private fun ConnectedComputer(state: ComputerUiState, job: PcJob?, viewModel: ComputerViewModel) {
-    val spacing = OmnixTheme.spacing
     var disconnecting by rememberSaveable { mutableStateOf(false) }
-    OmnixSettingsGroup {
-        OmnixSettingRow(
-            title = state.device?.name.orEmpty().ifBlank { stringResource(R.string.omnix_pc_title) },
-            subtitle = stringResource(
-                when (state.online) {
-                    null -> R.string.omnix_pc_checking
-                    true -> R.string.omnix_pc_online
-                    false -> R.string.omnix_pc_offline
-                }
-            ),
-            inset = true,
-            trailing = { OmnixTextButton(stringResource(R.string.omnix_pc_disconnect), { disconnecting = true }) }
-        )
-    }
-    if (state.online == false) {
-        Spacer(Modifier.height(spacing.sm))
-        Hint(stringResource(R.string.omnix_pc_offline_hint))
-    }
+    OmnixStatusCard(
+        icon = OmnixComputerLineIcon,
+        title = state.device?.name.orEmpty().ifBlank { stringResource(R.string.omnix_pc_title) },
+        body = when (state.online) {
+            null -> stringResource(R.string.omnix_pc_checking)
+            true -> stringResource(R.string.omnix_pc_online)
+            false -> stringResource(R.string.omnix_pc_offline) + ". " + stringResource(R.string.omnix_pc_offline_hint)
+        },
+        tone = when (state.online) {
+            null -> OmnixTone.WAITING
+            true -> OmnixTone.READY
+            false -> OmnixTone.PROBLEM
+        }
+    )
     Message(state.message)
 
     OmnixSettingsSectionHeader(text = "Claude Code")
     val info = state.claude
     when {
-        info == null -> Hint(stringResource(R.string.omnix_pc_claude_intro))
-        !info.available -> Hint(stringResource(R.string.omnix_pc_claude_missing))
-        info.projects.isEmpty() -> Hint(stringResource(R.string.omnix_pc_claude_no_projects))
+        info == null -> OmnixHint(stringResource(R.string.omnix_pc_claude_intro))
+        !info.available -> OmnixHint(stringResource(R.string.omnix_pc_claude_missing))
+        info.projects.isEmpty() -> OmnixHint(stringResource(R.string.omnix_pc_claude_no_projects))
         else -> ClaudeSection(state, info.projects, job, viewModel)
     }
 
     OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_pc_examples_title))
-    Hint(stringResource(R.string.omnix_pc_examples))
+    OmnixSettingsGroup {
+        stringResource(R.string.omnix_pc_examples).lines().forEachIndexed { index, phrase ->
+            if (index > 0) OmnixGroupDivider(afterIcon = true)
+            OmnixSettingRow(title = phrase, icon = OmnixVoiceLineIcon)
+        }
+    }
+
+    Spacer(Modifier.height(OmnixTheme.spacing.xl))
+    OmnixSettingsGroup {
+        OmnixSettingRow(
+            title = stringResource(R.string.omnix_pc_disconnect),
+            icon = OmnixCloseLineIcon,
+            titleColor = OmnixTheme.colors.stateError,
+            onClick = { disconnecting = true }
+        )
+    }
 
     if (disconnecting) {
         ConfirmationSheet(
@@ -187,58 +219,45 @@ private fun ConnectedComputer(state: ComputerUiState, job: PcJob?, viewModel: Co
 
 @Composable
 private fun ClaudeSection(state: ComputerUiState, projects: List<String>, job: PcJob?, viewModel: ComputerViewModel) {
-    val spacing = OmnixTheme.spacing
-    val context = LocalContext.current
     var prompt by rememberSaveable { mutableStateOf("") }
     var choosing by rememberSaveable { mutableStateOf(false) }
     val project = state.project?.takeIf { it in projects } ?: projects.first()
 
+    job?.let {
+        ClaudeJobCard(it, onStop = viewModel::stop)
+        Spacer(Modifier.height(OmnixTheme.spacing.md))
+    }
     OmnixSettingsGroup {
         OmnixSettingRow(
             title = stringResource(R.string.omnix_pc_project),
             value = project,
-            inset = true,
+            icon = OmnixFolderLineIcon,
             chevron = true,
             onClick = { choosing = true }
         )
-    }
-    if (job != null) {
-        Spacer(Modifier.height(spacing.sm))
-        val running = job.state == PcJob.State.RUNNING
-        OmnixSettingsGroup {
-            OmnixSettingRow(
-                title = job.prompt,
-                subtitle = when {
-                    running -> AndroidPcView.stepLabel(context, job.step)
-                    job.needsLogin -> stringResource(R.string.omnix_pc_claude_login)
-                    else -> job.text.take(RESULT_PREVIEW).ifBlank { null }
-                },
-                inset = true,
-                trailing = if (running) {
-                    { OmnixTextButton(stringResource(R.string.omnix_chat_stop), viewModel::stop) }
-                } else {
-                    null
-                }
-            )
+        if (job?.state != PcJob.State.RUNNING) {
+            OmnixGroupDivider()
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                OmnixTextFieldRow(
+                    title = stringResource(R.string.omnix_pc_claude_task),
+                    subtitle = stringResource(R.string.omnix_pc_claude_task_body),
+                    value = prompt,
+                    onValueChange = { prompt = it },
+                    singleLine = false
+                )
+                OmnixPrimaryButton(
+                    text = stringResource(R.string.omnix_pc_claude_send),
+                    onClick = {
+                        if (state.project != project) viewModel.chooseProject(project)
+                        viewModel.send(prompt) { prompt = "" }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = OmnixTheme.spacing.sm),
+                    enabled = prompt.isNotBlank() && !state.sending && state.online == true
+                )
+            }
         }
-    }
-    if (job?.state != PcJob.State.RUNNING) {
-        OmnixTextFieldRow(
-            title = stringResource(R.string.omnix_pc_claude_task),
-            subtitle = stringResource(R.string.omnix_pc_claude_task_body),
-            value = prompt,
-            onValueChange = { prompt = it },
-            singleLine = false
-        )
-        OmnixPrimaryButton(
-            text = stringResource(R.string.omnix_pc_claude_send),
-            onClick = {
-                if (state.project != project) viewModel.chooseProject(project)
-                viewModel.send(prompt) { prompt = "" }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = prompt.isNotBlank() && !state.sending && state.online == true
-        )
     }
 
     if (choosing) {
@@ -246,6 +265,7 @@ private fun ClaudeSection(state: ComputerUiState, projects: List<String>, job: P
             projects.forEach { name ->
                 OmnixSheetAction(
                     text = name,
+                    icon = if (name == project) OmnixCheckLineIcon else OmnixFolderLineIcon,
                     muted = name != project,
                     onClick = {
                         viewModel.chooseProject(name)
@@ -257,18 +277,33 @@ private fun ClaudeSection(state: ComputerUiState, projects: List<String>, job: P
     }
 }
 
+/** Задание Claude Code: что просили, что он делает сейчас или чем закончил. */
 @Composable
-private fun Hint(text: String) {
-    Text(text = text, style = OmnixTheme.typography.caption, color = OmnixTheme.colors.textSecondary)
+private fun ClaudeJobCard(job: PcJob, onStop: () -> Unit) {
+    val context = LocalContext.current
+    val running = job.state == PcJob.State.RUNNING
+    OmnixStatusCard(
+        icon = OmnixSparkLineIcon,
+        title = job.prompt,
+        body = when {
+            running -> AndroidPcView.stepLabel(context, job.step)
+            job.needsLogin -> stringResource(R.string.omnix_pc_claude_login)
+            else -> job.text.take(RESULT_PREVIEW).ifBlank { null }
+        },
+        tone = if (job.needsLogin) OmnixTone.PROBLEM else OmnixTone.WAITING,
+        actions = if (running) {
+            { OmnixSecondaryButton(stringResource(R.string.omnix_chat_stop), onStop, Modifier.fillMaxWidth()) }
+        } else {
+            null
+        }
+    )
 }
 
 @Composable
 private fun Message(message: Int?) {
     if (message == null) return
-    Spacer(Modifier.height(OmnixTheme.spacing.sm))
-    Text(
+    OmnixHint(
         text = stringResource(message),
-        style = OmnixTheme.typography.body,
         color = OmnixTheme.colors.textPrimary,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     )
