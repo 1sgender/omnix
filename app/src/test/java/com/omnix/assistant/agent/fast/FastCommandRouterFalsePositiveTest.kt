@@ -91,6 +91,15 @@ class FastCommandRouterFalsePositiveTest {
             .forEach { phrase -> assertEquals(phrase, mapOf("action" to "set", "percent" to "30"), volume(phrase)) }
         assertEquals(mapOf("action" to "up"), volume("прибавь громкость на 10"))
         assertEquals(mapOf("action" to "down"), volume("сделай тише"))
+        // 24.12, Alcatel без ответа ИИ: «громкость ноль» сделала громче.
+        listOf("громкость ноль", "громкость на ноль", "сделай громкость до нуля")
+            .forEach { phrase -> assertEquals(phrase, mapOf("action" to "set", "percent" to "0"), volume(phrase)) }
+        listOf("сделай звук на половину", "громкость наполовину")
+            .forEach { phrase -> assertEquals(phrase, mapOf("action" to "set", "percent" to "50"), volume(phrase)) }
+        assertEquals(mapOf("action" to "set", "percent" to "10"), volume("громкость на минимум"))
+        assertEquals(mapOf("action" to "up"), volume("громкость повыше"))
+        assertEquals(mapOf("action" to "down"), volume("громкость пониже"))
+        assertEquals(FastRouteResult.ForwardToLlm, router.route("сделай громкость нормальной"))
     }
 
     @Test
