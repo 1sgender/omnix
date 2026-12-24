@@ -1,6 +1,7 @@
 package com.omnix.assistant.core.privacy
 
-import com.omnix.assistant.agent.journal.JournalStorage
+import com.omnix.assistant.agent.journal.JournalStore
+import com.omnix.assistant.agent.memory.copy.MemoryCopies
 import com.omnix.assistant.agent.memory.dao.ProcedureDao
 import com.omnix.assistant.agent.memory.v2.embed.SaidVectors
 import com.omnix.assistant.agent.memory.v2.recall.HiddenMemory
@@ -20,15 +21,20 @@ interface DataEraser {
 class PhoneDataEraser @Inject constructor(
     private val memory: Memory2Runtime,
     private val procedures: ProcedureDao,
-    private val journal: JournalStorage,
+    private val journal: JournalStore,
     private val clearChatHistory: ClearChatHistoryUseCase,
     private val images: ChatImageStore,
     private val documents: ChatDocumentStore,
     private val hidden: HiddenMemory,
-    private val vectors: SaidVectors
+    private val vectors: SaidVectors,
+    private val copies: MemoryCopies
 ) : DataEraser {
     override suspend fun erase(kind: DeletionKind) {
-        withContext(Dispatchers.IO) { eraseNow(kind) }
+        withContext(Dispatchers.IO) {
+            eraseNow(kind)
+            // Стёртое не должно вернуться из копии.
+            copies.eraseOld()
+        }
     }
 
     private suspend fun eraseNow(kind: DeletionKind) {
@@ -36,7 +42,7 @@ class PhoneDataEraser @Inject constructor(
             DeletionKind.MEMORY -> {
                 memory.wipeEverything()
                 procedures.getAllProcedures().forEach { procedures.deleteProcedure(it.triggerPhrase) }
-                journal.save("[]")
+                journal.clear()
             }
             DeletionKind.CHAT_HISTORY -> {
                 clearChatHistory()

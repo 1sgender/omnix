@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="omnix_copy_title">Memory copy</string>
+    <string name="omnix_copy_intro">Every night OMNIX saves its memory to an encrypted file. Reinstalling the app does not remove it.</string>
+    <string name="omnix_copy_enabled">Save every night</string>
+    <string name="omnix_copy_enabled_body">Memory records, diary, hidden items and chat history. No photos or documents.</string>
+    <string name="omnix_copy_phone">On the phone</string>
+    <string name="omnix_copy_phone_body">Downloads folder → OMNIX</string>
+    <string name="omnix_copy_cloud">Google Drive or another cloud</string>
+    <string name="omnix_copy_cloud_none">Choose a place once: the copy saves your memory if the phone is lost.</string>
+    <string name="omnix_copy_cloud_on">OMNIX updates only this file and cannot see anything else there.</string>
+    <string name="omnix_copy_cloud_failed">Could not update it. Check the internet or choose the place again.</string>
+    <string name="omnix_copy_cloud_off">Stop saving to the cloud</string>
+    <string name="omnix_copy_now">Save now</string>
+    <string name="omnix_copy_code">Copy code</string>
+    <string name="omnix_copy_code_body">Write it down somewhere other than this phone. Without the code nobody can open the copy, not even us.</string>
+    <string name="omnix_copy_code_show">Show code</string>
+    <string name="omnix_copy_code_saved">Code is written down</string>
+    <string name="omnix_copy_own_password">Set my own password</string>
+    <string name="omnix_copy_own_password_body">At least 8 characters. Write it down: without it the copy cannot be opened. Earlier copies open with the earlier code.</string>
+    <string name="omnix_copy_restore_section">After reinstalling</string>
+    <string name="omnix_copy_restore">Bring memory back from a copy</string>
+    <string name="omnix_copy_restore_body">Choose the file in Downloads → OMNIX or in your cloud. Current memory stays, duplicates are skipped.</string>
+    <string name="omnix_copy_enter_body">Enter the copy code or your own password.</string>
+    <string name="omnix_copy_busy">One moment…</string>
+    <string name="omnix_copy_done">The copy is saved</string>
+    <string name="omnix_copy_nothing">Nothing to save yet</string>
+    <string name="omnix_copy_failed">The copy could not be made. Try again.</string>
+    <string name="omnix_copy_restored">Brought back: records — %1$d, chat messages — %2$d</string>
+    <string name="omnix_copy_home_restore">Used OMNIX before? Bring your memory back from a copy.</string>
+    <string name="omnix_copy_home_restore_action">Bring back</string>
+    <string name="omnix_copy_home_code">OMNIX saves your memory every night. Write down the code: without it the copy cannot be opened.</string>
+</resources>

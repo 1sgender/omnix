@@ -4,19 +4,16 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.omnix.assistant.agent.journal.JournalStorage
+import com.omnix.assistant.agent.memory.copy.MemoryCopies
 import com.omnix.assistant.agent.memory.dao.ProcedureDao
 import com.omnix.assistant.agent.memory.v2.FactCategory
 import com.omnix.assistant.agent.memory.v2.FactStatus
-import com.omnix.assistant.agent.memory.v2.MemoryBackupCodec
 import com.omnix.assistant.agent.memory.v2.MemoryBackupException
-import com.omnix.assistant.agent.memory.v2.MemoryBackupService
 import com.omnix.assistant.agent.memory.v2.MemoryFact
 import com.omnix.assistant.agent.memory.v2.MemoryStore
 import com.omnix.assistant.agent.memory.v2.OmniMemory2
 import com.omnix.assistant.agent.memory.v2.RelationType
 import com.omnix.assistant.agent.memory.v2.Sensitivity
-import com.omnix.assistant.agent.memory.v2.embed.E5Small
 import com.omnix.assistant.agent.memory.v2.embed.EmbeddingModelManager
 import com.omnix.assistant.agent.memory.v2.embed.EmbeddingModelState
 import com.omnix.assistant.agent.memory.v2.recall.HiddenMemory
@@ -53,7 +50,7 @@ data class MemoryDetailUi(val fact: MemoryFactUi, val history: List<MemoryFactUi
 /** Итог операции с копией — экран показывает его строкой. */
 sealed interface BackupMessage {
     data class Saved(val facts: Int) : BackupMessage
-    data class Imported(val added: Int, val skipped: Int) : BackupMessage
+    data class Imported(val added: Int, val skipped: Int, val messages: Int = 0) : BackupMessage
     data class Failed(val kind: MemoryBackupException.Kind?) : BackupMessage
 }
 
@@ -91,10 +88,10 @@ class MemoryViewModel @Inject constructor(
     private val runtime: Memory2Runtime,
     private val settings: MemorySettingsStore,
     private val models: EmbeddingModelManager,
-    private val journal: JournalStorage,
     private val procedureDao: ProcedureDao,
     private val eraser: DataEraser,
-    private val hiddenMemory: HiddenMemory
+    private val hiddenMemory: HiddenMemory,
+    private val copies: MemoryCopies
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(MemoryUiState())
@@ -224,63 +221,26 @@ class MemoryViewModel @Inject constructor(
         viewModelScope.launch { models.delete() }
     }
 
-    fun export(uri: Uri, password: CharArray) {
-        _ui.update { it.copy(busy = true, message = null) }
-        viewModelScope.launch {
-            val message = withContext(Dispatchers.IO) {
-                try {
-                    val memory = runtime.memory() ?: return@withContext BackupMessage.Failed(null)
-                    val hidden = hiddenMemory.factsToCopy() ?: return@withContext BackupMessage.Failed(null)
-                    val payload = MemoryBackupService(memory.store).snapshot(journal.load(), settings.current(), E5Small.MODEL_ID, hidden)
-                    val out = context.contentResolver.openOutputStream(uri, "wt") ?: return@withContext BackupMessage.Failed(null)
-                    out.use { MemoryBackupCodec.write(payload, password, it) }
-                    settings.lastBackupAt = System.currentTimeMillis()
-                    BackupMessage.Saved(payload.facts.size)
-                } catch (e: MemoryBackupException) {
-                    BackupMessage.Failed(e.kind)
-                } catch (e: java.io.IOException) {
-                    BackupMessage.Failed(null)
-                } catch (e: SecurityException) {
-                    BackupMessage.Failed(null)
-                } finally {
-                    password.fill(' ')
-                }
-            }
-            _ui.update { it.copy(busy = false, message = message) }
-            refresh()
+    fun export(uri: Uri, password: CharArray) = withFile {
+        try {
+            val out = context.contentResolver.openOutputStream(uri, "wt") ?: return@withFile BackupMessage.Failed(null)
+            val facts = out.use { copies.export(it, password) } ?: return@withFile BackupMessage.Failed(null)
+            settings.lastBackupAt = System.currentTimeMillis()
+            BackupMessage.Saved(facts)
+        } finally {
+            password.fill(' ')
         }
     }
 
-    fun import(uri: Uri, password: CharArray) {
+    fun import(uri: Uri, password: CharArray) = withFile { copies.restoreFrom(context, uri, password.concatToString()) }
+
+    private fun withFile(action: suspend () -> BackupMessage) {
         _ui.update { it.copy(busy = true, message = null) }
         viewModelScope.launch {
-            val message = withContext(Dispatchers.IO) {
-                try {
-                    val memory = runtime.memory() ?: return@withContext BackupMessage.Failed(null)
-                    val input = context.contentResolver.openInputStream(uri) ?: return@withContext BackupMessage.Failed(null)
-                    val payload = input.use { MemoryBackupCodec.read(it, password) }
-                    val report = MemoryBackupService(memory.store).restore(payload, hiddenMemory::hideCopied)
-                    payload.journal?.let { mergeJournal(it) }
-                    BackupMessage.Imported(report.added, report.skipped)
-                } catch (e: MemoryBackupException) {
-                    BackupMessage.Failed(e.kind)
-                } catch (e: java.io.IOException) {
-                    BackupMessage.Failed(null)
-                } catch (e: SecurityException) {
-                    BackupMessage.Failed(null)
-                } finally {
-                    password.fill(' ')
-                }
-            }
+            val message = withContext(Dispatchers.IO) { orFailed(action) }
             _ui.update { it.copy(busy = false, message = message) }
             refresh()
         }
-    }
-
-    /** Дневник из копии: если на телефоне пусто — как есть; иначе остаётся текущий (без потери записей телефона). */
-    private fun mergeJournal(json: String) {
-        val current = journal.load()?.trim()
-        if (current.isNullOrEmpty() || current == "[]") journal.save(json)
     }
 
     fun clearMessage() = _ui.update { it.copy(message = null) }

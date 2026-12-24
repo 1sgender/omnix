@@ -87,6 +87,9 @@ import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
+/** Карточка на главной: что случилось и одна кнопка. */
+class HomeNotice(val message: String, val action: String, val onAction: () -> Unit, val onDismiss: () -> Unit)
+
 /**
  * Home — the OMNIX logo is the assistant's power switch.
  *
@@ -120,7 +123,8 @@ fun HomeScreen(
     microphoneSettingsNeeded: Boolean = false,
     backgroundRestricted: Boolean = false,
     onAllowBackground: () -> Unit = {},
-    onDismissBackground: () -> Unit = {}
+    onDismissBackground: () -> Unit = {},
+    notice: HomeNotice? = null
 ) {
     val on = state.assistantPower == AssistantPower.ON
     // Блоки видны, пока OMNIX выключен или ждёт «Омни» («Готов»). Большой
@@ -187,6 +191,9 @@ fun HomeScreen(
                     onAction = onAllowBackground,
                     onDismiss = onDismissBackground
                 )
+            } else if (notice != null && showCards && state.assistantPowerError == null) {
+                Spacer(Modifier.height(20.dp))
+                HomeNoticeCard(notice.message, notice.action, notice.onAction, notice.onDismiss)
             }
 
             AnimatedVisibility(

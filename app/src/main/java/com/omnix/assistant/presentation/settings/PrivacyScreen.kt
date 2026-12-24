@@ -69,7 +69,8 @@ fun PrivacyScreen(
     deletion: PrivacyDeletionUiState = PrivacyDeletionUiState(),
     onDelete: ((DeletionKind) -> Unit)? = null,
     onCancelDelete: (DeletionKind) -> Unit = {},
-    onOpenConfirmations: (() -> Unit)? = null
+    onOpenConfirmations: (() -> Unit)? = null,
+    memory: @Composable () -> Unit = {}
 ) {
     val spacing = OmnixTheme.spacing
     var armed by remember { mutableStateOf<DeletionKind?>(null) }
@@ -140,6 +141,7 @@ fun PrivacyScreen(
                 }
             }
         }
+        memory()
     }
 
     armed?.let { kind ->

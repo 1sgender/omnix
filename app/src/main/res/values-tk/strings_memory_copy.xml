@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="omnix_copy_title">Ýadyň nusgasy</string>
+    <string name="omnix_copy_intro">OMNIX her gije ýady şifrlenen faýla saklaýar. Programmany gaýtadan gurnamak ony pozmaýar.</string>
+    <string name="omnix_copy_enabled">Her gije sakla</string>
+    <string name="omnix_copy_enabled_body">Ýat ýazgylary, gündelik, gizlenenler we söhbet taryhy. Suratsyz we resminamasyz.</string>
+    <string name="omnix_copy_phone">Telefonda</string>
+    <string name="omnix_copy_phone_body">«Download» papkasy → OMNIX</string>
+    <string name="omnix_copy_cloud">Google Drive ýa-da başga bulut</string>
+    <string name="omnix_copy_cloud_none">Ýeri bir gezek saýlaň: telefon ýitse, nusga ýady halas eder.</string>
+    <string name="omnix_copy_cloud_on">OMNIX diňe şu faýly täzeleýär, buluddaky başga zady görmeýär.</string>
+    <string name="omnix_copy_cloud_failed">Täzeläp bolmady. Interneti barlaň ýa-da ýeri täzeden saýlaň.</string>
+    <string name="omnix_copy_cloud_off">Buluda saklamagy bes et</string>
+    <string name="omnix_copy_now">Häzir sakla</string>
+    <string name="omnix_copy_code">Nusganyň kody</string>
+    <string name="omnix_copy_code_body">Ony bu telefona däl, başga ýere ýazyň. Kodsuz nusgany hiç kim açyp bilmez, biz hem.</string>
+    <string name="omnix_copy_code_show">Kody görkez</string>
+    <string name="omnix_copy_code_saved">Kod ýazyldy</string>
+    <string name="omnix_copy_own_password">Öz parolyňyzy goýuň</string>
+    <string name="omnix_copy_own_password_body">Azyndan 8 nyşan. Ony ýazyp goýuň: onsuz nusga açylmaýar. Öňki nusgalar öňki kod bilen açylýar.</string>
+    <string name="omnix_copy_restore_section">Gaýtadan gurnandan soň</string>
+    <string name="omnix_copy_restore">Ýady nusgadan gaýtar</string>
+    <string name="omnix_copy_restore_body">Faýly «Download» → OMNIX papkasyndan ýa-da buluddan saýlaň. Häzirki ýat galýar, gaýtalanýanlar geçirilmeýär.</string>
+    <string name="omnix_copy_enter_body">Nusganyň koduny ýa-da öz parolyňyzy ýazyň.</string>
+    <string name="omnix_copy_busy">Bir minut…</string>
+    <string name="omnix_copy_done">Nusga saklandy</string>
+    <string name="omnix_copy_nothing">Entek saklara zat ýok</string>
+    <string name="omnix_copy_failed">Nusga alynmady. Täzeden synanyşyň.</string>
+    <string name="omnix_copy_restored">Gaýtaryldy: ýazgylar — %1$d, söhbet habarlary — %2$d</string>
+    <string name="omnix_copy_home_restore">OMNIX-i öň ulandyňyzmy? Ýadyňyzy nusgadan gaýtaryň.</string>
+    <string name="omnix_copy_home_restore_action">Gaýtar</string>
+    <string name="omnix_copy_home_code">OMNIX ýady her gije saklaýar. Kody ýazyp goýuň: onsuz nusga açylmaýar.</string>
+</resources>

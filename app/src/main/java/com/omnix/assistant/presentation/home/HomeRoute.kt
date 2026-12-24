@@ -18,15 +18,19 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.omnix.assistant.R
 import com.omnix.assistant.core.battery.BatteryOptimizationHelper
 import com.omnix.assistant.presentation.chat.ChatModelSheet
 import com.omnix.assistant.presentation.chat.collectModelPickerState
 import com.omnix.assistant.presentation.navigation.OmnixDestination
 import com.omnix.assistant.presentation.settings.AiModelViewModel
+import com.omnix.assistant.presentation.settings.MemoryCopyViewModel
+import com.omnix.assistant.presentation.settings.SECTION_MEMORY_COPY
 import com.omnix.assistant.presentation.state.AssistantPowerError
 import com.omnix.assistant.presentation.state.OmnixUiState
 import com.omnix.assistant.presentation.state.OmnixViewModel
@@ -127,7 +131,8 @@ fun HomeRoute(
             dismissed = backgroundCardDismissed
         ),
         onAllowBackground = { BatteryOptimizationHelper.requestIgnoreBatteryOptimizations(context) },
-        onDismissBackground = { backgroundCardDismissed = true }
+        onDismissBackground = { backgroundCardDismissed = true },
+        notice = memoryCopyNotice(onOpen)
     )
 
     if (modelSheetOpen) {
@@ -137,5 +142,22 @@ fun HomeRoute(
             onOpenTariffs = onOpenTariffs,
             onDismiss = { modelSheetOpen = false }
         )
+    }
+}
+
+/** Новому приложению — предложение вернуть память; когда копия уже есть — просьба записать её код. */
+@Composable
+private fun memoryCopyNotice(onOpen: (OmnixDestination) -> Unit): HomeNotice? {
+    val viewModel: MemoryCopyViewModel = hiltViewModel()
+    val copy by viewModel.state.collectAsStateWithLifecycle()
+    val open = { onOpen(OmnixDestination.SettingsSection(SECTION_MEMORY_COPY)) }
+    return when {
+        copy.offerRestore -> HomeNotice(
+            stringResource(R.string.omnix_copy_home_restore), stringResource(R.string.omnix_copy_home_restore_action), open, viewModel::closeOffer
+        )
+        copy.askToSaveCode -> HomeNotice(
+            stringResource(R.string.omnix_copy_home_code), stringResource(R.string.omnix_copy_code_show), open, viewModel::remindLater
+        )
+        else -> null
     }
 }

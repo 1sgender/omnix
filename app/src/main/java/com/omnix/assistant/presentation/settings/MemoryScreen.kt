@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.memory.v2.FactCategory
@@ -325,7 +326,9 @@ fun MemoryScreen(
     }
     passwordFor?.let { purpose ->
         PasswordDialog(
-            purpose = purpose,
+            title = stringResource(R.string.omnix_mem2_password_title),
+            body = stringResource(if (purpose == PasswordPurpose.EXPORT) R.string.omnix_mem2_password_body else R.string.omnix_copy_enter_body),
+            repeat = purpose == PasswordPurpose.EXPORT,
             onDismiss = {
                 passwordFor = null
                 pendingImport = null
@@ -347,25 +350,25 @@ fun MemoryScreen(
 private enum class PasswordPurpose { EXPORT, IMPORT }
 
 @Composable
-private fun PasswordDialog(purpose: PasswordPurpose, onDismiss: () -> Unit, onPassword: (CharArray) -> Unit) {
+internal fun PasswordDialog(title: String, body: String, repeat: Boolean, onDismiss: () -> Unit, onPassword: (CharArray) -> Unit) {
     var first by remember { mutableStateOf("") }
     var second by remember { mutableStateOf("") }
-    val export = purpose == PasswordPurpose.EXPORT
     val tooShort = first.length < MemoryBackupCodec.MIN_PASSWORD
-    val mismatch = export && second.isNotEmpty() && first != second
+    val mismatch = repeat && second.isNotEmpty() && first != second
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.omnix_mem2_password_title)) },
+        title = { Text(title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.omnix_mem2_password_body), style = OmnixTheme.typography.caption, color = OmnixTheme.colors.textSecondary)
+                Text(body, style = OmnixTheme.typography.caption, color = OmnixTheme.colors.textSecondary)
                 OmnixTextFieldRow(
                     title = stringResource(R.string.omnix_mem2_password),
                     value = first,
                     onValueChange = { first = it },
-                    visualTransformation = PasswordVisualTransformation()
+                    // Код копии длинный: набирая его вслепую, легко ошибиться.
+                    visualTransformation = if (repeat) PasswordVisualTransformation() else VisualTransformation.None
                 )
-                if (export) {
+                if (repeat) {
                     OmnixTextFieldRow(
                         title = stringResource(R.string.omnix_mem2_password_repeat),
                         value = second,
@@ -384,7 +387,7 @@ private fun PasswordDialog(purpose: PasswordPurpose, onDismiss: () -> Unit, onPa
                     first = ""
                     second = ""
                 },
-                enabled = !tooShort && (!export || first == second)
+                enabled = !tooShort && (!repeat || first == second)
             ) { Text(stringResource(R.string.omnix_mem2_continue)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.omnix_cancel)) } }
@@ -448,7 +451,7 @@ private fun stateLine(state: MemoryState): String? = when (state) {
 }
 
 @Composable
-private fun backupMessage(msg: BackupMessage): String = when (msg) {
+internal fun backupMessage(msg: BackupMessage): String = when (msg) {
     is BackupMessage.Saved -> stringResource(R.string.omnix_mem2_backup_done, msg.facts)
     is BackupMessage.Imported -> stringResource(R.string.omnix_mem2_import_done, msg.added, msg.skipped)
     is BackupMessage.Failed -> stringResource(
@@ -502,7 +505,7 @@ private fun ForgetSheet(detail: String, confirmLabel: String, onConfirm: () -> U
 
 /** «Скрыто по вашей просьбе»: OMNIX это не использует, но запись цела и возвращается одной кнопкой. */
 @Composable
-private fun HiddenSection(hidden: List<HiddenRequest>, onRestore: (Long) -> Unit) {
+internal fun HiddenSection(hidden: List<HiddenRequest>, onRestore: (Long) -> Unit) {
     OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_memory_section_hidden))
     Text(
         text = stringResource(R.string.omnix_memory_hidden_body),

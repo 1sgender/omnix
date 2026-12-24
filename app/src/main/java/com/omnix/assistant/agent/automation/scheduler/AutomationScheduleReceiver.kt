@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.omnix.assistant.agent.memory.copy.MemoryCopyWorker
 import com.omnix.assistant.agent.automation.dao.AutomationDao
 import com.omnix.assistant.agent.automation.engine.PersonalAutomationEngine
 import dagger.hilt.EntryPoint
@@ -75,6 +76,10 @@ class AutomationScheduleReceiver : BroadcastReceiver() {
         if (context == null || intent == null) return
         val action = intent.action ?: return
         Log.d(TAG, "onReceive action: $action")
+
+        if (action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            MemoryCopyWorker.schedule(context.applicationContext)
+        }
 
         // H-06: BOOT_COMPLETED не должен запускать reconcile прямо в
         // BroadcastReceiver (система убивает receiver через ~10с и ждёт

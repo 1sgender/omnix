@@ -55,7 +55,7 @@ class SaidMemory(
     private class Snapshot(
         val stamp: String,
         val spans: List<HiddenSpan>,
-        val readable: Boolean,
+        val usable: Boolean,
         val said: List<SaidTurn>,
         val reading: HiddenWords.Reading,
         val visible: MutableList<SaidTurn>,
@@ -69,21 +69,22 @@ class SaidMemory(
     private suspend fun current(): Snapshot {
         val stamp = log.stamp()
         val spans = hidden.load().spans.value
-        val before = snapshot?.takeIf { it.spans === spans && it.readable == hidden.readable }
+        val usable = hidden.usable
+        val before = snapshot?.takeIf { it.spans === spans && it.usable == usable }
         if (before?.stamp == stamp) return before
-        val said = if (hidden.readable) log.turns() else emptyList()
+        val said = if (usable) log.turns() else emptyList()
         if (before != null && said.size >= before.said.size && said.firstOrNull() == before.said.firstOrNull() &&
             before.said.lastOrNull() == said.getOrNull(before.said.lastIndex)
         ) {
             val added = said.drop(before.said.size).mapNotNull { before.reading.next(it) }
             before.visible += added
             before.index.add(added)
-            return Snapshot(stamp, spans, before.readable, said, before.reading, before.visible, before.index).also { snapshot = it }
+            return Snapshot(stamp, spans, before.usable, said, before.reading, before.visible, before.index).also { snapshot = it }
         }
         dropDeleted(spans)
         val reading = hidden.words().Reading()
         val visible = said.mapNotNullTo(ArrayList()) { reading.next(it) }
-        return Snapshot(stamp, hidden.spans.value, hidden.readable, said, reading, visible, SaidIndex(visible)).also { snapshot = it }
+        return Snapshot(stamp, hidden.spans.value, usable, said, reading, visible, SaidIndex(visible)).also { snapshot = it }
     }
 
     private suspend fun dropDeleted(spans: List<HiddenSpan>) {

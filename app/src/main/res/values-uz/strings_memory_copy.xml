@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="omnix_copy_title">Xotira nusxasi</string>
+    <string name="omnix_copy_intro">OMNIX har kecha xotirani shifrlangan faylga saqlaydi. Ilovani qayta o‘rnatish uni o‘chirmaydi.</string>
+    <string name="omnix_copy_enabled">Har kecha saqlash</string>
+    <string name="omnix_copy_enabled_body">Xotira yozuvlari, kundalik, yashirilganlar va suhbat tarixi. Surat va hujjatlarsiz.</string>
+    <string name="omnix_copy_phone">Telefonda</string>
+    <string name="omnix_copy_phone_body">Yuklanmalar papkasi → OMNIX</string>
+    <string name="omnix_copy_cloud">Google Drive yoki boshqa bulut</string>
+    <string name="omnix_copy_cloud_none">Joyni bir marta tanlang: telefon yo‘qolsa, nusxa xotirani saqlab qoladi.</string>
+    <string name="omnix_copy_cloud_on">OMNIX faqat shu faylni yangilaydi, bulutdagi boshqa narsani ko‘rmaydi.</string>
+    <string name="omnix_copy_cloud_failed">Yangilab bo‘lmadi. Internetni tekshiring yoki joyni qayta tanlang.</string>
+    <string name="omnix_copy_cloud_off">Bulutga saqlashni to‘xtatish</string>
+    <string name="omnix_copy_now">Hozir saqlash</string>
+    <string name="omnix_copy_code">Nusxa kodi</string>
+    <string name="omnix_copy_code_body">Uni bu telefonga emas, boshqa joyga yozib qo‘ying. Kodsiz nusxani hech kim ocholmaydi, biz ham.</string>
+    <string name="omnix_copy_code_show">Kodni ko‘rsatish</string>
+    <string name="omnix_copy_code_saved">Kod yozib olindi</string>
+    <string name="omnix_copy_own_password">O‘z parolimni qo‘yish</string>
+    <string name="omnix_copy_own_password_body">Kamida 8 belgi. Yozib qo‘ying: usiz nusxa ochilmaydi. Avvalgi nusxalar avvalgi kod bilan ochiladi.</string>
+    <string name="omnix_copy_restore_section">Qayta o‘rnatgandan keyin</string>
+    <string name="omnix_copy_restore">Xotirani nusxadan qaytarish</string>
+    <string name="omnix_copy_restore_body">Faylni Yuklanmalar → OMNIX papkasidan yoki bulutdan tanlang. Joriy xotira qoladi, takrorlar o‘tkazib yuboriladi.</string>
+    <string name="omnix_copy_enter_body">Nusxa kodini yoki o‘z parolingizni kiriting.</string>
+    <string name="omnix_copy_busy">Bir daqiqa…</string>
+    <string name="omnix_copy_done">Nusxa saqlandi</string>
+    <string name="omnix_copy_nothing">Hozircha saqlaydigan narsa yo‘q</string>
+    <string name="omnix_copy_failed">Nusxa olinmadi. Qayta urinib ko‘ring.</string>
+    <string name="omnix_copy_restored">Qaytarildi: yozuvlar — %1$d, suhbat xabarlari — %2$d</string>
+    <string name="omnix_copy_home_restore">OMNIX’dan avval foydalanganmisiz? Xotirangizni nusxadan qaytaring.</string>
+    <string name="omnix_copy_home_restore_action">Qaytarish</string>
+    <string name="omnix_copy_home_code">OMNIX xotirani har kecha saqlaydi. Kodni yozib qo‘ying: usiz nusxa ochilmaydi.</string>
+</resources>

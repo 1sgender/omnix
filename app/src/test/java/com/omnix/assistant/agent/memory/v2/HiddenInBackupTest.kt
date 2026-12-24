@@ -53,7 +53,7 @@ class HiddenInBackupTest {
         val newHidden = HiddenMemory(Storage())
         val new = phone(newHidden)
         new.tell("city" to "Мары", "work" to "школа")
-        MemoryBackupService(new.store).restore(MemoryBackupCodec.read(ByteArrayInputStream(bytes), password), newHidden::hideCopied)
+        MemoryBackupService(new.store).restore(MemoryBackupCodec.read(ByteArrayInputStream(bytes), password), newHidden)
 
         fun usable() = runBlocking { VisibleMemoryStore(new.store, newHidden::facts).find(null, null, MemoryStore.CURRENT).map { it.obj }.toSet() }
         assertTrue(usable().none { it == "улица Навои" || it == "дом 5" })

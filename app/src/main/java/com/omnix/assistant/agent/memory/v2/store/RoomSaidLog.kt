@@ -34,6 +34,11 @@ class RoomSaidLog @Inject constructor(private val messages: MessageDao) : SaidLo
         return turns
     }
 
+    /** Из копии вернулись старые реплики: их место — по времени, а не в конце. */
+    fun forgetSeen() {
+        seen = null
+    }
+
     override suspend fun stamp(): String = messages.getHistoryMark().let { "${it.total}:${it.lastId}" }
 
     override suspend fun existing(ids: Set<Long>): Set<Long> = ids.chunked(IDS_PER_QUERY).flatMapTo(HashSet()) { messages.getExistingIds(it) }

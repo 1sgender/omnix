@@ -71,6 +71,13 @@ interface MessageDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMessage(message: MessageEntity): Long
 
+    @Query("SELECT * FROM messages WHERE id > :afterId ORDER BY id ASC LIMIT :limit")
+    suspend fun getPage(afterId: Long, limit: Int): List<MessageEntity>
+
+    /** Все разом или ни одного: оборванный возврат из копии не оставит половину разговора. */
+    @Insert
+    suspend fun insertMessages(messages: List<MessageEntity>): List<Long>
+
     @Query("DELETE FROM messages")
     suspend fun clearAllMessages()
 

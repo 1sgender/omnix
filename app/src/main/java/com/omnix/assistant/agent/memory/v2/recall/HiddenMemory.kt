@@ -32,6 +32,22 @@ class HiddenMemory(private val storage: HiddenStorage) {
         private set
     private var loaded = false
 
+    @Volatile
+    private var restoring = false
+
+    /** Можно ли сейчас вспоминать: список читается и память не возвращается из копии. */
+    val usable: Boolean get() = readable && !restoring
+
+    /** Пока из копии возвращаются записи, скрытые среди них ещё не отмечены — памятью не пользуемся. */
+    suspend fun <T> whileRestoring(block: suspend () -> T): T {
+        restoring = true
+        return try {
+            block()
+        } finally {
+            restoring = false
+        }
+    }
+
     fun load(): HiddenMemory {
         synchronized(lock) {
             if (loaded) return this
@@ -46,7 +62,7 @@ class HiddenMemory(private val storage: HiddenStorage) {
     fun words(): HiddenWords = HiddenWords(load().spans.value)
 
     /** Факты памяти, которые сейчас нельзя использовать; null — список не читается, нельзя никакие. */
-    fun facts(): Set<Long>? = if (load().readable) factIds() else null
+    fun facts(): Set<Long>? = if (load().usable) factIds() else null
 
     private fun factIds(): Set<Long> = spans.value.filter { it.active && it.turnId < 0 }.mapTo(HashSet()) { -it.turnId }
 
@@ -55,10 +71,16 @@ class HiddenMemory(private val storage: HiddenStorage) {
         spans.value.filter { it.active && it.turnId < 0 }.distinctBy { it.turnId }
             .map { HiddenFact(-it.turnId, it.kind, it.topic, it.createdAt, it.requestTurnId) }
 
-    /** Скрытое из копии. Просьбы того телефона здесь нет, поэтому её номер — отрицательный: с репликой не совпадёт. */
-    fun hideCopied(fact: HiddenFact) = update { all ->
-        val request = -kotlin.math.abs(fact.request)
-        all + HiddenSpan((all.maxOfOrNull { it.id } ?: 0L) + 1, fact.kind, -fact.factId, "", fact.topic, fact.createdAt, requestTurnId = request)
+    /** Скрытое в разговорах — для копии; null, как и у [factsToCopy]: без списка копия раскрыла бы скрытое. */
+    fun talksToCopy(): List<HiddenSpan>? = if (!load().readable) null else spans.value.filter { it.active && it.turnId > 0 }
+
+    /** Скрытое из копии: номера реплик и записей — уже этого телефона. */
+    fun hideCopied(spans: List<HiddenSpan>) {
+        if (spans.isEmpty()) return
+        update { all ->
+            var id = all.maxOfOrNull { it.id } ?: 0L
+            all + spans.map { it.copy(id = ++id) }
+        }
     }
 
     /** Отложенные «на потом»: по одной записи на просьбу. */

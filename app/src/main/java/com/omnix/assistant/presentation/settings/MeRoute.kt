@@ -104,6 +104,12 @@ fun MeRoute(
                         label = stringResource(R.string.omnix_privacy_title),
                         value = "",
                         destination = OmnixDestination.Privacy
+                    ),
+                    MeRow(
+                        icon = OmnixMemoryLineIcon,
+                        label = stringResource(R.string.omnix_copy_title),
+                        value = "",
+                        destination = OmnixDestination.SettingsSection(SECTION_MEMORY_COPY)
                     )
                 )
             ),

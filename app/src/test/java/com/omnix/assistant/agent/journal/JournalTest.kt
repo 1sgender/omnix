@@ -48,6 +48,28 @@ class JournalTest {
     }
 
     @Test
+    fun `a copy brings the diary back without duplicates and without losing new entries`() {
+        val old = JournalStore(JournalStorage.InMemory())
+        old.add("Встретился с Ахмедом", morning)
+        old.add("Обед", morning + 3 * hour)
+        val storage = JournalStorage.InMemory()
+        val store = JournalStore(storage)
+        store.add("Обед", morning + 3 * hour)
+        store.add("Вечером", morning + 9 * hour)
+        repeat(2) { store.merge(old.export()!!) }
+        store.add("Ночью", morning + 10 * hour)
+        assertEquals(
+            listOf("Встретился с Ахмедом", "Обед", "Вечером", "Ночью"),
+            JournalStore(storage).forDay(LocalDate.of(2026, 12, 10), zone).map { it.text }
+        )
+        store.clear()
+        store.add("Новое", morning)
+        assertEquals(1, JournalStore(storage).count())
+        store.clear()
+        assertNull(store.export())
+    }
+
+    @Test
     fun `old entries are dropped`() {
         val store = JournalStore(JournalStorage.InMemory())
         store.add("давно", morning - 100 * 24 * hour)

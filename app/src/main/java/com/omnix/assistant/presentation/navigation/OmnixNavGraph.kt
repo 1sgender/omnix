@@ -324,6 +324,7 @@ fun OmnixNavGraph(
                     onOpenConfirmations = {
                         navController.navigateSingleTop(OmnixDestination.Confirmations)
                     },
+                    memory = { com.omnix.assistant.presentation.settings.PrivacyMemorySection() },
                     onManagePermissions = {
                         context.startActivity(
                             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="omnix_copy_title">Bellek yedeği</string>
+    <string name="omnix_copy_intro">OMNIX her gece belleği şifreli bir dosyaya kaydeder. Uygulamayı yeniden yüklemek onu silmez.</string>
+    <string name="omnix_copy_enabled">Her gece kaydet</string>
+    <string name="omnix_copy_enabled_body">Bellek kayıtları, günlük, gizlenenler ve sohbet geçmişi. Fotoğraf ve belge yok.</string>
+    <string name="omnix_copy_phone">Telefonda</string>
+    <string name="omnix_copy_phone_body">İndirilenler klasörü → OMNIX</string>
+    <string name="omnix_copy_cloud">Google Drive veya başka bir bulut</string>
+    <string name="omnix_copy_cloud_none">Yeri bir kez seçin: telefon kaybolursa yedek belleği kurtarır.</string>
+    <string name="omnix_copy_cloud_on">OMNIX yalnızca bu dosyayı günceller, buluttaki başka hiçbir şeyi görmez.</string>
+    <string name="omnix_copy_cloud_failed">Güncellenemedi. İnterneti kontrol edin veya yeri yeniden seçin.</string>
+    <string name="omnix_copy_cloud_off">Buluta kaydetmeyi bırak</string>
+    <string name="omnix_copy_now">Şimdi kaydet</string>
+    <string name="omnix_copy_code">Yedek kodu</string>
+    <string name="omnix_copy_code_body">Onu bu telefondan başka bir yere yazın. Kod olmadan yedeği kimse açamaz, biz bile.</string>
+    <string name="omnix_copy_code_show">Kodu göster</string>
+    <string name="omnix_copy_code_saved">Kod yazıldı</string>
+    <string name="omnix_copy_own_password">Kendi parolamı belirle</string>
+    <string name="omnix_copy_own_password_body">En az 8 karakter. Bir yere yazın: o olmadan yedek açılamaz. Önceki yedekler önceki kodla açılır.</string>
+    <string name="omnix_copy_restore_section">Yeniden yükledikten sonra</string>
+    <string name="omnix_copy_restore">Belleği yedekten geri getir</string>
+    <string name="omnix_copy_restore_body">Dosyayı İndirilenler → OMNIX klasöründen veya buluttan seçin. Mevcut bellek kalır, tekrarlar atlanır.</string>
+    <string name="omnix_copy_enter_body">Yedek kodunu veya kendi parolanızı girin.</string>
+    <string name="omnix_copy_busy">Bir dakika…</string>
+    <string name="omnix_copy_done">Yedek kaydedildi</string>
+    <string name="omnix_copy_nothing">Henüz kaydedilecek bir şey yok</string>
+    <string name="omnix_copy_failed">Yedek alınamadı. Tekrar deneyin.</string>
+    <string name="omnix_copy_restored">Geri geldi: kayıt — %1$d, sohbet mesajı — %2$d</string>
+    <string name="omnix_copy_home_restore">OMNIX’i daha önce kullandınız mı? Belleğinizi yedekten geri getirin.</string>
+    <string name="omnix_copy_home_restore_action">Geri getir</string>
+    <string name="omnix_copy_home_code">OMNIX belleği her gece kaydeder. Kodu yazın: o olmadan yedek açılamaz.</string>
+</resources>
