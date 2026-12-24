@@ -262,7 +262,12 @@ data class AiGenerationConfig(
     /** Переводчик (source = TRANSLATE): роль синхрониста вместо роли ассистента. */
     val translateSystemPrompt: String = DEFAULT_TRANSLATE_SYSTEM_PROMPT,
     val translateMaxTokens: Int = 900,
-    val translateTemperature: Double = 0.2
+    val translateTemperature: Double = 0.2,
+    /** Проверка команд телефона (source = COMMAND): короткий ответ «верно / исправь / не то». */
+    val commandSystemPrompt: String = DEFAULT_COMMAND_SYSTEM_PROMPT,
+    val commandMaxTokens: Int = 400,
+    /** Модель Groq для проверки команд; null — основная. */
+    val commandGroqModel: String? = DEFAULT_COMMAND_GROQ_MODEL
 ) {
     init {
         require(maxTokens > 0) { "maxTokens must be positive" }
@@ -274,6 +279,8 @@ data class AiGenerationConfig(
         require(chatSystemPrompt.isNotBlank()) { "chatSystemPrompt must not be blank" }
         require(translateSystemPrompt.isNotBlank()) { "translateSystemPrompt must not be blank" }
         require(translateMaxTokens > 0) { "translateMaxTokens must be positive" }
+        require(commandSystemPrompt.isNotBlank()) { "commandSystemPrompt must not be blank" }
+        require(commandMaxTokens > 0) { "commandMaxTokens must be positive" }
         require(translateTemperature.isFinite() && translateTemperature in 0.0..2.0) {
             "translateTemperature must be finite and in 0.0..2.0"
         }
@@ -286,6 +293,25 @@ data class AiGenerationConfig(
                 "Отвечай кратко и по существу: 1-3 предложения. Без markdown, списков и спецсимволов — " +
                 "ответ будет озвучен вслух. " +
                 "${com.omnix.server.search.RetellingSearchProvider.HOME_COUNTRY} В запросе к поиску называй страну."
+
+        /** Отвечает за 0,4 с, 25 из 29 проверочных фраз (24.12); лимит отдельный от gpt-oss-120b. */
+        const val DEFAULT_COMMAND_GROQ_MODEL = "openai/gpt-oss-20b"
+
+        /** Что предложил телефон и схема инструмента приходят от клиента в systemContext. */
+        const val DEFAULT_COMMAND_SYSTEM_PROMPT =
+            "Ты проверяешь команды голосового помощника OMNIX. Телефон разобрал фразу человека по правилам и " +
+                "предлагает действие. Реши, просит ли человек сделать именно это прямо сейчас. Ответь одним JSON " +
+                "без пояснений:\n" +
+                "{\"ok\":true} — да, человек просит именно это действие.\n" +
+                "{\"tool_calls\":[{\"tool\":\"…\",\"arguments\":{…}}]} — действие то, но параметры разобраны " +
+                "неправильно: верни тот же инструмент с исправленными параметрами по его схеме.\n" +
+                "{\"ok\":false} — нет: это вопрос («как открыть…», «почему включается…», «напомни, как называется…»), " +
+                "отрицание («не включай»), рассказ или жалоба, где нужные слова встретились случайно («я дома телефон " +
+                "забыл», «надо бы позвонить, но боюсь»), просьба о другом или сразу о нескольких делах, а здесь только " +
+                "одно из них.\n" +
+                "Опечатки, транслит и разговорная речь — не повод для отказа. Человек может говорить по-русски, " +
+                "по-туркменски, по-английски, по-турецки, по-узбекски и по-казахски. Просьба без вопроса и " +
+                "отрицания, подходящая по смыслу, — это {\"ok\":true}."
 
         /**
          * Синхронист-дипломат (17.12, тест на 339 фразах 9 языковых пар). Языки и уже
@@ -663,6 +689,8 @@ data class ServerConfig(
                     chatMaxTokens = int("AI_CHAT_MAX_TOKENS", 1_500),
                     temperature = str("AI_TEMPERATURE")?.toDoubleOrNull() ?: 0.6,
                     freeTierGeminiModel = (str("GEMINI_FREE_MODEL") ?: DEFAULT_FREE_TIER_GEMINI_MODEL)
+                        .takeIf { it.isNotBlank() && it != "-" },
+                    commandGroqModel = (str("GROQ_COMMAND_MODEL") ?: AiGenerationConfig.DEFAULT_COMMAND_GROQ_MODEL)
                         .takeIf { it.isNotBlank() && it != "-" }
                 ),
                 deployment = deployment,

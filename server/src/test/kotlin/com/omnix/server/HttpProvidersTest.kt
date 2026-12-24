@@ -95,6 +95,44 @@ class HttpProvidersTest {
     }
 
     @Test
+    fun `small groq model replaces the main one and is named in the answer`() = runBlocking {
+        val ok = """{"choices":[{"message":{"role":"assistant","content":"ok"}}]}"""
+        val transport = FakeTransport(HttpTransportResponse(200, ok))
+        val req = request().copy(smallGroqModel = "openai/gpt-oss-20b", reasoningEffort = "low")
+
+        val result = GroqProvider(config(ProviderId.GROQ), transport, json).execute(req) as ProviderResult.Success
+
+        val body = json.parseToJsonElement(transport.captured!!.body).jsonObject
+        assertEquals("openai/gpt-oss-20b", body["model"]!!.jsonPrimitive.content)
+        assertEquals("low", body["reasoning_effort"]!!.jsonPrimitive.content)
+        assertEquals("openai/gpt-oss-20b", result.model)
+    }
+
+    /** У маленькой модели свой лимит: её 429 не отнимает ключ у основной. */
+    @Test
+    fun `a key exhausted by the small model still serves the main one`() = runBlocking {
+        val used = mutableListOf<Pair<String, String>>()
+        val transport = object : HttpTransport {
+            override suspend fun post(
+                url: String, headers: Map<String, String>, body: String, connectTimeoutMs: Long, requestTimeoutMs: Long
+            ): HttpTransportResponse {
+                val model = json.parseToJsonElement(body).jsonObject["model"]!!.jsonPrimitive.content
+                used += headers.getValue("Authorization").removePrefix("Bearer ") to model
+                return if (model == "small") HttpTransportResponse(429, "") else HttpTransportResponse(
+                    200, """{"choices":[{"message":{"role":"assistant","content":"ok"}}]}"""
+                )
+            }
+        }
+        val provider = GroqProvider(config(ProviderId.GROQ).copy(apiKeys = listOf("k1", "k2")), transport, json)
+
+        assertTrue(provider.execute(request().copy(smallGroqModel = "small")) is ProviderResult.Failure)
+        assertTrue(provider.execute(request()) is ProviderResult.Success)
+        assertTrue(provider.execute(request()) is ProviderResult.Success)
+
+        assertEquals(listOf("k1" to "oai-test", "k2" to "oai-test"), used.filter { it.second != "small" })
+    }
+
+    @Test
     fun `groq includes history in system-user-assistant order`() = runBlocking {
         val transport = FakeTransport(
             HttpTransportResponse(

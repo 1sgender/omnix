@@ -213,7 +213,13 @@ abstract class BaseHttpProvider(
     }
 
     /** Пул живёт в синглтоне провайдера — состояние делят все запросы. */
-    protected val keyPool = ApiKeyPool(config.apiKeys)
+    private val keyPool = ApiKeyPool(config.apiKeys)
+
+    /**
+     * Ключи маленькой модели: лимиты у провайдера свои у каждой модели, и ключ, исчерпанный
+     * одной, для другой ещё годен.
+     */
+    private val smallModelKeyPool = ApiKeyPool(config.apiKeys)
 
     override fun isConfigured(): Boolean = config.enabled && config.hasKey
 
@@ -227,25 +233,26 @@ abstract class BaseHttpProvider(
 
         // Ротация ключей: только 429 перебирает пул (сеть/таймаут/AUTH
         // другим ключом не чинятся — отдаём сразу, без сжигания латентности).
-        val attempts = minOf(keyPool.size.coerceAtLeast(1), MAX_KEY_ATTEMPTS)
+        val pool = if (request.usesSmallModel(id)) smallModelKeyPool else keyPool
+        val attempts = minOf(pool.size.coerceAtLeast(1), MAX_KEY_ATTEMPTS)
         repeat(attempts) { attempt ->
-            val key = keyPool.current()
+            val key = pool.current()
                 ?: return ProviderResult.Failure(
                     kind = ProviderFailureKind.NOT_CONFIGURED,
                     detail = "provider ${id.name} has no API key"
                 )
             val outcome = tryExecuteOnce(request, key)
             if (outcome !is ProviderResult.Failure || outcome.kind != ProviderFailureKind.RATE_LIMITED) {
-                if (outcome !is ProviderResult.Failure) keyPool.reportSuccess(key)
+                if (outcome !is ProviderResult.Failure) pool.reportSuccess(key)
                 return outcome
             }
             // 429: ключ в cooldown, пробуем следующий (кроме последней попытки).
-            keyPool.reportRateLimited(key)
+            pool.reportRateLimited(key)
             if (attempt + 1 < attempts) {
                 logger?.info(
                     "provider key rate limited, rotating",
                     "provider" to id.name,
-                    "keyIndex" to keyPool.indexOf(key).toString(),
+                    "keyIndex" to pool.indexOf(key).toString(),
                     "requestId" to request.requestId
                 )
             } else {
@@ -412,14 +419,16 @@ class GroqProvider(
     )
 
     // Глубину рассуждения понимают только модели с reasoning (gpt-oss): другим полю не место.
-    override fun buildBody(request: ProviderRequest) =
-        buildOpenAiCompatibleBody(
-            request,
-            config.model,
-            request.reasoningEffort?.takeIf { config.model.contains("gpt-oss") }
-        )
+    override fun buildBody(request: ProviderRequest) = modelFor(request).let { model ->
+        buildOpenAiCompatibleBody(request, model, request.reasoningEffort?.takeIf { model.contains("gpt-oss") })
+    }
 
     override fun parseSuccess(body: String) = parseOpenAiCompatible(body, config.model)
+
+    override fun adjustSuccess(result: ProviderResult, request: ProviderRequest): ProviderResult =
+        if (result is ProviderResult.Success) result.copy(model = modelFor(request)) else result
+
+    private fun modelFor(request: ProviderRequest): String = request.smallGroqModel ?: config.model
 }
 
 // =============================================================== OpenRouter

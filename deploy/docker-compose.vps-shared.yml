@@ -19,6 +19,11 @@ services:
       context: ..
       dockerfile: deploy/server.Dockerfile
     restart: unless-stopped
+    # Сервер общий: под нагрузкой ответ человеку важнее фоновых задач соседей. Память не
+    # выгружается на диск (лимит с подкачкой равен лимиту без неё): иначе после паузы ответ ждёт чтения.
+    cpu_shares: 8192
+    mem_limit: 800m
+    memswap_limit: 800m
     environment:
       APP_ENV: production
       BIND_HOST: 0.0.0.0
@@ -77,6 +82,7 @@ services:
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       # Groq retires models regularly; override when the default 404s.
       GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      GROQ_COMMAND_MODEL: ${GROQ_COMMAND_MODEL:-openai/gpt-oss-20b}
       # Speech recognition for the two-earbud translator (/v1/stt/transcribe).
       GROQ_STT_MODEL: ${GROQ_STT_MODEL:-whisper-large-v3}
       # Бесплатный Groq упирается в часовой лимит аудио: тогда распознаёт Gemini,
@@ -110,6 +116,7 @@ services:
   postgres:
     image: postgres:17.10-bookworm@sha256:9b18b78397054fce88a9552e9d5a3ad5bb7fd258c5b3cc1c5028e46373d6ea8f
     restart: unless-stopped
+    cpu_shares: 8192
     environment:
       POSTGRES_DB: omnix
       POSTGRES_USER: ${DATABASE_USER:?Set DATABASE_USER}

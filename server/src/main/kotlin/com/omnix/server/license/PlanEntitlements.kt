@@ -25,7 +25,13 @@ enum class PlanFeature(val key: String) {
     BASE_AI("base_ai"),
 
     /** Ответы уровня Pro (Claude): отдельная корзина, считается только когда ответил Claude. */
-    PRO_AI("pro_ai")
+    PRO_AI("pro_ai"),
+
+    /**
+     * Проверка команд телефона («включи фонарик»). Отдельная корзина: иначе десять команд
+     * съедали бы все голосовые вопросы бесплатного тарифа на день.
+     */
+    COMMAND_AI("command_ai")
 }
 
 data class PlanLimits(
@@ -50,7 +56,9 @@ data class PlanLimits(
      * свою цену по токенам. Главный лимит тарифа; счётчики выше — страховка от злоупотреблений.
      * 0 = без бюджета.
      */
-    val monthlyAiBudgetUsd: Double = 0.0
+    val monthlyAiBudgetUsd: Double = 0.0,
+    /** Проверок команд в день. Кончились — телефон выполняет команды сам, без проверки. */
+    val dailyCommandAi: Int = 15
 ) {
     /** Бюджет ИИ на скользящую неделю: месячный × 7/30 ([AiBudgetGate]). */
     val weeklyAiBudgetUsd: Double get() = monthlyAiBudgetUsd * DAYS_IN_WEEK / DAYS_IN_MONTH
@@ -64,6 +72,7 @@ data class PlanLimits(
             PlanFeature.VOICE_AI -> dailyVoiceAi
             PlanFeature.BASE_AI -> dailyBaseAi
             PlanFeature.PRO_AI -> dailyProAi
+            PlanFeature.COMMAND_AI -> dailyCommandAi
         }
 }
 
@@ -106,7 +115,8 @@ object PlanCatalog {
         maxClips = 2,
         dailyProAi = 50,
         monthlyProAi = 600,
-        monthlyAiBudgetUsd = 6.0
+        monthlyAiBudgetUsd = 6.0,
+        dailyCommandAi = 600
     )
 
     private val pro = PlanLimits(
@@ -124,7 +134,8 @@ object PlanCatalog {
         maxClips = 1,
         dailyProAi = 20,
         monthlyProAi = 250,
-        monthlyAiBudgetUsd = 2.5
+        monthlyAiBudgetUsd = 2.5,
+        dailyCommandAi = 250
     )
 
     fun forPlanId(planId: String): PlanLimits =

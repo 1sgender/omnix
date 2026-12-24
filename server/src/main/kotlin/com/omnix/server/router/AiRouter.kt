@@ -44,6 +44,12 @@ private val PRO_CHAIN = listOf(ProviderId.ANTHROPIC, ProviderId.GEMINI, Provider
  */
 private val TRANSLATE_CHAIN = listOf(ProviderId.GEMINI, ProviderId.GROQ, ProviderId.OPENROUTER)
 
+/** Проверка команды телефона: человек ждёт, поэтому сначала быстрая модель Groq, затем Flash-Lite. */
+private val COMMAND_CHAIN = listOf(ProviderId.GROQ, ProviderId.GEMINI)
+
+/** Дольше телефон не ждёт и выполняет команду сам: искать ответ дальше незачем. */
+private const val COMMAND_DEADLINE_MS = 6_000L
+
 /** Flash никогда не включает Claude сам. */
 private val FLASH_PROVIDERS: Set<ProviderId> = ProviderId.entries.toSet() - ProviderId.ANTHROPIC
 
@@ -216,11 +222,7 @@ class AiRouter(
         // После AR-05 (fail-fast дешёвых проверок), до privacy: отклонённые
         // здесь запросы НЕ пишутся в usage и НЕ тратят квоту.
         if (planQuotaGate != null) {
-            val feature = if (request.source == ApiRequestSource.VOICE) {
-                PlanFeature.VOICE_AI
-            } else {
-                PlanFeature.BASE_AI
-            }
+            val feature = quotaFeature(request.source)
             when (val quota = planQuotaGate.acquire(client, feature)) {
                 is PlanQuotaGate.Verdict.Limited -> {
                     logger.warn(
@@ -249,7 +251,9 @@ class AiRouter(
         // месячного бюджета. Админский pin провайдера обходит уровни: это тест
         // конкретной модели, а не продуктовый запрос.
         var servePro = false
-        if (pinned == null && request.tier?.trim()?.equals("pro", ignoreCase = true) == true) {
+        // Проверка команды — всегда Flash: на неё ответы Claude не тратятся.
+        val asksPro = request.tier?.trim()?.equals("pro", ignoreCase = true) == true
+        if (pinned == null && asksPro && request.source != ApiRequestSource.COMMAND) {
             val proVerdict = planQuotaGate?.acquire(client, PlanFeature.PRO_AI)
             if (proVerdict == PlanQuotaGate.Verdict.Allowed) held += PlanFeature.PRO_AI
             if (proVerdict is PlanQuotaGate.Verdict.Limited) {
@@ -406,25 +410,34 @@ class AiRouter(
                 // Перевод не урезается по «простоте» фразы: рассуждение gpt-oss тратит те же токены,
                 // и урезанный бюджет давал пустой перевод длинной фразы.
                 ApiRequestSource.TRANSLATE -> generation.translateMaxTokens
+                ApiRequestSource.COMMAND -> generation.commandMaxTokens
                 ApiRequestSource.VOICE ->
                     com.omnix.server.cost.RequestCostEstimator.outputBudget(costClass, generation.maxTokens)
             },
-            temperature = if (request.source == ApiRequestSource.TRANSLATE) {
-                generation.translateTemperature
-            } else {
-                generation.temperature
+            temperature = when (request.source) {
+                ApiRequestSource.TRANSLATE -> generation.translateTemperature
+                ApiRequestSource.COMMAND -> 0.0
+                ApiRequestSource.VOICE, ApiRequestSource.CHAT -> generation.temperature
             },
-            // Переводчику важна скорость: рассуждение — минимальное.
-            reasoningEffort = if (request.source == ApiRequestSource.TRANSLATE) "low" else null,
+            // Переводчику и проверке команд важна скорость: рассуждение — минимальное.
+            reasoningEffort = when (request.source) {
+                ApiRequestSource.TRANSLATE, ApiRequestSource.COMMAND -> "low"
+                ApiRequestSource.VOICE, ApiRequestSource.CHAT -> null
+            },
             // Бесплатный тариф отвечает на Gemini Flash-Lite (в 4 раза дешевле Flash).
             // Перевод на любом тарифе — тоже Lite: быстрее, а квота у Flash меньше.
             modelOverride = generation.freeTierGeminiModel
                 ?.takeIf { pinned == null && !servePro && servesLite(request.source, client.planId) },
             quickModel = generation.freeTierGeminiModel,
+            smallGroqModel = generation.commandGroqModel?.takeIf { request.source == ApiRequestSource.COMMAND && pinned == null },
             // CR-06: прокидываем общий deadline до менеджера провайдеров,
             // чтобы он мог делать early-out между fallback'ами и подрезать
             // per-provider timeout оставшимся бюджетом.
-            deadlineEpochMs = deadlineEpochMs
+            deadlineEpochMs = if (request.source == ApiRequestSource.COMMAND) {
+                minOf(deadlineEpochMs ?: Long.MAX_VALUE, startedAt + COMMAND_DEADLINE_MS)
+            } else {
+                deadlineEpochMs
+            }
         )
 
         // ----------------------------------------------- 4. Provider Manager
@@ -523,11 +536,19 @@ class AiRouter(
             pinned != null -> null
             servePro -> PRO_CHAIN
             source == ApiRequestSource.TRANSLATE -> TRANSLATE_CHAIN
+            source == ApiRequestSource.COMMAND -> COMMAND_CHAIN
             else -> null
         }
 
+    /** Корзина дневной квоты: голос, чат и проверка команд считаются раздельно. */
+    private fun quotaFeature(source: ApiRequestSource): PlanFeature = when (source) {
+        ApiRequestSource.VOICE -> PlanFeature.VOICE_AI
+        ApiRequestSource.COMMAND -> PlanFeature.COMMAND_AI
+        ApiRequestSource.CHAT, ApiRequestSource.TRANSLATE -> PlanFeature.BASE_AI
+    }
+
     private fun servesLite(source: ApiRequestSource, planId: String?): Boolean =
-        source == ApiRequestSource.TRANSLATE ||
+        source == ApiRequestSource.TRANSLATE || source == ApiRequestSource.COMMAND ||
             PlanCatalog.forPlanId(planId ?: PlanCatalog.FREE).monthlyProAi == 0
 
     private fun pinnedProvider(
@@ -639,6 +660,7 @@ class AiRouter(
         val base = when (request.source) {
             ApiRequestSource.CHAT -> generation.chatSystemPrompt
             ApiRequestSource.TRANSLATE -> generation.translateSystemPrompt
+            ApiRequestSource.COMMAND -> generation.commandSystemPrompt
             ApiRequestSource.VOICE -> generation.systemPrompt
         }
         val parts = mutableListOf(base)
@@ -719,12 +741,7 @@ class AiRouter(
             promptChars = request.text.length,
             responseChars = responseChars,
             timestamp = Instant.ofEpochMilli(clock()),
-            // Корзина квоты: голос и чат считаются раздельно.
-            feature = when {
-                proBucket -> PlanFeature.PRO_AI.key
-                request.source == ApiRequestSource.VOICE -> PlanFeature.VOICE_AI.key
-                else -> PlanFeature.BASE_AI.key
-            }
+            feature = if (proBucket) PlanFeature.PRO_AI.key else quotaFeature(request.source).key
         )
         // AR-05: предпочитаем асинхронный pipeline; если он не подключён
         // (тесты/старый wiring), используем синхронный repository.

@@ -610,6 +610,44 @@ class ApiIntegrationTest {
         assertEquals(AiGenerationConfig().freeTierGeminiModel, gemini.lastRequest!!.modelOverride)
     }
 
+    /** Проверка команды: свои правила, быстрая модель Groq и никогда не Claude. */
+    @Test
+    fun `command check goes to the small groq model and never to pro`() = runBlocking {
+        val groq = FakeAiProvider.ok(ProviderId.GROQ, "{\"ok\":true}")
+        val gemini = FakeAiProvider.ok(ProviderId.GEMINI, "gemini")
+        val claude = FakeAiProvider.ok(ProviderId.ANTHROPIC, "claude")
+        val h = harness(providers = listOf(claude, gemini, groq))
+        val body = """{"text":"включи фонарик","source":"COMMAND","privacyLevel":"NORMAL","requiresWeb":false,""" +
+            """"tier":"pro","systemContext":"Предложенное действие: фонарик"}"""
+
+        val response = h.handler.handle(post(body))
+
+        assertEquals(200, response.status)
+        assertTrue(response.body, response.body.contains("ok"))
+        assertEquals(0, claude.calls.get())
+        assertEquals(0, gemini.calls.get())
+        val sent = groq.lastRequest!!
+        assertEquals(AiGenerationConfig.DEFAULT_COMMAND_GROQ_MODEL, sent.smallGroqModel)
+        assertTrue(sent.systemPrompt.startsWith("Ты проверяешь команды голосового помощника"))
+        assertTrue(sent.systemPrompt.endsWith("Предложенное действие: фонарик"))
+        assertEquals(AiGenerationConfig().commandMaxTokens, sent.maxTokens)
+        assertEquals(0.0, sent.temperature, 1e-9)
+        assertEquals("low", sent.reasoningEffort)
+    }
+
+    /** Groq не ответил — проверяет Gemini Flash-Lite, а не медленная основная модель. */
+    @Test
+    fun `command check falls back to gemini lite`() = runBlocking {
+        val groq = FakeAiProvider.failing(ProviderId.GROQ, ProviderFailureKind.RATE_LIMITED, 429)
+        val gemini = FakeAiProvider.ok(ProviderId.GEMINI, "{\"ok\":false}")
+        val h = harness(providers = listOf(groq, gemini))
+        val body = """{"text":"не включай фонарик","source":"COMMAND","privacyLevel":"NORMAL","requiresWeb":false}"""
+
+        assertEquals(200, h.handler.handle(post(body)).status)
+        assertEquals(1, gemini.calls.get())
+        assertEquals(AiGenerationConfig().freeTierGeminiModel, gemini.lastRequest!!.modelOverride)
+    }
+
     /** PDF без текста (скан) уходит только модели, которая читает документы. */
     @Test
     fun `scanned pdf goes only to document provider`() = runBlocking {

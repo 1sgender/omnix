@@ -233,7 +233,7 @@ class ProviderManager(
                 break
             }
 
-            if (!health.tryAcquire(provider.id)) continue
+            if (!request.usesSmallModel(provider.id) && !health.tryAcquire(provider.id)) continue
 
             val asked = if (attempted.isNotEmpty() || clock() < mainModelSilentUntil) request.onQuickModel() else request
             attempted += provider.id
@@ -345,12 +345,14 @@ class ProviderManager(
             }
 
             val latency = clock() - startedAt
+            // Маленькая модель не говорит ничего об основной: ни сбоем, ни успехом.
+            val mainModel = !request.usesSmallModel(provider.id)
 
             when (result) {
                 is ProviderResult.Success -> {
-                    health.recordSuccess(provider.id)
+                    if (mainModel) health.recordSuccess(provider.id)
                     metrics.recordProviderSuccess(provider.id, latency)
-                    performance.recordSuccess(provider.id, latency)
+                    if (mainModel) performance.recordSuccess(provider.id, latency)
                     logger.info(
                         "provider success",
                         "requestId" to request.requestId,
@@ -372,9 +374,9 @@ class ProviderManager(
 
                 is ProviderResult.Failure -> {
                     lastKind = result.kind
-                    health.recordFailure(provider.id, result.kind, result.detail)
+                    if (mainModel) health.recordFailure(provider.id, result.kind, result.detail)
                     metrics.recordProviderFailure(provider.id, result.kind)
-                    performance.recordFailure(provider.id, result.kind)
+                    if (mainModel) performance.recordFailure(provider.id, result.kind)
                     logger.warn(
                         "provider failure",
                         "requestId" to request.requestId,

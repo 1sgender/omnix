@@ -90,6 +90,10 @@ interface CloudAiExecutor {
     fun toolsBlockedMessage(): String? = null
 
     suspend fun complete(request: ExecutionRequest): Resource<String>
+
+    /** Об этом ли действии просит человек; ответ разбирает [CommandVerdict.parse]. */
+    suspend fun checkCommand(request: ExecutionRequest, guess: CommandGuess): Resource<String> =
+        Resource.Error(UnsupportedOperationException("command check"), "")
 }
 
 /**
@@ -107,6 +111,9 @@ interface AgentExecutor {
      * @param llmRawOutput сырой ответ облачной модели с tool_calls (если есть).
      */
     fun planFor(request: ExecutionRequest, llmRawOutput: String? = null): ExecutionPlan?
+
+    /** Только план из ответа модели, без сценариев по словам: ИИ мог уже отклонить такой сценарий. */
+    fun planFromModel(request: ExecutionRequest, llmRawOutput: String): ExecutionPlan? = planFor(request, llmRawOutput)
 
     suspend fun run(plan: ExecutionPlan): ExecutionResult
 }

@@ -109,6 +109,8 @@ data class ExecutionRequest(
      * по-прежнему выполняет сценарии пользователя (процедурная память).
      */
     val preferCloud: Boolean = false,
+    /** false — команду ИИ не проверяет: это ответ на вопрос самого OMNIX или облако уже молчит. */
+    val commandCheck: Boolean = true,
     /**
      * Privacy classification result that accompanies this request.
      *
@@ -330,5 +332,7 @@ data class ExecutionDecisionConfig(
      * запрос отменяется (решение владельца 14.12: в наушниках не должно быть
      * 30 секунд тишины при плохой сети). 0 — не подменять.
      */
-    val cloudSilenceFallbackMs: Long = 7_000L
+    val cloudSilenceFallbackMs: Long = 7_000L,
+    /** Сколько ждать, пока ИИ проверит команду; дальше она выполняется по правилам. 0 — не проверять. */
+    val commandCheckTimeoutMs: Long = 4_000L
 )

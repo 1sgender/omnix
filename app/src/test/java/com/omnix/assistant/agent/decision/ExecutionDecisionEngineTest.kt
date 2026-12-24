@@ -131,6 +131,34 @@ class ExecutionDecisionEngineTest {
         }
     }
 
+    /** Облако, которое проверяет команды: [verdict] — его ответ на предложенное действие. */
+    private class CheckingCloud(
+        private val verdict: Resource<String>,
+        private val answer: String = "Облачный ответ",
+        private val delayMs: Long = 0,
+        private val available: Boolean = true
+    ) : CloudAiExecutor {
+        val guesses = mutableListOf<CommandGuess>()
+        var answers = 0
+            private set
+
+        override fun isAvailable(): Boolean = available
+
+        override suspend fun complete(request: ExecutionRequest): Resource<String> {
+            answers++
+            return Resource.Success(answer)
+        }
+
+        override suspend fun checkCommand(request: ExecutionRequest, guess: CommandGuess): Resource<String> {
+            guesses += guess
+            delay(delayMs)
+            return verdict
+        }
+    }
+
+    private val yes = Resource.Success("{\"ok\":true}")
+    private val no = Resource.Success("{\"ok\":false}")
+
     // ------------------------------------------------------------------ setup
 
     private fun buildEngine(
@@ -248,6 +276,92 @@ class ExecutionDecisionEngineTest {
         assertEquals(1, tool.calls)
         assertEquals("Local AI не должен вызываться", 0, local.calls)
         assertEquals("Cloud AI не должен вызываться", 0, cloud.calls)
+    }
+
+    // ---- команды под присмотром ИИ (24.12)
+
+    @Test
+    fun `a command runs after the ai confirms it`() = runBlocking {
+        val tool = ScriptedTool("device.flashlight", ToolExecutionResult.success("Фонарик включен"))
+        val cloud = CheckingCloud(yes)
+
+        val result = buildEngine(tools = setOf(tool), cloudAi = cloud).execute(request("включи фонарик"))
+
+        assertTrue((result as ExecutionResult.Success).text.contains("Фонарик включен"))
+        assertEquals(1, tool.calls)
+        assertEquals("device.flashlight", cloud.guesses.single().call?.toolId)
+        assertEquals(0, cloud.answers)
+    }
+
+    @Test
+    fun `a phrase the ai rejects is answered instead of executed`() = runBlocking {
+        val tool = ScriptedTool("device.flashlight")
+        val cloud = CheckingCloud(no, answer = "Проверьте кнопку на экране блокировки.")
+
+        val result = buildEngine(tools = setOf(tool), cloudAi = cloud).execute(request("включи фонарик"))
+
+        assertEquals("Проверьте кнопку на экране блокировки.", (result as ExecutionResult.Success).text)
+        assertEquals(0, tool.calls)
+        assertEquals(1, cloud.answers)
+    }
+
+    @Test
+    fun `a rejected scenario is not started from the answer either`() = runBlocking {
+        val agent = FakeAgent(plan = multiStepPlan())
+        val cloud = CheckingCloud(no)
+
+        val result = buildEngine(cloudAi = cloud, agent = agent).execute(request("расскажи про сценарий сна"))
+
+        assertEquals("Облачный ответ", (result as ExecutionResult.Success).text)
+        assertEquals(0, agent.runCalls)
+        assertEquals("сценарий можно только подтвердить", null, cloud.guesses.single().call)
+    }
+
+    @Test
+    fun `a silent ai does not hold the command and is not asked again for a while`() = runBlocking {
+        val tool = ScriptedTool("device.flashlight")
+        val cloud = CheckingCloud(yes, delayMs = 5_000)
+        val engine = buildEngine(tools = setOf(tool), cloudAi = cloud, config = ExecutionDecisionConfig(commandCheckTimeoutMs = 20))
+
+        repeat(4) { engine.execute(request("включи фонарик")) }
+
+        assertEquals(4, tool.calls)
+        assertEquals(2, cloud.guesses.size)
+    }
+
+    @Test
+    fun `stop and commands without the cloud never wait for the ai`() = runBlocking {
+        val tools = setOf<OmniTool>(ScriptedTool("device.flashlight"), ScriptedTool("media.control"), ScriptedTool("device.media"))
+        val online = CheckingCloud(no)
+        buildEngine(tools = tools, cloudAi = online).execute(request("стоп"))
+        assertEquals(0, online.guesses.size)
+
+        val offline = CheckingCloud(no, available = false)
+        buildEngine(tools = tools, cloudAi = offline).execute(request("включи фонарик"))
+        val onPhone = CheckingCloud(no)
+        buildEngine(tools = tools, cloudAi = onPhone, choice = AiModelChoice.ON_DEVICE).execute(request("включи фонарик"))
+        val private = CheckingCloud(no)
+        buildEngine(tools = tools, cloudAi = private).execute(request("включи фонарик", privacy = PrivacyLevel.PRIVATE))
+
+        assertEquals(0, offline.guesses.size + onPhone.guesses.size + private.guesses.size)
+        assertEquals(3, (tools.first() as ScriptedTool).calls)
+    }
+
+    /** ИИ может остановить команду компьютеру, но не заменить её. */
+    @Test
+    fun `a rejected computer command does not reach the computer`() = runBlocking {
+        val sent = mutableListOf<PcCommand>()
+        val pc = object : PcCommands {
+            override suspend fun run(command: PcCommand): String {
+                sent += command
+                return "Готово"
+            }
+        }
+
+        buildEngine(cloudAi = CheckingCloud(no), pc = pc).execute(request("открой ютуб на компьютере"))
+        assertEquals(0, sent.size)
+        buildEngine(cloudAi = CheckingCloud(yes), pc = pc).execute(request("открой ютуб на компьютере"))
+        assertEquals(1, sent.size)
     }
 
     /** Test 2: роутер не уверен → Local AI обрабатывает → LOCAL_AI. */
