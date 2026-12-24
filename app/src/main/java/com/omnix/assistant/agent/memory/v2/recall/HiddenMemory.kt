@@ -1,5 +1,6 @@
 package com.omnix.assistant.agent.memory.v2.recall
 
+import com.omnix.assistant.agent.memory.v2.HiddenFact
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,6 +49,17 @@ class HiddenMemory(private val storage: HiddenStorage) {
     fun facts(): Set<Long>? = if (load().readable) factIds() else null
 
     private fun factIds(): Set<Long> = spans.value.filter { it.active && it.turnId < 0 }.mapTo(HashSet()) { -it.turnId }
+
+    /** Скрытые записи памяти для копии; null — список не читается: копия без него раскрыла бы скрытое. */
+    fun factsToCopy(): List<HiddenFact>? = if (!load().readable) null else
+        spans.value.filter { it.active && it.turnId < 0 }.distinctBy { it.turnId }
+            .map { HiddenFact(-it.turnId, it.kind, it.topic, it.createdAt, it.requestTurnId) }
+
+    /** Скрытое из копии. Просьбы того телефона здесь нет, поэтому её номер — отрицательный: с репликой не совпадёт. */
+    fun hideCopied(fact: HiddenFact) = update { all ->
+        val request = -kotlin.math.abs(fact.request)
+        all + HiddenSpan((all.maxOfOrNull { it.id } ?: 0L) + 1, fact.kind, -fact.factId, "", fact.topic, fact.createdAt, requestTurnId = request)
+    }
 
     /** Отложенные «на потом»: по одной записи на просьбу. */
     fun holds(): List<HiddenSpan> = load().spans.value.filter { it.active && it.kind == RequestKind.HOLD }.distinctBy { it.requestTurnId }
