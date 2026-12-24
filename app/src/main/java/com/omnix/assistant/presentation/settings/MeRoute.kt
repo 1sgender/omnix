@@ -1,24 +1,28 @@
 package com.omnix.assistant.presentation.settings
 
-import androidx.compose.runtime.getValue
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.omnix.assistant.BuildConfig
 import com.omnix.assistant.R
+import com.omnix.assistant.presentation.components.OmnixAccessibilityLineIcon
 import com.omnix.assistant.presentation.components.OmnixAlarmLineIcon
 import com.omnix.assistant.presentation.components.OmnixAppearanceLineIcon
 import com.omnix.assistant.presentation.components.OmnixBoltLineIcon
 import com.omnix.assistant.presentation.components.OmnixComputerLineIcon
-import com.omnix.assistant.presentation.components.OmnixGlobeLineIcon
+import com.omnix.assistant.presentation.components.OmnixFolderLineIcon
 import com.omnix.assistant.presentation.components.OmnixHeadphonesLineIcon
-import com.omnix.assistant.presentation.components.OmnixLockLineIcon
+import com.omnix.assistant.presentation.components.OmnixKeyLineIcon
+import com.omnix.assistant.presentation.components.OmnixLanguageLineIcon
 import com.omnix.assistant.presentation.components.OmnixMemoryLineIcon
 import com.omnix.assistant.presentation.components.OmnixMicLineIcon
 import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
-import com.omnix.assistant.presentation.components.OmnixPersonLineIcon
+import com.omnix.assistant.presentation.components.OmnixShieldLineIcon
 import com.omnix.assistant.presentation.components.OmnixSparkLineIcon
 import com.omnix.assistant.presentation.components.OmnixTranslatorLineIcon
 import com.omnix.assistant.presentation.components.OmnixVoiceLineIcon
@@ -88,33 +92,12 @@ fun MeRoute(
                         value = settings.automations.size.takeIf { it > 0 }?.toString().orEmpty(),
                         destination = OmnixDestination.Automations
                     ),
-                    // Память — только для админа (владельца).
-                ) + (if (isAdmin) listOf(
-                    MeRow(
-                        icon = OmnixMemoryLineIcon,
-                        label = stringResource(R.string.omnix_me_row_memory),
-                        value = "",
-                        destination = OmnixDestination.Memory
-                    )
-                ) else emptyList()) + listOf(
-                    // Приватность снова своей строкой: в v344 «Память» вела в неё,
-                    // и память терялась среди политик звонков.
-                    MeRow(
-                        icon = OmnixLockLineIcon,
-                        label = stringResource(R.string.omnix_privacy_title),
-                        value = "",
-                        destination = OmnixDestination.Privacy
-                    ),
-                    MeRow(
-                        icon = OmnixMemoryLineIcon,
-                        label = stringResource(R.string.omnix_copy_title),
-                        value = "",
-                        destination = OmnixDestination.SettingsSection(SECTION_MEMORY_COPY)
-                    )
+                    // Команды компьютеру и задания Claude Code на нём.
+                    sectionRow(OmnixComputerLineIcon, R.string.omnix_pc_title, SECTION_COMPUTER)
                 )
             ),
             MeGroup(
-                title = stringResource(R.string.omnix_me_section_settings),
+                title = stringResource(R.string.omnix_me_section_voice),
                 rows = listOf(
                     // Наушники — строкой здесь, а не вкладкой (решение владельца
                     // 2026-10-21: три вкладки); их статус виден и на «Главной».
@@ -124,72 +107,50 @@ fun MeRoute(
                         value = "",
                         destination = OmnixDestination.Devices
                     ),
-                    // Команды компьютеру и задания Claude Code на нём.
+                    // «Голос»: прослушивание, «Омни», чувствительность, работа в фоне, скорость речи.
+                    sectionRow(OmnixVoiceLineIcon, R.string.omnix_voice_title, SECTION_VOICE),
+                    // «Омни» учится узнавать голос хозяина: тренировка, проверка фона, выгрузка записей.
+                    sectionRow(OmnixMicLineIcon, R.string.omnix_wake_training_title, SECTION_WAKE_TRAINING),
+                    // Модели речи, которые работают без интернета.
+                    sectionRow(OmnixOnDeviceLineIcon, R.string.omnix_offline_title, SECTION_OFFLINE_SPEECH)
+                )
+            ),
+            // «Память» и «Дополнительно» (токен доступа) — только для админа (владельца).
+            MeGroup(
+                title = stringResource(R.string.omnix_me_section_data),
+                rows = listOfNotNull(
                     MeRow(
-                        icon = OmnixComputerLineIcon,
-                        label = stringResource(R.string.omnix_pc_title),
+                        icon = OmnixMemoryLineIcon,
+                        label = stringResource(R.string.omnix_me_row_memory),
                         value = "",
-                        destination = OmnixDestination.SettingsSection(SECTION_COMPUTER)
-                    ),
-                    // «Голос»: прослушивание, «Омни», только с наушниками,
-                    // чувствительность, работа в фоне, скорость речи.
+                        destination = OmnixDestination.Memory
+                    ).takeIf { isAdmin },
+                    sectionRow(OmnixFolderLineIcon, R.string.omnix_copy_title, SECTION_MEMORY_COPY),
                     MeRow(
-                        icon = OmnixVoiceLineIcon,
-                        label = stringResource(R.string.omnix_voice_title),
+                        icon = OmnixShieldLineIcon,
+                        label = stringResource(R.string.omnix_privacy_title),
                         value = "",
-                        destination = OmnixDestination.SettingsSection(SECTION_VOICE)
-                    ),
+                        destination = OmnixDestination.Privacy
+                    )
+                )
+            ),
+            MeGroup(
+                title = stringResource(R.string.omnix_me_section_settings),
+                rows = listOfNotNull(
                     // Модель выбирается в чате; здесь — характер ответов,
                     // модель на телефоне и остаток по тарифу.
-                    MeRow(
-                        icon = OmnixSparkLineIcon,
-                        label = stringResource(R.string.omnix_ai_title),
-                        value = "",
-                        destination = OmnixDestination.SettingsSection(SECTION_AI)
-                    ),
-                    MeRow(
-                        icon = OmnixAppearanceLineIcon,
-                        label = stringResource(R.string.omnix_settings_appearance),
-                        value = appearanceValue,
-                        destination = OmnixDestination.SettingsSection(SECTION_APPEARANCE)
-                    ),
-                    MeRow(
-                        icon = OmnixGlobeLineIcon,
-                        label = stringResource(R.string.omnix_me_row_language),
-                        value = com.omnix.assistant.core.locale.AppLanguage.current().nativeName,
-                        destination = OmnixDestination.SettingsSection(SECTION_LANGUAGE)
-                    ),
-                    // Офлайн-голос: модели речи, которые работают без интернета.
-                    MeRow(
-                        icon = OmnixOnDeviceLineIcon,
-                        label = stringResource(R.string.omnix_offline_title),
-                        value = "",
-                        destination = OmnixDestination.SettingsSection(SECTION_OFFLINE_SPEECH)
-                    ),
-                    // «Омни» учится узнавать голос хозяина: тренировка, проверка фона, выгрузка записей.
-                    MeRow(
-                        icon = OmnixMicLineIcon,
-                        label = stringResource(R.string.omnix_wake_training_title),
-                        value = "",
-                        destination = OmnixDestination.SettingsSection(SECTION_WAKE_TRAINING)
+                    sectionRow(OmnixSparkLineIcon, R.string.omnix_ai_title, SECTION_AI),
+                    sectionRow(OmnixAppearanceLineIcon, R.string.omnix_settings_appearance, SECTION_APPEARANCE, appearanceValue),
+                    sectionRow(
+                        OmnixLanguageLineIcon,
+                        R.string.omnix_me_row_language,
+                        SECTION_LANGUAGE,
+                        com.omnix.assistant.core.locale.AppLanguage.current().nativeName
                     ),
                     // Необязательная служба специальных возможностей: мастер включения.
-                    MeRow(
-                        icon = OmnixPersonLineIcon,
-                        label = stringResource(R.string.omnix_a11y_title),
-                        value = "",
-                        destination = OmnixDestination.SettingsSection(SECTION_ACCESSIBILITY_WIZARD)
-                    )
-                    // «Дополнительно» (токен доступа, служба спецвозможностей) —
-                    // только для админа, как и «Память».
-                ) + (if (isAdmin) listOf(
-                    MeRow(
-                        icon = OmnixLockLineIcon,
-                        label = stringResource(R.string.omnix_advanced_title),
-                        value = "",
-                        destination = OmnixDestination.SettingsSection(SECTION_ADVANCED)
-                    )
-                ) else emptyList())
+                    sectionRow(OmnixAccessibilityLineIcon, R.string.omnix_a11y_title, SECTION_ACCESSIBILITY_WIZARD),
+                    sectionRow(OmnixKeyLineIcon, R.string.omnix_advanced_title, SECTION_ADVANCED).takeIf { isAdmin }
+                )
             )
         ),
         modifier = modifier,
@@ -198,3 +159,7 @@ fun MeRoute(
         onVersionLongPress = { onOpen(OmnixDestination.SettingsSection(SECTION_DIAGNOSTICS)) }
     )
 }
+
+@Composable
+private fun sectionRow(icon: ImageVector, @StringRes label: Int, section: String, value: String = "") =
+    MeRow(icon = icon, label = stringResource(label), value = value, destination = OmnixDestination.SettingsSection(section))

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.omnix.assistant.R
+import com.omnix.assistant.presentation.components.OmnixMoonLineIcon
 import com.omnix.assistant.presentation.design.OmnixAppearance
 import com.omnix.assistant.presentation.design.OmnixColorScheme
 import com.omnix.assistant.presentation.design.OmnixDarkColors
@@ -95,9 +96,9 @@ fun AppearanceScreen(
             OmnixToggleRow(
                 title = stringResource(R.string.omnix_appearance_night),
                 subtitle = stringResource(R.string.omnix_appearance_night_body),
+                icon = OmnixMoonLineIcon,
                 checked = nightDimming,
-                onCheckedChange = onNightDimmingChange,
-                inset = true
+                onCheckedChange = onNightDimmingChange
             )
         }
     }

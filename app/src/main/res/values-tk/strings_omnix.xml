@@ -12,9 +12,9 @@
 
     <!-- ===== Clip ýagdaýy (başlyk) ===== -->
     <string name="omnix_status_clip_connected">Birikdirildi</string>
-    <string name="omnix_status_clip_disconnected">Clip aýryldy</string>
+    <string name="omnix_status_clip_disconnected">Birikdirilmedik</string>
     <string name="omnix_status_clip_connecting">Birikdirilýär…</string>
-    <string name="omnix_status_clip_searching">Cligi gözleýärin…</string>
+    <string name="omnix_status_clip_searching">Gulaklyklary gözleýärin…</string>
     <string name="omnix_status_bluetooth_off">Bluetooth ýapyk</string>
     <string name="omnix_status_offline">Oflaýn</string>
 
@@ -143,7 +143,7 @@
     <!-- ===== Enjamlar (§23, §40, §41) ===== -->
     <string name="omnix_devices_title">Gulaklyklar</string>
     <string name="omnix_devices_clip_name">Gulaklyklar</string>
-    <string name="omnix_devices_battery">ZARÝAD</string>
+    <string name="omnix_devices_battery">Zarýad</string>
     <string name="omnix_devices_translate_title">Gulaklyga terjime</string>
     <string name="omnix_devices_translate_sub">Gürrüňdeş siziň diliňizde eşidilýär</string>
     <string name="omnix_devices_live_mic_title">Göni terjimede mikrofon</string>
@@ -230,15 +230,14 @@
     <string name="omnix_translator_title">Terjimeçi</string>
     <string name="omnix_translator_i_speak">Terjime dili</string>
     <string name="omnix_translator_partner">Haýsy dilden</string>
-    <string name="omnix_translator_status_online">ONLAÝN</string>
-    <string name="omnix_translator_status_offline">OFLAÝN</string>
+    <string name="omnix_translator_status_online">Onlaýn</string>
+    <string name="omnix_translator_status_offline">Oflaýn</string>
     <string name="omnix_translator_to_ears">Maňa gulaklyga</string>
     <string name="omnix_translator_to_phone">Telefonda sesli</string>
     <string name="omnix_translator_pause">Arakesme</string>
     <string name="omnix_translator_speak">Başla</string>
     <string name="omnix_translator_end">Gutar we arassala</string>
     <string name="omnix_translator_auto_detect">Özüm kesgitlärin</string>
-    <string name="omnix_translator_hint">OMNIX gürrüňdeşiňizi diňleýär we onuň sözlerini siziň diliňize terjime edýär — gulaklyga ýa-da telefondan sesli. Siziň sözleriňiz terjime edilmeýär. Gutarmak üçin «bes» diýiň.</string>
     <string name="omnix_translator_hearing">Diňleýärin…</string>
     <string name="omnix_translator_working">Terjime edýärin…</string>
     <string name="omnix_translator_waiting">Gürrüňdeşiňiziň dilini bilmek üçin onuň ilkinji sözlemine garaşýaryn</string>
@@ -266,8 +265,8 @@
     <string name="omnix_voice_speaking_speed">Gepleşik tizligi</string>
     <string name="omnix_voice_haptics">Titreme jogaby</string>
     <string name="omnix_voice_haptics_body">«Omni» aýdylanda we iberilende ýeňil titreme</string>
-    <string name="omnix_voice_listening">Diňleme</string>
-    <string name="omnix_voice_listening_body">OMNIX fonda «Omni» sözüni diňläp durşun.</string>
+    <string name="omnix_voice_listening">Fonda diňlemek</string>
+    <string name="omnix_voice_listening_body">Programma ýapyk wagty-da OMNIX «Omni» sözüne garaşýar.</string>
     <string name="omnix_voice_sensitivity">Oýandyryş duýgurlygy</string>
     <string name="omnix_voice_background">Fon</string>
     <string name="omnix_voice_background_body">OMNIX-e ekran öçüli wagtynda-da işlemäge rugsat beriň.</string>
@@ -283,10 +282,8 @@
     <string name="omnix_privacy_voice_history">Dawuş taryhy</string>
     <string name="omnix_privacy_stored_on_device">Bu telefonda saklanýar</string>
     <string name="omnix_privacy_not_stored">Saklanmaýar</string>
-    <string name="omnix_privacy_cloud">Bulutda işlenmek</string>
-    <string name="omnix_privacy_cloud_controlled">Soralman, derrew iberilýär. Hemmesi telefonda galsyn diýseňiz, «EA modeli» bölüminde «Lokal» saýlaň</string>
+    <string name="omnix_privacy_cloud_controlled">Soralman, derrew iberilýär. Hemmesi telefonda galsyn diýseňiz, çatdaky modelleriň sanawynda «Lokal» saýlaň</string>
     <string name="omnix_privacy_permissions">Rugsatlar</string>
-    <string name="omnix_privacy_permissions_manage">Dolandyr</string>
     <string name="omnix_privacy_delete_history">Dawuş taryhyny poz</string>
     <string name="omnix_privacy_confirmations">Tassyklamalar</string>
     <string name="omnix_privacy_confirmations_body">Jaňlar, habarlar, ygtybarly kontaktlar</string>
@@ -386,7 +383,6 @@
     <string name="omnix_about_access_expired">Gutardy</string>
     <string name="omnix_about_access_not_configured">Düzülmedik</string>
     <string name="omnix_about_renewal">Uzaldym</string>
-    <string name="omnix_about_version">Wersiýa</string>
     <string name="omnix_about_device_code">Enjam kody</string>
 
     <string name="omnix_advanced_title">Giňişleýin</string>
@@ -398,8 +394,8 @@
     <string name="omnix_advanced_accessibility">Ekrany okamak we basmak</string>
     <string name="omnix_advanced_accessibility_body">OMNIX-e ekraňyzy okap we sizin üçin basyp bermäge mümkinçilik berýär.</string>
     <string name="omnix_advanced_accessibility_action">Android sazlamalaryny aç</string>
-    <string name="omnix_advanced_nearmiss_title">Near-miss ýazmak (model v0.2)</string>
-    <string name="omnix_advanced_nearmiss_body">Bu gurulmada öňünden açyk: «Omni» tanalmazdan öňki 2,5 sekundyň sesini ýazýar — v0.2 modelini öwretmek üçin maglumatlar. Diňe şu enjimde (iň köp 40 MB), şahyý maglumatlarsyz. Gatyşmak islemeýänler — öçük edip bilýärler; «Ýazgylary sil» ähli ýazgylary ýok edýär.</string>
+    <string name="omnix_advanced_nearmiss_title">Tas tanalan «Omni» sözüni ýazmak</string>
+    <string name="omnix_advanced_nearmiss_body">«Omni» tas tanalanda 2,5 sekunt sesi saklaýar: model şondan öwrenýär. Diňe şu telefonda saklanýar, 40 MB çenli. Öňünden açyk, islän wagtyňyz öçürip bilersiňiz.</string>
     <string name="omnix_advanced_nearmiss_clear">Ýazgylary sil</string>
     <string name="omnix_advanced_save">Sakla</string>
     <string name="omnix_advanced_saved">Saklandy</string>
@@ -414,7 +410,7 @@
 
     <!-- ===== Clip akym ýagdaýlary (§40, §70, §71) ===== -->
     <string name="omnix_error_clip_failed_title">Birikdirip bolmady</string>
-    <string name="omnix_clip_battery_low_title">Cligiň batareýasy pes</string>
+    <string name="omnix_clip_battery_low_title">Gulaklyklaryň zarýady az</string>
 
     <!-- Sesli jogap sözleri (§17) -->
     <string name="omnix_voice_yes">Hawa</string>
@@ -431,10 +427,10 @@
     <string name="omnix_sensitivity_high">Ýokary</string>
     <string name="omnix_sensitivity_highest">Iň ýokary</string>
     <!-- OMNIX DIAGNOSTIKA (§21) -->
-    <string name="omnix_diagnostics_title">OMNIX DIAGNOSTIKASY</string>
-    <string name="omnix_diagnostics_run">DOLU SYNAGY GEÇIR</string>
-    <string name="omnix_diagnostics_running">GEÇIRILÝÄR %1$d/%2$d</string>
-    <string name="omnix_diagnostics_export">HASABATY ÇYKAR</string>
+    <string name="omnix_diagnostics_title">Diagnostika</string>
+    <string name="omnix_diagnostics_run">Hemmesini barla</string>
+    <string name="omnix_diagnostics_running">Barlanýar: %1$d / %2$d</string>
+    <string name="omnix_diagnostics_export">Hasabaty ugrat</string>
     <string name="omnix_diagnostics_share_title">Diagnostika hasabatyny paýlaş</string>
     <string name="omnix_diag_wake_word">«Omni» sözi</string>
     <string name="omnix_diag_mic">Mikrofon</string>
@@ -442,7 +438,7 @@
     <string name="omnix_diag_local_ai">Ýerli AI</string>
     <string name="omnix_diag_cloud_ai">Bulut AI</string>
     <string name="omnix_diag_bluetooth">Bluetooth</string>
-    <string name="omnix_diag_clip">Clip</string>
+    <string name="omnix_diag_clip">Gulaklyklar</string>
     <string name="omnix_diag_accessibility">Elýeterlilik gullugy</string>
     <string name="omnix_diag_permissions">Rugsatlar</string>
     <string name="omnix_diag_tts">Tekstden sese</string>
@@ -540,18 +536,7 @@
     <string name="omnix_privacy_contact_add_hint">Ad ýa-da telefon belgisi</string>
     <string name="omnix_privacy_add">Goş</string>
     <string name="omnix_privacy_remove">Aýyr</string>
-    <string name="omnix_privacy_contacts_empty">Ynamly baglanyşyk häzirlikçe ýok</string>
     <string name="omnix_memory_remembered">Ýatda sakladym: «%1$s».</string>
-    <string name="omnix_fact_name">At</string>
-    <string name="omnix_fact_city">Şäher</string>
-    <string name="omnix_fact_car">Maşyn</string>
-    <string name="omnix_fact_wishlist">Isleýär</string>
-    <string name="omnix_fact_occupation">Iş</string>
-    <string name="omnix_fact_preference">Halaýar</string>
-    <string name="omnix_fact_mother">Eje</string>
-    <string name="omnix_fact_father">Kaka</string>
-    <string name="omnix_fact_wife">Aýaly</string>
-    <string name="omnix_fact_husband">Adamsy</string>
     <string name="omnix_privacy_memories_empty">Häzirlikçe ýatda hiç zat ýok</string>
     <string name="omnix_privacy_forget">Ýatdan çykar</string>
     <string name="omnix_privacy_forget_confirm_title">Buny ýatdan çykarmymy?</string>
@@ -560,16 +545,10 @@
     <string name="omnix_memory_intro">OMNIX ýatda saklamagy haýyş eden zatlaryňyzy bilýär we jogaplarda ulanýar. «Omni, ýatda sakla: …» diýiň ýa-da şu ýerde goşuň.</string>
     <string name="omnix_memory_add_hint">Meselem: lukmanym — doktor Aman</string>
     <string name="omnix_memory_add">Ýatda sakla</string>
-    <string name="omnix_memory_section_about">Siz barada</string>
     <string name="omnix_memory_section_saved">Ýatda saklananlar</string>
     <string name="omnix_memory_section_habits">Ssenariýalar</string>
-    <string name="omnix_memory_type_fact">Fakt</string>
-    <string name="omnix_memory_type_preference">Halaýyş</string>
-    <string name="omnix_memory_type_episodic">Waka</string>
-    <string name="omnix_memory_type_procedural">Senariýa</string>
-    <string name="omnix_memory_type_other">Ýat</string>
-    <string name="omnix_voice_wake_word">«Omni» sözü</string>
-    <string name="omnix_voice_wake_word_body">«Omni» we «Omniks» sözlerine jogap berýär — diňlemek gerek bolmasa öçüriň</string>
+    <string name="omnix_voice_wake_word">«Omni» sözüne jogap bermek</string>
+    <string name="omnix_voice_wake_word_body">OMNIX-i diňe gulaklygyň düwmesi bilen çagyrýan bolsaňyz, öçüriň.</string>
     <string name="omnix_devices_on_this_phone">Bu telefonda</string>
     <string name="omnix_capability_bluetooth">Bluetooth</string>
     <string name="omnix_capability_wifi">Wi-Fi</string>
@@ -586,7 +565,6 @@
     <string name="omnix_capability_status_permission">Rugsat gerek</string>
     <string name="omnix_capability_status_user_action">Sazlamalarda açyň</string>
     <string name="omnix_capability_status_unsupported">Elýeterli däl</string>
-    <string name="omnix_capability_grant_hint">Rugsat bermek üçin basyň</string>
     <string name="omnix_diagnostics_dev_metrics">Metrikalar (dev)</string>
     <string name="omnix_metrics_local_execution">Ýerine ýetirme enjide</string>
     <string name="omnix_metrics_cloud_execution">Ýerine ýetirme bulutda</string>
@@ -610,17 +588,16 @@
     <string name="omnix_profile_active_until">%1$s çenli işjeň</string>
     <string name="omnix_profile_inactive">Işjeňleşdirilmedi</string>
     <string name="omnix_profile_expired">Möhleti geçdi</string>
-    <string name="omnix_profile_devices">ENJAMLAR</string>
+    <string name="omnix_profile_devices">Enjamlar</string>
     <string name="omnix_profile_this_phone">Bu telefon</string>
-    <string name="omnix_privacy_where_device">TELEFONDA</string>
+    <string name="omnix_privacy_where_device">Telefonda</string>
     <string name="omnix_privacy_where_device_body">Ýat, söhbet taryhy, protokollar, ses</string>
-    <string name="omnix_privacy_where_cloud">BULUTDA</string>
+    <string name="omnix_privacy_where_cloud">Bulutda</string>
     <string name="omnix_privacy_where_cloud_body">Soragyň teksti, söhbetiň soňky habarlary, goşulan suratlar we faýllar, ýatdan degişli maglumatlar. Türkmen sözleri we terjimeçi gysga ses bölekleri hökmünde tanamak üçin hem iberilýär</string>
-    <string name="omnix_protocols_subtitle">Omni muny özi edýär — wagta, ýere ýa-da waka görä</string>
+    <string name="omnix_protocols_subtitle">OMNIX muny özi edýär — wagta, ýere ýa-da waka görä</string>
     <string name="omnix_protocols_new_label">Täze protokol</string>
-    <string name="omnix_protocols_yours_label">Siziňkiler</string>
+    <string name="omnix_protocols_yours_label">Siziň protokollaryňyz</string>
     <string name="omnix_protocols_active_count">Işjeň: %d</string>
-    <string name="omnix_devices_eyebrow">Enjam</string>
 
     <!-- Офлайн-голос (2026-11-09) -->
     <string name="omnix_offline_title">Oflaýn tertip</string>
@@ -628,9 +605,8 @@
     <string name="omnix_wake_training_hint">OMNIX-e siziň sesiňizi tanamagy öwrediň. Ol özbaşdak hem öwrenýär: «Omni»-den soň derrew buýruk gelse — bu sizdiňiz, dymyşlyk bolsa — ýalňyş işledi.</string>
     <string name="omnix_wake_training_filter_on">Şahsy süzgüç açyk: «men» mysallary — %1$d, «men däl» — %2$d.</string>
     <string name="omnix_wake_training_filter_off">«Men» mysallary: %1$d. Ýene %2$d — we şahsy süzgüç açylar.</string>
-    <string name="omnix_wake_training_record_header">«Omni» diýiň</string>
-    <string name="omnix_wake_training_record">«Omni» ýazdyrmak (%1$d / %2$d)</string>
-    <string name="omnix_wake_training_recording">«Omni» diýiň… (%1$d / %2$d)</string>
+    <string name="omnix_wake_training_record">«Omni» ýazdyrmak</string>
+    <string name="omnix_wake_training_recording">«Omni» diýiň…</string>
     <string name="omnix_wake_training_accepted">Ýazyldy. Ýene başgaça aýdyň: pesräk, gaty, uzakdan.</string>
     <string name="omnix_wake_training_rejected">«Omni»-ni eşitmedim. Ýene azajyk gatyrak aýdyň.</string>
     <string name="omnix_wake_training_background_header">Fon barlagy</string>
@@ -648,7 +624,7 @@
     <string name="omnix_offline_ru_voice_credit">Russian voice: trained on the SOVA Dataset (Virtual Assistant, LLC, sova.ai), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ . Changes: one speaker selected, audio normalised, Piper (VITS) model fine-tuned.</string>
     <string name="omnix_offline_tk_asr">Türkmen sözüni tanamak</string>
     <string name="omnix_offline_ru_asr">Rus sözüni tanamak</string>
-    <string name="omnix_offline_ru_asr_hq">Rus dili, kämilleşdirilen</string>
+    <string name="omnix_offline_ru_asr_hq">Rus sözüni has takyk tanamak</string>
     <string name="omnix_offline_state_soon">Basym</string>
     <string name="omnix_offline_state_installed">Guruldy</string>
     <string name="omnix_offline_state_not_installed">Ýüklenmedi · %1$d MB</string>

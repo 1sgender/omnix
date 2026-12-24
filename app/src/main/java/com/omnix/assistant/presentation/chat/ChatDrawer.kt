@@ -2,12 +2,14 @@ package com.omnix.assistant.presentation.chat
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,7 +20,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.clickable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,11 +43,15 @@ import androidx.compose.ui.unit.sp
 import com.omnix.assistant.R
 import com.omnix.assistant.domain.models.ConversationSummary
 import com.omnix.assistant.presentation.components.ConfirmationSheet
+import com.omnix.assistant.presentation.components.OmnixEditLineIcon
 import com.omnix.assistant.presentation.components.OmnixNewChatLineIcon
+import com.omnix.assistant.presentation.components.OmnixPinLineIcon
+import com.omnix.assistant.presentation.components.OmnixPrimaryButton
+import com.omnix.assistant.presentation.components.OmnixSearchLineIcon
 import com.omnix.assistant.presentation.components.OmnixSectionLabel
 import com.omnix.assistant.presentation.components.OmnixSheet
 import com.omnix.assistant.presentation.components.OmnixSheetAction
-import com.omnix.assistant.presentation.components.OmnixSearchLineIcon
+import com.omnix.assistant.presentation.components.OmnixTrashLineIcon
 import com.omnix.assistant.presentation.design.OmnixSans
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.state.ConfirmationRequest
@@ -167,20 +172,19 @@ internal fun ChatDrawerContent(
             title = conversation.title?.takeIf { it.isNotBlank() } ?: untitled,
             onDismiss = { actionsFor = null }
         ) {
-            OmnixSheetAction(stringResource(if (pinned) R.string.omnix_chat_unpin else R.string.omnix_chat_pin), onClick = {
+            OmnixSheetAction(stringResource(if (pinned) R.string.omnix_chat_unpin else R.string.omnix_chat_pin), icon = OmnixPinLineIcon, onClick = {
                 actionsFor = null
                 onTogglePin(conversation.id)
             })
-            OmnixSheetAction(stringResource(R.string.omnix_chat_rename), onClick = {
+            OmnixSheetAction(stringResource(R.string.omnix_chat_rename), icon = OmnixEditLineIcon, onClick = {
                 actionsFor = null
                 renameText = conversation.title.orEmpty()
                 renaming = conversation
             })
-            OmnixSheetAction(stringResource(R.string.omnix_chat_delete), danger = true, onClick = {
+            OmnixSheetAction(stringResource(R.string.omnix_chat_delete), danger = true, icon = OmnixTrashLineIcon, onClick = {
                 actionsFor = null
                 deleteArmed = conversation
             })
-            OmnixSheetAction(stringResource(R.string.omnix_cancel), muted = true, onClick = { actionsFor = null })
         }
     }
 
@@ -215,11 +219,15 @@ internal fun ChatDrawerContent(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            OmnixSheetAction(stringResource(R.string.omnix_chat_save), onClick = {
-                onRename(conversation.id, renameText)
-                renaming = null
-            })
-            OmnixSheetAction(stringResource(R.string.omnix_cancel), muted = true, onClick = { renaming = null })
+            Spacer(Modifier.height(16.dp))
+            OmnixPrimaryButton(
+                text = stringResource(R.string.omnix_chat_save),
+                onClick = {
+                    onRename(conversation.id, renameText)
+                    renaming = null
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 

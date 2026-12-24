@@ -54,13 +54,17 @@ class OfflinePack @Inject constructor(
      * Повторный вызов во время загрузки безопасен: идущие задания не дублируются.
      */
     suspend fun downloadAll(overMetered: Boolean) {
-        if (!localModel.isModelInstalled()) {
-            settings.setLocalModelConsent(
-                if (overMetered) ModelDownloadPolicy.CONSENT_ANY_NETWORK else ModelDownloadPolicy.CONSENT_WIFI_ONLY
-            )
-            localModel.ensureModel()
-        }
+        downloadLocal(overMetered)
         speechParts.filterNot { speech.isInstalled(it) }.forEach { speech.download(it, overMetered) }
+    }
+
+    /** Только локальный ИИ. */
+    suspend fun downloadLocal(overMetered: Boolean) {
+        if (localModel.isModelInstalled()) return
+        settings.setLocalModelConsent(
+            if (overMetered) ModelDownloadPolicy.CONSENT_ANY_NETWORK else ModelDownloadPolicy.CONSENT_WIFI_ONLY
+        )
+        localModel.ensureModel()
     }
 
     /**

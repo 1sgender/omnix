@@ -2,7 +2,6 @@
 <resources>
     <string name="omnix_pc_title">Компьютер</string>
     <string name="omnix_pc_intro">Компьютерді дауыспен басқарып, Claude Code-қа тапсырма беріңіз. Бәрі интернетсіз, тікелей үй желісі арқылы өтеді.</string>
-    <string name="omnix_pc_steps">1. Компьютерде OMNIX-PC бағдарламасын іске қосыңыз.\n2. Телефонды сол Wi-Fi желісіне қосыңыз.\n3. «Компьютерді табу» түймесін басып, кодты салыстырыңыз.</string>
     <string name="omnix_pc_search">Компьютерді табу</string>
     <string name="omnix_pc_searching">Іздеп жатырмын…</string>
     <string name="omnix_pc_found">Табылды</string>

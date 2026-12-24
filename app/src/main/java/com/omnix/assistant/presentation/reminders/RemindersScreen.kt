@@ -15,11 +15,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,10 +34,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -53,22 +67,30 @@ import com.omnix.assistant.agent.reminder.ReminderEntity
 import com.omnix.assistant.agent.reminder.ReminderManager
 import com.omnix.assistant.agent.reminder.ReminderStatus
 import com.omnix.assistant.agent.reminder.ReminderTimeFormat
+import com.omnix.assistant.presentation.components.OmnixAlarmLineIcon
+import com.omnix.assistant.presentation.components.OmnixBellLineIcon
+import com.omnix.assistant.presentation.components.OmnixCheckLineIcon
+import com.omnix.assistant.presentation.components.OmnixChevronLineIcon
+import com.omnix.assistant.presentation.components.OmnixClockLineIcon
+import com.omnix.assistant.presentation.components.OmnixIconButton
+import com.omnix.assistant.presentation.components.OmnixPill
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
+import com.omnix.assistant.presentation.components.OmnixSegments
 import com.omnix.assistant.presentation.components.OmnixSheet
 import com.omnix.assistant.presentation.components.OmnixSheetAction
-import com.omnix.assistant.presentation.components.OmnixTextButton
-import com.omnix.assistant.presentation.design.OmnixMonoLabelStyle
+import com.omnix.assistant.presentation.components.OmnixStatusCard
+import com.omnix.assistant.presentation.components.OmnixTone
+import com.omnix.assistant.presentation.components.OmnixTrashLineIcon
+import com.omnix.assistant.presentation.components.OmnixVoiceLineIcon
+import com.omnix.assistant.presentation.components.omnixCard
 import com.omnix.assistant.presentation.design.OmnixSans
 import com.omnix.assistant.presentation.design.OmnixTheme
+import com.omnix.assistant.presentation.settings.OmnixGroupDivider
+import com.omnix.assistant.presentation.settings.OmnixSettingRow
+import com.omnix.assistant.presentation.settings.OmnixSettingsGroup
+import com.omnix.assistant.presentation.settings.OmnixSettingsSectionHeader
 import com.omnix.assistant.presentation.settings.SectionScaffold
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -77,6 +99,13 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as JavaTextStyle
 import java.util.Locale
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** Чего Android не разрешил напоминаниям: экран показывает это одной строкой с кнопкой. */
 data class ReminderAccessState(val exact: Boolean = true, val notifications: Boolean = true)
@@ -155,39 +184,28 @@ fun RemindersScreen(
     val dayItems = byDate[selected].orEmpty()
 
     SectionScaffold(stringResource(R.string.omnix_reminders_title), modifier, onBack) {
-        ModeSwitch(mode = mode, onChange = { modeName = it.name })
-        Spacer(Modifier.height(12.dp))
-        PeriodHeader(
-            title = periodTitle(mode, selected, locale),
-            onPrev = { selectedEpochDay = ReminderCalendar.shift(selected, mode, -1).toEpochDay() },
-            onNext = { selectedEpochDay = ReminderCalendar.shift(selected, mode, 1).toEpochDay() },
+        if (!accessState.exact || !accessState.notifications) {
+            AccessWarning(accessState, onFix = viewModel::fixAccess)
+            Spacer(Modifier.height(OmnixTheme.spacing.md))
+        }
+        OmnixSegments(
+            options = listOf(
+                CalendarMode.DAY to stringResource(R.string.omnix_reminders_mode_day),
+                CalendarMode.WEEK to stringResource(R.string.omnix_reminders_mode_week),
+                CalendarMode.MONTH to stringResource(R.string.omnix_reminders_mode_month)
+            ),
+            selected = mode,
+            onSelect = { modeName = it.name }
+        )
+        Spacer(Modifier.height(OmnixTheme.spacing.md))
+        CalendarCard(
+            mode = mode,
+            selected = selected,
+            byDate = byDate,
+            locale = locale,
+            onSelect = { selectedEpochDay = it.toEpochDay() },
             onToday = { selectedEpochDay = LocalDate.now(zone).toEpochDay() }
         )
-        Spacer(Modifier.height(8.dp))
-        val firstDay = ReminderCalendar.firstDayOfWeek(locale)
-        when (mode) {
-            CalendarMode.MONTH -> MonthGrid(
-                days = ReminderCalendar.monthGrid(selected, firstDay),
-                month = selected.monthValue,
-                selected = selected,
-                counts = byDate,
-                locale = locale,
-                onSelect = { selectedEpochDay = it.toEpochDay() }
-            )
-            CalendarMode.WEEK -> WeekStrip(
-                days = ReminderCalendar.weekOf(selected, firstDay),
-                selected = selected,
-                counts = byDate,
-                locale = locale,
-                onSelect = { selectedEpochDay = it.toEpochDay() }
-            )
-            CalendarMode.DAY -> Unit
-        }
-        if (!accessState.exact || !accessState.notifications) {
-            Spacer(Modifier.height(12.dp))
-            AccessWarning(accessState, onFix = viewModel::fixAccess)
-        }
-        Spacer(Modifier.height(16.dp))
         DayList(
             date = selected,
             items = dayItems,
@@ -196,7 +214,7 @@ fun RemindersScreen(
             locale = locale,
             onOpen = { editor = EditorTarget.Edit(it) }
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(OmnixTheme.spacing.md))
         OmnixPrimaryButton(
             text = stringResource(R.string.omnix_reminders_add),
             onClick = { editor = EditorTarget.New(selected) },
@@ -235,78 +253,73 @@ private fun periodTitle(mode: CalendarMode, date: LocalDate, locale: Locale): St
     return raw.replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
 }
 
+/** Период с листанием и сеткой дней; в режиме «День» остаётся только строка с датой. */
 @Composable
-private fun ModeSwitch(mode: CalendarMode, onChange: (CalendarMode) -> Unit) {
-    val colors = OmnixTheme.colors
-    val shape = RoundedCornerShape(12.dp)
-    Row(
+private fun CalendarCard(
+    mode: CalendarMode,
+    selected: LocalDate,
+    byDate: Map<LocalDate, List<ReminderEntity>>,
+    locale: Locale,
+    onSelect: (LocalDate) -> Unit,
+    onToday: () -> Unit
+) {
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(colors.surface)
-            .border(BorderStroke(1.dp, colors.border), shape)
-            .padding(3.dp)
+            .omnixCard()
+            .padding(horizontal = 8.dp, vertical = 8.dp)
     ) {
-        listOf(
-            CalendarMode.DAY to R.string.omnix_reminders_mode_day,
-            CalendarMode.WEEK to R.string.omnix_reminders_mode_week,
-            CalendarMode.MONTH to R.string.omnix_reminders_mode_month
-        ).forEach { (item, label) ->
-            val active = item == mode
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (active) colors.surfaceFilled else colors.surface)
-                    .clickable(role = Role.Tab) { onChange(item) }
-                    .padding(vertical = 9.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = stringResource(label),
-                    style = TextStyle(
-                        fontFamily = OmnixSans,
-                        fontSize = 14.sp,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
-                    ),
-                    color = if (active) colors.textPrimary else colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+        PeriodHeader(
+            title = periodTitle(mode, selected, locale),
+            onPrev = { onSelect(ReminderCalendar.shift(selected, mode, -1)) },
+            onNext = { onSelect(ReminderCalendar.shift(selected, mode, 1)) },
+            // На сегодняшнем дне кнопка «Сегодня» ничего бы не меняла.
+            onToday = onToday.takeIf { selected != LocalDate.now() }
+        )
+        val firstDay = ReminderCalendar.firstDayOfWeek(locale)
+        when (mode) {
+            CalendarMode.MONTH -> MonthGrid(
+                days = ReminderCalendar.monthGrid(selected, firstDay),
+                month = selected.monthValue,
+                selected = selected,
+                counts = byDate,
+                locale = locale,
+                onSelect = onSelect
+            )
+            CalendarMode.WEEK -> WeekStrip(
+                days = ReminderCalendar.weekOf(selected, firstDay),
+                selected = selected,
+                counts = byDate,
+                locale = locale,
+                onSelect = onSelect
+            )
+            CalendarMode.DAY -> Unit
         }
     }
 }
 
 @Composable
-private fun PeriodHeader(title: String, onPrev: () -> Unit, onNext: () -> Unit, onToday: () -> Unit) {
+private fun PeriodHeader(title: String, onPrev: () -> Unit, onNext: () -> Unit, onToday: (() -> Unit)?) {
     val colors = OmnixTheme.colors
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        ArrowButton(text = "‹", description = stringResource(R.string.omnix_reminders_prev), onClick = onPrev)
         Text(
             text = title,
-            style = TextStyle(fontFamily = OmnixSans, fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+            style = OmnixTheme.typography.headline,
             color = colors.textPrimary,
-            textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 8.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite }
         )
-        ArrowButton(text = "›", description = stringResource(R.string.omnix_reminders_next), onClick = onNext)
-        OmnixTextButton(text = stringResource(R.string.omnix_reminders_today), onClick = onToday)
-    }
-}
-
-@Composable
-private fun ArrowButton(text: String, description: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .clickable(role = Role.Button, onClickLabel = description, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(text = text, fontSize = 24.sp, color = OmnixTheme.colors.textPrimary)
+        onToday?.let { OmnixPill(text = stringResource(R.string.omnix_reminders_today), onClick = it) }
+        OmnixIconButton(onClick = onPrev, contentDescription = stringResource(R.string.omnix_reminders_prev)) {
+            Icon(OmnixChevronLineIcon, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp).rotate(180f))
+        }
+        OmnixIconButton(onClick = onNext, contentDescription = stringResource(R.string.omnix_reminders_next)) {
+            Icon(OmnixChevronLineIcon, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+        }
     }
 }
 
@@ -316,7 +329,7 @@ private fun WeekdayHeader(days: List<LocalDate>, locale: Locale) {
         days.take(ReminderCalendar.DAYS_IN_WEEK).forEach { day ->
             Text(
                 text = day.dayOfWeek.getDisplayName(JavaTextStyle.SHORT_STANDALONE, locale),
-                style = OmnixMonoLabelStyle.copy(fontSize = 10.sp),
+                style = OmnixTheme.typography.caption2,
                 color = OmnixTheme.colors.textTertiary,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
@@ -394,12 +407,13 @@ private fun DayCell(
             .aspectRatio(1f)
             .padding(2.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) colors.actionPrimary else colors.background)
+            .background(if (selected) colors.actionPrimary else Color.Transparent)
             .border(
-                BorderStroke(1.dp, if (today && !selected) colors.textSecondary else colors.background),
+                BorderStroke(1.dp, if (today && !selected) colors.textSecondary else Color.Transparent),
                 RoundedCornerShape(10.dp)
             )
-            .clickable(role = Role.Button, onClick = onClick),
+            .selectable(selected = selected, role = Role.Button, onClick = onClick)
+            .semantics { if (count > 0) stateDescription = count.toString() },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -423,7 +437,7 @@ private fun DayCell(
                 .clip(CircleShape)
                 .background(
                     when {
-                        count == 0 -> colors.background.copy(alpha = 0f)
+                        count == 0 -> Color.Transparent
                         selected -> colors.onActionPrimary
                         else -> colors.accentBrand
                     }
@@ -434,26 +448,21 @@ private fun DayCell(
 
 @Composable
 private fun AccessWarning(state: ReminderAccessState, onFix: () -> Unit) {
-    val colors = OmnixTheme.colors
-    val shape = RoundedCornerShape(14.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .border(BorderStroke(1.dp, colors.stateWarning), shape)
-            .padding(start = 14.dp, top = 10.dp, end = 4.dp, bottom = 4.dp)
+    val lines = buildList {
+        if (!state.exact) add(stringResource(R.string.omnix_reminder_warn_inexact))
+        if (!state.notifications) add(stringResource(R.string.omnix_reminder_warn_notifications))
+    }
+    OmnixStatusCard(
+        icon = OmnixBellLineIcon,
+        title = stringResource(R.string.omnix_reminders_access_title),
+        body = lines.joinToString("\n") { line -> line.replaceFirstChar { it.uppercase() } + "." },
+        tone = OmnixTone.PROBLEM
     ) {
-        val lines = buildList {
-            if (!state.exact) add(stringResource(R.string.omnix_reminder_warn_inexact))
-            if (!state.notifications) add(stringResource(R.string.omnix_reminder_warn_notifications))
-        }
-        Text(
-            text = lines.joinToString("\n") { line -> line.replaceFirstChar { it.uppercase() } },
-            style = TextStyle(fontFamily = OmnixSans, fontSize = 13.sp, lineHeight = 18.sp),
-            color = colors.textSecondary,
-            modifier = Modifier.padding(end = 10.dp)
+        OmnixPrimaryButton(
+            text = stringResource(R.string.omnix_reminders_allow),
+            onClick = onFix,
+            modifier = Modifier.fillMaxWidth()
         )
-        OmnixTextButton(text = stringResource(R.string.omnix_reminders_allow), onClick = onFix)
     }
 }
 
@@ -466,60 +475,62 @@ private fun DayList(
     locale: Locale,
     onOpen: (ReminderEntity) -> Unit
 ) {
-    val colors = OmnixTheme.colors
-    Text(
-        text = DateTimeFormatter.ofPattern("EEEE, d MMMM", locale).format(date).uppercase(locale),
-        style = OmnixMonoLabelStyle.copy(fontSize = 11.sp),
-        color = colors.textTertiary
+    OmnixSettingsSectionHeader(
+        text = DateTimeFormatter.ofPattern("EEEE, d MMMM", locale).format(date)
+            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
     )
-    Spacer(Modifier.height(8.dp))
     if (!loading && items.isEmpty()) {
-        Text(
-            // Совсем пусто — подсказываем, как создать голосом; иначе — что на этот день ничего нет.
-            text = stringResource(if (nothingAtAll) R.string.omnix_reminders_empty else R.string.omnix_reminders_day_empty),
-            style = TextStyle(fontFamily = OmnixSans, fontSize = 14.sp, lineHeight = 20.sp),
-            color = colors.textSecondary
-        )
+        OmnixSettingsGroup {
+            OmnixSettingRow(
+                // Совсем пусто — подсказываем, как создать голосом; иначе — что на этот день ничего нет.
+                title = stringResource(if (nothingAtAll) R.string.omnix_reminders_empty else R.string.omnix_reminders_day_empty),
+                icon = if (nothingAtAll) OmnixVoiceLineIcon else OmnixAlarmLineIcon
+            )
+        }
     }
-    val now = System.currentTimeMillis()
-    items.forEach { reminder ->
-        ReminderRow(reminder = reminder, past = reminder.triggerAt < now, onClick = { onOpen(reminder) })
-        Spacer(Modifier.height(8.dp))
+    if (items.isNotEmpty()) {
+        val now = System.currentTimeMillis()
+        OmnixSettingsGroup {
+            items.forEachIndexed { index, reminder ->
+                if (index > 0) OmnixGroupDivider()
+                ReminderRow(reminder = reminder, past = reminder.triggerAt < now, onClick = { onOpen(reminder) })
+            }
+        }
     }
 }
 
 @Composable
 private fun ReminderRow(reminder: ReminderEntity, past: Boolean, onClick: () -> Unit) {
     val colors = OmnixTheme.colors
-    val shape = RoundedCornerShape(16.dp)
     val finished = reminder.status == ReminderStatus.DONE
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(colors.surface)
-            .border(BorderStroke(1.dp, colors.border), shape)
+            .heightIn(min = 56.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text(
             text = ReminderTimeFormat.clock(reminder.triggerAt),
-            style = OmnixMonoLabelStyle.copy(fontSize = 14.sp),
+            style = OmnixTheme.typography.headline,
             color = if (finished || past) colors.textTertiary else colors.textPrimary
         )
         Text(
             text = reminder.text,
-            style = TextStyle(
-                fontFamily = OmnixSans,
-                fontSize = 16.sp,
-                lineHeight = 22.sp,
-                textDecoration = if (finished) TextDecoration.LineThrough else null
-            ),
+            style = OmnixTheme.typography.callout.copy(textDecoration = if (finished) TextDecoration.LineThrough else null),
             color = if (finished || past) colors.textSecondary else colors.textPrimary,
             modifier = Modifier.weight(1f)
         )
+        if (finished) {
+            Icon(
+                OmnixCheckLineIcon,
+                contentDescription = stringResource(R.string.omnix_reminder_done),
+                tint = colors.textSecondary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
     }
 }
 
@@ -583,6 +594,7 @@ private fun ReminderEditor(
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             PickerField(
+                icon = OmnixAlarmLineIcon,
                 label = stringResource(R.string.omnix_reminders_date),
                 value = DateTimeFormatter.ofPattern("d MMM yyyy", locale).format(date),
                 modifier = Modifier.weight(1f),
@@ -592,6 +604,7 @@ private fun ReminderEditor(
                 }
             )
             PickerField(
+                icon = OmnixClockLineIcon,
                 label = stringResource(R.string.omnix_reminders_time),
                 value = String.format(Locale.ROOT, "%02d:%02d", time.hour, time.minute),
                 modifier = Modifier.weight(1f),
@@ -622,32 +635,39 @@ private fun ReminderEditor(
             OmnixSheetAction(
                 text = stringResource(R.string.omnix_reminder_delete),
                 onClick = { onDelete(existing.id) },
-                danger = true
+                danger = true,
+                icon = OmnixTrashLineIcon
             )
         }
     }
 }
 
 @Composable
-private fun PickerField(label: String, value: String, modifier: Modifier, onClick: () -> Unit) {
+private fun PickerField(icon: ImageVector, label: String, value: String, modifier: Modifier, onClick: () -> Unit) {
     val colors = OmnixTheme.colors
     val shape = RoundedCornerShape(14.dp)
-    Column(
+    Row(
         modifier = modifier
             .clip(shape)
             .background(colors.surface)
             .border(BorderStroke(1.dp, colors.border), shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(text = label.uppercase(Locale.getDefault()), style = OmnixMonoLabelStyle.copy(fontSize = 10.sp), color = colors.textTertiary)
-        Text(
-            text = value,
-            style = TextStyle(fontFamily = OmnixSans, fontSize = 16.sp, fontWeight = FontWeight.Medium),
-            color = colors.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Icon(icon, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+        Column {
+            Text(text = label, style = OmnixTheme.typography.caption2, color = colors.textSecondary)
+            Text(
+                text = value,
+                style = OmnixTheme.typography.callout,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 

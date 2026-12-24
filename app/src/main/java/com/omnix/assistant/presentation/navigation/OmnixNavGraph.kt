@@ -301,6 +301,9 @@ fun OmnixNavGraph(
                     onRequestPermissions = { permissions ->
                         permissionLauncher.launch(permissions.toTypedArray())
                     },
+                    onOpenAccessibility = {
+                        navController.navigate(OmnixDestination.SettingsSection(SECTION_ACCESSIBILITY_WIZARD).route)
+                    },
                     onBack = navController::popBackStack,
                     pairsSection = { com.omnix.assistant.presentation.devices.MyEarbudsSection() }
                 )

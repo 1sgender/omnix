@@ -13,7 +13,6 @@
     <string name="omnix_messages_sms_body">OMNIX yalnızca yeni bildirimleri değil, tüm SMS kutunuzu sesli okur. SMS telefonda kalır.</string>
     <string name="omnix_mail_title">E-posta</string>
     <string name="omnix_mail_body">Tüm posta kutunuz sesli: Gmail, Mail.ru, Yandex ve diğerleri, uygulama şifresiyle.</string>
-    <string name="omnix_mail_on">Bağlı</string>
     <string name="omnix_mail_connect">Bağla</string>
     <string name="omnix_mail_dialog_title">E-postayı bağla</string>
     <string name="omnix_mail_dialog_body">Adresinizi ve uygulama şifresini girin, normal e-posta şifrenizi değil. Gmail: myaccount.google.com/apppasswords (2 adımlı doğrulama açık olmalı). Mail.ru: Ayarlar → Güvenlik → Harici uygulama şifreleri. Yandex: id.yandex.ru → Güvenlik → Uygulama şifreleri ve posta ayarlarında IMAP özelliğini açın. Şifre yalnızca bu telefonda şifrelenmiş olarak saklanır ve yalnızca e-posta sunucunuza gönderilir. E-postalar okunmamış kalır.</string>
@@ -40,5 +39,4 @@
     <string name="omnix_messages_found_apps">Bulundu: %1$s. Tek dokunuş — listede OMNIX’i açın.</string>
     <string name="omnix_messages_restricted_title">Anahtar gri mi?</string>
     <string name="omnix_messages_restricted_body">Android dosyadan yüklenen uygulamaları böyle engeller. «Uygulama bilgisi» → ⋮ → «Kısıtlanmış ayarlara izin ver»i açın ve erişimi yeniden açın.</string>
-    <string name="omnix_messages_open_app_info">Uygulama bilgisi</string>
 </resources>

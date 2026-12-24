@@ -15,5 +15,4 @@
     <string name="cap_reason_no_dialer">На устройстве нет звонилки</string>
     <string name="cap_reason_dnd_access">Нужен доступ к режиму «Не беспокоить»</string>
     <string name="cap_reason_no_flash">На устройстве нет вспышки</string>
-    <string name="cap_reason_group_missing">Пока недоступно</string>
 </resources>

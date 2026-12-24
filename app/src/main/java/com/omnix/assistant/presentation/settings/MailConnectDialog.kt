@@ -6,17 +6,10 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -38,8 +31,17 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.messages.mail.MailProviders
 import com.omnix.assistant.agent.messages.mail.MailSetup
+import com.omnix.assistant.presentation.components.OmnixCloseLineIcon
+import com.omnix.assistant.presentation.components.OmnixHint
+import com.omnix.assistant.presentation.components.OmnixPill
+import com.omnix.assistant.presentation.components.OmnixPrimaryButton
+import com.omnix.assistant.presentation.components.OmnixSecondaryButton
+import com.omnix.assistant.presentation.components.OmnixSheet
+import com.omnix.assistant.presentation.components.OmnixSheetAction
+import com.omnix.assistant.presentation.components.OmnixTextButton
 import com.omnix.assistant.presentation.design.OmnixTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Почта в несколько касаний:
@@ -60,17 +62,23 @@ fun MailConnectDialog(
 ) {
     val connected = state.connectedEmail
     if (connected != null) {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text(stringResource(R.string.omnix_mail_title)) },
-            text = { Text(stringResource(R.string.omnix_mail_connected_body, connected)) },
-            confirmButton = {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.omnix_mail_done)) }
-            },
-            dismissButton = {
-                TextButton(onClick = onDisconnect) { Text(stringResource(R.string.omnix_mail_disconnect)) }
-            }
-        )
+        OmnixSheet(
+            onDismiss = onDismiss,
+            title = stringResource(R.string.omnix_mail_title),
+            message = stringResource(R.string.omnix_mail_connected_body, connected)
+        ) {
+            OmnixPrimaryButton(
+                text = stringResource(R.string.omnix_mail_done),
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OmnixSheetAction(
+                text = stringResource(R.string.omnix_mail_disconnect),
+                onClick = onDisconnect,
+                danger = true,
+                icon = OmnixCloseLineIcon
+            )
+        }
         return
     }
 
@@ -136,117 +144,91 @@ fun MailConnectDialog(
         pasteFromClipboard(auto = true)
     }
 
-    AlertDialog(
-        onDismissRequest = { if (!state.checking) onDismiss() },
-        title = { Text(stringResource(R.string.omnix_mail_dialog_title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (!validEmail) {
-                    Button(
-                        onClick = {
-                            runCatching {
-                                pickAccount.launch(
-                                    AccountManager.newChooseAccountIntent(
-                                        null, null, arrayOf(GOOGLE_ACCOUNT_TYPE), null, null, null, null
-                                    )
-                                )
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(stringResource(R.string.omnix_mail_pick_google)) }
-                    Spacer(Modifier.height(8.dp))
-                }
-                OmnixTextFieldRow(
-                    title = stringResource(R.string.omnix_mail_email),
-                    value = email,
-                    onValueChange = { email = it.trim() },
-                    placeholder = "name@gmail.com",
-                    isError = state.error == MailUiError.EMAIL,
-                    errorText = stringResource(R.string.omnix_mail_error_email)
-                )
-                if (passwordUrl != null) {
-                    Text(
-                        text = stringResource(R.string.omnix_mail_steps_body),
-                        style = OmnixTheme.typography.caption,
-                        color = OmnixTheme.colors.textSecondary
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Button(
-                        onClick = {
-                            waitingForPassword = true
-                            open(passwordUrl)
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(stringResource(R.string.omnix_mail_make_password)) }
-                    if (twoStepUrl != null) {
-                        TextButton(onClick = { open(twoStepUrl) }) {
-                            Text(
-                                text = stringResource(R.string.omnix_mail_two_step),
-                                style = OmnixTheme.typography.caption
-                            )
-                        }
+    OmnixSheet(
+        onDismiss = { if (!state.checking) onDismiss() },
+        title = stringResource(R.string.omnix_mail_dialog_title)
+    ) {
+        if (!validEmail) {
+            OmnixPrimaryButton(
+                text = stringResource(R.string.omnix_mail_pick_google),
+                onClick = {
+                    runCatching {
+                        pickAccount.launch(
+                            AccountManager.newChooseAccountIntent(null, null, arrayOf(GOOGLE_ACCOUNT_TYPE), null, null, null, null)
+                        )
                     }
-                } else if (validEmail) {
-                    Text(
-                        text = stringResource(R.string.omnix_mail_dialog_body),
-                        style = OmnixTheme.typography.caption,
-                        color = OmnixTheme.colors.textSecondary
-                    )
-                }
-                if (validEmail) {
-                    Spacer(Modifier.height(8.dp))
-                    OmnixTextFieldRow(
-                        title = stringResource(R.string.omnix_mail_password),
-                        subtitle = if (pasted) stringResource(R.string.omnix_mail_pasted) else null,
-                        value = password,
-                        onValueChange = { password = it; pasted = false },
-                        isError = state.error == MailUiError.PASSWORD,
-                        errorText = stringResource(R.string.omnix_mail_error_password),
-                        visualTransformation = PasswordVisualTransformation(),
-                        trailing = {
-                            OutlinedButton(onClick = { pasteFromClipboard(auto = false) }) {
-                                Text(stringResource(R.string.omnix_mail_paste))
-                            }
-                        }
-                    )
-                }
-                if (askServer || state.error == MailUiError.SERVER) {
-                    OmnixTextFieldRow(
-                        title = stringResource(R.string.omnix_mail_server),
-                        value = server,
-                        onValueChange = { server = it.trim() },
-                        placeholder = MailProviders.guessHost(email).orEmpty(),
-                        isError = state.error == MailUiError.SERVER,
-                        errorText = stringResource(R.string.omnix_mail_error_server)
-                    )
-                }
-                val failure = when (state.error) {
-                    MailUiError.AUTH -> R.string.omnix_mail_error_auth
-                    MailUiError.NETWORK -> R.string.omnix_mail_error_network
-                    MailUiError.PROTOCOL -> R.string.omnix_mail_error_protocol
-                    else -> null
-                }
-                if (failure != null) {
-                    Text(
-                        text = stringResource(failure),
-                        style = OmnixTheme.typography.caption,
-                        color = OmnixTheme.colors.stateError
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { connect() },
-                enabled = !state.checking && validEmail && password.isNotBlank()
-            ) {
-                Text(stringResource(if (state.checking) R.string.omnix_mail_checking else R.string.omnix_mail_connect))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !state.checking) { Text(stringResource(R.string.omnix_cancel)) }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
-    )
+        OmnixTextFieldRow(
+            title = stringResource(R.string.omnix_mail_email),
+            value = email,
+            onValueChange = { email = it.trim() },
+            placeholder = "name@gmail.com",
+            isError = state.error == MailUiError.EMAIL,
+            errorText = stringResource(R.string.omnix_mail_error_email)
+        )
+        if (passwordUrl != null) {
+            OmnixHint(stringResource(R.string.omnix_mail_steps_body))
+            OmnixSecondaryButton(
+                text = stringResource(R.string.omnix_mail_make_password),
+                onClick = {
+                    waitingForPassword = true
+                    open(passwordUrl)
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (twoStepUrl != null) {
+                OmnixTextButton(text = stringResource(R.string.omnix_mail_two_step), onClick = { open(twoStepUrl) })
+            }
+        } else if (validEmail) {
+            OmnixHint(stringResource(R.string.omnix_mail_dialog_body))
+        }
+        if (validEmail) {
+            OmnixTextFieldRow(
+                title = stringResource(R.string.omnix_mail_password),
+                subtitle = if (pasted) stringResource(R.string.omnix_mail_pasted) else null,
+                value = password,
+                onValueChange = { password = it; pasted = false },
+                isError = state.error == MailUiError.PASSWORD,
+                errorText = stringResource(R.string.omnix_mail_error_password),
+                visualTransformation = PasswordVisualTransformation(),
+                trailing = {
+                    OmnixPill(
+                        text = stringResource(R.string.omnix_mail_paste),
+                        onClick = { pasteFromClipboard(auto = false) },
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
+                }
+            )
+        }
+        if (askServer || state.error == MailUiError.SERVER) {
+            OmnixTextFieldRow(
+                title = stringResource(R.string.omnix_mail_server),
+                value = server,
+                onValueChange = { server = it.trim() },
+                placeholder = MailProviders.guessHost(email).orEmpty(),
+                isError = state.error == MailUiError.SERVER,
+                errorText = stringResource(R.string.omnix_mail_error_server)
+            )
+        }
+        when (state.error) {
+            MailUiError.AUTH -> R.string.omnix_mail_error_auth
+            MailUiError.NETWORK -> R.string.omnix_mail_error_network
+            MailUiError.PROTOCOL -> R.string.omnix_mail_error_protocol
+            else -> null
+        }?.let { OmnixHint(stringResource(it), color = OmnixTheme.colors.stateError) }
+        if (validEmail) {
+            Spacer(Modifier.height(8.dp))
+            OmnixPrimaryButton(
+                text = stringResource(if (state.checking) R.string.omnix_mail_checking else R.string.omnix_mail_connect),
+                onClick = { connect() },
+                enabled = !state.checking && password.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
 }
 
 private const val GOOGLE_ACCOUNT_TYPE = "com.google"

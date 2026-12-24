@@ -1,6 +1,7 @@
 package com.omnix.assistant.presentation.devices
 
 import com.omnix.assistant.agent.capability.CapabilityStatus
+import com.omnix.assistant.agent.capability.OmniCapability
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -64,5 +65,30 @@ class CapabilityPresentationsTest {
     fun `unknown group id falls back to OTHER`() {
         assertEquals(CapabilityGroupToken.OTHER, capabilityGroupToken("device.nfc"))
         assertEquals(CapabilityGroupToken.OTHER, capabilityGroupToken(""))
+    }
+
+    @Test
+    fun `the switched off service is one row, not two`() {
+        val off = CapabilityStatus.UserActionRequired("service is off")
+        val rows = capabilitiesToFix(
+            listOf(
+                CapabilityGroupUi(OmniCapability.Bluetooth, CapabilityStatus.Available),
+                CapabilityGroupUi(OmniCapability.Screenshot, off),
+                CapabilityGroupUi(OmniCapability.Accessibility, off),
+                CapabilityGroupUi(OmniCapability.Location, CapabilityStatus.PermissionRequired(listOf("p")))
+            )
+        )
+        assertEquals(listOf(OmniCapability.Accessibility, OmniCapability.Location), rows.map { it.capability })
+    }
+
+    @Test
+    fun `screenshot stays when it waits for something else`() {
+        val rows = capabilitiesToFix(
+            listOf(
+                CapabilityGroupUi(OmniCapability.Screenshot, CapabilityStatus.UserActionRequired("capture")),
+                CapabilityGroupUi(OmniCapability.Accessibility, CapabilityStatus.Available)
+            )
+        )
+        assertEquals(listOf(OmniCapability.Screenshot), rows.map { it.capability })
     }
 }

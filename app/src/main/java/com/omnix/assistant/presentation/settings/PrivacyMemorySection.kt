@@ -15,14 +15,15 @@ import com.omnix.assistant.agent.memory.v2.MemoryPreferences
 import com.omnix.assistant.agent.memory.v2.recall.HiddenMemory
 import com.omnix.assistant.agent.memory.v2.recall.HiddenRequest
 import com.omnix.assistant.agent.memory.v2.store.MemorySettingsStore
+import com.omnix.assistant.presentation.components.OmnixMemoryLineIcon
 import com.omnix.assistant.presentation.design.OmnixTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * То, что про память должен мочь каждый: раздел «Память» открыт только админу, а вернуть скрытое
@@ -52,14 +53,14 @@ class PrivacyMemoryViewModel @Inject constructor(
 fun PrivacyMemorySection(viewModel: PrivacyMemoryViewModel = hiltViewModel()) {
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
     val hidden by viewModel.hidden.collectAsStateWithLifecycle()
-    Spacer(Modifier.height(OmnixTheme.spacing.xl))
+    Spacer(Modifier.height(OmnixTheme.spacing.md))
     OmnixSettingsGroup {
         OmnixToggleRow(
             title = stringResource(R.string.omnix_mem2_cloud),
             subtitle = stringResource(R.string.omnix_mem2_cloud_body),
+            icon = OmnixMemoryLineIcon,
             checked = preferences.cloudPersonal,
-            onCheckedChange = viewModel::setCloudPersonal,
-            inset = true
+            onCheckedChange = viewModel::setCloudPersonal
         )
     }
     if (hidden.isNotEmpty()) HiddenSection(hidden, viewModel::restore)

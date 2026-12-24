@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="omnix_status_clip_connected">Bağlı</string>
-    <string name="omnix_status_clip_disconnected">Clip bağlı değil</string>
+    <string name="omnix_status_clip_disconnected">Bağlı değil</string>
     <string name="omnix_status_clip_connecting">Bağlanıyor…</string>
-    <string name="omnix_status_clip_searching">Clip’iniz aranıyor…</string>
+    <string name="omnix_status_clip_searching">Kulaklığınız aranıyor…</string>
     <string name="omnix_status_bluetooth_off">Bluetooth kapalı</string>
     <string name="omnix_status_offline">Çevrimdışı</string>
     <string name="omnix_state_ready">Hazır</string>
@@ -97,7 +97,7 @@
     <string name="omnix_nav_back">Geri</string>
     <string name="omnix_devices_title">Kulaklık</string>
     <string name="omnix_devices_clip_name">Kulaklık</string>
-    <string name="omnix_devices_battery">PİL</string>
+    <string name="omnix_devices_battery">Pil</string>
     <string name="omnix_devices_translate_title">Çeviri kulaklığa</string>
     <string name="omnix_devices_translate_sub">Karşınızdaki kişi sizin dilinizde duyulur</string>
     <string name="omnix_devices_live_mic_title">Canlı çeviride mikrofon</string>
@@ -180,15 +180,14 @@
     <string name="omnix_translator_title">Çevirmen</string>
     <string name="omnix_translator_i_speak">Çeviri dili</string>
     <string name="omnix_translator_partner">Hangi dilden</string>
-    <string name="omnix_translator_status_online">ÇEVRİMİÇİ</string>
-    <string name="omnix_translator_status_offline">ÇEVRİMDIŞI</string>
+    <string name="omnix_translator_status_online">Çevrimiçi</string>
+    <string name="omnix_translator_status_offline">Çevrimdışı</string>
     <string name="omnix_translator_to_ears">Kulaklığıma</string>
     <string name="omnix_translator_to_phone">Telefonda sesli</string>
     <string name="omnix_translator_pause">Duraklat</string>
     <string name="omnix_translator_speak">Başla</string>
     <string name="omnix_translator_end">Bitir ve temizle</string>
     <string name="omnix_translator_auto_detect">Ben belirlerim</string>
-    <string name="omnix_translator_hint">OMNIX karşınızdakini dinler ve konuşmasını sizin dilinize çevirir — kulaklığınıza ya da telefondan sesli. Sizin konuşmanız çevrilmez. Bitirmek için «stop» deyin.</string>
     <string name="omnix_translator_hearing">Dinliyorum…</string>
     <string name="omnix_translator_working">Çeviriyorum…</string>
     <string name="omnix_translator_waiting">Dilini öğrenmek için karşı tarafın ilk cümlesi bekleniyor</string>
@@ -213,8 +212,8 @@
     <string name="omnix_voice_speaking_speed">Konuşma hızı</string>
     <string name="omnix_voice_haptics">Titreşim geri bildirimi</string>
     <string name="omnix_voice_haptics_body">«Omni» dediğinizde ve gönderirken hafif titreşim</string>
-    <string name="omnix_voice_listening">Dinleme</string>
-    <string name="omnix_voice_listening_body">OMNIX arka planda “Omni” sözünü dinlemeye devam etsin.</string>
+    <string name="omnix_voice_listening">Arka planda dinleme</string>
+    <string name="omnix_voice_listening_body">OMNIX, uygulama kapalıyken bile “Omni” sözünü bekler.</string>
     <string name="omnix_voice_sensitivity">Uyanma hassasiyeti</string>
     <string name="omnix_voice_background">Arka plan</string>
     <string name="omnix_voice_background_body">Ekran kapalıyken OMNIX’in çalışmaya devam etmesine izin verin.</string>
@@ -229,10 +228,8 @@
     <string name="omnix_privacy_voice_history">Ses geçmişi</string>
     <string name="omnix_privacy_stored_on_device">Bu telefonda saklanır</string>
     <string name="omnix_privacy_not_stored">Saklanmaz</string>
-    <string name="omnix_privacy_cloud">Bulutta işleme</string>
-    <string name="omnix_privacy_cloud_controlled">Sorulmadan hemen gönderilir. Her şey telefonda kalsın derseniz “Yapay zekâ modeli” bölümünde “Yerel” seçin</string>
+    <string name="omnix_privacy_cloud_controlled">Sorulmadan hemen gönderilir. Her şey telefonda kalsın derseniz sohbetteki model listesinde “Yerel” seçin</string>
     <string name="omnix_privacy_permissions">İzinler</string>
-    <string name="omnix_privacy_permissions_manage">Yönet</string>
     <string name="omnix_privacy_delete_history">Ses geçmişini sil</string>
     <string name="omnix_privacy_confirmations">Onaylar</string>
     <string name="omnix_privacy_confirmations_body">Aramalar, mesajlar, güvenilir kişiler</string>
@@ -326,7 +323,6 @@
     <string name="omnix_about_access_expired">Süresi doldu</string>
     <string name="omnix_about_access_not_configured">Ayarlanmadı</string>
     <string name="omnix_about_renewal">Yenileme</string>
-    <string name="omnix_about_version">Sürüm</string>
     <string name="omnix_about_device_code">Cihaz kodu</string>
     <string name="omnix_advanced_title">Gelişmiş</string>
     <string name="omnix_advanced_body">Tanılama ve geliştirici seçenekleri. Günlük OMNIX kullanımının parçası değil.</string>
@@ -337,8 +333,8 @@
     <string name="omnix_advanced_accessibility">Ekranı okuma ve dokunma</string>
     <string name="omnix_advanced_accessibility_body">OMNIX’in ekranınızı okumasına ve sizin yerinize dokunmasına izin verir.</string>
     <string name="omnix_advanced_accessibility_action">Android ayarlarını aç</string>
-    <string name="omnix_advanced_nearmiss_title">Yakın kaçırmaları kaydet (model v0.2)</string>
-    <string name="omnix_advanced_nearmiss_body">Bu sürümde varsayılan olarak açık: \"Omni\" neredeyse tanındığında 2,5 saniyelik bir ses kaydı saklanır — v0.2 modeli için eğitim verisi. Yalnızca bu cihazda saklanır (en fazla 40 MB), kişisel veri yok. Katılmamak için kapatın; \"Kayıtları sil\" her şeyi kaldırır.</string>
+    <string name="omnix_advanced_nearmiss_title">Neredeyse tanınan «Omni»yi kaydet</string>
+    <string name="omnix_advanced_nearmiss_body">«Omni» neredeyse tanındığında 2,5 saniyelik sesi saklar: model bundan öğrenir. Yalnızca bu telefonda, en fazla 40 MB. Varsayılan olarak açıktır, kapatabilirsiniz.</string>
     <string name="omnix_advanced_nearmiss_clear">Kayıtları sil</string>
     <string name="omnix_advanced_save">Kaydet</string>
     <string name="omnix_advanced_saved">Kaydedildi</string>
@@ -347,7 +343,7 @@
     <string name="omnix_a11y_open_settings">Ayarları aç</string>
     <string name="omnix_a11y_open_chat">Sohbeti aç</string>
     <string name="omnix_error_clip_failed_title">Bağlanılamadı</string>
-    <string name="omnix_clip_battery_low_title">Clip pili azaldı</string>
+    <string name="omnix_clip_battery_low_title">Kulaklık pili azaldı</string>
     <string name="omnix_voice_yes">Evet</string>
     <string name="omnix_not_configured">Henüz ayarlanmadı</string>
     <string name="omnix_level_low">Daha yavaş</string>
@@ -358,10 +354,10 @@
     <string name="omnix_sensitivity_normal">Normal</string>
     <string name="omnix_sensitivity_high">Yüksek</string>
     <string name="omnix_sensitivity_highest">En yüksek</string>
-    <string name="omnix_diagnostics_title">OMNIX TANILAMA</string>
-    <string name="omnix_diagnostics_run">TAM TESTİ ÇALIŞTIR</string>
-    <string name="omnix_diagnostics_running">ÇALIŞIYOR %1$d/%2$d</string>
-    <string name="omnix_diagnostics_export">RAPORU DIŞA AKTAR</string>
+    <string name="omnix_diagnostics_title">Tanılama</string>
+    <string name="omnix_diagnostics_run">Her şeyi denetle</string>
+    <string name="omnix_diagnostics_running">Denetleniyor: %1$d / %2$d</string>
+    <string name="omnix_diagnostics_export">Raporu paylaş</string>
     <string name="omnix_diagnostics_share_title">Tanılama raporunu paylaş</string>
     <string name="omnix_diag_wake_word">Uyandırma sözcüğü «Omni»</string>
     <string name="omnix_diag_mic">Mikrofon</string>
@@ -369,7 +365,7 @@
     <string name="omnix_diag_local_ai">Yerel yapay zekâ</string>
     <string name="omnix_diag_cloud_ai">Bulut yapay zekâ</string>
     <string name="omnix_diag_bluetooth">Bluetooth</string>
-    <string name="omnix_diag_clip">Clip</string>
+    <string name="omnix_diag_clip">Kulaklık</string>
     <string name="omnix_diag_accessibility">Erişilebilirlik hizmeti</string>
     <string name="omnix_diag_permissions">İzinler</string>
     <string name="omnix_diag_tts">Metinden konuşmaya</string>
@@ -460,18 +456,7 @@
     <string name="omnix_privacy_contact_add_hint">Ad veya telefon numarası</string>
     <string name="omnix_privacy_add">Ekle</string>
     <string name="omnix_privacy_remove">Kaldır</string>
-    <string name="omnix_privacy_contacts_empty">Henüz güvenilir kişi yok</string>
     <string name="omnix_memory_remembered">Aklımda: “%1$s”.</string>
-    <string name="omnix_fact_name">Ad</string>
-    <string name="omnix_fact_city">Şehir</string>
-    <string name="omnix_fact_car">Araba</string>
-    <string name="omnix_fact_wishlist">İstekler</string>
-    <string name="omnix_fact_occupation">İş</string>
-    <string name="omnix_fact_preference">Sevdikleri</string>
-    <string name="omnix_fact_mother">Anne</string>
-    <string name="omnix_fact_father">Baba</string>
-    <string name="omnix_fact_wife">Eş (kadın)</string>
-    <string name="omnix_fact_husband">Eş (erkek)</string>
     <string name="omnix_privacy_memories_empty">Henüz hatırlanan bir şey yok</string>
     <string name="omnix_privacy_forget">Unut</string>
     <string name="omnix_privacy_forget_confirm_title">Bu unutulsun mu?</string>
@@ -480,16 +465,10 @@
     <string name="omnix_memory_intro">OMNIX, hatırlamasını istediklerinizi hatırlar ve yanıtlarda kullanır. “Omni, şunu hatırla…” deyin ya da buraya ekleyin.</string>
     <string name="omnix_memory_add_hint">Örn. doktorum Dr. Aman</string>
     <string name="omnix_memory_add">Hatırla</string>
-    <string name="omnix_memory_section_about">Hakkınızda</string>
     <string name="omnix_memory_section_saved">Hatırlananlar</string>
     <string name="omnix_memory_section_habits">Senaryolar</string>
-    <string name="omnix_memory_type_fact">Bilgi</string>
-    <string name="omnix_memory_type_preference">Tercih</string>
-    <string name="omnix_memory_type_episodic">Olay</string>
-    <string name="omnix_memory_type_procedural">Senaryo</string>
-    <string name="omnix_memory_type_other">Anı</string>
-    <string name="omnix_voice_wake_word">Uyandırma sözcüğü «Omni»</string>
-    <string name="omnix_voice_wake_word_body">«Omni» ve «Omnix» sözlerine yanıt ver — dinlemesini istemiyorsanız kapatın</string>
+    <string name="omnix_voice_wake_word">“Omni” sözüne yanıt ver</string>
+    <string name="omnix_voice_wake_word_body">OMNIX’i yalnızca kulaklık düğmesiyle çağırıyorsanız kapatın.</string>
     <string name="omnix_devices_on_this_phone">Bu telefonda</string>
     <string name="omnix_capability_bluetooth">Bluetooth</string>
     <string name="omnix_capability_wifi">Wi-Fi</string>
@@ -506,7 +485,6 @@
     <string name="omnix_capability_status_permission">İzin gerekiyor</string>
     <string name="omnix_capability_status_user_action">Sistem ayarlarından açın</string>
     <string name="omnix_capability_status_unsupported">Kullanılamıyor</string>
-    <string name="omnix_capability_grant_hint">İzin vermek için dokunun</string>
     <string name="omnix_diagnostics_dev_metrics">Ölçümler (geliştirici)</string>
     <string name="omnix_metrics_local_execution">Yerel yürütme</string>
     <string name="omnix_metrics_cloud_execution">Bulutta yürütme</string>
@@ -534,17 +512,16 @@
     <string name="omnix_profile_active_until">%1$s tarihine kadar etkin</string>
     <string name="omnix_profile_inactive">Etkinleştirilmedi</string>
     <string name="omnix_profile_expired">Süresi doldu</string>
-    <string name="omnix_profile_devices">CİHAZLAR</string>
+    <string name="omnix_profile_devices">Cihazlar</string>
     <string name="omnix_profile_this_phone">Bu telefon</string>
-    <string name="omnix_privacy_where_device">TELEFONDA</string>
+    <string name="omnix_privacy_where_device">Telefonda</string>
     <string name="omnix_privacy_where_device_body">Bellek, sohbet geçmişi, protokoller, ses</string>
-    <string name="omnix_privacy_where_cloud">BULUTTA</string>
+    <string name="omnix_privacy_where_cloud">Bulutta</string>
     <string name="omnix_privacy_where_cloud_body">İsteğin metni, sohbetin son mesajları, eklenen fotoğraf ve dosyalar, bellekten ilgili bilgiler. Türkmence konuşma ve çevirmen, tanıma için kısa ses parçaları da gönderir</string>
-    <string name="omnix_protocols_subtitle">Omni bunu kendisi yapar — zamana, yere veya olaya göre</string>
+    <string name="omnix_protocols_subtitle">OMNIX bunu kendisi yapar — zamana, yere veya olaya göre</string>
     <string name="omnix_protocols_new_label">Yeni protokol</string>
-    <string name="omnix_protocols_yours_label">Sizin protokolleriniz</string>
+    <string name="omnix_protocols_yours_label">Protokolleriniz</string>
     <string name="omnix_protocols_active_count">Etkin: %d</string>
-    <string name="omnix_devices_eyebrow">Cihaz</string>
 
     <!-- Офлайн-голос (2026-11-09) -->
     <string name="omnix_offline_title">Çevrimdışı mod</string>
@@ -552,9 +529,8 @@
     <string name="omnix_wake_training_hint">OMNIX\'e sesinizi tanımayı öğretin. Kendi kendine de öğrenir: «Omni»den hemen sonra komut gelirse sizsiniz, sessizlik olursa yanlış uyanmadır.</string>
     <string name="omnix_wake_training_filter_on">Kişisel filtre açık: «ben» örnekleri — %1$d, «ben değil» — %2$d.</string>
     <string name="omnix_wake_training_filter_off">«Ben» örnekleri: %1$d. %2$d tane daha ve kişisel filtre açılır.</string>
-    <string name="omnix_wake_training_record_header">«Omni» deyin</string>
-    <string name="omnix_wake_training_record">«Omni» kaydet (%1$d / %2$d)</string>
-    <string name="omnix_wake_training_recording">«Omni» deyin… (%1$d / %2$d)</string>
+    <string name="omnix_wake_training_record">«Omni» kaydet</string>
+    <string name="omnix_wake_training_recording">«Omni» deyin…</string>
     <string name="omnix_wake_training_accepted">Kaydedildi. Bir de farklı söyleyin: daha sessiz, daha yüksek, uzaktan.</string>
     <string name="omnix_wake_training_rejected">«Omni»yi duymadım. Biraz daha yüksek sesle tekrar söyleyin.</string>
     <string name="omnix_wake_training_background_header">Arka plan kontrolü</string>
@@ -572,7 +548,7 @@
     <string name="omnix_offline_ru_voice_credit">Russian voice: trained on the SOVA Dataset (Virtual Assistant, LLC, sova.ai), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ . Changes: one speaker selected, audio normalised, Piper (VITS) model fine-tuned.</string>
     <string name="omnix_offline_tk_asr">Türkmence konuşma tanıma</string>
     <string name="omnix_offline_ru_asr">Rusça konuşma tanıma</string>
-    <string name="omnix_offline_ru_asr_hq">Rusça, geliştirilmiş</string>
+    <string name="omnix_offline_ru_asr_hq">Geliştirilmiş Rusça konuşma tanıma</string>
     <string name="omnix_offline_state_soon">Yakında</string>
     <string name="omnix_offline_state_installed">Yüklendi</string>
     <string name="omnix_offline_state_not_installed">İndirilmedi · %1$d MB</string>

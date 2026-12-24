@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,30 +16,29 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.omnix.assistant.R
+import com.omnix.assistant.presentation.components.OmnixBluetoothLineIcon
+import com.omnix.assistant.presentation.components.OmnixCenteredScroll
+import com.omnix.assistant.presentation.components.OmnixHeadphonesLineIcon
+import com.omnix.assistant.presentation.components.OmnixHintRow
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixTextButton
 import com.omnix.assistant.presentation.design.OmnixTheme
-import com.omnix.assistant.presentation.firstrun.OmnixRingMark
 
 /**
  * Заглушка «только с наушниками OMNIX» (решение владельца 14.12): лежит поверх
@@ -67,17 +67,17 @@ fun EarbudsGate(viewModel: EarbudsGateViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun EarbudsGateScreen(
+internal fun EarbudsGateScreen(
     state: EarbudsGateUiState,
     onBind: () -> Unit,
     onOperatorContinue: () -> Unit
 ) {
     val colors = OmnixTheme.colors
+    val spacing = OmnixTheme.spacing
     val context = LocalContext.current
     val (titleRes, bodyRes) = when (state.step) {
         EarbudsGateStep.BIND -> R.string.omnix_gate_bind_title to R.string.omnix_gate_bind_body
         EarbudsGateStep.NOT_OMNIX -> R.string.omnix_gate_not_omnix_title to R.string.omnix_gate_not_omnix_body
-        EarbudsGateStep.CHECKING -> R.string.omnix_gate_connect_title to R.string.omnix_gate_checking
         else -> R.string.omnix_gate_connect_title to R.string.omnix_gate_connect_body
     }
     val openBluetooth = {
@@ -91,51 +91,39 @@ private fun EarbudsGateScreen(
             // Касания не проходят к приложению под заглушкой.
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
             .systemBarsPadding()
-            .padding(horizontal = OmnixTheme.spacing.screenHorizontal),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(horizontal = spacing.screenHorizontal)
     ) {
-        Spacer(Modifier.weight(1f))
-        OmnixRingMark(width = 34.dp, height = 26.dp)
-        Spacer(Modifier.height(26.dp))
-        Text(
-            text = stringResource(titleRes),
-            style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.44).sp),
-            color = colors.textPrimary,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = stringResource(bodyRes),
-            style = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
-            color = colors.textSecondary,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(14.dp))
-        Text(
-            text = state.messageRes?.let { stringResource(it) }.orEmpty(),
-            style = TextStyle(fontSize = 13.sp),
-            color = colors.stateError,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics { liveRegion = LiveRegionMode.Polite }
-        )
-        Spacer(Modifier.weight(1f))
-
-        if (state.step == EarbudsGateStep.BIND) {
-            OmnixPrimaryButton(
-                text = stringResource(R.string.omnix_gate_bind_cta),
-                onClick = onBind,
-                enabled = !state.isBinding,
-                modifier = Modifier.fillMaxWidth()
+        OmnixCenteredScroll(Modifier.weight(1f).fillMaxWidth()) {
+            EarbudsGateMark(state.step)
+            Spacer(Modifier.height(spacing.xl))
+            Text(
+                text = stringResource(titleRes),
+                style = OmnixTheme.typography.title2,
+                color = colors.textPrimary,
+                textAlign = TextAlign.Center
             )
-        } else {
-            OmnixPrimaryButton(
-                text = stringResource(R.string.omnix_setup_connect_headphones),
-                onClick = openBluetooth,
-                modifier = Modifier.fillMaxWidth()
+            Spacer(Modifier.height(spacing.xs))
+            Text(
+                text = stringResource(bodyRes),
+                style = OmnixTheme.typography.subheadline,
+                color = colors.textSecondary,
+                textAlign = TextAlign.Center
             )
+            if (state.step == EarbudsGateStep.CONNECT || state.step == EarbudsGateStep.CHECKING) {
+                Spacer(Modifier.height(spacing.xl))
+                ConnectSteps()
+            }
         }
+        Status(state)
+        Spacer(Modifier.height(spacing.md))
+        OmnixPrimaryButton(
+            text = stringResource(
+                if (state.step == EarbudsGateStep.BIND) R.string.omnix_gate_bind_cta else R.string.omnix_setup_connect_headphones
+            ),
+            onClick = if (state.step == EarbudsGateStep.BIND) onBind else openBluetooth,
+            enabled = !state.isBinding,
+            modifier = Modifier.fillMaxWidth()
+        )
         if (state.isOperator) {
             OmnixTextButton(
                 text = stringResource(R.string.omnix_gate_operator_continue),
@@ -143,6 +131,41 @@ private fun EarbudsGateScreen(
                 modifier = Modifier.fillMaxWidth()
             )
         }
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(spacing.xl))
     }
+}
+
+/** Что сделать, чтобы наушники подключились. */
+@Composable
+private fun ConnectSteps() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(OmnixTheme.colors.surface, RoundedCornerShape(OmnixTheme.radius.medium))
+            .padding(OmnixTheme.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(OmnixTheme.spacing.md)
+    ) {
+        OmnixHintRow(OmnixHeadphonesLineIcon, stringResource(R.string.omnix_gate_step_wear))
+        OmnixHintRow(OmnixBluetoothLineIcon, stringResource(R.string.omnix_gate_step_bluetooth))
+    }
+}
+
+/** Что происходит сейчас: ждём, проверяем или почему не вышло. */
+@Composable
+private fun Status(state: EarbudsGateUiState) {
+    val colors = OmnixTheme.colors
+    val textRes = state.messageRes ?: when (state.step) {
+        EarbudsGateStep.CONNECT -> R.string.omnix_gate_waiting
+        EarbudsGateStep.CHECKING -> R.string.omnix_gate_checking
+        else -> null
+    }
+    Text(
+        text = textRes?.let { stringResource(it) }.orEmpty(),
+        style = OmnixTheme.typography.caption,
+        color = if (state.messageRes != null) colors.stateError else colors.textTertiary,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite }
+    )
 }

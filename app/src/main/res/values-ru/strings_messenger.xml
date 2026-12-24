@@ -13,7 +13,6 @@
     <string name="omnix_messages_sms_body">OMNIX читает голосом весь ящик SMS, а не только новые уведомления. SMS остаются на телефоне.</string>
     <string name="omnix_mail_title">Почта</string>
     <string name="omnix_mail_body">Весь почтовый ящик голосом: Gmail, Mail.ru, Яндекс и другие, по паролю приложения.</string>
-    <string name="omnix_mail_on">Подключена</string>
     <string name="omnix_mail_connect">Подключить</string>
     <string name="omnix_mail_dialog_title">Подключить почту</string>
     <string name="omnix_mail_dialog_body">Введите адрес и пароль приложения, не обычный пароль от почты. Gmail: myaccount.google.com/apppasswords (нужна двухэтапная проверка). Mail.ru: Настройки → Безопасность → Пароли для внешних приложений. Яндекс: id.yandex.ru → Безопасность → Пароли приложений, и включите IMAP в настройках почты. Пароль хранится зашифрованным только на этом телефоне и отправляется только серверу вашей почты. Письма остаются непрочитанными.</string>
@@ -40,5 +39,4 @@
     <string name="omnix_messages_found_apps">Найдены: %1$s. Одно касание — включите OMNIX в списке.</string>
     <string name="omnix_messages_restricted_title">Переключатель серый?</string>
     <string name="omnix_messages_restricted_body">Android так блокирует приложения, установленные из файла. Откройте «О приложении» → ⋮ → «Разрешить ограниченные настройки» и включите доступ снова.</string>
-    <string name="omnix_messages_open_app_info">О приложении</string>
 </resources>

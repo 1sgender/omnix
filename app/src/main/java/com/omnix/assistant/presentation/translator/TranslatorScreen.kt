@@ -3,7 +3,6 @@ package com.omnix.assistant.presentation.translator
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import java.util.Locale
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -12,17 +11,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,32 +33,53 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.translator.LiveTranslatorEngine
 import com.omnix.assistant.agent.translator.SupportedLanguage
-import com.omnix.assistant.presentation.components.OmnixBackLineIcon
+import com.omnix.assistant.presentation.components.OmnixChevronDownLineIcon
+import com.omnix.assistant.presentation.components.OmnixChevronLineIcon
 import com.omnix.assistant.presentation.components.OmnixCloseLineIcon
+import com.omnix.assistant.presentation.components.OmnixDownloadLineIcon
+import com.omnix.assistant.presentation.components.OmnixGlobeLineIcon
+import com.omnix.assistant.presentation.components.OmnixHeadphonesLineIcon
+import com.omnix.assistant.presentation.components.OmnixHintRow
 import com.omnix.assistant.presentation.components.OmnixMicLineIcon
+import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
 import com.omnix.assistant.presentation.components.OmnixPauseLineIcon
+import com.omnix.assistant.presentation.components.OmnixPrimaryButton
+import com.omnix.assistant.presentation.components.OmnixScreenHeader
+import com.omnix.assistant.presentation.components.OmnixSecondaryButton
+import com.omnix.assistant.presentation.components.OmnixSegments
+import com.omnix.assistant.presentation.components.OmnixSheet
+import com.omnix.assistant.presentation.components.OmnixStatusCard
+import com.omnix.assistant.presentation.components.OmnixTone
+import com.omnix.assistant.presentation.components.OmnixVoiceLineIcon
 import com.omnix.assistant.presentation.components.omnixPressScale
-import com.omnix.assistant.presentation.design.OmnixMonoLabelStyle
 import com.omnix.assistant.presentation.design.OmnixSans
 import com.omnix.assistant.presentation.design.OmnixTheme
+import com.omnix.assistant.presentation.settings.OmnixChoiceRow
 import com.omnix.assistant.voice.conversation.ConversationLine
 import com.omnix.assistant.voice.conversation.ConversationProblem
 import com.omnix.assistant.voice.conversation.ConversationState
 import com.omnix.assistant.voice.conversation.Speaker
+import com.omnix.assistant.voice.conversation.SpeechPacks
 
 /**
  * Переводчик «один наушник» (17.12: перевод на два наушника без прошивки работает плохо).
@@ -90,12 +109,17 @@ fun TranslatorScreen(
     onDownloadPack: () -> Unit = {}
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        Header(isOnline = isOnline, onBack = onBack)
+        OmnixScreenHeader(
+            title = stringResource(R.string.omnix_translator_title),
+            onBack = onBack,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = OmnixTheme.spacing.sm)
+        ) { ConnectionBadge(isOnline) }
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, top = 20.dp, end = 20.dp),
+                .padding(start = 20.dp, top = 8.dp, end = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             LanguageButton(
@@ -105,6 +129,13 @@ fun TranslatorScreen(
                 allowAuto = true,
                 onPick = onTheirLanguage,
                 modifier = Modifier.weight(1f)
+            )
+            // Направление перевода: речь собеседника превращается в мой язык.
+            Icon(
+                OmnixChevronLineIcon,
+                contentDescription = null,
+                tint = OmnixTheme.colors.textSecondary,
+                modifier = Modifier.size(18.dp)
             )
             LanguageButton(
                 label = stringResource(R.string.omnix_translator_i_speak),
@@ -133,13 +164,22 @@ fun TranslatorScreen(
                 .padding(start = 20.dp, top = 16.dp, end = 20.dp)
         )
 
-        OutputRow(
-            toPhone = outputToPhone,
-            onOutputToPhone = onOutputToPhone,
+        OmnixSegments(
+            options = listOf(
+                false to stringResource(R.string.omnix_translator_to_ears),
+                true to stringResource(R.string.omnix_translator_to_phone)
+            ),
+            selected = outputToPhone,
+            onSelect = onOutputToPhone,
             modifier = Modifier.padding(start = 20.dp, top = 12.dp, end = 20.dp)
         )
 
-        Controls(running = state.running, onToggle = onToggle, onEnd = onEnd)
+        Controls(
+            running = state.running,
+            canEnd = state.running || state.lines.isNotEmpty(),
+            onToggle = onToggle,
+            onEnd = onEnd
+        )
     }
 }
 
@@ -154,133 +194,70 @@ private fun PackCard(
     onDownload: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = OmnixTheme.colors
-    val context = androidx.compose.ui.platform.LocalContext.current
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(colors.surface)
-            .border(1.dp, colors.accentBrand)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    val context = LocalContext.current
+    val openSettings = {
+        runCatching { context.startActivity(SpeechPacks.settingsIntent()) }
+        Unit
+    }
+    OmnixStatusCard(
+        icon = OmnixDownloadLineIcon,
+        title = when {
+            !pack.downloading -> stringResource(R.string.omnix_translator_pack_title, languageName)
+            pack.progress != null -> stringResource(R.string.omnix_translator_pack_progress, languageName, pack.progress)
+            else -> stringResource(R.string.omnix_translator_pack_downloading, languageName)
+        },
+        modifier = modifier,
+        body = when {
+            // Система держит загрузку в очереди (бывает без Wi-Fi или VPN) — путь вручную всегда виден.
+            pack.downloading -> stringResource(R.string.omnix_translator_pack_slow)
+            pack.failed -> stringResource(R.string.omnix_translator_pack_manual, languageName)
+            else -> stringResource(R.string.omnix_translator_pack_why)
+        },
+        tone = if (pack.failed && !pack.downloading) OmnixTone.PROBLEM else OmnixTone.WAITING,
+        progress = if (pack.downloading) (pack.progress ?: 0) / 100f else null
     ) {
-        Text(
-            text = stringResource(R.string.omnix_translator_pack_title, languageName),
-            style = OriginalStyle,
-            color = colors.textPrimary
-        )
-        when {
-            pack.downloading -> {
-                Text(
-                    text = pack.progress?.let { stringResource(R.string.omnix_translator_pack_progress, languageName, it) }
-                        ?: stringResource(R.string.omnix_translator_pack_downloading, languageName),
-                    style = MonoMeta,
-                    color = colors.accentBrand
-                )
-                val progress = pack.progress
-                if (progress != null) {
-                    androidx.compose.material3.LinearProgressIndicator(
-                        progress = { progress / 100f },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
-                    androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
-                // Система держит загрузку в очереди (бывает без Wi-Fi или VPN) — путь вручную всегда виден.
-                Text(
-                    text = stringResource(R.string.omnix_translator_pack_slow),
-                    style = MonoMeta,
-                    color = colors.textSecondary
-                )
-                androidx.compose.material3.TextButton(
-                    onClick = {
-                        runCatching { context.startActivity(com.omnix.assistant.voice.conversation.SpeechPacks.settingsIntent()) }
-                    }
-                ) {
-                    Text(text = stringResource(R.string.omnix_translator_pack_settings), color = colors.accentBrand)
-                }
-            }
-            pack.failed -> {
-                Text(
-                    text = stringResource(R.string.omnix_translator_pack_manual, languageName),
-                    style = MonoMeta,
-                    color = colors.textSecondary
-                )
-                androidx.compose.material3.TextButton(
-                    onClick = {
-                        runCatching { context.startActivity(com.omnix.assistant.voice.conversation.SpeechPacks.settingsIntent()) }
-                    }
-                ) {
-                    Text(text = stringResource(R.string.omnix_translator_pack_settings), color = colors.accentBrand)
-                }
-            }
-            else -> {
-                Text(
-                    text = stringResource(R.string.omnix_translator_pack_why),
-                    style = MonoMeta,
-                    color = colors.textSecondary
-                )
-                androidx.compose.material3.TextButton(onClick = onDownload) {
-                    Text(text = stringResource(R.string.omnix_translator_pack_download), color = colors.accentBrand)
-                }
-            }
+        if (pack.downloading || pack.failed) {
+            OmnixSecondaryButton(
+                text = stringResource(R.string.omnix_translator_pack_settings),
+                onClick = openSettings,
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else {
+            OmnixPrimaryButton(
+                text = stringResource(R.string.omnix_translator_pack_download),
+                onClick = onDownload,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
 
+/** Есть ли связь: от неё зависит, понимает ли OMNIX языки, которых нет на телефоне. */
 @Composable
-private fun Header(isOnline: Boolean, onBack: () -> Unit) {
+private fun ConnectionBadge(isOnline: Boolean) {
     val colors = OmnixTheme.colors
     Row(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 8.dp, top = 16.dp, end = 12.dp),
+            .clip(CircleShape)
+            .background(colors.surface)
+            .border(BorderStroke(1.dp, colors.border), CircleShape)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        val backLabel = stringResource(R.string.omnix_nav_back)
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .clickable(role = Role.Button, onClick = onBack)
-                .clearAndSetSemantics {
-                    contentDescription = backLabel
-                    role = Role.Button
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(OmnixBackLineIcon, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(22.dp))
-        }
-        Text(
-            text = stringResource(R.string.omnix_translator_title),
-            style = TextStyle(fontFamily = OmnixSans, fontWeight = FontWeight.Medium, fontSize = 20.sp),
-            color = colors.textPrimary,
-            modifier = Modifier.weight(1f)
+        Icon(
+            if (isOnline) OmnixGlobeLineIcon else OmnixOnDeviceLineIcon,
+            contentDescription = null,
+            tint = colors.textSecondary,
+            modifier = Modifier.size(14.dp)
         )
-        Row(
-            modifier = Modifier
-                .height(28.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(colors.surface)
-                .border(BorderStroke(1.dp, colors.border), RoundedCornerShape(14.dp))
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Box(
-                Modifier
-                    .size(6.dp)
-                    .background(if (isOnline) colors.accentBrand else colors.textDisabled, CircleShape)
-            )
-            Text(
-                text = stringResource(
-                    if (isOnline) R.string.omnix_translator_status_online else R.string.omnix_translator_status_offline
-                ),
-                style = MonoMeta,
-                color = colors.textSecondary
-            )
-        }
+        Text(
+            text = stringResource(
+                if (isOnline) R.string.omnix_translator_status_online else R.string.omnix_translator_status_offline
+            ),
+            style = OmnixTheme.typography.caption,
+            color = colors.textSecondary
+        )
     }
 }
 
@@ -300,60 +277,43 @@ private fun LanguageButton(
     val name = languages.firstOrNull { it.code == selected }?.displayName
         ?: LiveTranslatorEngine.SUPPORTED_LANGUAGES.firstOrNull { it.code == selected }?.displayName
         ?: autoLabel
-    Box(modifier = modifier) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .clip(LanguageShape)
-                .background(colors.surface)
-                .border(BorderStroke(1.dp, colors.border), LanguageShape)
-                .clickable(role = Role.Button) { expanded = true }
-                .padding(horizontal = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
-        ) {
-            Text(text = label, style = TextStyle(fontFamily = OmnixSans, fontSize = 11.sp), color = colors.textSecondary)
+    Row(
+        modifier = modifier
+            .heightIn(min = 60.dp)
+            .clip(LanguageShape)
+            .background(colors.surface)
+            .border(BorderStroke(1.dp, colors.border), LanguageShape)
+            .clickable(role = Role.Button) { expanded = true }
+            .padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(text = label, style = OmnixTheme.typography.caption, color = colors.textSecondary)
             Text(
                 text = name,
-                style = TextStyle(fontFamily = OmnixSans, fontWeight = FontWeight.Medium, fontSize = 16.sp),
+                style = OmnixTheme.typography.callout,
                 color = colors.textPrimary,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.background(colors.surfaceElevated)
-        ) {
-            if (allowAuto) {
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = autoLabel,
-                            style = TextStyle(fontFamily = OmnixSans, fontSize = 15.sp),
-                            color = if (selected == null) colors.accentBrand else colors.textPrimary
-                        )
-                    },
-                    onClick = {
+        Icon(OmnixChevronDownLineIcon, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
+    }
+    if (expanded) {
+        OmnixSheet(onDismiss = { expanded = false }, title = label) {
+            Column(Modifier.selectableGroup()) {
+                if (allowAuto) {
+                    OmnixChoiceRow(title = autoLabel, selected = selected == null, onSelect = {
                         expanded = false
                         onPick(null)
-                    }
-                )
-            }
-            languages.forEach { option ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = option.displayName,
-                            style = TextStyle(fontFamily = OmnixSans, fontSize = 15.sp),
-                            color = if (option.code == selected) colors.accentBrand else colors.textPrimary
-                        )
-                    },
-                    onClick = {
+                    })
+                }
+                languages.forEach { option ->
+                    OmnixChoiceRow(title = option.displayName, selected = option.code == selected, onSelect = {
                         expanded = false
                         onPick(option.code)
-                    }
-                )
+                    })
+                }
             }
         }
     }
@@ -380,11 +340,11 @@ private fun Conversation(state: ConversationState, languages: List<SupportedLang
         // Подсказка остаётся и после «Начать», пока никто ничего не сказал.
         if (state.lines.isEmpty()) {
             item(key = "hint") {
-                Text(
-                    text = stringResource(R.string.omnix_translator_hint),
-                    style = OriginalStyle,
-                    color = colors.textSecondary
-                )
+                Column(modifier = Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    OmnixHintRow(OmnixMicLineIcon, stringResource(R.string.omnix_translator_hint_listen))
+                    OmnixHintRow(OmnixHeadphonesLineIcon, stringResource(R.string.omnix_translator_hint_output))
+                    OmnixHintRow(OmnixVoiceLineIcon, stringResource(R.string.omnix_translator_hint_stop))
+                }
             }
         }
     }
@@ -407,8 +367,9 @@ private fun StatusLine(state: ConversationState) {
     } ?: return
     Text(
         text = text,
-        style = MonoMeta,
-        color = if (state.problem != null) colors.stateError else colors.accentBrand
+        style = OmnixTheme.typography.subheadline,
+        color = if (state.problem != null) colors.stateError else colors.textSecondary,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     )
 }
 
@@ -441,8 +402,8 @@ private fun LineEntry(line: ConversationLine, languages: List<SupportedLanguage>
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(
-            text = "${who.uppercase(Locale.getDefault())} · ${lang.uppercase(Locale.getDefault())}",
-            style = MonoMeta,
+            text = "$who · $lang",
+            style = OmnixTheme.typography.caption,
             color = muted
         )
         Text(text = line.original, style = OriginalStyle, color = muted)
@@ -464,64 +425,19 @@ private fun LineEntry(line: ConversationLine, languages: List<SupportedLanguage>
     }
 }
 
-/** "To headphones" / "Aloud on the phone": where the translation sounds. */
 @Composable
-private fun OutputRow(toPhone: Boolean, onOutputToPhone: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        OutputButton(
-            text = stringResource(R.string.omnix_translator_to_ears),
-            selected = !toPhone,
-            onClick = { onOutputToPhone(false) },
-            modifier = Modifier.weight(1f)
-        )
-        OutputButton(
-            text = stringResource(R.string.omnix_translator_to_phone),
-            selected = toPhone,
-            onClick = { onOutputToPhone(true) },
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-@Composable
-private fun OutputButton(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = OmnixTheme.colors
-    val background = if (selected) colors.textPrimary else Color.Transparent
-    val foreground = if (selected) colors.background else colors.textPrimary
-    val border = if (selected) colors.textPrimary else colors.textPrimary.copy(alpha = 0.12f)
-    Box(
-        modifier = modifier
-            .height(44.dp)
-            .clip(OutputShape)
-            .background(background)
-            .border(BorderStroke(1.dp, border), OutputShape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            style = TextStyle(fontFamily = OmnixSans, fontWeight = FontWeight.Medium, fontSize = 13.sp),
-            color = foreground,
-            maxLines = 1
-        )
-    }
-}
-
-@Composable
-private fun Controls(running: Boolean, onToggle: () -> Unit, onEnd: () -> Unit) {
+private fun Controls(running: Boolean, canEnd: Boolean, onToggle: () -> Unit, onEnd: () -> Unit) {
     val colors = OmnixTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 32.dp),
-        horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.Top
     ) {
-        Box(Modifier.size(52.dp))
+        // Пустое место слева держит главную кнопку по центру.
+        Box(Modifier.width(SIDE_BUTTON_WIDTH))
         RoundButton(
             icon = if (running) OmnixPauseLineIcon else OmnixMicLineIcon,
             label = stringResource(if (running) R.string.omnix_translator_pause else R.string.omnix_translator_speak),
@@ -532,19 +448,27 @@ private fun Controls(running: Boolean, onToggle: () -> Unit, onEnd: () -> Unit) 
             border = if (running) colors.border else null,
             onClick = onToggle
         )
-        RoundButton(
-            icon = OmnixCloseLineIcon,
-            label = stringResource(R.string.omnix_translator_end),
-            size = 52.dp,
-            iconSize = 18.dp,
-            background = colors.surface,
-            iconTint = colors.textPrimary,
-            border = colors.border,
-            onClick = onEnd
-        )
+        // Завершать нечего — место остаётся пустым, главная кнопка не сдвигается.
+        if (canEnd) {
+            RoundButton(
+                icon = OmnixCloseLineIcon,
+                label = stringResource(R.string.omnix_translator_end),
+                width = SIDE_BUTTON_WIDTH,
+                topPadding = 16.dp,
+                size = 52.dp,
+                iconSize = 18.dp,
+                background = colors.surface,
+                iconTint = colors.textPrimary,
+                border = colors.border,
+                onClick = onEnd
+            )
+        } else {
+            Box(Modifier.width(SIDE_BUTTON_WIDTH))
+        }
     }
 }
 
+/** Круглая кнопка с подписью: по одной иконке не видно, что крестик ещё и очищает разговор. */
 @Composable
 private fun RoundButton(
     icon: ImageVector,
@@ -554,28 +478,45 @@ private fun RoundButton(
     background: Color,
     iconTint: Color,
     border: Color?,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    width: Dp = MAIN_BUTTON_WIDTH,
+    topPadding: Dp = 0.dp
 ) {
     val interaction = remember { MutableInteractionSource() }
-    Box(
+    Column(
         modifier = Modifier
-            .size(size)
-            .omnixPressScale(interaction)
-            .clip(CircleShape)
-            .background(background)
-            .then(if (border != null) Modifier.border(BorderStroke(1.dp, border), CircleShape) else Modifier)
+            .width(width)
+            .padding(top = topPadding)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .clearAndSetSemantics {
                 contentDescription = label
                 role = Role.Button
             },
-        contentAlignment = Alignment.Center
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(iconSize))
+        Box(
+            modifier = Modifier
+                .size(size)
+                .omnixPressScale(interaction)
+                .clip(CircleShape)
+                .background(background)
+                .then(if (border != null) Modifier.border(BorderStroke(1.dp, border), CircleShape) else Modifier),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(iconSize))
+        }
+        Text(
+            text = label,
+            style = OmnixTheme.typography.caption,
+            color = OmnixTheme.colors.textSecondary,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
-private val MonoMeta = OmnixMonoLabelStyle.copy(fontSize = 11.sp, letterSpacing = 0.04.em)
+private val MAIN_BUTTON_WIDTH = 108.dp
+private val SIDE_BUTTON_WIDTH = 88.dp
 private val OriginalStyle = TextStyle(fontFamily = OmnixSans, fontSize = 15.sp, lineHeight = 22.sp)
 private val TranslationStyle = TextStyle(
     fontFamily = OmnixSans,
@@ -587,4 +528,3 @@ private val LatestTranslationStyle = TranslationStyle.copy(fontWeight = FontWeig
 private val LineShape = RoundedCornerShape(20.dp)
 private val THEIR_INDENT = 28.dp
 private val LanguageShape = RoundedCornerShape(16.dp)
-private val OutputShape = RoundedCornerShape(14.dp)

@@ -66,3 +66,13 @@ fun capabilityGroupToken(id: String): CapabilityGroupToken = when (id) {
     "location" -> CapabilityGroupToken.LOCATION
     else -> CapabilityGroupToken.OTHER
 }
+
+/**
+ * Что показать в «На этом телефоне»: только то, что ждёт действия человека. Скриншот ждёт ту же
+ * службу, что и «Специальные возможности», поэтому вторая такая же строка не нужна.
+ */
+fun capabilitiesToFix(groups: List<CapabilityGroupUi>): List<CapabilityGroupUi> {
+    val waiting = groups.filter { capabilityDot(it.status) == CapabilityDotToken.ATTENTION }
+    val serviceOff = waiting.any { capabilityGroupToken(it.capability.id) == CapabilityGroupToken.ACCESSIBILITY }
+    return waiting.filterNot { serviceOff && capabilityGroupToken(it.capability.id) == CapabilityGroupToken.SCREENSHOT }
+}

@@ -207,7 +207,7 @@ data class LocalModelSpec(
             modelId = "qwen2.5-0.5b-instruct-q8",
             displayName = "Qwen 2.5 · 0.5B",
             fileName = "Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task",
-            approxSizeMb = 521,
+            approxSizeMb = 547,
             contextTokens = 1280,
             minRuntimeMemoryMb = 1536,
             downloadUrl = "https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/" +
@@ -230,7 +230,7 @@ data class LocalModelSpec(
             modelId = "qwen2.5-1.5b-instruct-q8",
             displayName = "Qwen 2.5 · 1.5B",
             fileName = "Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv1280.task",
-            approxSizeMb = 1524,
+            approxSizeMb = 1598,
             contextTokens = 1280,
             minRuntimeMemoryMb = 3072,
             downloadUrl = "https://huggingface.co/litert-community/Qwen2.5-1.5B-Instruct/" +

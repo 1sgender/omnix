@@ -15,5 +15,4 @@
     <string name="cap_reason_no_dialer">There’s no phone dialer on this device</string>
     <string name="cap_reason_dnd_access">Needs Do Not Disturb access</string>
     <string name="cap_reason_no_flash">This device has no flashlight</string>
-    <string name="cap_reason_group_missing">Not available yet</string>
 </resources>

@@ -1,26 +1,26 @@
 package com.omnix.assistant.presentation.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.omnix.assistant.R
+import com.omnix.assistant.presentation.components.OmnixBatteryLineIcon
+import com.omnix.assistant.presentation.components.OmnixBellLineIcon
+import com.omnix.assistant.presentation.components.OmnixBoltLineIcon
+import com.omnix.assistant.presentation.components.OmnixChatBubbleLineIcon
+import com.omnix.assistant.presentation.components.OmnixHeadphonesLineIcon
+import com.omnix.assistant.presentation.components.OmnixInfoLineIcon
+import com.omnix.assistant.presentation.components.OmnixMailLineIcon
+import com.omnix.assistant.presentation.components.OmnixMicLineIcon
+import com.omnix.assistant.presentation.components.OmnixSegments
+import com.omnix.assistant.presentation.components.OmnixSpeedLineIcon
+import com.omnix.assistant.presentation.components.OmnixTuneLineIcon
+import com.omnix.assistant.presentation.components.OmnixVibrationLineIcon
+import com.omnix.assistant.presentation.components.OmnixVoiceLineIcon
 import com.omnix.assistant.presentation.design.OmnixTheme
 import kotlin.math.abs
 
@@ -36,8 +36,9 @@ import kotlin.math.abs
  *  - "Speaking speed", not `speechRate = 1.0f`
  *  - "Keep OMNIX listening in the background", not "foreground service"
  *
- * Stage 5: each concept cluster is an [OmnixSettingsGroup] — the same
- * grouped cards as Me — with inset rows and hairline insets.
+ * One card per topic — listening, the answer, messages, protocols — with the
+ * same icon rows as Me. What still needs the person's action carries a pill
+ * («Включить»), what already works says so in plain words.
  */
 @Composable
 fun VoiceSettingsScreen(
@@ -72,152 +73,55 @@ fun VoiceSettingsScreen(
     onOpenAppInfo: () -> Unit = {}
 ) {
     SectionScaffold(stringResource(R.string.omnix_voice_title), modifier, onBack) {
-        OmnixSettingsSectionHeader(stringResource(R.string.omnix_voice_listening))
-        OmnixSettingsGroup {
-            OmnixToggleRow(
-                title = stringResource(R.string.omnix_voice_listening),
-                subtitle = stringResource(R.string.omnix_voice_listening_body),
-                checked = listeningActive,
-                onCheckedChange = onListeningChange,
-                inset = true
-            )
-            OmnixGroupDivider()
-            // Мастер-выключатель wake-word (план пересборки фронта 2026-09-26):
-            // пишет immediate в wakeword.enabled — тот же ключ, который движок
-            // читает на старте прослушивания. Чувствительность без него не имеет
-            // смысла, поэтому тумблер стоит первым в группе.
-            OmnixToggleRow(
-                title = stringResource(R.string.omnix_voice_wake_word),
-                subtitle = stringResource(R.string.omnix_voice_wake_word_body),
-                checked = wakeWordEnabled,
-                onCheckedChange = onWakeWordEnabledChange,
-                inset = true
-            )
-            // «Только с наушниками» больше не тумблер: голос всегда работает лишь
-            // с подключёнными наушниками OMNIX (решение владельца 14.12).
-            OmnixGroupDivider()
-            OmnixSliderRow(
-                title = stringResource(R.string.omnix_voice_sensitivity),
-                value = wakeSensitivity,
-                valueLabel = sensitivityLabel(wakeSensitivity),
-                valueRange = 0f..1f,
-                // Сохраняется на каждом изменении (onWakeWordSensitivityChanged);
-                // общий «сохранить всё» здесь не нужен.
-                onValueChange = onWakeSensitivityChange,
-                inset = true
-            )
-            OmnixGroupDivider()
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_voice_background),
-                subtitle = stringResource(R.string.omnix_voice_background_body),
-                value = stringResource(
-                    if (backgroundAllowed) {
-                        R.string.omnix_voice_background_allowed
-                    } else {
-                        R.string.omnix_voice_background_action
-                    }
-                ),
-                inset = true,
-                chevron = true,
-                onClick = onOpenBackgroundSettings
-            )
-        }
-
-        OmnixSettingsSectionHeader(stringResource(R.string.omnix_voice_title))
-        // «Трафарет»: скорость речи — три сегмента вместо ползунка.
-        Text(
-            text = stringResource(R.string.omnix_voice_speaking_speed),
-            style = OmnixTheme.typography.body,
-            color = OmnixTheme.colors.textPrimary,
-            modifier = Modifier.padding(bottom = 8.dp)
+        ListeningCard(
+            listeningActive = listeningActive,
+            wakeWordEnabled = wakeWordEnabled,
+            wakeSensitivity = wakeSensitivity,
+            backgroundAllowed = backgroundAllowed,
+            onListeningChange = onListeningChange,
+            onWakeWordEnabledChange = onWakeWordEnabledChange,
+            onWakeSensitivityChange = onWakeSensitivityChange,
+            onOpenBackgroundSettings = onOpenBackgroundSettings
         )
-        SpeedSegments(rate = speechRate, onSelect = onSpeechRateChange)
-        Spacer(Modifier.height(12.dp))
+
         // «Голосовые ответы» убраны: тумблер сохранялся, но озвучку никто
         // не проверял — OMNIX всегда отвечает голосом.
+        OmnixSettingsSectionHeader(stringResource(R.string.omnix_voice_answer))
         OmnixSettingsGroup {
+            OmnixSettingRow(title = stringResource(R.string.omnix_voice_speaking_speed), icon = OmnixSpeedLineIcon)
+            SpeedSegments(rate = speechRate, onSelect = onSpeechRateChange)
+            OmnixGroupDivider(afterIcon = true)
             OmnixToggleRow(
                 title = stringResource(R.string.omnix_voice_haptics),
                 subtitle = stringResource(R.string.omnix_voice_haptics_body),
+                icon = OmnixVibrationLineIcon,
                 checked = haptics,
-                onCheckedChange = onHapticsChange,
-                inset = true
+                onCheckedChange = onHapticsChange
             )
         }
 
-        // Мессенджеры голосом: доступ к уведомлениям и «пишет первым» в наушниках.
         OmnixSettingsSectionHeader(stringResource(R.string.omnix_messages_title))
-        OmnixSettingsGroup {
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_messages_access),
-                subtitle = when {
-                    installedMessengers == null -> stringResource(R.string.omnix_messages_access_body)
-                    messagesAccess -> stringResource(R.string.omnix_messages_connected_apps, installedMessengers)
-                    else -> stringResource(R.string.omnix_messages_found_apps, installedMessengers)
-                },
-                value = stringResource(
-                    if (messagesAccess) R.string.omnix_messages_access_on else R.string.omnix_messages_access_off
-                ),
-                inset = true,
-                chevron = true,
-                onClick = onOpenNotificationAccess
-            )
-            if (!messagesAccess && showRestrictedHint) {
-                OmnixGroupDivider()
-                OmnixSettingRow(
-                    title = stringResource(R.string.omnix_messages_restricted_title),
-                    subtitle = stringResource(R.string.omnix_messages_restricted_body),
-                    value = stringResource(R.string.omnix_messages_open_app_info),
-                    inset = true,
-                    chevron = true,
-                    onClick = onOpenAppInfo
-                )
-            }
-            if (messagesAccess) {
-                OmnixGroupDivider()
-                OmnixToggleRow(
-                    title = stringResource(R.string.omnix_messages_announce),
-                    subtitle = stringResource(R.string.omnix_messages_announce_body),
-                    checked = announceMessages,
-                    onCheckedChange = onAnnounceMessagesChange,
-                    inset = true
-                )
-            }
-            // Весь ящик SMS (READ_SMS) — не только новые уведомления.
-            OmnixGroupDivider()
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_messages_sms),
-                subtitle = stringResource(R.string.omnix_messages_sms_body),
-                value = stringResource(
-                    if (smsAccess) R.string.omnix_messages_access_on else R.string.omnix_messages_access_off
-                ),
-                inset = true,
-                chevron = !smsAccess,
-                onClick = if (smsAccess) null else onRequestSmsAccess
-            )
-            // Весь почтовый ящик по паролю приложения (IMAP).
-            OmnixGroupDivider()
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_mail_title),
-                subtitle = mailEmail ?: stringResource(R.string.omnix_mail_body),
-                value = stringResource(if (mailEmail != null) R.string.omnix_mail_on else R.string.omnix_mail_connect),
-                inset = true,
-                chevron = true,
-                onClick = onOpenMail
-            )
-        }
+        MessagesCard(
+            messagesAccess = messagesAccess,
+            installedMessengers = installedMessengers,
+            showRestrictedHint = showRestrictedHint,
+            announceMessages = announceMessages,
+            smsAccess = smsAccess,
+            mailEmail = mailEmail,
+            onOpenNotificationAccess = onOpenNotificationAccess,
+            onOpenAppInfo = onOpenAppInfo,
+            onAnnounceMessagesChange = onAnnounceMessagesChange,
+            onRequestSmsAccess = onRequestSmsAccess,
+            onOpenMail = onOpenMail
+        )
 
-        OmnixSettingsSectionHeader(stringResource(R.string.omnix_voice_automations))
+        Spacer(Modifier.height(OmnixTheme.spacing.xl))
         OmnixSettingsGroup {
             OmnixSettingRow(
                 title = stringResource(R.string.omnix_voice_automations),
-                subtitle = if (automationCount == 0) {
-                    stringResource(R.string.omnix_voice_automations_empty)
-                } else {
-                    null
-                },
+                subtitle = stringResource(R.string.omnix_protocols_subtitle),
                 value = if (automationCount > 0) automationCount.toString() else null,
-                inset = true,
+                icon = OmnixBoltLineIcon,
                 chevron = true,
                 onClick = onOpenAutomations
             )
@@ -225,45 +129,150 @@ fun VoiceSettingsScreen(
     }
 }
 
-/** Slow / normal / fast: the chosen segment is a raised card on a filled track. */
+/**
+ * «Только с наушниками» не тумблер: голос всегда работает лишь с подключёнными
+ * наушниками OMNIX (решение владельца 14.12).
+ */
+@Composable
+private fun ListeningCard(
+    listeningActive: Boolean,
+    wakeWordEnabled: Boolean,
+    wakeSensitivity: Float,
+    backgroundAllowed: Boolean,
+    onListeningChange: (Boolean) -> Unit,
+    onWakeWordEnabledChange: (Boolean) -> Unit,
+    onWakeSensitivityChange: (Float) -> Unit,
+    onOpenBackgroundSettings: () -> Unit
+) {
+    OmnixSettingsGroup {
+        OmnixToggleRow(
+            title = stringResource(R.string.omnix_voice_listening),
+            subtitle = stringResource(R.string.omnix_voice_listening_body),
+            icon = OmnixMicLineIcon,
+            checked = listeningActive,
+            onCheckedChange = onListeningChange
+        )
+        OmnixGroupDivider(afterIcon = true)
+        // Пишет сразу в wakeword.enabled — тот же ключ, который движок читает
+        // на старте прослушивания.
+        OmnixToggleRow(
+            title = stringResource(R.string.omnix_voice_wake_word),
+            subtitle = stringResource(R.string.omnix_voice_wake_word_body),
+            icon = OmnixVoiceLineIcon,
+            checked = wakeWordEnabled,
+            onCheckedChange = onWakeWordEnabledChange
+        )
+        OmnixGroupDivider(afterIcon = true)
+        // Сохраняется на каждом изменении; без фразы вызова не имеет смысла.
+        OmnixSliderRow(
+            title = stringResource(R.string.omnix_voice_sensitivity),
+            value = wakeSensitivity,
+            valueLabel = sensitivityLabel(wakeSensitivity),
+            valueRange = 0f..1f,
+            onValueChange = onWakeSensitivityChange,
+            icon = OmnixTuneLineIcon,
+            enabled = wakeWordEnabled,
+            ends = stringResource(R.string.omnix_sensitivity_end_low) to stringResource(R.string.omnix_sensitivity_end_high)
+        )
+        OmnixGroupDivider(afterIcon = true)
+        OmnixSettingRow(
+            title = stringResource(R.string.omnix_voice_background),
+            subtitle = stringResource(R.string.omnix_voice_background_body),
+            value = if (backgroundAllowed) stringResource(R.string.omnix_voice_background_allowed) else null,
+            icon = OmnixBatteryLineIcon,
+            action = if (backgroundAllowed) null else stringResource(R.string.omnix_voice_background_action),
+            onClick = onOpenBackgroundSettings
+        )
+    }
+}
+
+/** Мессенджеры, SMS и почта голосом: у каждого канала видно, подключён он или нет. */
+@Composable
+private fun MessagesCard(
+    messagesAccess: Boolean,
+    installedMessengers: String?,
+    showRestrictedHint: Boolean,
+    announceMessages: Boolean,
+    smsAccess: Boolean,
+    mailEmail: String?,
+    onOpenNotificationAccess: () -> Unit,
+    onOpenAppInfo: () -> Unit,
+    onAnnounceMessagesChange: (Boolean) -> Unit,
+    onRequestSmsAccess: () -> Unit,
+    onOpenMail: () -> Unit
+) {
+    val on = stringResource(R.string.omnix_messages_access_on)
+    val turnOn = stringResource(R.string.omnix_messages_access_off)
+    OmnixSettingsGroup {
+        OmnixSettingRow(
+            title = stringResource(R.string.omnix_messages_access),
+            subtitle = when {
+                installedMessengers == null -> stringResource(R.string.omnix_messages_access_body)
+                messagesAccess -> stringResource(R.string.omnix_messages_connected_apps, installedMessengers)
+                else -> stringResource(R.string.omnix_messages_found_apps, installedMessengers)
+            },
+            value = if (messagesAccess) on else null,
+            icon = OmnixBellLineIcon,
+            action = if (messagesAccess) null else turnOn,
+            onClick = onOpenNotificationAccess
+        )
+        if (!messagesAccess && showRestrictedHint) {
+            OmnixGroupDivider(afterIcon = true)
+            OmnixSettingRow(
+                title = stringResource(R.string.omnix_messages_restricted_title),
+                subtitle = stringResource(R.string.omnix_messages_restricted_body),
+                icon = OmnixInfoLineIcon,
+                chevron = true,
+                onClick = onOpenAppInfo
+            )
+        }
+        if (messagesAccess) {
+            OmnixGroupDivider(afterIcon = true)
+            OmnixToggleRow(
+                title = stringResource(R.string.omnix_messages_announce),
+                subtitle = stringResource(R.string.omnix_messages_announce_body),
+                icon = OmnixHeadphonesLineIcon,
+                checked = announceMessages,
+                onCheckedChange = onAnnounceMessagesChange
+            )
+        }
+        // Весь ящик SMS (READ_SMS) — не только новые уведомления.
+        OmnixGroupDivider(afterIcon = true)
+        OmnixSettingRow(
+            title = stringResource(R.string.omnix_messages_sms),
+            subtitle = stringResource(R.string.omnix_messages_sms_body),
+            value = if (smsAccess) on else null,
+            icon = OmnixChatBubbleLineIcon,
+            action = if (smsAccess) null else turnOn,
+            onClick = if (smsAccess) null else onRequestSmsAccess
+        )
+        // Весь почтовый ящик по паролю приложения (IMAP).
+        OmnixGroupDivider(afterIcon = true)
+        OmnixSettingRow(
+            title = stringResource(R.string.omnix_mail_title),
+            subtitle = mailEmail ?: stringResource(R.string.omnix_mail_body),
+            icon = OmnixMailLineIcon,
+            action = if (mailEmail == null) stringResource(R.string.omnix_mail_connect) else null,
+            chevron = mailEmail != null,
+            onClick = onOpenMail
+        )
+    }
+}
+
+/** Медленнее, обычная, быстрее: три сегмента вместо ползунка. */
 @Composable
 private fun SpeedSegments(rate: Float, onSelect: (Float) -> Unit) {
-    val colors = OmnixTheme.colors
     val options = listOf(
-        SPEED_SLOW to R.string.omnix_level_low,
-        SPEED_NORMAL to R.string.omnix_level_normal,
-        SPEED_FAST to R.string.omnix_level_high
+        SPEED_SLOW to stringResource(R.string.omnix_level_low),
+        SPEED_NORMAL to stringResource(R.string.omnix_level_normal),
+        SPEED_FAST to stringResource(R.string.omnix_level_high)
     )
-    val current = options.minBy { (value, _) -> abs(value - rate) }.first
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(colors.surfaceFilled, RoundedCornerShape(16.dp))
-            .padding(4.dp)
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        options.forEach { (value, label) ->
-            val selected = value == current
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(40.dp)
-                    .background(if (selected) colors.surface else Color.Transparent, RoundedCornerShape(12.dp))
-                    .selectable(selected = selected, role = Role.RadioButton) { onSelect(value) },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = stringResource(label),
-                    style = OmnixTheme.typography.subheadline.copy(
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                    ),
-                    color = if (selected) colors.textPrimary else colors.textSecondary,
-                    maxLines = 1
-                )
-            }
-        }
-    }
+    OmnixSegments(
+        options = options,
+        selected = options.minBy { (value, _) -> abs(value - rate) }.first,
+        onSelect = onSelect,
+        modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)
+    )
 }
 
 private const val SPEED_SLOW = 0.8f

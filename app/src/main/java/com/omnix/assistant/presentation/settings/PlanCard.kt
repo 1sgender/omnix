@@ -1,21 +1,15 @@
 package com.omnix.assistant.presentation.settings
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -24,10 +18,10 @@ import androidx.compose.ui.unit.sp
 import com.omnix.assistant.R
 import com.omnix.assistant.core.payments.planRank
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
-import com.omnix.assistant.presentation.design.OmnixMonoLabelStyle
+import com.omnix.assistant.presentation.components.OmnixProgressBar
+import com.omnix.assistant.presentation.components.omnixCard
 import com.omnix.assistant.presentation.design.OmnixSans
 import com.omnix.assistant.presentation.design.OmnixTheme
-import java.util.Locale
 
 /**
  * Тариф и лимиты в «Профиле» одной карточкой (ТЗ 13.12: раньше тариф был на «Я», лимиты ИИ —
@@ -48,17 +42,15 @@ fun PlanCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(colors.surface)
-            .border(BorderStroke(1.dp, colors.border), RoundedCornerShape(20.dp))
+            .omnixCard()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = stringResource(R.string.plan_card_label).uppercase(Locale.getDefault()),
-                style = OmnixMonoLabelStyle,
-                color = colors.textTertiary
+                text = stringResource(R.string.plan_card_label),
+                style = OmnixTheme.typography.subheadline,
+                color = colors.textSecondary
             )
             Text(
                 text = name,
@@ -73,9 +65,9 @@ fun PlanCard(
         }
         if (aiRemaining != null) {
             Text(
-                text = stringResource(R.string.omnix_tier_left_title).uppercase(Locale.getDefault()),
-                style = OmnixMonoLabelStyle,
-                color = colors.textTertiary
+                text = stringResource(R.string.omnix_tier_left_title),
+                style = OmnixTheme.typography.subheadline,
+                color = colors.textSecondary
             )
             AiQuotaRows(remaining = aiRemaining)
         }
@@ -83,9 +75,9 @@ fun PlanCard(
         val meters = if (aiRemaining != null) state.meters.filter { it.kind != PlanMeterKind.FLASH } else state.meters
         if (meters.isNotEmpty()) {
             Text(
-                text = stringResource(R.string.plan_card_meters_title).uppercase(Locale.getDefault()),
-                style = OmnixMonoLabelStyle,
-                color = colors.textTertiary
+                text = stringResource(R.string.plan_card_meters_title),
+                style = OmnixTheme.typography.subheadline,
+                color = colors.textSecondary
             )
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 meters.chunked(2).forEach { pair ->
@@ -110,8 +102,8 @@ private fun MeterCell(meter: PlanMeter, modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = stringResource(meterLabel(meter.kind)),
-            style = OmnixMonoLabelStyle.copy(fontSize = 11.sp),
-            color = colors.textTertiary,
+            style = OmnixTheme.typography.caption,
+            color = colors.textSecondary,
             maxLines = 1
         )
         Text(
@@ -124,22 +116,7 @@ private fun MeterCell(meter: PlanMeter, modifier: Modifier = Modifier) {
             color = colors.textPrimary,
             maxLines = 1
         )
-        meter.fraction?.let { fraction ->
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(3.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(colors.textPrimary.copy(alpha = 0.08f))
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth(fraction)
-                        .height(3.dp)
-                        .background(colors.accentBrand, RoundedCornerShape(2.dp))
-                )
-            }
-        }
+        meter.fraction?.let { OmnixProgressBar(it) }
     }
 }
 

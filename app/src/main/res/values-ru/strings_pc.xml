@@ -2,7 +2,6 @@
 <resources>
     <string name="omnix_pc_title">Компьютер</string>
     <string name="omnix_pc_intro">Управляйте компьютером голосом и давайте задания Claude Code. Всё идёт напрямую по домашней сети, без интернета.</string>
-    <string name="omnix_pc_steps">1. Запустите на компьютере OMNIX-PC.\n2. Подключите телефон к той же сети Wi-Fi.\n3. Нажмите «Найти компьютер» и сверьте код.</string>
     <string name="omnix_pc_search">Найти компьютер</string>
     <string name="omnix_pc_searching">Ищу…</string>
     <string name="omnix_pc_found">Найдены</string>

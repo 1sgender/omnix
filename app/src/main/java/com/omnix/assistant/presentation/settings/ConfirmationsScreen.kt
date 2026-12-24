@@ -2,19 +2,21 @@ package com.omnix.assistant.presentation.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.policy.CallConfirmationPolicy
 import com.omnix.assistant.agent.policy.MessagingConfirmationPolicy
-import com.omnix.assistant.presentation.components.OmnixCheckIcon
+import com.omnix.assistant.presentation.components.OmnixHint
+import com.omnix.assistant.presentation.components.OmnixPersonLineIcon
+import com.omnix.assistant.presentation.components.OmnixPill
+import com.omnix.assistant.presentation.components.OmnixShieldLineIcon
 import com.omnix.assistant.presentation.design.OmnixTheme
 
 /**
@@ -32,105 +34,78 @@ fun ConfirmationsScreen(
     onAddTrustedContact: (String) -> Unit = {},
     onRemoveTrustedContact: (String) -> Unit = {}
 ) {
-    val spacing = OmnixTheme.spacing
-
-    SectionScaffold(stringResource(R.string.omnix_confirmations_title), modifier, onBack) {
-        Text(
-            text = stringResource(R.string.omnix_confirmations_intro),
-            style = OmnixTheme.typography.caption,
-            color = OmnixTheme.colors.textSecondary
+    SectionScaffold(
+        stringResource(R.string.omnix_confirmations_title),
+        modifier,
+        onBack,
+        intro = stringResource(R.string.omnix_confirmations_intro)
+    ) {
+        OmnixSettingsSectionHeader(stringResource(R.string.omnix_privacy_calls), Modifier.padding(top = 0.dp))
+        PolicyChoices(
+            options = listOf(
+                CallConfirmationPolicy.ALWAYS to stringResource(R.string.omnix_privacy_calls_always),
+                CallConfirmationPolicy.TRUSTED_ONLY to stringResource(R.string.omnix_privacy_calls_trusted),
+                CallConfirmationPolicy.NEVER to stringResource(R.string.omnix_privacy_calls_never)
+            ),
+            selected = policyState.callPolicy,
+            onSelect = onCallPolicyChange
         )
-        Spacer(Modifier.height(spacing.sm))
+
+        OmnixSettingsSectionHeader(stringResource(R.string.omnix_privacy_messages))
+        PolicyChoices(
+            options = listOf(
+                MessagingConfirmationPolicy.ALWAYS to stringResource(R.string.omnix_privacy_messages_always),
+                MessagingConfirmationPolicy.MONEY_ONLY to stringResource(R.string.omnix_privacy_messages_money),
+                MessagingConfirmationPolicy.NEVER to stringResource(R.string.omnix_privacy_messages_never)
+            ),
+            selected = policyState.messagingPolicy,
+            onSelect = onMessagingPolicyChange
+        )
+        // Обязательные правила названы фактом, а не переключателем.
+        Spacer(Modifier.height(OmnixTheme.spacing.md))
         OmnixSettingsGroup {
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_privacy_calls),
-                inset = true
-            )
-            Column(modifier = Modifier.selectableGroup()) {
-                ConfirmationOption(
-                    label = stringResource(R.string.omnix_privacy_calls_always),
-                    selected = policyState.callPolicy == CallConfirmationPolicy.ALWAYS,
-                    onSelect = { onCallPolicyChange(CallConfirmationPolicy.ALWAYS) }
-                )
-                OmnixGroupDivider()
-                ConfirmationOption(
-                    label = stringResource(R.string.omnix_privacy_calls_trusted),
-                    selected = policyState.callPolicy == CallConfirmationPolicy.TRUSTED_ONLY,
-                    onSelect = { onCallPolicyChange(CallConfirmationPolicy.TRUSTED_ONLY) }
-                )
-                OmnixGroupDivider()
-                ConfirmationOption(
-                    label = stringResource(R.string.omnix_privacy_calls_never),
-                    selected = policyState.callPolicy == CallConfirmationPolicy.NEVER,
-                    onSelect = { onCallPolicyChange(CallConfirmationPolicy.NEVER) }
-                )
-            }
-            OmnixGroupDivider()
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_privacy_messages),
-                inset = true
-            )
-            Column(modifier = Modifier.selectableGroup()) {
-                ConfirmationOption(
-                    label = stringResource(R.string.omnix_privacy_messages_always),
-                    selected = policyState.messagingPolicy == MessagingConfirmationPolicy.ALWAYS,
-                    onSelect = { onMessagingPolicyChange(MessagingConfirmationPolicy.ALWAYS) }
-                )
-                OmnixGroupDivider()
-                ConfirmationOption(
-                    label = stringResource(R.string.omnix_privacy_messages_money),
-                    selected = policyState.messagingPolicy == MessagingConfirmationPolicy.MONEY_ONLY,
-                    onSelect = { onMessagingPolicyChange(MessagingConfirmationPolicy.MONEY_ONLY) }
-                )
-                OmnixGroupDivider()
-                ConfirmationOption(
-                    label = stringResource(R.string.omnix_privacy_messages_never),
-                    selected = policyState.messagingPolicy == MessagingConfirmationPolicy.NEVER,
-                    onSelect = { onMessagingPolicyChange(MessagingConfirmationPolicy.NEVER) }
-                )
-            }
-            OmnixGroupDivider()
-            // Обязательные правила названы фактом, а не переключателем.
             OmnixSettingRow(
                 title = stringResource(R.string.omnix_privacy_forced_title),
                 subtitle = stringResource(R.string.omnix_privacy_forced_body),
-                inset = true
+                icon = OmnixShieldLineIcon,
+                verticalAlignment = Alignment.Top
             )
-            OmnixGroupDivider()
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_privacy_contacts_hint),
-                inset = true
-            )
-            EntryListGroup(
-                entries = policyState.trustedContacts,
-                emptyText = stringResource(R.string.omnix_privacy_contacts_empty),
-                removeLabel = stringResource(R.string.omnix_privacy_remove),
-                onRemove = onRemoveTrustedContact,
-                rowTitle = { it }
-            )
-            OmnixGroupDivider()
-            AddRow(
-                fieldHint = stringResource(R.string.omnix_privacy_contact_add_hint),
-                addLabel = stringResource(R.string.omnix_privacy_add),
-                onAdd = onAddTrustedContact
-            )
+        }
+
+        OmnixSettingsSectionHeader(stringResource(R.string.omnix_privacy_contacts_title))
+        TrustedContacts(policyState.trustedContacts, onAddTrustedContact, onRemoveTrustedContact)
+        OmnixHint(stringResource(R.string.omnix_privacy_contacts_hint))
+    }
+}
+
+/** Один вариант из трёх: кружок и озвучиваемое «выбрано» — один и тот же факт. */
+@Composable
+private fun <T> PolicyChoices(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+    OmnixSettingsGroup {
+        Column(Modifier.selectableGroup()) {
+            options.forEachIndexed { index, (policy, label) ->
+                if (index > 0) OmnixGroupDivider()
+                OmnixChoiceRow(title = label, selected = policy == selected, onSelect = { onSelect(policy) })
+            }
         }
     }
 }
 
-/** Одна строка выбора: галочка и озвучиваемое «выбрано» — один и тот же факт. */
 @Composable
-private fun ConfirmationOption(label: String, selected: Boolean, onSelect: () -> Unit) {
-    OmnixSettingRow(
-        title = label,
-        inset = true,
-        onClick = onSelect,
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { this.selected = selected }
-    ) {
-        if (selected) {
-            OmnixCheckIcon(color = OmnixTheme.colors.textPrimary)
+private fun TrustedContacts(contacts: List<String>, onAdd: (String) -> Unit, onRemove: (String) -> Unit) {
+    OmnixSettingsGroup {
+        contacts.forEach { contact ->
+            OmnixSettingRow(
+                title = contact,
+                icon = OmnixPersonLineIcon,
+                trailing = { OmnixPill(text = stringResource(R.string.omnix_privacy_remove), onClick = { onRemove(contact) }) }
+            )
+            OmnixGroupDivider(afterIcon = true)
         }
+        AddRow(
+            fieldHint = stringResource(R.string.omnix_privacy_contact_add_hint),
+            addLabel = stringResource(R.string.omnix_privacy_add),
+            onAdd = onAdd
+        )
     }
 }

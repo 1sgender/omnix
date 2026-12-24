@@ -5,7 +5,6 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -15,6 +14,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -26,8 +28,15 @@ import androidx.lifecycle.viewModelScope
 import com.omnix.assistant.R
 import com.omnix.assistant.data.preferences.SettingsDataStore
 import com.omnix.assistant.presentation.components.ConfirmationSheet
+import com.omnix.assistant.presentation.components.OmnixClockLineIcon
+import com.omnix.assistant.presentation.components.OmnixHint
+import com.omnix.assistant.presentation.components.OmnixMicLineIcon
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
-import com.omnix.assistant.presentation.components.OmnixTextButton
+import com.omnix.assistant.presentation.components.OmnixSecondaryButton
+import com.omnix.assistant.presentation.components.OmnixShareLineIcon
+import com.omnix.assistant.presentation.components.OmnixStatusCard
+import com.omnix.assistant.presentation.components.OmnixTone
+import com.omnix.assistant.presentation.components.OmnixTrashLineIcon
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.state.ConfirmationRequest
 import com.omnix.assistant.voice.wakeword.WakeWordEngine
@@ -243,92 +252,35 @@ internal fun WakeTrainingScreen(
         }
     }
     var confirmReset by remember { mutableStateOf(false) }
-    val spacing = OmnixTheme.spacing
 
-    SectionScaffold(stringResource(R.string.omnix_wake_training_title), modifier, onBack) {
-        Text(
-            text = stringResource(R.string.omnix_wake_training_hint),
-            style = OmnixTheme.typography.caption,
-            color = OmnixTheme.colors.textSecondary
-        )
-        Spacer(Modifier.height(spacing.sm))
-        Text(
-            text = when {
-                // Личная модель фильтр не использует: не обещать «фильтр включён».
-                !state.filterActive ->
-                    stringResource(R.string.omnix_wake_training_saved_for_retrain, state.positives, state.negatives)
-                state.filterReady ->
-                    stringResource(R.string.omnix_wake_training_filter_on, state.positives, state.negatives)
-                else -> stringResource(
-                    R.string.omnix_wake_training_filter_off,
-                    state.positives,
-                    (PersonalWakeStore.MIN_POSITIVES - state.positives).coerceAtLeast(0)
-                )
-            },
-            style = OmnixTheme.typography.body,
-            color = OmnixTheme.colors.textPrimary
-        )
-
-        OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_wake_training_record_header))
-        OmnixPrimaryButton(
-            text = stringResource(
-                if (state.recording) R.string.omnix_wake_training_recording else R.string.omnix_wake_training_record,
-                state.positives,
-                WakeTrainingViewModel.TARGET_ATTEMPTS
-            ),
-            onClick = viewModel::recordAttempt,
-            enabled = !state.recording && !state.backgroundRunning,
-            modifier = Modifier.fillMaxWidth()
-        )
-        state.lastAccepted?.let { ok ->
-            Spacer(Modifier.height(spacing.xs))
-            Text(
-                text = stringResource(if (ok) R.string.omnix_wake_training_accepted else R.string.omnix_wake_training_rejected),
-                style = OmnixTheme.typography.caption,
-                color = OmnixTheme.colors.textSecondary
-            )
-        }
-
-        OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_wake_training_background_header))
-        Text(
-            text = stringResource(R.string.omnix_wake_training_background_hint),
-            style = OmnixTheme.typography.caption,
-            color = OmnixTheme.colors.textSecondary
-        )
-        Spacer(Modifier.height(spacing.xs))
-        OmnixPrimaryButton(
-            text = if (state.backgroundRunning) {
-                stringResource(
-                    R.string.omnix_wake_training_background_stop,
-                    (state.backgroundElapsedMs / 60_000).toInt(),
-                    state.backgroundHits
-                )
-            } else {
-                stringResource(R.string.omnix_wake_training_background_start)
-            },
-            onClick = viewModel::toggleBackgroundTest,
-            enabled = !state.recording,
-            modifier = Modifier.fillMaxWidth()
-        )
-
+    SectionScaffold(
+        stringResource(R.string.omnix_wake_training_title),
+        modifier,
+        onBack,
+        intro = stringResource(R.string.omnix_wake_training_hint)
+    ) {
+        RecordCard(state, onRecord = viewModel::recordAttempt)
+        Spacer(Modifier.height(OmnixTheme.spacing.md))
+        BackgroundCard(state, onToggle = viewModel::toggleBackgroundTest)
         if (state.error) {
-            Spacer(Modifier.height(spacing.xs))
-            Text(
-                text = stringResource(R.string.omnix_wake_training_error),
-                style = OmnixTheme.typography.caption,
-                color = OmnixTheme.colors.textSecondary
-            )
+            OmnixHint(stringResource(R.string.omnix_wake_training_error), color = OmnixTheme.colors.stateError)
         }
 
         OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_wake_training_data_header))
-        OmnixTextButton(
-            text = stringResource(R.string.omnix_wake_training_share),
-            onClick = { viewModel.share(context) }
-        )
-        OmnixTextButton(
-            text = stringResource(R.string.omnix_wake_training_reset),
-            onClick = { confirmReset = true }
-        )
+        OmnixSettingsGroup {
+            OmnixSettingRow(
+                title = stringResource(R.string.omnix_wake_training_share),
+                icon = OmnixShareLineIcon,
+                onClick = { viewModel.share(context) }
+            )
+            OmnixGroupDivider(afterIcon = true)
+            OmnixSettingRow(
+                title = stringResource(R.string.omnix_wake_training_reset),
+                icon = OmnixTrashLineIcon,
+                titleColor = OmnixTheme.colors.stateError,
+                onClick = { confirmReset = true }
+            )
+        }
     }
 
     if (confirmReset) {
@@ -347,3 +299,74 @@ internal fun WakeTrainingScreen(
         )
     }
 }
+
+/** Главное действие экрана: сколько раз «Омни» уже записано и кнопка записать ещё. */
+@Composable
+private fun RecordCard(state: WakeTrainingState, onRecord: () -> Unit) {
+    val target = WakeTrainingViewModel.TARGET_ATTEMPTS
+    OmnixStatusCard(
+        icon = OmnixMicLineIcon,
+        title = stringResource(R.string.omnix_wake_training_progress, state.positives, target),
+        body = when {
+            // Личная модель фильтр не использует: не обещать «фильтр включён».
+            !state.filterActive ->
+                stringResource(R.string.omnix_wake_training_saved_for_retrain, state.positives, state.negatives)
+            state.filterReady ->
+                stringResource(R.string.omnix_wake_training_filter_on, state.positives, state.negatives)
+            else -> stringResource(
+                R.string.omnix_wake_training_filter_off,
+                state.positives,
+                (PersonalWakeStore.MIN_POSITIVES - state.positives).coerceAtLeast(0)
+            )
+        },
+        tone = if (state.positives >= target) OmnixTone.READY else OmnixTone.WAITING,
+        progress = state.positives.toFloat() / target
+    ) {
+        OmnixPrimaryButton(
+            text = stringResource(
+                if (state.recording) R.string.omnix_wake_training_recording else R.string.omnix_wake_training_record
+            ),
+            onClick = onRecord,
+            enabled = !state.recording && !state.backgroundRunning,
+            modifier = Modifier.fillMaxWidth()
+        )
+        state.lastAccepted?.let { ok ->
+            OmnixHint(
+                text = stringResource(if (ok) R.string.omnix_wake_training_accepted else R.string.omnix_wake_training_rejected),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            )
+        }
+    }
+}
+
+/** Полчаса обычной жизни рядом с телефоном: ложные срабатывания становятся примерами «не я». */
+@Composable
+private fun BackgroundCard(state: WakeTrainingState, onToggle: () -> Unit) {
+    OmnixStatusCard(
+        icon = OmnixClockLineIcon,
+        title = stringResource(R.string.omnix_wake_training_background_header),
+        body = stringResource(R.string.omnix_wake_training_background_hint),
+        progress = if (state.backgroundRunning) {
+            state.backgroundElapsedMs.toFloat() / WakeTrainingViewModel.BACKGROUND_TEST_MS
+        } else {
+            null
+        }
+    ) {
+        OmnixSecondaryButton(
+            text = if (state.backgroundRunning) {
+                stringResource(
+                    R.string.omnix_wake_training_background_stop,
+                    (state.backgroundElapsedMs / MS_PER_MINUTE).toInt(),
+                    state.backgroundHits
+                )
+            } else {
+                stringResource(R.string.omnix_wake_training_background_start)
+            },
+            onClick = onToggle,
+            enabled = !state.recording,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+private const val MS_PER_MINUTE = 60_000

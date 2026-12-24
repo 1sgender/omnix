@@ -2,7 +2,6 @@
 <resources>
     <string name="omnix_pc_title">Bilgisayar</string>
     <string name="omnix_pc_intro">Bilgisayarı sesle yönetin ve Claude Code’a görev verin. Her şey internet olmadan doğrudan ev ağından gider.</string>
-    <string name="omnix_pc_steps">1. Bilgisayarda OMNIX-PC’yi başlatın.\n2. Telefonu aynı Wi-Fi ağına bağlayın.\n3. “Bilgisayarı bul”a dokunun ve kodu karşılaştırın.</string>
     <string name="omnix_pc_search">Bilgisayarı bul</string>
     <string name="omnix_pc_searching">Aranıyor…</string>
     <string name="omnix_pc_found">Bulunanlar</string>

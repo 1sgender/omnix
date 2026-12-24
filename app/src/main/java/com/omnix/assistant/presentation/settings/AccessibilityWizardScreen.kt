@@ -4,11 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -27,8 +26,15 @@ import com.omnix.assistant.agent.tools.accessibility.AccessibilityEnablement.Oem
 import com.omnix.assistant.agent.tools.accessibility.AccessibilityEnablement.Status
 import com.omnix.assistant.agent.tools.accessibility.AccessibilityEnablement.Step
 import com.omnix.assistant.agent.tools.accessibility.AccessibilityStatusReader
+import com.omnix.assistant.presentation.components.OmnixAccessibilityLineIcon
+import com.omnix.assistant.presentation.components.OmnixDetails
+import com.omnix.assistant.presentation.components.OmnixHint
+import com.omnix.assistant.presentation.components.OmnixInfoLineIcon
+import com.omnix.assistant.presentation.components.OmnixPill
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
-import com.omnix.assistant.presentation.components.OmnixSecondaryButton
+import com.omnix.assistant.presentation.components.OmnixStatusCard
+import com.omnix.assistant.presentation.components.OmnixStep
+import com.omnix.assistant.presentation.components.OmnixTone
 import com.omnix.assistant.presentation.design.OmnixTheme
 
 /** Маршрут мастера: «Я → Специальные возможности». */
@@ -61,69 +67,62 @@ internal fun AccessibilityWizardScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val current = AccessibilityEnablement.currentStep(status)
-    val spacing = OmnixTheme.spacing
+    val enabled = status == Status.ENABLED
 
     SectionScaffold(stringResource(R.string.omnix_a11y_title), modifier, onBack) {
-        Text(
-            text = stringResource(R.string.omnix_a11y_why),
-            style = OmnixTheme.typography.body,
-            color = OmnixTheme.colors.textPrimary
-        )
-        Spacer(Modifier.height(spacing.sm))
-        Text(
-            text = stringResource(R.string.omnix_a11y_optional),
-            style = OmnixTheme.typography.caption,
-            color = OmnixTheme.colors.textSecondary
-        )
-        Spacer(Modifier.height(spacing.md))
-        Text(
-            text = stringResource(R.string.omnix_a11y_block_warning),
-            style = OmnixTheme.typography.caption,
-            color = OmnixTheme.colors.textSecondary
-        )
-        Spacer(Modifier.height(spacing.lg))
-
-        StepBlock(
-            title = stringResource(R.string.omnix_a11y_step1_title),
-            body = stringResource(R.string.omnix_a11y_step1_body),
-            extra = stringResource(oemHint(AccessibilityStatusReader.oem())),
-            note = stringResource(R.string.omnix_a11y_step1_note),
-            buttonText = stringResource(R.string.omnix_a11y_step1_button),
-            highlighted = current == Step.UNLOCK_RESTRICTED,
-            onClick = { openAppDetails(context) }
-        )
-        Spacer(Modifier.height(spacing.lg))
-        StepBlock(
-            title = stringResource(R.string.omnix_a11y_step2_title),
-            body = stringResource(R.string.omnix_a11y_step2_body),
-            buttonText = stringResource(R.string.omnix_a11y_step2_button),
-            highlighted = current == Step.ENABLE_SERVICE,
-            onClick = { openAccessibilitySettings(context) }
-        )
-        Spacer(Modifier.height(spacing.lg))
-        Text(
-            text = stringResource(R.string.omnix_a11y_step3_title),
-            style = OmnixTheme.typography.headline,
-            color = OmnixTheme.colors.textPrimary
-        )
-        Spacer(Modifier.height(spacing.xs))
-        Text(
-            text = stringResource(
+        OmnixStatusCard(
+            icon = OmnixAccessibilityLineIcon,
+            title = stringResource(if (enabled) R.string.omnix_a11y_on else R.string.omnix_a11y_off),
+            body = stringResource(
                 when (status) {
                     Status.ENABLED -> R.string.omnix_a11y_state_enabled
                     Status.DISABLED_RESTRICTED_LIKELY -> R.string.omnix_a11y_state_restricted
                     Status.DISABLED -> R.string.omnix_a11y_state_disabled
                 }
             ),
-            style = OmnixTheme.typography.body,
-            color = OmnixTheme.colors.textPrimary
+            tone = if (enabled) OmnixTone.READY else OmnixTone.WAITING
         )
-        Spacer(Modifier.height(spacing.sm))
-        OmnixSecondaryButton(
-            text = stringResource(R.string.omnix_a11y_step3_button),
-            onClick = { status = AccessibilityStatusReader.read(context) },
-            modifier = Modifier.fillMaxWidth()
-        )
+        Spacer(Modifier.height(OmnixTheme.spacing.sm))
+        OmnixHint(stringResource(R.string.omnix_a11y_why))
+        OmnixHint(stringResource(R.string.omnix_a11y_optional))
+
+        Spacer(Modifier.height(OmnixTheme.spacing.sm))
+        OmnixSettingsGroup {
+            OmnixStep(
+                number = 1,
+                title = stringResource(R.string.omnix_a11y_step1_title),
+                body = stringResource(R.string.omnix_a11y_step1_body),
+                done = enabled
+            ) {
+                StepButton(stringResource(R.string.omnix_a11y_step1_button), current == Step.UNLOCK_RESTRICTED) { openAppDetails(context) }
+            }
+            OmnixGroupDivider(afterIcon = true)
+            OmnixStep(
+                number = 2,
+                title = stringResource(R.string.omnix_a11y_step2_title),
+                body = stringResource(R.string.omnix_a11y_step2_body),
+                done = enabled
+            ) {
+                StepButton(stringResource(R.string.omnix_a11y_step2_button), current == Step.ENABLE_SERVICE) { openAccessibilitySettings(context) }
+            }
+        }
+
+        Spacer(Modifier.height(OmnixTheme.spacing.md))
+        OmnixDetails(title = stringResource(R.string.omnix_a11y_help), icon = OmnixInfoLineIcon) {
+            OmnixHint(stringResource(R.string.omnix_a11y_block_warning))
+            OmnixHint(stringResource(oemHint(AccessibilityStatusReader.oem())))
+            OmnixHint(stringResource(R.string.omnix_a11y_step1_note))
+        }
+    }
+}
+
+/** Нужный сейчас шаг выделен основной кнопкой, остальные остаются доступны. */
+@Composable
+private fun StepButton(text: String, current: Boolean, onClick: () -> Unit) {
+    if (current) {
+        OmnixPrimaryButton(text = text, onClick = onClick, modifier = Modifier.fillMaxWidth().padding(top = OmnixTheme.spacing.xs))
+    } else {
+        OmnixPill(text = text, onClick = onClick)
     }
 }
 
@@ -132,47 +131,6 @@ private fun oemHint(oem: Oem): Int = when (oem) {
     Oem.PIXEL -> R.string.omnix_a11y_hint_pixel
     Oem.XIAOMI -> R.string.omnix_a11y_hint_xiaomi
     Oem.OTHER -> R.string.omnix_a11y_hint_other
-}
-
-@Composable
-private fun StepBlock(
-    title: String,
-    body: String,
-    buttonText: String,
-    highlighted: Boolean,
-    onClick: () -> Unit,
-    extra: String? = null,
-    note: String? = null
-) {
-    val spacing = OmnixTheme.spacing
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = title,
-            style = OmnixTheme.typography.headline,
-            color = OmnixTheme.colors.textPrimary
-        )
-        Spacer(Modifier.height(spacing.xs))
-        Text(
-            text = body,
-            style = OmnixTheme.typography.body,
-            color = OmnixTheme.colors.textPrimary
-        )
-        extra?.let {
-            Spacer(Modifier.height(spacing.xs))
-            Text(text = it, style = OmnixTheme.typography.caption, color = OmnixTheme.colors.textSecondary)
-        }
-        note?.let {
-            Spacer(Modifier.height(spacing.xs))
-            Text(text = it, style = OmnixTheme.typography.caption, color = OmnixTheme.colors.textSecondary)
-        }
-        Spacer(Modifier.height(spacing.sm))
-        // Актуальный шаг подсвечен основной кнопкой, остальные остаются доступны.
-        if (highlighted) {
-            OmnixPrimaryButton(text = buttonText, onClick = onClick, modifier = Modifier.fillMaxWidth())
-        } else {
-            OmnixSecondaryButton(text = buttonText, onClick = onClick, modifier = Modifier.fillMaxWidth())
-        }
-    }
 }
 
 private fun openAppDetails(context: Context) {

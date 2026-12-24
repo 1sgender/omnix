@@ -15,5 +15,4 @@
     <string name="cap_reason_no_dialer">Құрылғыда телефон қолданбасы жоқ</string>
     <string name="cap_reason_dnd_access">«Мазаламау» режиміне рұқсат қажет</string>
     <string name="cap_reason_no_flash">Құрылғыда шам жоқ</string>
-    <string name="cap_reason_group_missing">Әзірге қолжетімсіз</string>
 </resources>

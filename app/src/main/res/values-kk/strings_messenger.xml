@@ -13,7 +13,6 @@
     <string name="omnix_messages_sms_body">OMNIX жаңа хабарландыруларды ғана емес, барлық SMS-ті дауыспен оқиды. SMS телефонда қалады.</string>
     <string name="omnix_mail_title">Пошта</string>
     <string name="omnix_mail_body">Бүкіл пошта жәшігі дауыспен: Gmail, Mail.ru, Yandex және басқалар, қолданба құпиясөзімен.</string>
-    <string name="omnix_mail_on">Қосылған</string>
     <string name="omnix_mail_connect">Қосу</string>
     <string name="omnix_mail_dialog_title">Поштаны қосу</string>
     <string name="omnix_mail_dialog_body">Мекенжайыңызды және қолданба құпиясөзін енгізіңіз, әдеттегі пошта құпиясөзі емес. Gmail: myaccount.google.com/apppasswords (екі сатылы тексеру қосулы болуы керек). Mail.ru: Баптаулар → Қауіпсіздік → Сыртқы қолданбаларға арналған құпиясөздер. Yandex: id.yandex.ru → Қауіпсіздік → Қолданба құпиясөздері, пошта баптауларында IMAP-ты қосыңыз. Құпиясөз тек осы телефонда шифрланып сақталады және тек пошта серверіңізге жіберіледі. Хаттар оқылмаған күйде қалады.</string>
@@ -40,5 +39,4 @@
     <string name="omnix_messages_found_apps">Табылды: %1$s. Бір түрту — тізімде OMNIX-ті қосыңыз.</string>
     <string name="omnix_messages_restricted_title">Ауыстырғыш сұр ма?</string>
     <string name="omnix_messages_restricted_body">Android файлдан орнатылған қолданбаларды осылай бұғаттайды. «Қолданба туралы» → ⋮ → «Шектелген параметрлерге рұқсат беру» ашып, рұқсатты қайта қосыңыз.</string>
-    <string name="omnix_messages_open_app_info">Қолданба туралы</string>
 </resources>

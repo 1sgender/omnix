@@ -12,9 +12,9 @@
 
     <!-- ===== Статус Clip ===== -->
     <string name="omnix_status_clip_connected">Подключены</string>
-    <string name="omnix_status_clip_disconnected">Clip отключён</string>
+    <string name="omnix_status_clip_disconnected">Не подключены</string>
     <string name="omnix_status_clip_connecting">Подключаюсь…</string>
-    <string name="omnix_status_clip_searching">Ищу ваш Clip…</string>
+    <string name="omnix_status_clip_searching">Ищу ваши наушники…</string>
     <string name="omnix_status_bluetooth_off">Bluetooth выключен</string>
     <string name="omnix_status_offline">Офлайн</string>
 
@@ -142,7 +142,7 @@
     <!-- ===== Устройства ===== -->
     <string name="omnix_devices_title">Наушники</string>
     <string name="omnix_devices_clip_name">Наушники</string>
-    <string name="omnix_devices_battery">ЗАРЯД</string>
+    <string name="omnix_devices_battery">Заряд</string>
     <string name="omnix_devices_translate_title">Перевод в наушники</string>
     <string name="omnix_devices_translate_sub">Собеседник звучит на вашем языке</string>
     <string name="omnix_devices_live_mic_title">Микрофон в синхронном переводе</string>
@@ -229,15 +229,14 @@
     <string name="omnix_translator_title">Переводчик</string>
     <string name="omnix_translator_i_speak">Перевод на</string>
     <string name="omnix_translator_partner">С языка</string>
-    <string name="omnix_translator_status_online">ОНЛАЙН</string>
-    <string name="omnix_translator_status_offline">ОФЛАЙН</string>
+    <string name="omnix_translator_status_online">Онлайн</string>
+    <string name="omnix_translator_status_offline">Офлайн</string>
     <string name="omnix_translator_to_ears">Мне в наушник</string>
     <string name="omnix_translator_to_phone">Вслух на телефоне</string>
     <string name="omnix_translator_pause">Пауза</string>
     <string name="omnix_translator_speak">Начать</string>
     <string name="omnix_translator_end">Завершить и очистить</string>
     <string name="omnix_translator_auto_detect">Определю сам</string>
-    <string name="omnix_translator_hint">OMNIX слушает собеседника и переводит его речь на ваш язык — в наушник или вслух с телефона. Вашу речь он не переводит. В «С языка» можно оставить «Определю сам». Чтобы закончить, скажите «стоп».</string>
     <string name="omnix_translator_hearing">Слушаю…</string>
     <string name="omnix_translator_working">Перевожу…</string>
     <string name="omnix_translator_waiting">Жду первую фразу собеседника, чтобы понять его язык</string>
@@ -265,8 +264,8 @@
     <string name="omnix_voice_speaking_speed">Скорость речи</string>
     <string name="omnix_voice_haptics">Вибро-отклик</string>
     <string name="omnix_voice_haptics_body">Лёгкий «тик» на «Омни» и при отправке</string>
-    <string name="omnix_voice_listening">Прослушивание</string>
-    <string name="omnix_voice_listening_body">OMNIX ждёт слово «Омни» в фоне.</string>
+    <string name="omnix_voice_listening">Слушать в фоне</string>
+    <string name="omnix_voice_listening_body">OMNIX ждёт «Омни», даже когда приложение закрыто.</string>
     <string name="omnix_voice_sensitivity">Чувствительность</string>
     <string name="omnix_voice_background">Работа в фоне</string>
     <string name="omnix_voice_background_body">Разрешите OMNIX работать при выключенном экране.</string>
@@ -282,10 +281,8 @@
     <string name="omnix_privacy_voice_history">История запросов</string>
     <string name="omnix_privacy_stored_on_device">Хранится на телефоне</string>
     <string name="omnix_privacy_not_stored">Не хранится</string>
-    <string name="omnix_privacy_cloud">Обработка в облаке</string>
-    <string name="omnix_privacy_cloud_controlled">Отправляется сразу, без вопроса. Чтобы всё оставалось на телефоне, выберите «Локально» в разделе «ИИ-модель»</string>
+    <string name="omnix_privacy_cloud_controlled">Отправляется сразу, без вопроса. Чтобы всё оставалось на телефоне, выберите «Локально» в списке моделей в чате</string>
     <string name="omnix_privacy_permissions">Разрешения</string>
-    <string name="omnix_privacy_permissions_manage">Управлять</string>
     <string name="omnix_privacy_delete_history">Удалить историю запросов</string>
     <string name="omnix_privacy_confirmations">Подтверждения</string>
     <string name="omnix_privacy_confirmations_body">Звонки, сообщения, доверенные контакты</string>
@@ -385,7 +382,6 @@
     <string name="omnix_about_access_expired">Истёк</string>
     <string name="omnix_about_access_not_configured">Не настроен</string>
     <string name="omnix_about_renewal">Продление</string>
-    <string name="omnix_about_version">Версия</string>
     <string name="omnix_about_device_code">Код устройства</string>
 
     <string name="omnix_advanced_title">Для разработчика</string>
@@ -397,8 +393,8 @@
     <string name="omnix_advanced_accessibility">Чтение экрана и нажатия</string>
     <string name="omnix_advanced_accessibility_body">Позволяет OMNIX читать экран и нажимать за вас.</string>
     <string name="omnix_advanced_accessibility_action">Открыть настройки Android</string>
-    <string name="omnix_advanced_nearmiss_title">Запись near-miss (модель v0.2)</string>
-    <string name="omnix_advanced_nearmiss_body">В этой сборке включено по умолчанию: сохраняет 2,5 секунды аудио перед почти-распознаванием «Omni» — данные для обучения модели v0.2. Только на этом устройстве (до 40 МБ), без персональных данных. Не участвовать в сборе — выключите; «Удалить записи» удаляет всё накопленное.</string>
+    <string name="omnix_advanced_nearmiss_title">Записывать почти распознанное «Омни»</string>
+    <string name="omnix_advanced_nearmiss_body">Сохраняет 2,5 секунды звука, когда «Омни» почти распознано: на этом учится модель. Хранится только на этом телефоне, до 40 МБ. Включено по умолчанию, можно выключить.</string>
     <string name="omnix_advanced_nearmiss_clear">Удалить записи</string>
     <string name="omnix_advanced_save">Сохранить</string>
     <string name="omnix_advanced_saved">Сохранено</string>
@@ -413,7 +409,7 @@
 
     <!-- ===== Clip flow states (§40, §70, §71) ===== -->
     <string name="omnix_error_clip_failed_title">Не удалось подключиться</string>
-    <string name="omnix_clip_battery_low_title">Низкий заряд Clip</string>
+    <string name="omnix_clip_battery_low_title">Наушники почти разряжены</string>
 
     <!-- Spoken decision words shown as hints (§17) -->
     <string name="omnix_voice_yes">Да</string>
@@ -430,10 +426,10 @@
     <string name="omnix_sensitivity_high">Высокая</string>
     <string name="omnix_sensitivity_highest">Максимальная</string>
     <!-- OMNIX DIAGNOSTICS (§21) -->
-    <string name="omnix_diagnostics_title">ДИАГНОСТИКА OMNIX</string>
-    <string name="omnix_diagnostics_run">ЗАПУСТИТЬ ВСЕ ТЕСТЫ</string>
-    <string name="omnix_diagnostics_running">ТЕСТ %1$d/%2$d</string>
-    <string name="omnix_diagnostics_export">ЭКСПОРТ ОТЧЁТА</string>
+    <string name="omnix_diagnostics_title">Диагностика</string>
+    <string name="omnix_diagnostics_run">Проверить всё</string>
+    <string name="omnix_diagnostics_running">Проверяю: %1$d из %2$d</string>
+    <string name="omnix_diagnostics_export">Отправить отчёт</string>
     <string name="omnix_diagnostics_share_title">Отправить отчёт диагностики</string>
     <string name="omnix_diag_wake_word">Фраза «Омни»</string>
     <string name="omnix_diag_mic">Микрофон</string>
@@ -441,7 +437,7 @@
     <string name="omnix_diag_local_ai">Локальный ИИ</string>
     <string name="omnix_diag_cloud_ai">Облачный ИИ</string>
     <string name="omnix_diag_bluetooth">Bluetooth</string>
-    <string name="omnix_diag_clip">Clip</string>
+    <string name="omnix_diag_clip">Наушники</string>
     <string name="omnix_diag_accessibility">Спецвозможности</string>
     <string name="omnix_diag_permissions">Разрешения</string>
     <string name="omnix_diag_tts">Синтез речи</string>
@@ -541,18 +537,7 @@
     <string name="omnix_privacy_contact_add_hint">Имя или номер телефона</string>
     <string name="omnix_privacy_add">Добавить</string>
     <string name="omnix_privacy_remove">Убрать</string>
-    <string name="omnix_privacy_contacts_empty">Доверенных контактов пока нет</string>
     <string name="omnix_memory_remembered">Запомнил: «%1$s».</string>
-    <string name="omnix_fact_name">Имя</string>
-    <string name="omnix_fact_city">Город</string>
-    <string name="omnix_fact_car">Машина</string>
-    <string name="omnix_fact_wishlist">Хочет</string>
-    <string name="omnix_fact_occupation">Работа</string>
-    <string name="omnix_fact_preference">Нравится</string>
-    <string name="omnix_fact_mother">Мама</string>
-    <string name="omnix_fact_father">Папа</string>
-    <string name="omnix_fact_wife">Жена</string>
-    <string name="omnix_fact_husband">Муж</string>
     <string name="omnix_privacy_memories_empty">Пока ничего не запомнено</string>
     <string name="omnix_privacy_forget">Забыть</string>
     <string name="omnix_privacy_forget_confirm_title">Забыть это?</string>
@@ -561,16 +546,10 @@
     <string name="omnix_memory_intro">OMNIX помнит то, что вы просили запомнить, и использует это в ответах. Скажите «Омни, запомни, что…» или добавьте здесь.</string>
     <string name="omnix_memory_add_hint">Например: мой врач — доктор Аман</string>
     <string name="omnix_memory_add">Запомнить</string>
-    <string name="omnix_memory_section_about">О вас</string>
     <string name="omnix_memory_section_saved">Запомненное</string>
     <string name="omnix_memory_section_habits">Сценарии</string>
-    <string name="omnix_memory_type_fact">Факт</string>
-    <string name="omnix_memory_type_preference">Предпочтение</string>
-    <string name="omnix_memory_type_episodic">Событие</string>
-    <string name="omnix_memory_type_procedural">Сценарий</string>
-    <string name="omnix_memory_type_other">Воспоминание</string>
-    <string name="omnix_voice_wake_word">Фраза «Омни»</string>
-    <string name="omnix_voice_wake_word_body">Откликаться на «Омни» и «Омникс» — выключите, если прослушивание не нужно</string>
+    <string name="omnix_voice_wake_word">Откликаться на «Омни»</string>
+    <string name="omnix_voice_wake_word_body">Выключите, если зовёте OMNIX только кнопкой на наушнике.</string>
     <string name="omnix_devices_on_this_phone">На этом телефоне</string>
     <string name="omnix_capability_bluetooth">Bluetooth</string>
     <string name="omnix_capability_wifi">Wi-Fi</string>
@@ -587,7 +566,6 @@
     <string name="omnix_capability_status_permission">Нужно разрешение</string>
     <string name="omnix_capability_status_user_action">Включите в системных настройках</string>
     <string name="omnix_capability_status_unsupported">Недоступно</string>
-    <string name="omnix_capability_grant_hint">Нажмите, чтобы дать разрешение</string>
     <string name="omnix_diagnostics_dev_metrics">Метрики (dev)</string>
     <string name="omnix_metrics_local_execution">Локальное выполнение</string>
     <string name="omnix_metrics_cloud_execution">Облачное выполнение</string>
@@ -611,17 +589,16 @@
     <string name="omnix_profile_active_until">Активна до %1$s</string>
     <string name="omnix_profile_inactive">Не активирована</string>
     <string name="omnix_profile_expired">Истекла</string>
-    <string name="omnix_profile_devices">УСТРОЙСТВА</string>
+    <string name="omnix_profile_devices">Устройства</string>
     <string name="omnix_profile_this_phone">Этот телефон</string>
-    <string name="omnix_privacy_where_device">НА ТЕЛЕФОНЕ</string>
+    <string name="omnix_privacy_where_device">На телефоне</string>
     <string name="omnix_privacy_where_device_body">Память, история чатов, протоколы, голос</string>
-    <string name="omnix_privacy_where_cloud">В ОБЛАКЕ</string>
+    <string name="omnix_privacy_where_cloud">В облаке</string>
     <string name="omnix_privacy_where_cloud_body">Текст запроса, последние сообщения чата, приложенные фото и файлы, подходящие факты из памяти. Туркменская речь и переводчик также отправляют короткие фразы аудио на распознавание</string>
-    <string name="omnix_protocols_subtitle">Omni делает это сам — по времени, месту или событию</string>
+    <string name="omnix_protocols_subtitle">OMNIX делает это сам — по времени, месту или событию</string>
     <string name="omnix_protocols_new_label">Новый протокол</string>
-    <string name="omnix_protocols_yours_label">Ваши</string>
+    <string name="omnix_protocols_yours_label">Ваши протоколы</string>
     <string name="omnix_protocols_active_count">Активно: %d</string>
-    <string name="omnix_devices_eyebrow">Устройство</string>
 
     <!-- Офлайн-голос (2026-11-09) -->
     <string name="omnix_offline_title">Офлайн-режим</string>
@@ -629,9 +606,8 @@
     <string name="omnix_wake_training_hint">Научите OMNIX узнавать именно ваш голос. Он учится и сам: если после «Омни» сразу звучит команда — это были вы, если тишина — ложное включение.</string>
     <string name="omnix_wake_training_filter_on">Личный фильтр включён: примеров «я» — %1$d, «не я» — %2$d.</string>
     <string name="omnix_wake_training_filter_off">Примеров «я»: %1$d. Ещё %2$d — и включится личный фильтр.</string>
-    <string name="omnix_wake_training_record_header">Скажите «Омни»</string>
-    <string name="omnix_wake_training_record">Записать «Омни» (%1$d / %2$d)</string>
-    <string name="omnix_wake_training_recording">Говорите «Омни»… (%1$d / %2$d)</string>
+    <string name="omnix_wake_training_record">Записать «Омни»</string>
+    <string name="omnix_wake_training_recording">Говорите «Омни»…</string>
     <string name="omnix_wake_training_accepted">Записано. Скажите ещё раз по-другому: тише, громче, издалека.</string>
     <string name="omnix_wake_training_rejected">Не расслышал «Омни». Скажите ещё раз чуть громче.</string>
     <string name="omnix_wake_training_background_header">Проверка фона</string>
@@ -649,7 +625,7 @@
     <string name="omnix_offline_ru_voice_credit">Russian voice: trained on the SOVA Dataset (Virtual Assistant, LLC, sova.ai), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ . Changes: one speaker selected, audio normalised, Piper (VITS) model fine-tuned.</string>
     <string name="omnix_offline_tk_asr">Распознавание туркменской речи</string>
     <string name="omnix_offline_ru_asr">Распознавание русской речи</string>
-    <string name="omnix_offline_ru_asr_hq">Русский, улучшенный</string>
+    <string name="omnix_offline_ru_asr_hq">Улучшенное распознавание русской речи</string>
     <string name="omnix_offline_state_soon">Скоро</string>
     <string name="omnix_offline_state_installed">Установлено</string>
     <string name="omnix_offline_state_not_installed">Не скачано · %1$d МБ</string>

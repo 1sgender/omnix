@@ -2,7 +2,6 @@
 <resources>
     <string name="omnix_pc_title">Kompýuter</string>
     <string name="omnix_pc_intro">Kompýuteri ses bilen dolandyryň we Claude Code-a tabşyryk beriň. Hemme zat öý ulgamy arkaly göni gidýär, internet gerek däl.</string>
-    <string name="omnix_pc_steps">1. Kompýuterde OMNIX-PC programmasyny açyň.\n2. Telefony şol bir Wi-Fi ulgamyna birikdiriň.\n3. «Kompýuteri tap» düwmesine basyň we kody deňeşdiriň.</string>
     <string name="omnix_pc_search">Kompýuteri tap</string>
     <string name="omnix_pc_searching">Gözleýärin…</string>
     <string name="omnix_pc_found">Tapyldy</string>

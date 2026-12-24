@@ -1,22 +1,26 @@
 package com.omnix.assistant.presentation.settings
 
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.omnix.assistant.R
+import com.omnix.assistant.agent.localai.LocalModelState
+import com.omnix.assistant.presentation.components.OmnixDownloadLineIcon
+import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
+import com.omnix.assistant.presentation.components.OmnixPrimaryButton
+import com.omnix.assistant.presentation.components.OmnixSecondaryButton
+import com.omnix.assistant.presentation.components.OmnixStatusCard
+import com.omnix.assistant.presentation.components.OmnixTone
 import com.omnix.assistant.presentation.localmodel.localModelSizeLabel
 import com.omnix.assistant.presentation.localmodel.rememberLocalModelSpec
-import com.omnix.assistant.agent.localai.LocalModelState
 
 /**
- * Статус и управление локальной моделью в AI-разделе настроек.
- *
- * Состояния честно различаются: «не скачана» (две явные кнопки — сейчас
- * или по Wi-Fi), «качается» (процент + отмена), «скачана» (включится
- * лениво), «готова». Никаких скрытых смыслов у тапа нет: каждая кнопка
- * делает ровно то, что написано.
- *
- * Блок живёт внутри OmnixSettingsGroup, поэтому строки — inset, а между
- * ними инсетный hairline.
+ * Модель на телефоне одной карточкой состояния. Состояния честно различаются: «не
+ * скачана» (две явные кнопки — сейчас или по Wi-Fi), «качается» (полоса и отмена),
+ * «скачана» (включится сама при первом вопросе), «готова». Каждая кнопка делает
+ * ровно то, что на ней написано.
  */
 @Composable
 fun LocalModelSettingsBlock(
@@ -26,121 +30,67 @@ fun LocalModelSettingsBlock(
     onCancelDownload: () -> Unit,
     onDeleteAndRedownload: () -> Unit
 ) {
+    val download: @Composable ColumnScope.() -> Unit = {
+        OmnixPrimaryButton(stringResource(R.string.omnix_local_model_download_now), onDownloadAny, Modifier.fillMaxWidth())
+        OmnixSecondaryButton(stringResource(R.string.omnix_local_model_download_wifi), onDownloadWifi, Modifier.fillMaxWidth())
+    }
     when (state) {
-        is LocalModelState.NotInstalled -> {
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_local_model_title),
-                subtitle = stringResource(R.string.omnix_local_model_not_installed_body),
-                value = stringResource(
-                    R.string.omnix_local_model_not_installed,
-                    localModelSizeLabel(rememberLocalModelSpec())
-                ),
-                inset = true
-            )
-            OmnixGroupDivider()
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_local_model_download_now),
-                inset = true,
-                onClick = onDownloadAny
-            )
-            OmnixGroupDivider()
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_local_model_download_wifi),
-                inset = true,
-                onClick = onDownloadWifi
-            )
-        }
+        is LocalModelState.NotInstalled -> OmnixStatusCard(
+            icon = OmnixDownloadLineIcon,
+            title = stringResource(R.string.omnix_local_model_not_installed, localModelSizeLabel(rememberLocalModelSpec())),
+            body = stringResource(R.string.omnix_local_model_not_installed_body),
+            actions = download
+        )
 
-        is LocalModelState.Downloading -> {
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_local_model_title),
-                subtitle = stringResource(
-                    R.string.omnix_local_model_downloading,
-                    state.progressPercent
-                ),
-                inset = true
-            )
-            OmnixGroupDivider()
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_local_model_cancel),
-                inset = true,
-                onClick = onCancelDownload
-            )
-        }
+        is LocalModelState.Downloading -> OmnixStatusCard(
+            icon = OmnixDownloadLineIcon,
+            title = stringResource(R.string.omnix_local_model_downloading, state.progressPercent),
+            progress = state.progressPercent / PERCENT,
+            actions = { OmnixSecondaryButton(stringResource(R.string.omnix_local_model_cancel), onCancelDownload, Modifier.fillMaxWidth()) }
+        )
 
-        is LocalModelState.DownloadFailed -> {
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_local_model_title),
-                subtitle = stringResource(
-                    R.string.omnix_local_model_download_failed,
-                    state.reason
-                ),
-                inset = true
-            )
-            OmnixGroupDivider()
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_local_model_download_now),
-                inset = true,
-                onClick = onDownloadAny
-            )
-            OmnixGroupDivider()
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_local_model_download_wifi),
-                inset = true,
-                onClick = onDownloadWifi
-            )
-        }
+        is LocalModelState.DownloadFailed -> OmnixStatusCard(
+            icon = OmnixDownloadLineIcon,
+            title = stringResource(R.string.omnix_local_model_download_failed, state.reason),
+            tone = OmnixTone.PROBLEM,
+            actions = download
+        )
 
-        is LocalModelState.NotInitialized -> {
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_local_model_title),
-                subtitle = stringResource(R.string.omnix_local_model_downloaded),
-                inset = true
-            )
-        }
+        is LocalModelState.NotInitialized -> OmnixStatusCard(
+            icon = OmnixOnDeviceLineIcon,
+            title = stringResource(R.string.omnix_local_model_downloaded)
+        )
 
-        is LocalModelState.Loading -> {
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_local_model_title),
-                subtitle = stringResource(R.string.omnix_local_model_loading),
-                inset = true
-            )
-        }
+        is LocalModelState.Loading -> OmnixStatusCard(
+            icon = OmnixOnDeviceLineIcon,
+            title = stringResource(R.string.omnix_local_model_loading)
+        )
 
-        is LocalModelState.Ready -> {
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_local_model_title),
-                subtitle = stringResource(R.string.omnix_local_model_ready),
-                inset = true
-            )
-        }
+        is LocalModelState.Ready -> OmnixStatusCard(
+            icon = OmnixOnDeviceLineIcon,
+            title = stringResource(R.string.omnix_local_model_ready),
+            tone = OmnixTone.READY
+        )
 
-        is LocalModelState.Failed -> {
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_local_model_title),
-                subtitle = stringResource(
-                    R.string.omnix_local_model_failed,
-                    state.reason
-                ),
-                inset = true
-            )
-            OmnixGroupDivider()
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_local_model_delete_redownload),
-                inset = true,
-                onClick = onDeleteAndRedownload
-            )
-        }
+        is LocalModelState.Failed -> OmnixStatusCard(
+            icon = OmnixOnDeviceLineIcon,
+            title = stringResource(R.string.omnix_local_model_failed, state.reason),
+            tone = OmnixTone.PROBLEM,
+            actions = {
+                OmnixSecondaryButton(
+                    stringResource(R.string.omnix_local_model_delete_redownload),
+                    onDeleteAndRedownload,
+                    Modifier.fillMaxWidth()
+                )
+            }
+        )
 
-        is LocalModelState.InsufficientMemory -> {
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_local_model_title),
-                subtitle = stringResource(
-                    R.string.omnix_local_model_low_memory,
-                    state.requiredMb
-                ),
-                inset = true
-            )
-        }
+        is LocalModelState.InsufficientMemory -> OmnixStatusCard(
+            icon = OmnixOnDeviceLineIcon,
+            title = stringResource(R.string.omnix_local_model_low_memory, state.requiredMb),
+            tone = OmnixTone.PROBLEM
+        )
     }
 }
+
+private const val PERCENT = 100f
