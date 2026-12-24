@@ -161,7 +161,7 @@ class SendPromptUseCase @Inject constructor(
         talk.quote?.let { said ->
             return answerOnPhone(context.getString(R.string.omnix_memory_quote, quoteDate(said.atMs), said.text), requestId, conversationId)
         }
-        val memoryContext = listOf(talk.cloud, memoryRequest?.let(::memoryRequestNote).orEmpty()).filter { it.isNotBlank() }.joinToString("\n")
+        val memoryContext = listOf(memoryRequest?.let(::memoryRequestNote).orEmpty(), talk.cloud).filter { it.isNotBlank() }.joinToString("\n")
         val localOnlyMemoryContext = talk.localOnly
 
         // Строим ExecutionRequest с единой контекстной классификацией:

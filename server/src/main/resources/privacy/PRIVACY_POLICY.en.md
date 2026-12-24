@@ -21,7 +21,7 @@ When a request goes to the cloud, the following is sent to our server:
 - the text of your request;
 - a few of the latest turns of the conversation (so the answer keeps context);
 - photos and files you attached to the message: a photo is reduced on the phone, and the contents of a file are sent. Our server passes them to the model provider and does not store them;
-- a system instruction for the model, descriptions of available tools and, when relevant, up to 800 characters from the assistant memory that match the question: entries (for example your name or preferences) and excerpts from your past conversations with the assistant;
+- a system instruction for the model, descriptions of available tools and, when relevant, up to 1600 characters from the assistant memory that match the question: entries (for example your name or preferences) and excerpts from your past conversations with the assistant;
 - if you ask to forget something or not to use it for now ("forget my address"): the text of that request and up to 7000 characters of lines from past conversations related to it, so that the model can find which words to hide. Our server does not store these lines;
 - technical fields: source (voice or chat), the request privacy level, the selected tier (Flash or Pro), a request identifier.
 

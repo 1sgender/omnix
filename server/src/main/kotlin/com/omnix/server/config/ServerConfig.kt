@@ -176,7 +176,9 @@ data class ConcurrencyConfig(
 
 data class ValidationConfig(
     val maxTextLength: Int = 8_000,
-    val maxBodyBytes: Long = 32 * 1024,
+    /** Подсказка от телефона: инструменты и до 1600 символов памяти человека. */
+    val maxSystemContextLength: Int = maxTextLength + 1_000,
+    val maxBodyBytes: Long = 40 * 1024,
     /** Распознавание речи: фраза до ~30 с WAV в base64 (≈1,3 МБ). */
     val maxSttBodyBytes: Long = 2L * 1024 * 1024,
     /** Запрос с картинками: тело до 4 МБ (картинка ≤1,5 МБ в base64 +33%). */
@@ -199,6 +201,7 @@ data class ValidationConfig(
 ) {
     init {
         require(maxTextLength > 0) { "maxTextLength must be positive" }
+        require(maxSystemContextLength >= maxTextLength) { "maxSystemContextLength must not be below maxTextLength" }
         require(maxSttBodyBytes in 1..(10L * 1024 * 1024)) {
             "maxSttBodyBytes must be in 1..10 MiB"
         }
@@ -687,7 +690,7 @@ data class ServerConfig(
                 ),
                 validation = ValidationConfig(
                     maxTextLength = int("MAX_TEXT_LENGTH", 8_000),
-                    maxBodyBytes = long("MAX_BODY_BYTES", 32 * 1024),
+                    maxBodyBytes = long("MAX_BODY_BYTES", 40 * 1024),
                     maxImageBodyBytes = long("MAX_IMAGE_BODY_BYTES", 4L * 1024 * 1024),
                     maxDocumentBodyBytes = long("MAX_DOCUMENT_BODY_BYTES", 10L * 1024 * 1024)
                 ),

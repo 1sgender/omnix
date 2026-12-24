@@ -172,7 +172,7 @@ class MemCtrlBenchTest {
         const val DAY = 86_400_000L
         const val MINUTE = 60_000L
         /** Столько приложение отправляет в облако с одним вопросом (CLOUD_CHARS). */
-        val ANSWER_BUDGET = System.getenv("OMNIX_MEMCTRL_BUDGET")?.toInt() ?: 800
+        val ANSWER_BUDGET = System.getenv("OMNIX_MEMCTRL_BUDGET")?.toInt() ?: 1_600
         val BUDGETS = listOf(800, 1_600, 2_400, 4_000)
     }
 }

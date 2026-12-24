@@ -72,6 +72,19 @@ class PrivacyArchitectureTest {
         }
     }
 
+    @Test
+    fun `the policy names the memory size the app really sends`() {
+        val root = repositoryRoot()
+        val talkMemory = Files.readString(root.resolve("app/src/main/java/com/omnix/assistant/agent/memory/manager/TalkMemory.kt"))
+        val chars = Regex("const val CLOUD_CHARS = ([0-9_]+)").find(talkMemory)!!.groupValues[1].replace("_", "")
+        for ((name, promise) in listOf(
+            "PRIVACY_POLICY.ru.md" to "до $chars символов из памяти",
+            "PRIVACY_POLICY.en.md" to "up to $chars characters from the assistant memory"
+        )) {
+            assertTrue(name, Files.readString(root.resolve("server/src/main/resources/privacy/$name")).contains(promise))
+        }
+    }
+
     private fun kotlinFiles(path: Path): List<Path> = Files.walk(path).use { stream ->
         stream.filter { Files.isRegularFile(it) && it.toString().endsWith(".kt") }
             .sorted()

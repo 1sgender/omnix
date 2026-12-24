@@ -606,7 +606,7 @@ class AiRouter(
         request.text.length > validation.maxTextLength -> ApiErrorCode.PAYLOAD_TOO_LARGE
         // Клиентский контекст валидируется наравне с основным текстом,
         // иначе он стал бы способом обойти лимит размера.
-        (request.systemContext?.length ?: 0) > validation.maxTextLength ->
+        (request.systemContext?.length ?: 0) > validation.maxSystemContextLength ->
             ApiErrorCode.PAYLOAD_TOO_LARGE
         // CR-03: длинное сообщение истории не валит запрос, а обрезается до того же предела
         // (providerHistory). Раньше один длинный ответ в истории ломал весь разговор.

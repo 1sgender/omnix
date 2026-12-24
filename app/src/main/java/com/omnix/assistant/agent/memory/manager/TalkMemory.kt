@@ -113,7 +113,7 @@ class OmnixTalkMemory @Inject constructor(
 
     private companion object {
         /** Сколько символов памяти уходит в облако с одним вопросом — это число названо в политике конфиденциальности. */
-        const val CLOUD_CHARS = 800
+        const val CLOUD_CHARS = 1_600
         const val HINT_CHARS = 400
         const val LOCAL_ASKED = 2_400
         const val AFTER_START_MS = 8_000L

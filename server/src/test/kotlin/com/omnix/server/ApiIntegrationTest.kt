@@ -494,6 +494,16 @@ class ApiIntegrationTest {
         assertEquals(0, h.providers[0].calls.get())
     }
 
+    /** Телефон присылает инструменты и память: до 9000 символов сервер принимает, больше — нет. */
+    @Test
+    fun `system context has its own limit`() = runBlocking {
+        fun body(chars: Int) =
+            """{"text":"привет","source":"CHAT","privacyLevel":"NORMAL","systemContext":"${"а".repeat(chars)}"}"""
+
+        assertEquals(200, harness().handler.handle(post(body(8_600))).status)
+        assertEquals(413, harness().handler.handle(post(body(9_001))).status)
+    }
+
     /** Слишком большое тело → 413. */
     @Test
     fun `oversized body is rejected`() = runBlocking {
