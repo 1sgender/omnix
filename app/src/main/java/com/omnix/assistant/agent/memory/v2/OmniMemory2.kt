@@ -105,6 +105,14 @@ class OmniMemory2(
     /** Контекст для модели под этот вопрос. */
     suspend fun contexts(query: String): MemoryContexts = retriever.retrieve(query)
 
+    /** Что сейчас известно о самом человеке по одному признаку («где живёт»): свежее первым, без скрытого. */
+    suspend fun known(predicate: String): List<String> =
+        if (!preferences().enabled) {
+            emptyList()
+        } else {
+            visible.find(Subjects.USER, predicate, MemoryStore.CURRENT).sortedByDescending { it.updatedAt }.map { it.obj }
+        }
+
     /** Удалить одну запись (экран «Память»): со связями и вектором. */
     suspend fun delete(id: Long): Boolean {
         val fact = store.get(id) ?: return false

@@ -37,6 +37,13 @@ interface AutomationDao {
     @Query("UPDATE automations SET is_enabled = :enabled WHERE rule_id = :ruleId")
     suspend fun toggleEnabled(ruleId: String, enabled: Boolean)
 
+    /** Новые шаги встроенного правила — только если человек его не менял. */
+    @Query(
+        "UPDATE automations SET actions_json = :newActions, voice_announcement = :newAnnouncement " +
+            "WHERE rule_id = :ruleId AND actions_json = :oldActions"
+    )
+    suspend fun replaceActions(ruleId: String, oldActions: String, newActions: String, newAnnouncement: String)
+
     @Query("UPDATE automations SET is_enabled = :enabled WHERE rule_id = :ruleId")
     suspend fun setAutomationEnabled(ruleId: String, enabled: Boolean)
     

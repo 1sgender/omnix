@@ -27,7 +27,9 @@ import com.omnix.assistant.agent.localai.mediapipe.MediaPipeModelManager
 import com.omnix.assistant.agent.localai.pack.AssetManagerPackModelLocator
 import com.omnix.assistant.agent.localai.pack.PackModelLocator
 import com.omnix.assistant.agent.localai.mediapipe.MediaPipeRuntimeFactory
+import com.omnix.assistant.agent.location.KnownPlaces
 import com.omnix.assistant.agent.location.LocationProvider
+import com.omnix.assistant.agent.location.OmnixKnownPlaces
 import com.omnix.assistant.agent.location.SystemLocationProvider
 import com.omnix.assistant.agent.translator.LlmTranslationProvider
 import com.omnix.assistant.agent.translator.TranslationProvider
@@ -187,6 +189,10 @@ abstract class SecurityAndNetworkBindingModule {
     @Binds
     @Singleton
     abstract fun bindLocationProvider(impl: SystemLocationProvider): LocationProvider
+
+    @Binds
+    @Singleton
+    abstract fun bindKnownPlaces(impl: OmnixKnownPlaces): KnownPlaces
 
     @Multibinds
     abstract fun bindToolsSet(): Set<OmniTool>
