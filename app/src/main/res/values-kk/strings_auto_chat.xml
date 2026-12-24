@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="omnix_auto_chat_channel">Сіздің орныңызға жазысу</string>
+    <string name="omnix_auto_chat_title">Жазысып жатырмын: %1$s, %2$s</string>
+    <string name="omnix_auto_chat_body">OMNIX сіздің орныңызға жауап береді. Аяқтау үшін «тоқта» деңіз немесе жазыңыз.</string>
+    <string name="omnix_auto_chat_who">%1$s — бұл %2$s ме?</string>
+    <string name="omnix_auto_chat_who_yes">Иә, жауап бер</string>
+    <string name="omnix_auto_chat_log">%1$s: «%2$s»\n\nМен жауап бердім: «%3$s»</string>
+    <string name="omnix_auto_chat_log_first">Бірінші болып жаздым, %1$s: «%2$s»</string>
+    <string name="omnix_auto_chat_log_failed">%1$s: «%2$s»\n\nЖауап беру мүмкін болмады: байланыс жоқ немесе чат телефонда ашық.</string>
+    <string name="omnix_auto_chat_ended">«%1$s» чатындағы жазысу аяқталды. Жауаптар: %2$d.</string>
+</resources>

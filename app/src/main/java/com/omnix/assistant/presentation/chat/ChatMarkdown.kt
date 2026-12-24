@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -43,6 +45,7 @@ internal sealed interface MdBlock {
     data class Code(val text: String) : MdBlock
     data class Table(val header: List<String>, val rows: List<List<String>>) : MdBlock
     data class Chart(val title: String?, val items: List<ChartItem>) : MdBlock
+    data class Scheme(val kind: SchemeKind, val title: String?, val items: List<SchemeItem>) : MdBlock
 }
 
 /** Строка столбчатой диаграммы: подпись, число для длины столбца и исходный текст числа. */
@@ -52,10 +55,15 @@ private val HEADING = Regex("""^(#{1,6})\s+(.*)$""")
 private val BULLET = Regex("""^\s*[-*•]\s+(.*)$""")
 private val NUMBERED = Regex("""^\s*(\d{1,3})[.)]\s+(.*)$""")
 private val TABLE_SEPARATOR = Regex("""^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$""")
+private val CELL_SEPARATOR = Regex("""(?<!\\)\|""")
+private val LINE_BREAK_TAG = Regex("""\s*<br\s*/?>\s*""", RegexOption.IGNORE_CASE)
 private const val MAX_CHART_ITEMS = 12
 
+/** Ячейки строки таблицы; `\|` внутри ячейки — обычная черта, `<br>` — перенос. */
 private fun splitTableRow(line: String): List<String> =
-    line.trim().removePrefix("|").removeSuffix("|").split('|').map { it.trim() }
+    line.trim().removePrefix("|").removeSuffix("|")
+        .split(CELL_SEPARATOR)
+        .map { it.replace("\\|", "|").replace(LINE_BREAK_TAG, "\n").trim() }
 
 /** Число из «1 200», «45%», «3,5»; null, если цифр нет. */
 internal fun parseChartNumber(text: String): Double? {
@@ -70,10 +78,10 @@ internal fun parseChartBlock(body: String): MdBlock.Chart? {
     for (line in body.lines()) {
         val sep = line.lastIndexOf(':')
         if (sep <= 0) continue
-        val label = line.substring(0, sep).trim()
+        val label = withoutEmoji(line.substring(0, sep))
         val valueText = line.substring(sep + 1).trim()
         if (label.equals("title", ignoreCase = true)) {
-            title = valueText.ifEmpty { null }
+            title = withoutEmoji(valueText).ifEmpty { null }
             continue
         }
         val number = parseChartNumber(valueText) ?: continue
@@ -81,6 +89,39 @@ internal fun parseChartBlock(body: String): MdBlock.Chart? {
     }
     return if (items.size >= 2) MdBlock.Chart(title, items) else null
 }
+
+private fun isTableSeparator(line: String): Boolean = line.contains('|') && TABLE_SEPARATOR.matches(line.trim())
+
+/** Блок в ``` ```: диаграмма и схема рисуются, остальное — код. */
+private fun fencedBlock(language: String, body: String): MdBlock = when (language) {
+    "chart" -> parseChartBlock(body)
+    "scheme" -> parseSchemeBlock(body)
+    else -> null
+} ?: MdBlock.Code(body)
+
+private val DRAWN_BLOCK = Regex("(?m)^[ \\t]*```(chart|scheme)[ \\t]*\\n([\\s\\S]*?)(?:\\n[ \\t]*```[ \\t]*$|\\z)")
+
+/** Ответ для копирования и пересылки: вместо служебных строк графика и схемы — обычный список. */
+internal fun copyableAnswer(source: String): String =
+    source.replace("\r\n", "\n").replace(DRAWN_BLOCK) { match ->
+        when (val block = fencedBlock(match.groupValues[1], match.groupValues[2])) {
+            is MdBlock.Scheme -> (listOfNotNull(block.title) + block.items.map { item -> "• " + listOfNotNull(item.label, item.note).joinToString(": ") })
+                .joinToString("\n")
+            is MdBlock.Chart -> (listOfNotNull(block.title) + block.items.map { "• ${it.label}: ${it.valueText}" }).joinToString("\n")
+            else -> match.value
+        }
+    }
+
+private val LINE_MARKS = Regex("^\\s*(?:#{1,6}|>)\\s+")
+
+/** Ответ для экранного диктора: то, что человек видит, без звёздочек, решёток и черт таблицы. */
+internal fun spokenAnswer(source: String): String =
+    copyableAnswer(source).lines()
+        .filterNot { it.trim().startsWith("```") || isTableSeparator(it) }
+        .joinToString("\n") { line ->
+            val cells = if (line.trim().startsWith("|")) splitTableRow(line).joinToString(", ") else line
+            markdownInline(cells.replace(LINE_MARKS, ""), Color.Unspecified).text
+        }
 
 /** Строки ответа → блоки. Соседние строки обычного текста склеиваются в абзац. */
 internal fun parseMarkdownBlocks(source: String): List<MdBlock> {
@@ -105,7 +146,7 @@ internal fun parseMarkdownBlocks(source: String): List<MdBlock> {
         if (raw.trimStart().startsWith("```")) {
             if (inCode) {
                 val body = code.toString().trimEnd('\n')
-                blocks += (if (codeLang == "chart") parseChartBlock(body) else null) ?: MdBlock.Code(body)
+                blocks += fencedBlock(codeLang, body)
                 code.setLength(0)
                 inCode = false
             } else {
@@ -124,13 +165,14 @@ internal fun parseMarkdownBlocks(source: String): List<MdBlock> {
             flushParagraph()
             continue
         }
-        // Таблица: строка с «|» и следом разделитель |---|---|.
-        if (line.trimStart().startsWith("|") && index < lines.size && TABLE_SEPARATOR.matches(lines[index].trim())) {
+        // Таблица: строка с «|» и следом разделитель |---|---|. Крайние черты
+        // модель иногда не ставит: «a | b» и «---|---» — тоже таблица.
+        if (line.contains('|') && index < lines.size && isTableSeparator(lines[index])) {
             flushParagraph()
             val header = splitTableRow(line)
             index++
             val rows = ArrayList<List<String>>()
-            while (index < lines.size && lines[index].trimStart().startsWith("|")) {
+            while (index < lines.size && lines[index].contains('|')) {
                 rows += splitTableRow(lines[index])
                 index++
             }
@@ -159,8 +201,8 @@ internal fun parseMarkdownBlocks(source: String): List<MdBlock> {
             }
         }
     }
-    // Незакрытый блок кода (ответ оборвался) всё равно показываем.
-    if (inCode && code.isNotEmpty()) blocks += MdBlock.Code(code.toString().trimEnd('\n'))
+    // Незакрытый блок (ответ оборвался) всё равно показываем.
+    if (inCode && code.isNotEmpty()) blocks += fencedBlock(codeLang, code.toString().trimEnd('\n'))
     flushParagraph()
     return blocks
 }
@@ -237,51 +279,38 @@ internal fun ChatMarkdown(
                 is MdBlock.Paragraph -> Text(text = markdownInline(block.text, codeBackground), style = style, color = color)
                 is MdBlock.Table -> MarkdownTable(block, style, color, codeBackground)
                 is MdBlock.Chart -> MarkdownChart(block, style, color, accent, codeBackground)
-                is MdBlock.Code -> Text(
-                    text = block.text,
-                    style = style.copy(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp),
-                    color = color,
-                    softWrap = false,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(codeBackground)
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 14.dp, vertical = 12.dp)
-                )
+                is MdBlock.Scheme -> MarkdownScheme(block, style, color, accent, codeBackground)
+                is MdBlock.Code -> CodeBlock(block.text, style, color, codeBackground)
             }
         }
     }
 }
 
+/** Блок кода: листается вбок, справа сверху — «Скопировать» только этот блок. */
 @Composable
-private fun MarkdownTable(table: MdBlock.Table, style: TextStyle, color: Color, background: Color) {
-    val small = style.copy(fontSize = 14.sp, lineHeight = 20.sp)
+private fun CodeBlock(code: String, style: TextStyle, color: Color, background: Color) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(background)
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        TableRow(table.header, small.copy(fontWeight = FontWeight.SemiBold), color, background)
-        table.rows.forEach { TableRow(it, small, color, background) }
-    }
-}
-
-@Composable
-private fun TableRow(cells: List<String>, style: TextStyle, color: Color, background: Color) {
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        cells.forEach { cell ->
-            Text(
-                text = markdownInline(cell, background),
-                style = style,
-                color = color,
-                modifier = Modifier.widthIn(min = 64.dp, max = 180.dp)
-            )
+        // Кнопка не должна попадать в выделение текста ответа.
+        DisableSelection {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                CopyButton(text = code)
+            }
         }
+        Text(
+            text = code,
+            style = style.copy(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp),
+            color = color,
+            softWrap = false,
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
+        )
     }
 }
 

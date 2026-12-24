@@ -17,6 +17,9 @@
     <string name="omnix_reminder_no_text">О чём напомнить?</string>
     <string name="omnix_reminder_voice">Напоминаю: %1$s</string>
     <string name="omnix_reminder_voice_none">Нет активного напоминания</string>
+    <string name="omnix_reminder_voice_cancelled">Отменил напоминание: %1$s</string>
+    <string name="omnix_reminder_voice_which">Какое отменить? %1$s</string>
+    <string name="omnix_reminder_voice_not_found">Такого напоминания нет. Есть: %1$s</string>
     <string name="omnix_reminder_voice_done">Готово: %1$s</string>
     <string name="omnix_reminder_voice_snoozed_minutes">Отложил на %1$d мин: %2$s</string>
     <string name="omnix_reminder_voice_snoozed_hours">Отложил на %1$d ч: %2$s</string>

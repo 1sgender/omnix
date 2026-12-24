@@ -165,7 +165,6 @@
     <string name="omnix_chat_suggestion_2">Yapay zekânın nasıl çalıştığını basitçe anlat</string>
     <string name="omnix_chat_suggestion_3">Bir arkadaşa kısa bir tebrik yazmama yardım et</string>
     <string name="omnix_chat_empty_title">Size nasıl yardımcı olabilirim?</string>
-    <string name="omnix_chat_clear_confirm_title">Bu sohbet temizlensin mi?</string>
     <string name="omnix_chat_clear_confirm_body">Tüm mesajlar bu cihazdan silinecek.</string>
     <string name="omnix_chat_thinking">OMNIX düşünüyor…</string>
     <string name="omnix_chat_dictation_start">Sesle yaz</string>
@@ -179,21 +178,17 @@
     <string name="omnix_chat_consent_allow">Buluta gönder</string>
     <string name="omnix_chat_consent_keep_local">Cihazda kalsın</string>
     <string name="omnix_translator_title">Çevirmen</string>
-    <string name="omnix_translator_i_speak">Ben konuşuyorum</string>
-    <string name="omnix_translator_partner">Karşımdaki kişi</string>
+    <string name="omnix_translator_i_speak">Çeviri dili</string>
+    <string name="omnix_translator_partner">Hangi dilden</string>
     <string name="omnix_translator_status_online">ÇEVRİMİÇİ</string>
     <string name="omnix_translator_status_offline">ÇEVRİMDIŞI</string>
-    <string name="omnix_translator_to_ears">Kulaklığa</string>
+    <string name="omnix_translator_to_ears">Kulaklığıma</string>
     <string name="omnix_translator_to_phone">Telefonda sesli</string>
     <string name="omnix_translator_pause">Duraklat</string>
     <string name="omnix_translator_speak">Başla</string>
     <string name="omnix_translator_end">Bitir ve temizle</string>
     <string name="omnix_translator_auto_detect">Ben belirlerim</string>
-    <string name="omnix_translator_ears">Sizin kulaklığınız: %1$s · karşı tarafınki: %2$s</string>
-    <string name="omnix_translator_ear_left">sol</string>
-    <string name="omnix_translator_ear_right">sağ</string>
-    <string name="omnix_translator_swap_ears">Kulaklıkları değiştir</string>
-    <string name="omnix_translator_hint">İkinci kulaklığı karşınızdakine verin, telefonu aranıza koyun ve sırayla konuşun. OMNIX kimin hangi dilde konuştuğunu anlar ve diğerinin kulağına çevirir.</string>
+    <string name="omnix_translator_hint">OMNIX karşınızdakini dinler ve konuşmasını sizin dilinize çevirir — kulaklığınıza ya da telefondan sesli. Sizin konuşmanız çevrilmez. Bitirmek için «stop» deyin.</string>
     <string name="omnix_translator_hearing">Dinliyorum…</string>
     <string name="omnix_translator_working">Çeviriyorum…</string>
     <string name="omnix_translator_waiting">Dilini öğrenmek için karşı tarafın ilk cümlesi bekleniyor</string>
@@ -235,7 +230,7 @@
     <string name="omnix_privacy_stored_on_device">Bu telefonda saklanır</string>
     <string name="omnix_privacy_not_stored">Saklanmaz</string>
     <string name="omnix_privacy_cloud">Bulutta işleme</string>
-    <string name="omnix_privacy_cloud_controlled">Özel istekleri göndermeden önce sorar</string>
+    <string name="omnix_privacy_cloud_controlled">Sorulmadan hemen gönderilir. Her şey telefonda kalsın derseniz “Yapay zekâ modeli” bölümünde “Yerel” seçin</string>
     <string name="omnix_privacy_permissions">İzinler</string>
     <string name="omnix_privacy_permissions_manage">Yönet</string>
     <string name="omnix_privacy_delete_history">Ses geçmişini sil</string>
@@ -285,7 +280,7 @@
     <string name="omnix_local_model_loading_screen">Yerel model yükleniyor…</string>
     <string name="omnix_launch_checking">Lisans kontrol ediliyor…</string>
     <string name="omnix_launch_unreachable_title">OMNIX sunucusuna bağlantı yok</string>
-    <string name="omnix_launch_unreachable_body">Lisans kontrol edilemedi. İnterneti kontrol edip tekrar deneyin.</string>
+    <string name="omnix_launch_unreachable_body">Lisans kontrol edilemedi. İnterneti kontrol edin veya VPN açın ve tekrar deneyin.</string>
     <string name="omnix_launch_retry">Tekrar dene</string>
     <string name="omnix_setup_welcome_title">Kulaklığınızda bir ses</string>
     <string name="omnix_setup_welcome_body">OMNIX sizi kulaklığınızdan duyar, sesli yanıtlar ve telefonunuzu yönetir.</string>
@@ -319,15 +314,12 @@
     <string name="omnix_language_title">Dil</string>
     <string name="omnix_language_system">Telefondaki gibi</string>
     <string name="omnix_language_hint">OMNIX seçilen dilde gösterir, dinler ve konuşur. Türkmence için ses ve konuşma tanıma, Wi-Fi üzerinden telefona kendiliğinden indirilir.</string>
-    <string name="omnix_language_old_android">Uygulama içinde dil seçmek Android 13 veya üstünü gerektirir. OMNIX telefonun dilini kullanır.</string>
     <string name="omnix_appearance_title">Görünüm</string>
     <string name="omnix_appearance_system">Sistem</string>
     <string name="omnix_appearance_light">Açık</string>
     <string name="omnix_appearance_dark">Koyu</string>
     <string name="omnix_appearance_night">Gece karartma</string>
     <string name="omnix_appearance_night_body">Karanlıkta parlaklığı ve kontrastı düşür.</string>
-    <string name="omnix_appearance_reduce_motion">Hareketi azalt</string>
-    <string name="omnix_appearance_reduce_motion_body">Sistem ayarını izleyin ya da animasyonu buradan kapatın.</string>
     <string name="omnix_about_title">Hakkında</string>
     <string name="omnix_about_access">OMNIX Erişimi</string>
     <string name="omnix_about_access_active">Etkin</string>
@@ -358,11 +350,14 @@
     <string name="omnix_clip_battery_low_title">Clip pili azaldı</string>
     <string name="omnix_voice_yes">Evet</string>
     <string name="omnix_not_configured">Henüz ayarlanmadı</string>
-    <string name="omnix_level_lowest">En yavaş</string>
     <string name="omnix_level_low">Daha yavaş</string>
     <string name="omnix_level_normal">Normal</string>
     <string name="omnix_level_high">Daha hızlı</string>
-    <string name="omnix_level_highest">En hızlı</string>
+    <string name="omnix_sensitivity_lowest">Düşük</string>
+    <string name="omnix_sensitivity_low">Normalin altında</string>
+    <string name="omnix_sensitivity_normal">Normal</string>
+    <string name="omnix_sensitivity_high">Yüksek</string>
+    <string name="omnix_sensitivity_highest">En yüksek</string>
     <string name="omnix_diagnostics_title">OMNIX TANILAMA</string>
     <string name="omnix_diagnostics_run">TAM TESTİ ÇALIŞTIR</string>
     <string name="omnix_diagnostics_running">ÇALIŞIYOR %1$d/%2$d</string>
@@ -419,6 +414,7 @@
     <string name="omnix_automations_trigger_unknown">Özel tetikleyici</string>
     <string name="omnix_automations_no_actions">İşlem yok</string>
     <string name="omnix_automations_action_app">%1$s aç</string>
+    <string name="omnix_automations_app_calendar">takvim</string>
     <string name="omnix_automations_action_weather">Hava durumu</string>
     <string name="omnix_automations_action_time">Saat</string>
     <string name="omnix_automations_action_memory">Hafıza</string>
@@ -465,6 +461,7 @@
     <string name="omnix_privacy_add">Ekle</string>
     <string name="omnix_privacy_remove">Kaldır</string>
     <string name="omnix_privacy_contacts_empty">Henüz güvenilir kişi yok</string>
+    <string name="omnix_memory_remembered">Aklımda: “%1$s”.</string>
     <string name="omnix_fact_name">Ad</string>
     <string name="omnix_fact_city">Şehir</string>
     <string name="omnix_fact_car">Araba</string>
@@ -542,7 +539,7 @@
     <string name="omnix_privacy_where_device">TELEFONDA</string>
     <string name="omnix_privacy_where_device_body">Bellek, sohbet geçmişi, protokoller, ses</string>
     <string name="omnix_privacy_where_cloud">BULUTTA</string>
-    <string name="omnix_privacy_where_cloud_body">İsteğin metni. Türkmence konuşma ve çevirmen, tanıma için kısa ses parçaları da gönderir</string>
+    <string name="omnix_privacy_where_cloud_body">İsteğin metni, sohbetin son mesajları, eklenen fotoğraf ve dosyalar, bellekten ilgili bilgiler. Türkmence konuşma ve çevirmen, tanıma için kısa ses parçaları da gönderir</string>
     <string name="omnix_protocols_subtitle">Omni bunu kendisi yapar — zamana, yere veya olaya göre</string>
     <string name="omnix_protocols_new_label">Yeni protokol</string>
     <string name="omnix_protocols_yours_label">Sizin protokolleriniz</string>
@@ -580,6 +577,7 @@
     <string name="omnix_offline_state_installed">Yüklendi</string>
     <string name="omnix_offline_state_not_installed">İndirilmedi · %1$d MB</string>
     <string name="omnix_offline_state_downloading">İndiriliyor… %1$d%%</string>
+    <string name="omnix_offline_state_waiting">Bağlantı bekleniyor · %%%1$d indirildi</string>
     <string name="omnix_offline_state_installing">Yükleniyor…</string>
     <string name="omnix_offline_state_failed">Başarısız: %1$s</string>
     <string name="omnix_offline_state_builtin">Yerleşik</string>
@@ -609,4 +607,12 @@
         <item>Kulaklığı çıkardığımda müziği duraklat</item>
         <item>Her gün 7:30’da hava durumunu söyle</item>
     </string-array>
+    <string name="omnix_translator_pack_title">Gecikmesiz çeviri için %1$s indirin</string>
+    <string name="omnix_translator_pack_why">Telefon karşınızdakini konuşurken kendisi anlar — daha hızlı ve internetsiz. Yaklaşık 50 MB, bir kez.</string>
+    <string name="omnix_translator_pack_download">İndir</string>
+    <string name="omnix_translator_pack_downloading">%1$s indiriliyor…</string>
+    <string name="omnix_translator_pack_progress">%1$s indiriliyor… %2$d%%</string>
+    <string name="omnix_translator_pack_manual">Buradan indirilemedi. Ayarlar → Google (konuşma tanıma) → Diller → %1$s → İndir. Başlamazsa VPN açın.</string>
+    <string name="omnix_translator_pack_settings">Ayarları aç</string>
+    <string name="omnix_translator_pack_slow">Uzun mu sürüyor? Wi-Fi veya VPN açın ya da Ayarlar → Google (konuşma tanıma) → Diller\'den indirin.</string>
 </resources>

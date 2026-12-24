@@ -24,14 +24,14 @@ class RecognizerBeepMuter(context: Context) {
 
     /** Приглушить на время бипа; вернётся само не позже чем через [MAX_MUTE_MS]. */
     @Synchronized
-    fun mute() {
+    fun mute(includeMusic: Boolean = true) {
         val am = audio ?: return
         // Свой сигнал OMNIX («слушаю») играет на громкости медиа: её глушим только после него.
         val chimeLeft = SoftChime.playingUntilMs - SystemClock.uptimeMillis()
         main.removeCallbacks(muteMusicLater)
-        if (chimeLeft > 0) main.postDelayed(muteMusicLater, chimeLeft)
+        if (chimeLeft > 0 && includeMusic) main.postDelayed(muteMusicLater, chimeLeft)
         for (stream in STREAMS) {
-            if (stream == AudioManager.STREAM_MUSIC && chimeLeft > 0) continue
+            if (stream == AudioManager.STREAM_MUSIC && (chimeLeft > 0 || !includeMusic)) continue
             muteStream(am, stream)
         }
         main.removeCallbacks(unmuteNow)

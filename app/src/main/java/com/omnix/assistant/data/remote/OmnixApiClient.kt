@@ -32,6 +32,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -203,7 +204,9 @@ class OmnixApiClient @Inject constructor(
         const val EXECUTE_PATH = "/v1/ai/execute"
         const val STT_PATH = "/v1/stt/transcribe"
         const val SEARCH_PATH = "/v1/search"
-        private const val SEARCH_TIMEOUT_SECONDS = 9L
+
+        /** Поисковик, пересказ отрывков и медленный VPN: за 9 с ответ не успевал (23.12). */
+        private const val SEARCH_TIMEOUT_SECONDS = 16L
         private const val MAX_RESPONSE_BYTES = 1L * 1024 * 1024
 
         /**
@@ -217,6 +220,9 @@ class OmnixApiClient @Inject constructor(
          */
         const val CALL_TIMEOUT_SECONDS: Long = 30L
 
+        /** Фото и файлы по медленной сети идут дольше самого ответа: чек на 40 КБ шёл через VPN 14–64 с (24.12). */
+        const val UPLOAD_TIMEOUT_SECONDS: Long = 60L
+
         private const val SOURCE_VOICE = "VOICE"
         private const val HEADER_RETRY_AFTER = "Retry-After"
         private const val HEADER_QUOTA_SCOPE = "X-Quota-Scope"
@@ -229,6 +235,15 @@ class OmnixApiClient @Inject constructor(
         .followSslRedirects(false)
         .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
+
+    /** VPN принимает фото сразу, а передаёт минуту: всё это время от сервера тишина, и она не должна обрывать запрос. */
+    private val uploadHttpClient = (CALL_TIMEOUT_SECONDS + UPLOAD_TIMEOUT_SECONDS).let { seconds ->
+        apiHttpClient.newBuilder()
+            .callTimeout(seconds, TimeUnit.SECONDS)
+            .readTimeout(seconds, TimeUnit.SECONDS)
+            .writeTimeout(seconds, TimeUnit.SECONDS)
+            .build()
+    }
 
     /**
      * @param source        VOICE или CHAT.
@@ -305,6 +320,9 @@ class OmnixApiClient @Inject constructor(
             voice = source.equals(SOURCE_VOICE, ignoreCase = true)
         )
 
+        val hasFiles = images.isNotEmpty() || attachments.isNotEmpty() || documents.isNotEmpty()
+        val waitSeconds = CALL_TIMEOUT_SECONDS + if (hasFiles) UPLOAD_TIMEOUT_SECONDS else 0L
+
         val request = Request.Builder()
             .url("$BASE_URL$EXECUTE_PATH")
             .header("Authorization", "Bearer $token")
@@ -315,8 +333,7 @@ class OmnixApiClient @Inject constructor(
             // если попытка провайдера не укладывается.
             .header(
                 "X-Request-Deadline",
-                (System.currentTimeMillis() +
-                    TimeUnit.SECONDS.toMillis(CALL_TIMEOUT_SECONDS.toLong())).toString()
+                (System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(waitSeconds)).toString()
             )
             .post(payload.toRequestBody(mediaType))
             .build()
@@ -334,7 +351,7 @@ class OmnixApiClient @Inject constructor(
             cloudMonitor.requestStarted()
             try {
                 suspendCancellableCoroutine<Resource<String>> { cont ->
-                    val call = apiHttpClient.newCall(request)
+                    val call = (if (hasFiles) uploadHttpClient else apiHttpClient).newCall(request)
                     cont.invokeOnCancellation { call.cancel() }
                     call.enqueue(object : Callback {
                         override fun onFailure(call: Call, e: IOException) {
@@ -486,7 +503,8 @@ class OmnixApiClient @Inject constructor(
                 cont.invokeOnCancellation { call.cancel() }
                 call.enqueue(object : Callback {
                     override fun onFailure(call: Call, e: IOException) {
-                        if (cont.isActive) cont.resume(ServerSearchOutcome.Unavailable("NETWORK"))
+                        val reason = if (e is InterruptedIOException) ServerSearchOutcome.SLOW else "NETWORK"
+                        if (cont.isActive) cont.resume(ServerSearchOutcome.Unavailable(reason))
                     }
 
                     override fun onResponse(call: Call, response: Response) {
@@ -581,7 +599,7 @@ class OmnixApiClient @Inject constructor(
         // Безликое «Ошибка сети» не даёт пользователю понять, что именно
         // сломалось (нет интернета? DNS оператора? SSL?) — называем причину.
         val reason = NetworkErrorMessages.reasonFor(e)
-        Log.w(TAG, "network error | requestId=$requestId | reason=$reason", e)
+        Log.w(TAG, "network error | requestId=$requestId | type=${e.javaClass.simpleName} | reason=$reason", e)
         return Resource.Error(e, errorTexts.network(e))
     }
 }

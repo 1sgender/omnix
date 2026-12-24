@@ -165,6 +165,14 @@ class ProviderManager(
     private val performance: ProviderPerformanceTracker = ProviderPerformanceTracker()
 ) {
 
+    /** До этого времени вопросы к Gemini идут сразу быстрой модели: основная только что не ответила. */
+    @Volatile
+    private var mainModelSilentUntil = 0L
+
+    /** Сколько раз подряд она не ответила: с каждым разом отдых вдвое длиннее. */
+    @Volatile
+    private var mainModelFailures = 0
+
     suspend fun execute(
         request: ProviderRequest,
         requirements: ProviderRequirements
@@ -211,7 +219,9 @@ class ProviderManager(
                 ?.coerceAtLeast(1L)
                 ?: 30_000L
             val remainingMs = request.deadlineEpochMs?.let { it - clock() }
-            if (remainingMs != null && remainingMs < providerTimeoutMs) {
+            // Медленный первый ИИ съедал время, и запасной не запускался, хотя обычно отвечает за 1–2 с
+            // (23.12). Полный таймаут не нужен: попытка всё равно обрезается по остатку.
+            if (remainingMs != null && remainingMs < minOf(providerTimeoutMs, MIN_ATTEMPT_MS)) {
                 logger.warn(
                     "insufficient remaining budget for next provider; failing fast",
                     "requestId" to request.requestId,
@@ -225,9 +235,10 @@ class ProviderManager(
 
             if (!health.tryAcquire(provider.id)) continue
 
+            val asked = if (attempted.isNotEmpty() || clock() < mainModelSilentUntil) request.onQuickModel() else request
             attempted += provider.id
 
-            when (val outcome = executeWithRetry(provider, request)) {
+            when (val outcome = executeOrAskQuickModel(provider, asked)) {
                 is ManagerOutcome.Success -> return outcome
                 is ManagerOutcome.Failure -> {
                     lastKind = outcome.lastKind
@@ -247,6 +258,25 @@ class ProviderManager(
             noCandidates = attempted.isEmpty()
         )
     }
+
+    /** Основная модель Gemini не ответила — тот же вопрос быстрой модели, пока человек ещё ждёт. */
+    private suspend fun executeOrAskQuickModel(provider: AiProvider, request: ProviderRequest): ManagerOutcome {
+        val first = executeWithRetry(provider, request)
+        val quick = request.onQuickModel()
+        if (provider.id != ProviderId.GEMINI || quick == request) return first
+        if (first !is ManagerOutcome.Failure) mainModelFailures = 0
+        if (first !is ManagerOutcome.Failure || first.lastKind !in QUICK_MODEL_HELPS) return first
+        // Следующие вопросы не должны ждать ту же молчащую модель.
+        mainModelSilentUntil = clock() + (MAIN_MODEL_REST_MS shl mainModelFailures.coerceAtMost(MAIN_MODEL_REST_DOUBLINGS))
+        mainModelFailures++
+        val remainingMs = request.deadlineEpochMs?.let { it - clock() }
+        if (remainingMs != null && remainingMs < MIN_ATTEMPT_MS) return first
+        logger.warn("main model failed, asking the quick one", "requestId" to request.requestId, "provider" to provider.id.name)
+        return executeWithRetry(provider, quick)
+    }
+
+    private fun ProviderRequest.onQuickModel(): ProviderRequest =
+        if (modelOverride != null || quickModel == null) this else copy(modelOverride = quickModel)
 
     /**
      * Ограниченный retry у ОДНОГО провайдера (пункт 23 ТЗ).
@@ -283,7 +313,21 @@ class ProviderManager(
                     else -> minOf(providerTimeoutMs, remainingMs).coerceAtLeast(1L)
                 }
                 withTimeout(effectiveTimeoutMs) {
-                    provider.execute(request)
+                    val first = provider.execute(request)
+                    // Пустой ответ приходит за полсекунды: переспросить быстрее, чем ждать запасной ИИ
+                    // (23.12 тот не успел за 10 с, и человек прочёл «ИИ перегружен»).
+                    // Повтор — с коротким рассуждением: 23.12 обычный повтор тоже вернулся пустым.
+                    if (first is ProviderResult.Failure && first.detail.startsWith(EMPTY_COMPLETION)) {
+                        logger.warn(
+                            "empty answer, asking again",
+                            "requestId" to request.requestId,
+                            "provider" to provider.id.name,
+                            "detail" to first.detail
+                        )
+                        provider.execute(request.copy(reasoningEffort = "low"))
+                    } else {
+                        first
+                    }
                 }
             } catch (_: TimeoutCancellationException) {
                 ProviderResult.Failure(
@@ -376,4 +420,24 @@ class ProviderManager(
     /** Измеренные показатели провайдеров (админ-диагностика, тесты). */
     fun performanceSnapshot(): Map<ProviderId, ProviderPerformanceTracker.PerformanceSnapshot> =
         performance.snapshotAll()
+
+    private companion object {
+        /** Меньше этого остатка запасной ИИ ответить не успеет. */
+        const val MIN_ATTEMPT_MS = 3_000L
+
+        /** Сколько не обращаться к основной модели Gemini после сбоя. */
+        const val MAIN_MODEL_REST_MS = 10 * 60_000L
+
+        /** 10 минут, 20, 40 … и не больше 5 часов 20 минут. */
+        const val MAIN_MODEL_REST_DOUBLINGS = 5
+
+        /** Сбои, при которых другая модель того же провайдера может ответить (ключ и запрос ни при чём). */
+        val QUICK_MODEL_HELPS = setOf(
+            ProviderFailureKind.TIMEOUT,
+            ProviderFailureKind.CONNECTION,
+            ProviderFailureKind.SERVER_ERROR,
+            ProviderFailureKind.RATE_LIMITED,
+            ProviderFailureKind.UNKNOWN
+        )
+    }
 }

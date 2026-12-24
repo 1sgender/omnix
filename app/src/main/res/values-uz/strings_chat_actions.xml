@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Чат: правка, копирование, удаление сообщений и навигация по длинной ленте (22.12). -->
+<resources>
+    <string name="omnix_chat_more">Boshqa amallar</string>
+    <string name="omnix_chat_edit">O‘zgartirish</string>
+    <string name="omnix_chat_editing">Tahrir: quyidagi javoblar yangilanadi</string>
+    <string name="omnix_chat_edit_cancel">Tahrirni bekor qilish</string>
+    <string name="omnix_chat_select_text">Matnni belgilash</string>
+    <string name="omnix_chat_share">Ulashish</string>
+    <string name="omnix_chat_message_delete">Xabarni o‘chirish</string>
+    <string name="omnix_chat_message_delete_title">Bu xabar o‘chirilsinmi?</string>
+    <string name="omnix_chat_show_full">To‘liq ko‘rsatish</string>
+    <string name="omnix_chat_show_less">Yig‘ish</string>
+    <string name="omnix_chat_jump_down">Oxirgi xabarga</string>
+    <string name="omnix_chat_show_earlier">Oldingi xabarlarni ko‘rsatish</string>
+    <string name="omnix_chat_stop">To‘xtatish</string>
+    <string name="omnix_chat_send_again">Qayta yuborish</string>
+    <string name="omnix_chat_open_link">%1$s ochish</string>
+</resources>

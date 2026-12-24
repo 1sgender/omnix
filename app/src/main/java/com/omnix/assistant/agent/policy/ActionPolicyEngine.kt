@@ -1,5 +1,7 @@
 package com.omnix.assistant.agent.policy
 
+import com.omnix.assistant.agent.messages.autochat.AutoChatCommand
+import com.omnix.assistant.agent.pc.PcPowerTool
 import com.omnix.assistant.agent.core.OmniTool
 import com.omnix.assistant.agent.model.ToolCall
 import com.omnix.assistant.agent.model.ToolRisk
@@ -29,7 +31,7 @@ import javax.inject.Singleton
  *  - деньги в исходящем сообщении/платёжной операции → подтверждение всегда
  *    («Отправь Ивану 50 000» — обязательное подтверждение);
  *  - PAYMENT-инструменты → подтверждение всегда;
- *  - DELETE-инструменты (memory.forget, wipe) → подтверждение всегда;
+ *  - DELETE-инструменты (delete, wipe, clear) → подтверждение всегда;
  *  - accessibility-запись (type_text/ui_click в чужих приложениях) → всегда;
  *  - AUTOMATION-происхождение + CALL/MESSAGE → подтверждение всегда
  *    (триггер-событие не имеет права звонить/писать самостоятельно, S-3).
@@ -127,7 +129,9 @@ class ActionPolicyEngine @Inject constructor(
                 } || amount != null || origin == ActionOrigin.AUTOMATION
                 return if (mustConfirm) {
                     PolicyDecision.RequireConfirmation(
-                        prompt = if (call.toolId == MESSENGER_REPLY_TOOL_ID && amount == null && origin != ActionOrigin.AUTOMATION) {
+                        prompt = if (call.toolId == AutoChatCommand.START_TOOL_ID) {
+                            autoChatPrompt(recipient)
+                        } else if (call.toolId == MESSENGER_REPLY_TOOL_ID && amount == null && origin != ActionOrigin.AUTOMATION) {
                             messengerReplyPrompt(recipient, message, call)
                         } else {
                             messagePrompt(recipient, message, amount, origin)
@@ -162,7 +166,11 @@ class ActionPolicyEngine @Inject constructor(
         val floor = tool.riskLevel.policyFloor()
         if (floor != null) {
             return PolicyDecision.RequireConfirmation(
-                prompt = "Действие «${tool.description}» требует подтверждения. Подтвердить выполнение?",
+                prompt = if (call.toolId == PcPowerTool.TOOL_ID) {
+                    PcPowerTool.prompt(call.arguments)
+                } else {
+                    "Действие «${tool.description}» требует подтверждения. Подтвердить выполнение?"
+                },
                 forced = tool.riskLevel == ToolRisk.HIGH || tool.riskLevel == ToolRisk.CRITICAL,
                 risk = floor,
                 rationale = "Static tool risk ${tool.riskLevel} is a policy floor"
@@ -228,6 +236,9 @@ class ActionPolicyEngine @Inject constructor(
     }
 
     /** «Ответить в чат «Мама», Telegram: «Скоро буду»? Подтвердите.» — чат виден до отправки. */
+    private fun autoChatPrompt(recipient: String): String =
+        "Отвечать «$recipient» вместо вас, пока не скажете «стоп»? Подтвердите."
+
     private fun messengerReplyPrompt(recipient: String, message: String?, call: ToolCall): String {
         val app = (call.arguments["app_label"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim().orEmpty()
         val chat = when {
@@ -279,7 +290,7 @@ class ActionPolicyEngine @Inject constructor(
             toolId == "communication.call" -> ActionCategory.CALL
 
             toolId == "communication.sms" || toolId == "communication.telegram" ||
-                toolId == MESSENGER_REPLY_TOOL_ID -> ActionCategory.MESSAGE
+                toolId == MESSENGER_REPLY_TOOL_ID || toolId == AutoChatCommand.START_TOOL_ID -> ActionCategory.MESSAGE
 
             toolId.startsWith("communication.") -> ActionCategory.OTHER // contacts, share
 

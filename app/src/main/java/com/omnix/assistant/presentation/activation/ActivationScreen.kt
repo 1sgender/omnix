@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -18,12 +19,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -36,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.omnix.assistant.BuildConfig
 import com.omnix.assistant.R
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixSecondaryButton
@@ -71,6 +80,17 @@ fun ActivationScreen(
         if (uiState.isActivated) onActivationSuccess()
     }
 
+    var codeEntry by rememberSaveable { mutableStateOf(false) }
+    if (codeEntry) {
+        AdminCodeDialog(
+            onSubmit = {
+                codeEntry = false
+                viewModel.activateWithCode(it)
+            },
+            onDismiss = { codeEntry = false }
+        )
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -90,7 +110,15 @@ fun ActivationScreen(
         ) {
             Spacer(Modifier.height(TOP_GAP))
 
-            OmnixRingMark(width = MARK_WIDTH, height = MARK_HEIGHT)
+            OmnixRingMark(
+                modifier = if (isCodeEntryAllowed(BuildConfig.FLAVOR)) {
+                    Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { codeEntry = true }) }
+                } else {
+                    Modifier
+                },
+                width = MARK_WIDTH,
+                height = MARK_HEIGHT
+            )
 
             Spacer(Modifier.height(AFTER_MARK_GAP))
 
@@ -157,6 +185,32 @@ fun ActivationScreen(
     }
 }
 
+/** Код от администратора для телефона-исключения (только сборка для своих). */
+@Composable
+private fun AdminCodeDialog(onSubmit: (String) -> Unit, onDismiss: () -> Unit) {
+    var code by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.omnix_activation_admin_code)) },
+        text = {
+            OutlinedTextField(
+                value = code,
+                onValueChange = { code = it.take(CODE_MAX_LENGTH) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            OmnixTextButton(
+                text = stringResource(R.string.omnix_setup_done),
+                onClick = { onSubmit(code) },
+                enabled = code.isNotBlank()
+            )
+        },
+        dismissButton = { OmnixTextButton(text = stringResource(R.string.omnix_cancel), onClick = onDismiss) }
+    )
+}
+
 /**
  * Сообщение об ошибке: резервирует высоту (min-height 20px мока), появляется
  * фейдом 0.2s. Отдельный composable вне ColumnScope — иначе компилятор
@@ -214,3 +268,6 @@ private val BODY_HINT_GAP = 18.dp
 private val HINT_MIN_HEIGHT = 20.dp
 private val BOTTOM_GAP = 28.dp
 private val RENEW_GAP = 10.dp
+
+/** Длинные старые коды — до 30 знаков с дефисами. */
+private const val CODE_MAX_LENGTH = 40

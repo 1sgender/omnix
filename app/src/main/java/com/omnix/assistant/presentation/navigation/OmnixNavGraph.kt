@@ -9,6 +9,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -94,6 +97,18 @@ fun OmnixNavGraph(
 
 
     // Уведомление о заблокированном запуске приложения просит открыть мастер службы.
+    // «Омни, переводчик» открывает экран переводчика; запускает его сам экран.
+    val translatorRequested by com.omnix.assistant.voice.conversation.TranslatorScreenRequest.pending.collectAsState()
+    LaunchedEffect(translatorRequested) {
+        if (translatorRequested != null) navController.navigateSingleTop(OmnixDestination.Translator)
+    }
+
+    // «Поделиться → OMNIX» из другого приложения открывает чат; содержимое забирает он сам.
+    val shared by com.omnix.assistant.presentation.chat.ChatShareRequest.pending.collectAsState()
+    LaunchedEffect(shared) {
+        if (shared != null) navController.navigateSingleTop(OmnixDestination.Chat)
+    }
+
     val a11yWizardRequested by AccessibilityWizardRequest.pending.collectAsState()
     LaunchedEffect(a11yWizardRequested) {
         if (a11yWizardRequested) {
@@ -151,6 +166,12 @@ fun OmnixNavGraph(
                 LaunchedEffect(Unit) {
                     chatHandoff.take()?.let { chatViewModel.sendTextMessage(it) }
                 }
+                LaunchedEffect(shared) {
+                    if (shared != null) {
+                        com.omnix.assistant.presentation.chat.ChatShareRequest.consume()?.let(chatViewModel::acceptShared)
+                    }
+                }
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                 OmnixChatScreen(
                     state = chatState,
                     isOnline = uiState.isOnline,
@@ -160,6 +181,11 @@ fun OmnixNavGraph(
                         chatViewModel.sendTextMessage()
                     },
                     onResend = chatViewModel::resend,
+                    onEditMessage = chatViewModel::startEditing,
+                    onCancelEditing = chatViewModel::cancelEditing,
+                    onDeleteMessage = chatViewModel::deleteMessage,
+                    onShowEarlier = chatViewModel::showEarlier,
+                    onStop = chatViewModel::stopSending,
                     onConfirm = chatViewModel::confirmPendingAction,
                     onCancel = chatViewModel::cancelPendingAction,
                     onAttachmentPicked = chatViewModel::onAttachmentPicked,
@@ -192,6 +218,33 @@ fun OmnixNavGraph(
                     onCancelReminder = chatViewModel::cancelReminder,
                     onEditReminder = chatViewModel::editReminder
                 )
+                // Голосовая фаза в чате: на главной есть логотип, в чате его нет — без метки
+                // «слушаю / думаю / отвечаю» выглядело, будто анимации зависли.
+                val voiceMark = when (uiState.phase) {
+                    is com.omnix.assistant.presentation.state.OmnixPhase.Listening,
+                    is com.omnix.assistant.presentation.state.OmnixPhase.Recognizing ->
+                        com.omnix.assistant.presentation.home.MarkMode.LISTEN
+                    is com.omnix.assistant.presentation.state.OmnixPhase.Thinking,
+                    is com.omnix.assistant.presentation.state.OmnixPhase.Executing ->
+                        com.omnix.assistant.presentation.home.MarkMode.THINK
+                    is com.omnix.assistant.presentation.state.OmnixPhase.Speaking ->
+                        com.omnix.assistant.presentation.home.MarkMode.SPEAK
+                    else -> null
+                }
+                if (voiceMark != null) {
+                    com.omnix.assistant.presentation.home.OmnixMarkCore(
+                        mode = voiceMark,
+                        level = uiState.audioLevel,
+                        markColor = OmnixTheme.colors.textPrimary,
+                        discColor = OmnixTheme.colors.surface,
+                        modifier = Modifier
+                            .align(androidx.compose.ui.Alignment.BottomEnd)
+                            .padding(end = 12.dp, bottom = 96.dp)
+                            .size(84.dp),
+                        reducedMotion = OmnixTheme.reducedMotion
+                    )
+                }
+                }
             }
 
             composable(OmnixDestination.Translator.route) {
@@ -256,12 +309,13 @@ fun OmnixNavGraph(
             composable(OmnixDestination.Privacy.route) {
                 // Privacy states facts, but its two actions must be real:
                 // "manage permissions" opens this app's system page, and
-                // "delete history" clears the one shared log (§3).
+                // deletion goes through the administrator (owner, 2026-12-23).
                 // Working controls (rebuild plan 2026-09-26): policies,
                 // trusted contacts and the screen-reading boundary write
                 // through immediately — no batch save.
                 val context = LocalContext.current
-                val privacyChatViewModel: ChatViewModel = hiltViewModel()
+                val deletionViewModel: com.omnix.assistant.presentation.settings.PrivacyDeletionViewModel = hiltViewModel()
+                val deletion by deletionViewModel.ui.collectAsStateWithLifecycle()
                 PrivacyScreen(
                     microphoneAllowed =
                         uiState.systemState != SystemStateType.MICROPHONE_DENIED,
@@ -279,7 +333,9 @@ fun OmnixNavGraph(
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                     },
-                    onDeleteHistory = privacyChatViewModel::clearAllHistory
+                    deletion = deletion,
+                    onDelete = deletionViewModel::delete,
+                    onCancelDelete = deletionViewModel::cancel
                 )
             }
 
@@ -304,15 +360,28 @@ fun OmnixNavGraph(
                     LaunchedEffect(Unit) { navController.popBackStack() }
                     return@composable
                 }
-                val memoryViewModel: PrivacyPolicyViewModel = hiltViewModel()
-                val memoryState by memoryViewModel.uiState.collectAsStateWithLifecycle()
+                // OMNIX Memory 2.0: обзор, просмотр, история и связи, управление, копия памяти.
+                val memoryViewModel: com.omnix.assistant.presentation.settings.MemoryViewModel = hiltViewModel()
+                val memoryState by memoryViewModel.ui.collectAsStateWithLifecycle()
                 MemoryScreen(
                     state = memoryState,
                     onBack = navController::popBackStack,
-                    onAddMemory = memoryViewModel::addMemory,
-                    onForgetMemory = { id, key -> memoryViewModel.forgetMemory(id, key) },
-                    onRemoveFact = memoryViewModel::removeFact,
-                    onRemoveProcedure = memoryViewModel::removeProcedure
+                    onAdd = memoryViewModel::add,
+                    onQuery = memoryViewModel::setQuery,
+                    onFilter = memoryViewModel::setFilter,
+                    onShowHistory = memoryViewModel::setShowHistory,
+                    onOpen = memoryViewModel::openDetail,
+                    onCloseDetail = memoryViewModel::closeDetail,
+                    onDelete = memoryViewModel::delete,
+                    onEnabled = memoryViewModel::setEnabled,
+                    onCloudPersonal = memoryViewModel::setCloudPersonal,
+                    onDownloadModel = { memoryViewModel.downloadModel(anyNetwork = false) },
+                    onDeleteModel = memoryViewModel::deleteModel,
+                    onExport = memoryViewModel::export,
+                    onImport = memoryViewModel::import,
+                    onWipe = memoryViewModel::wipeAll,
+                    onRemoveProcedure = memoryViewModel::removeProcedure,
+                    onMessageShown = memoryViewModel::clearMessage
                 )
             }
 
@@ -369,7 +438,7 @@ fun OmnixNavGraph(
         // (design v2 canvas: the Translator artboard).
         if (currentRoute != OmnixDestination.Translator.route) {
             OmnixNavigationBar(
-                currentTab = tabForRoute(currentRoute),
+                currentTab = tabForRoute(currentRoute, navController.previousBackStackEntry?.destination?.route),
                 onNavigate = { navController.navigateSingleTop(it) }
             )
         }
@@ -392,6 +461,8 @@ fun OmnixNavGraph(
  * tab switches.
  */
 private fun NavHostController.navigateSingleTop(destination: OmnixDestination) {
+    // Открытая вкладка создалась бы заново, а «Поделиться → OMNIX» и черновик остались бы у прежней.
+    if (currentDestination?.route == destination.route) return
     navigate(destination.route) {
         // Нажатие на вкладку всегда открывает её корень: подэкраны («Язык»,
         // «Профиль») не запоминаются, иначе «Я» открывалось бы там, где вышли.

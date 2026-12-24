@@ -1,5 +1,7 @@
 package com.omnix.assistant.presentation.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,13 +19,19 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import android.Manifest
+import android.app.Activity
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import java.text.DateFormat
@@ -74,14 +82,38 @@ fun SettingsSectionRoute(
                 mutableStateOf(BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context))
             }
             var messagesAccess by remember { mutableStateOf(OmnixNotificationListener.isEnabled(context)) }
+            // Открывали доступ, вернулись — а он выключен: показываем, как снять ограничение Android.
+            var askedMessagesAccess by rememberSaveable { mutableStateOf(false) }
+            var restrictedHint by rememberSaveable { mutableStateOf(false) }
+            val installedMessengers = remember { installedMessengerNames(context) }
             val messengerViewModel: MessengerSettingsViewModel = hiltViewModel()
             val announceMessages by messengerViewModel.announce.collectAsState()
+            val mailState by messengerViewModel.mail.collectAsState()
+            var mailDialog by remember { mutableStateOf(false) }
+            var smsAccess by remember { mutableStateOf(hasReadSms(context)) }
+            // Отказ «больше не спрашивать»: системный диалог не появится — ведём в настройки приложения.
+            val smsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                smsAccess = granted
+                val activity = context as? Activity
+                if (!granted && activity != null &&
+                    !activity.shouldShowRequestPermissionRationale(Manifest.permission.READ_SMS)
+                ) {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                }
+            }
             val lifecycleOwner = LocalLifecycleOwner.current
             DisposableEffect(lifecycleOwner) {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) {
                         backgroundAllowed = BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context)
                         messagesAccess = OmnixNotificationListener.isEnabled(context)
+                        if (askedMessagesAccess && !messagesAccess) restrictedHint = true
+                        smsAccess = hasReadSms(context)
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
@@ -115,9 +147,37 @@ fun SettingsSectionRoute(
                 onOpenAutomations = onOpenAutomations,
                 messagesAccess = messagesAccess,
                 announceMessages = announceMessages,
-                onOpenNotificationAccess = { OmnixNotificationListener.openSettings(context) },
-                onAnnounceMessagesChange = messengerViewModel::setAnnounce
+                onOpenNotificationAccess = {
+                    askedMessagesAccess = true
+                    OmnixNotificationListener.openSettings(context)
+                },
+                installedMessengers = installedMessengers,
+                showRestrictedHint = restrictedHint,
+                onOpenAppInfo = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                },
+                onAnnounceMessagesChange = messengerViewModel::setAnnounce,
+                smsAccess = smsAccess,
+                onRequestSmsAccess = { smsPermission.launch(Manifest.permission.READ_SMS) },
+                mailEmail = mailState.connectedEmail,
+                onOpenMail = {
+                    messengerViewModel.clearMailError()
+                    mailDialog = true
+                }
             )
+            if (mailDialog) {
+                MailConnectDialog(
+                    state = mailState,
+                    onConnect = messengerViewModel::connectMail,
+                    onDisconnect = messengerViewModel::disconnectMail,
+                    onDismiss = { mailDialog = false }
+                )
+            }
         }
 
         SECTION_AI -> {
@@ -164,10 +224,8 @@ fun SettingsSectionRoute(
             onBack = onBack,
             appearance = appearanceState.appearance,
             nightDimming = appearanceState.nightDimming,
-            reduceMotionOverride = appearanceState.reduceMotionOverride,
             onAppearanceChange = appearanceViewModel::setAppearance,
-            onNightDimmingChange = appearanceViewModel::setNightDimming,
-            onReduceMotionChange = appearanceViewModel::setReduceMotionOverride
+            onNightDimmingChange = appearanceViewModel::setNightDimming
         )
 
         SECTION_ABOUT -> {
@@ -251,6 +309,7 @@ fun SettingsSectionRoute(
             onBack = onBack
         )
 
+        SECTION_COMPUTER -> ComputerScreen(modifier = modifier, onBack = onBack)
         SECTION_OFFLINE_SPEECH -> OfflineSpeechScreen(modifier = modifier, onBack = onBack)
         SECTION_WAKE_TRAINING -> WakeTrainingScreen(modifier = modifier, onBack = onBack)
 
@@ -450,3 +509,20 @@ private fun AdvancedSettingsScreen(
         }
     }
 }
+
+/** Установленные мессенджеры, которые OMNIX читает по уведомлениям: «Telegram, WhatsApp». */
+private fun installedMessengerNames(context: android.content.Context): String? {
+    val pm = context.packageManager
+    val names = com.omnix.assistant.agent.messages.MessengerApp.values()
+        .filter { it != com.omnix.assistant.agent.messages.MessengerApp.SMS }
+        .filter { app ->
+            app.packages.any { pkg -> runCatching { pm.getPackageInfo(pkg, 0) }.isSuccess }
+        }
+        .map { it.label }
+    return names.takeIf { it.isNotEmpty() }?.joinToString(", ")
+}
+
+/** Выдан ли доступ к SMS (весь ящик голосом). */
+private fun hasReadSms(context: Context): Boolean =
+    androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) ==
+        PackageManager.PERMISSION_GRANTED

@@ -360,7 +360,10 @@ class OmnixViewModel @Inject constructor(
 
     /** Called after any permission dialog so the UI reflects the real grant. */
     fun refreshPermissions() {
-        microphoneGranted.value = hasMicrophonePermission()
+        val granted = hasMicrophonePermission()
+        microphoneGranted.value = granted
+        // Доступ уже дали: «нужен доступ к микрофону» больше не показываем.
+        if (granted) powerError.compareAndSet(AssistantPowerError.MICROPHONE_PERMISSION, null)
     }
 
     /**

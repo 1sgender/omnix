@@ -524,6 +524,18 @@ object ServerBootstrap {
             logger = logger,
             json = json
         )
+        // Удаление памяти и истории вручную: просит человек, разрешает админ, стирает телефон.
+        val deletionRequests = com.omnix.server.privacy.DeletionRequestRepository(dataSource)
+        val deletionRequestHandler = com.omnix.server.http.DeletionRequestHttpHandler(
+            authenticator = authenticator,
+            requests = deletionRequests,
+            rateLimiter = PostgresRateLimiter(
+                dataSource, "deletion_request", licenseConfig.authenticatedRateLimit
+            ),
+            validation = config.validation,
+            logger = logger,
+            json = json
+        )
         val adminSpaHandler = com.omnix.server.admin.AdminSpaHandler()
         // Публичная политика конфиденциальности (GET /privacy): без авторизации.
         val privacyPageHandler = com.omnix.server.privacy.PrivacyPageHandler(System.getenv("PRIVACY_CONTACT_EMAIL"))
@@ -539,6 +551,7 @@ object ServerBootstrap {
             providerManager = providerManager,
             overrides = providerOverrides,
             manualPayments = manualPaymentAdminApi,
+            deletions = com.omnix.server.admin.DeletionAdminApi(deletionRequests, adminAuditLog),
             json = json
         )
         // Экран «Наушники» (V012): свой префикс /v1/admin/earbuds, ставится
@@ -591,6 +604,7 @@ object ServerBootstrap {
                     clipAdminHandler.handle(request) ?:
                     adminHttpHandler.handle(request) ?:
                     manualPaymentHandler.handle(request) ?:
+                    deletionRequestHandler.handle(request) ?:
                     licenseHttpHandler.handle(request) ?:
                     appUpdateHandler.handle(request) ?:
                     clipHttpHandler.handle(request)
@@ -792,10 +806,10 @@ private suspend fun handleExchange(
                     else -> minOf(SERVER_REQUEST_DEADLINE_MS, clientDeadlineMs - startMs)
                         .coerceAtLeast(1L)
                 }
-                val deadlineEpochMs = startMs + effectiveDeadlineMs
+                val mayCarryFiles = exchange.requestURI.path == OmnixApiHandler.PATH_EXECUTE
 
                 val rawBody = try {
-                    withTimeout(effectiveDeadlineMs) {
+                    withTimeout(if (mayCarryFiles) UPLOAD_LIMIT_MS else effectiveDeadlineMs) {
                         exchange.requestBody.readNBytes((maxBody + 1).toInt())
                     }
                 } catch (_: TimeoutCancellationException) {
@@ -807,6 +821,11 @@ private suspend fun handleExchange(
                     )
                     return
                 }
+
+                // Фото по медленной сети шло 14 с, и на ответ ИИ почти не оставалось времени (24.12):
+                // срок ответа считаем с момента, когда вопрос получен целиком.
+                val deadlineEpochMs =
+                    (if (mayCarryFiles) System.currentTimeMillis() else startMs) + effectiveDeadlineMs
 
                 val ctx = HttpRequestContext(
                     method = exchange.requestMethod,
@@ -825,8 +844,7 @@ private suspend fun handleExchange(
                     viaTrustedProxy = origin.origin.viaTrustedProxy,
                     deadlineEpochMs = deadlineEpochMs
                 )
-                val handlerBudgetMs = (effectiveDeadlineMs - (System.currentTimeMillis() - startMs))
-                    .coerceAtLeast(1L)
+                val handlerBudgetMs = (deadlineEpochMs - System.currentTimeMillis()).coerceAtLeast(1L)
                 val response = try {
                     withTimeout(handlerBudgetMs) {
                         handler.handle(ctx)
@@ -880,6 +898,9 @@ private suspend fun handleExchange(
 // ---------------------------------------------------------------------------
 private const val SERVER_REQUEST_DEADLINE_MS = 28_000L
 private const val X_REQUEST_DEADLINE_HEADER = "X-Request-Deadline"
+
+/** Сколько ждать сам вопрос с фото; то же число — в sun.net.httpserver.maxReqTime (server/build.gradle.kts). */
+private const val UPLOAD_LIMIT_MS = 60_000L
 private const val HEALTH_RESPONSE_CACHE_MS = 2_000L
 private const val DB_BUSY_RETRY_AFTER_SECONDS = 5
 
@@ -1044,9 +1065,22 @@ private fun buildSearchProvider(
         ?: return null
     // Одинаковые запросы не оплачиваем повторно (SEARCH_CACHE_TTL_HOURS, 0 = без кэша).
     val ttlHours = env("SEARCH_CACHE_TTL_HOURS")?.toLongOrNull() ?: 12L
-    return if (ttlHours > 0) {
+    val cached = if (ttlHours > 0) {
         com.omnix.server.search.CachedSearchProvider(chain, ttlMillis = ttlHours * 60 * 60 * 1000)
     } else {
         chain
     }
+    // Пересказ стоит снаружи кэша: если модель один раз не успела, отрывки не застрянут в нём на полдня.
+    val gemini = config.providers
+        .firstOrNull { it.id == com.omnix.server.provider.ProviderId.GEMINI && it.enabled }
+        ?.takeIf { it.apiKeys.any { key -> key.isNotBlank() } }
+        ?: return cached
+    return com.omnix.server.search.RetellingSearchProvider(
+        delegate = cached,
+        transport = transport,
+        keys = com.omnix.server.provider.ApiKeyPool(gemini.apiKeys),
+        model = config.generation.freeTierGeminiModel ?: gemini.model,
+        baseUrl = gemini.baseUrl,
+        logger = logger
+    )
 }

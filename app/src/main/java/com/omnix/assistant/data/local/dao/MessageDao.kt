@@ -17,9 +17,12 @@ interface MessageDao {
     @Query("SELECT * FROM messages ORDER BY timestamp DESC LIMIT :limit")
     suspend fun getRecentMessages(limit: Int): List<MessageEntity>
 
-    /** Один разговор по порядку — то, что показывает чат. */
-    @Query("SELECT * FROM messages WHERE conversation_id = :conversationId ORDER BY timestamp ASC")
-    fun getConversationStream(conversationId: Long): Flow<List<MessageEntity>>
+    /** Последние [limit] сообщений разговора по порядку — то, что показывает чат. */
+    @Query(
+        "SELECT * FROM (SELECT * FROM messages WHERE conversation_id = :conversationId " +
+            "ORDER BY timestamp DESC, id DESC LIMIT :limit) ORDER BY timestamp ASC, id ASC"
+    )
+    fun getConversationStream(conversationId: Long, limit: Int): Flow<List<MessageEntity>>
 
     /** Последние сообщения разговора, новые первыми — контекст для ИИ. */
     @Query(

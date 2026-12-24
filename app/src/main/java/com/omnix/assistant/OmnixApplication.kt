@@ -1,12 +1,18 @@
 package com.omnix.assistant
 
 import android.app.Application
+import android.content.Context
 import com.omnix.assistant.core.crash.CrashCapture
+import com.omnix.assistant.core.locale.OwnAppLocale
 import com.omnix.assistant.core.permission.AppVisibility
 import dagger.hilt.android.HiltAndroidApp
 
 @HiltAndroidApp
 class OmnixApplication : Application() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(OwnAppLocale.wrap(newBase))
+    }
+
     override fun onCreate() {
         // Java-краши пишутся в files/crash/ ДО любой другой логики —
         // приложение sideload-ится, Play Console нет, других источников

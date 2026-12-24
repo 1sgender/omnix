@@ -5,6 +5,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneId
 
 class MetNorwayWeatherProviderTest {
 
@@ -36,6 +38,34 @@ class MetNorwayWeatherProviderTest {
         assertTrue(MetNorwayWeatherProvider.parse(json, "not json", "X") is WeatherResult.Error)
         val noTemp = """{"properties":{"timeseries":[{"data":{"instant":{"details":{}}}}]}}"""
         assertTrue(MetNorwayWeatherProvider.parse(json, noTemp, "X") is WeatherResult.Error)
+    }
+
+    private fun hour(time: String, temperature: Double, symbol: String, wind: Double = 2.0) =
+        """{"time":"$time","data":{"instant":{"details":{"air_temperature":$temperature,"wind_speed":$wind}},""" +
+            """"next_1_hours":{"summary":{"symbol_code":"$symbol"}}}}"""
+
+    @Test
+    fun `a whole day is read in local time`() {
+        val ashgabat = ZoneId.of("Asia/Ashgabat")
+        val series = listOf(
+            hour("2026-12-23T18:00:00Z", 30.0, "clearsky_night"), // 23:00 того же дня — ещё сегодня
+            hour("2026-12-23T20:00:00Z", 2.0, "clearsky_night"), // 01:00 — уже завтра
+            hour("2026-12-24T08:00:00Z", 11.0, "partlycloudy_day", wind = 5.0),
+            hour("2026-12-24T14:00:00Z", 7.0, "lightrain"),
+            hour("2026-12-24T19:00:00Z", -9.0, "snow") // 00:00 — послезавтра
+        ).joinToString(",", """{"properties":{"timeseries":[""", "]}}")
+
+        val tomorrow = LocalDate.of(2026, 12, 24)
+        val report = (MetNorwayWeatherProvider.parseDay(json, series, "Ашхабад", tomorrow, ashgabat) as WeatherResult.Success).report
+
+        assertEquals(2.0, report.minTemperatureC!!, 0.001)
+        assertEquals(11.0, report.temperatureC, 0.001)
+        assertEquals(18.0, report.windSpeedKmh!!, 0.001)
+        assertEquals("переменная облачность, временами небольшой дождь", report.conditionText)
+
+        val far = MetNorwayWeatherProvider.parseDay(json, series, "Ашхабад", tomorrow.plusDays(30), ashgabat)
+        assertTrue(far is WeatherResult.Error)
+        assertTrue(MetNorwayWeatherProvider.parseDay(json, "not json", "X", tomorrow, ashgabat) is WeatherResult.Error)
     }
 
     @Test

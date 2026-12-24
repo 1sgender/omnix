@@ -14,6 +14,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.omnix.assistant.core.admin.AdminModelStore
 import com.omnix.assistant.data.preferences.SettingsDataStore
 import com.omnix.assistant.voice.wakeword.oww.ModelDigestMismatch
 import com.omnix.assistant.voice.wakeword.oww.OpenWakeWordPipeline
@@ -280,6 +281,11 @@ class NeuralWakeWordEngine @Inject constructor(
 
     @Synchronized
     override fun start() {
+        // Микрофон у переводчика: он вернёт его сам, когда закончит.
+        if (com.omnix.assistant.voice.conversation.TranslatorMicHold.held) {
+            requested = false
+            return
+        }
         requested = true
         if (!running.compareAndSet(false, true)) return
         val run = generation.incrementAndGet()
@@ -374,6 +380,14 @@ class NeuralWakeWordEngine @Inject constructor(
             Log.e(TAG, "wakeword config read failed", e)
             WakeWordConfig()
         }
+        val listening = wakeListening(stored.enabled, AdminModelStore.isAdmin(context))
+        if (listening == WakeListening.OFF) {
+            Log.i(TAG, "wakeword disabled in settings")
+            // Человек выключил сам: это не поломка, прошлую ошибку «Диагностика» показывать не должна.
+            lastProblem = null
+            endRun(run)
+            return
+        }
         // Две ступени возможны только с GigaAM на телефоне; пока она качается — слушает фраза.
         val config = if (stored.engine == WakeEngineKind.TWO_STAGE && !verifier.isReady()) {
             verifier.requestModel()
@@ -385,11 +399,11 @@ class NeuralWakeWordEngine @Inject constructor(
             stored
         }
         val twoStage = config.engine == WakeEngineKind.TWO_STAGE
-        // Владелец 13.12: «Омни» выключен — но детектор всё равно слушает («теневой режим»):
+        // Владелец 13.12: на телефоне админа «Омни» выключен — но детектор всё равно слушает («теневой режим»):
         // срабатывания не будят OMNIX, а сохраняются как ложные (каждое срабатывание при
         // выключенном «Омни» — ложное), плюс near-miss и редкие отрезки фона. Это данные для
         // дообучения; лежат только на телефоне, в каталоге приложения ([shadowDir]).
-        val shadow = !config.enabled
+        val shadow = listening == WakeListening.SHADOW
         if (shadow) Log.i(TAG, "wakeword off: shadow mode, collecting false alarms and ambient audio")
         applyConfig(config)
 

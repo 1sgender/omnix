@@ -126,7 +126,7 @@ class DiagnosticsEngine @Inject constructor(
             !wakeWordEngine.isRunning() && problem != null ->
                 DiagnosticStatus.FAIL to "stopped: $problem; $scores"
             !wakeWordEngine.isRunning() ->
-                DiagnosticStatus.WARNING to "not listening (OMNIX off or busy); $scores"
+                DiagnosticStatus.WARNING to "not listening («Omni» switched off, or OMNIX off or busy); $scores"
             m.framesObserved == 0L ->
                 DiagnosticStatus.WARNING to "listening, no audio frames yet; $scores"
             m.detections > 0 ->

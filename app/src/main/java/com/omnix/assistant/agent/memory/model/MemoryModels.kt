@@ -13,7 +13,7 @@ enum class GovernanceAction {
     STORE_NEW,      // Новое воспоминание
     UPDATE_EXISTING,// Обновление/разрешение конфликта
     DISCARD,        // Игнорировать (мусор/общий вопрос)
-    DELETE_FORGET   // Явное удаление ("забудь...")
+    DELETE_FORGET   // «Забудь…»: сохранять нечего; само ничего не удаляется
 }
 
 @Serializable
@@ -40,11 +40,4 @@ data class MemoryItem(
     val updatedAt: Long = System.currentTimeMillis(),
     val lastAccessedAt: Long = System.currentTimeMillis(),
     val relevanceScore: Float = 0f
-)
-
-data class ForgetResult(
-    val isSuccess: Boolean,
-    val deletedCount: Int,
-    val deletedSummaries: List<String>,
-    val confirmationMessage: String
 )

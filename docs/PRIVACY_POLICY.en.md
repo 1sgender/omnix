@@ -1,6 +1,6 @@
 # OMNIX Privacy Policy
 
-Version 1.0. Effective date: 14 November 2026. The Russian text is the primary version; this is a faithful translation.
+Version 1.1. Effective date: 24 December 2026. The Russian text is the primary version; this is a faithful translation.
 
 OMNIX is a voice AI assistant for OMNIX earbuds: an Android app plus our server. This document describes what data is actually processed, why, who receives it and how long it is kept. It is written from the product code; if the code differs from what is said here, that is a defect, and you can report it at {{CONTACT_EMAIL}}.
 
@@ -20,6 +20,7 @@ When a request goes to the cloud, the following is sent to our server:
 
 - the text of your request;
 - a few of the latest turns of the conversation (so the answer keeps context);
+- photos and files you attached to the message: a photo is reduced on the phone, and the contents of a file are sent. Our server passes them to the model provider and does not store them;
 - a system instruction for the model, descriptions of available tools and, when relevant, up to 800 characters of matching assistant memory entries (for example your name or preferences, if you saved them);
 - technical fields: source (voice or chat), the request privacy level, the selected tier (Flash or Pro), a request identifier.
 
@@ -75,10 +76,15 @@ We use external providers as processors to obtain model answers:
 
 Which provider answers a particular request is decided by the server based on availability, cost and load; you choose only the tier (Flash or Pro). For Flash, Gemini, Groq and OpenRouter are possible; for Pro, Claude first, and if it is unavailable another provider may serve the request, in which case it is not counted as Pro. Each provider processes data under its own terms; we do not control how long they keep it.
 
+Web search goes through our server: the search phrase is sent to Brave Search or, if it is unavailable, to another connected search provider (Google Gemini or Serper). The server writes only the length of the phrase to its database, not the text. The phrase and the answer found are kept in the server's memory for up to 12 hours so that the same search is not repeated.
+
 Sent directly from your phone, bypassing our server:
 
-- Weather tool requests to Open-Meteo (a city name or coordinates);
-- web search tool requests to DuckDuckGo and Wikipedia (the search phrase);
+- weather requests to MET Norway and Open-Meteo (a city name or coordinates);
+- the search phrase to DuckDuckGo and Wikipedia if our server is unavailable or refused the search;
+- music requests to Hiňlen (the name of a song or artist);
+- connections to your mail server, if you have set up mail;
+- downloads of models for working without the internet (our server, GitHub, Hugging Face): your data is not sent, only the network address is visible;
 - actions you ask for in other apps (a call, a message, maps, etc.): they are carried out by the phone itself.
 
 We do not sell data and do not pass it to advertising networks. The product code has no recipients other than those listed; data may be disclosed when required by law.
@@ -92,15 +98,13 @@ We do not sell data and do not pass it to advertising networks. The product code
 - The "Local" mode model and offline speech recognition models.
 - Screen content read by the accessibility service and the contacts list you granted access to: they are used on the phone to carry out commands.
 
-Android cloud backup of the app is disabled: history and keys do not enter backups and are not transferred to other devices automatically. You can delete history in the app's "Privacy" section; uninstalling the app erases all local data.
+Android cloud backup of the app is disabled: history and keys do not enter backups and are not transferred to other devices automatically. You can ask to delete memory or history in the app's "Privacy" section: the administrator sees only the type of request, not its contents, and once it is approved the data is erased on the phone. Uninstalling the app erases all local data at once.
 
-## 5. How cloud requests are protected
+## 5. How to control what goes to the cloud
 
-- Before sending, a request is classified on the phone and then again on the server. Requests that look like passwords, keys, payment or medical data, government identifiers, private contacts and places are treated as private.
-- A request with an undetermined privacy level does not go to the cloud. Private and sensitive requests go only after your explicit consent for that request.
-- "Local" mode never contacts the cloud.
-
-The classifier is rule-based and not perfect: it can err in both directions (section 9).
+- In the "Auto", "Flash" and "Pro" modes a request goes to the cloud at once, without a separate question, even if it contains personal details. This includes commands to the phone ("call", "remind me", "write to"). In these modes, do not enter passwords, card numbers or other data you do not want to share with an external provider.
+- In "Local" mode the request is handled by the model on the phone, and its text does not leave the phone.
+- The server notes in a technical record whether a request looks personal. This does not affect sending. The exception is search: our server does not pass a phrase that looks like a password, key or personal data to a search provider.
 
 ## 6. Retention
 
@@ -117,7 +121,7 @@ You may request:
 - access: what account data we hold;
 - correction of inaccurate data;
 - deletion of the account and related data;
-- withdrawal of consent to cloud processing of private requests (simply use the "Local" mode).
+- an end to cloud processing: choose the "Local" mode and your requests stay on the phone.
 
 Send requests to {{CONTACT_EMAIL}}. Include the licence key hint (last characters) or a request number so we can find the account. We will reply within a reasonable time, normally within 30 days. If you believe we violate your rights, you may contact the data protection authority of your country.
 
@@ -127,9 +131,9 @@ The product has no automatic deletion endpoint yet. The procedure is: an operato
 
 ## 9. What we CANNOT guarantee / known limitations
 
-- Audio goes to a recognition server. For Turkmen and the live interpreter mode your phrase is sent to our server and to Groq. Before that, it is impossible to check whether the phrase contains private information: the privacy classifier works on text, not sound.
+- Audio goes to a recognition server. For Turkmen and the live interpreter mode your phrase is sent to our server and to Groq. Before that, it is impossible to check whether the phrase contains private information.
 - The Android system recognizer may send audio to the phone manufacturer's or Google's service; this is outside our control.
-- The privacy classifier is rule-based and cannot catch all sensitive data. If you yourself type or say something private and agree to the cloud, it will go to an external provider.
+- OMNIX does not check whether a request contains personal data and does not warn you before sending it to the cloud. Everything you type, say or attach in the cloud modes is received by an external provider.
 - External providers store and use data under their own terms. We cannot guarantee how long or how they keep it, or that they will not change their terms.
 - The app has no delete-account button yet; deletion is manual through a request.
 - There is no automatic retention period for the licence and operator logs, payment requests and earbud bindings.
@@ -150,7 +154,7 @@ The product is not intended for children under 16 and we do not knowingly collec
 - Notifications and foreground services: the assistant activity indicator, reminders, timers.
 - Boot start, WAKE_LOCK, battery optimisation exemption, exact alarms: so the assistant and reminders work in the background.
 - Contacts, calls, SMS, phone state: only when you ask to call or send a message; the address book is not uploaded to the server, but a name you say or type in a request is part of the request text and, if the request is a cloud one, goes with it.
-- Location: only for location-based tasks (for example "weather where I am"); coordinates go to Open-Meteo.
+- Location: only for location-based tasks (for example "weather where I am"); coordinates go to MET Norway and Open-Meteo.
 - Accessibility service: controlling other apps at your request and reading the screen; can be turned off in system settings.
 - Screen capture (MediaProjection): a screenshot on your command; handled on the phone.
 - Changing system settings (brightness), Do Not Disturb, installing packages (self-update of test builds): as needed; you grant each in system settings yourself.

@@ -20,8 +20,8 @@ import com.omnix.assistant.agent.localai.LocalModelSpec
 import com.omnix.assistant.agent.localai.LocalPromptBuilder
 import com.omnix.assistant.agent.localai.OmniLocalPromptBuilder
 import com.omnix.assistant.agent.localai.OnDeviceLocalAi
-import com.omnix.assistant.agent.localai.downloader.DownloadManagerModelDownloader
 import com.omnix.assistant.agent.localai.downloader.ModelDownloader
+import com.omnix.assistant.agent.localai.downloader.WorkModelDownloader
 import com.omnix.assistant.agent.localai.mediapipe.DefaultMediaPipeRuntimeFactory
 import com.omnix.assistant.agent.localai.mediapipe.MediaPipeModelManager
 import com.omnix.assistant.agent.localai.pack.AssetManagerPackModelLocator
@@ -42,7 +42,6 @@ import com.omnix.assistant.agent.tools.accessibility.UiClickTool
 import com.omnix.assistant.agent.tools.accessibility.UiTypeTextTool
 import com.omnix.assistant.agent.tools.communication.*
 import com.omnix.assistant.agent.tools.device.*
-import com.omnix.assistant.agent.tools.intelligence.ForgetMemoryTool
 import com.omnix.assistant.agent.tools.intelligence.RecallMemoryTool
 import com.omnix.assistant.agent.tools.intelligence.RememberFactTool
 import com.omnix.assistant.agent.tools.intelligence.TranslateTool
@@ -150,6 +149,13 @@ abstract class SecurityAndNetworkBindingModule {
 
     @Binds
     @Singleton
+    abstract fun bindDeletionApi(impl: com.omnix.assistant.core.privacy.HttpDeletionApi): com.omnix.assistant.core.privacy.DeletionApi
+
+    @Binds
+    abstract fun bindDataEraser(impl: com.omnix.assistant.core.privacy.PhoneDataEraser): com.omnix.assistant.core.privacy.DataEraser
+
+    @Binds
+    @Singleton
     abstract fun bindManualPaymentApi(impl: com.omnix.assistant.core.payments.HttpManualPaymentApi): com.omnix.assistant.core.payments.ManualPaymentApi
 
     @Binds
@@ -228,7 +234,22 @@ abstract class SecurityAndNetworkBindingModule {
     // Мессенджеры голосом: чтение уведомлений и ответ через кнопку «Ответить».
     @Binds @IntoSet abstract fun bindMessengerReadTool(tool: MessengerReadTool): OmniTool
     @Binds @IntoSet abstract fun bindMessengerReplyTool(tool: MessengerReplyTool): OmniTool
+    // Переписка вместо пользователя: «пообщайся с …, пока не скажу стоп».
+    @Binds @IntoSet abstract fun bindAutoChatTool(tool: com.omnix.assistant.agent.tools.communication.AutoChatTool): OmniTool
+    @Binds @IntoSet abstract fun bindPcPowerTool(tool: com.omnix.assistant.agent.pc.PcPowerTool): OmniTool
+    @Binds @IntoSet abstract fun bindAutoChatStopTool(tool: com.omnix.assistant.agent.tools.communication.AutoChatStopTool): OmniTool
     @Binds abstract fun bindNotificationAccess(impl: AndroidNotificationAccess): NotificationAccess
+    // Весь ящик SMS телефона (READ_SMS) и почта по IMAP с паролем приложения.
+    // Журнал фраз, которые быстрый разбор не понял (только на телефоне).
+    @Binds abstract fun bindRouterMissLog(
+        impl: com.omnix.assistant.agent.decision.FileRouterMissLog
+    ): com.omnix.assistant.agent.decision.RouterMissLog
+    @Binds abstract fun bindSmsInboxSource(
+        impl: com.omnix.assistant.agent.messages.sms.AndroidSmsInboxSource
+    ): com.omnix.assistant.agent.messages.sms.SmsInboxSource
+    @Binds abstract fun bindMailAccountStore(
+        impl: com.omnix.assistant.agent.messages.mail.SecureMailAccountStore
+    ): com.omnix.assistant.agent.messages.mail.MailAccountStore
 
     // 4. Продуктивность и задачи (Productivity)
     @Binds @IntoSet abstract fun bindAlarmTimerTool(tool: AlarmTimerTool): OmniTool
@@ -241,7 +262,8 @@ abstract class SecurityAndNetworkBindingModule {
     // Дневник дня: записи голосом, итог дня, удаление последней записи.
     @Binds @IntoSet abstract fun bindJournalTool(tool: com.omnix.assistant.agent.tools.productivity.JournalTool): OmniTool
     @Binds @IntoSet abstract fun bindJournalDeleteLastTool(tool: com.omnix.assistant.agent.tools.productivity.JournalDeleteLastTool): OmniTool
-    @Binds abstract fun bindJournalStorage(impl: com.omnix.assistant.agent.journal.FileJournalStorage): com.omnix.assistant.agent.journal.JournalStorage
+    // Дневник — зашифрован ключом памяти (Memory 2.0); прежний открытый файл переносится при первом чтении.
+    @Binds abstract fun bindJournalStorage(impl: com.omnix.assistant.agent.memory.v2.store.EncryptedJournalStorage): com.omnix.assistant.agent.journal.JournalStorage
 
     // 5. Локация и навигация (Location)
     @Binds @IntoSet abstract fun bindLocationNavigationTool(tool: LocationNavigationTool): OmniTool
@@ -249,7 +271,6 @@ abstract class SecurityAndNetworkBindingModule {
     // 6. Интеллект, память и поиск (Intelligence & Memory 2.0)
     @Binds @IntoSet abstract fun bindRememberFactTool(tool: RememberFactTool): OmniTool
     @Binds @IntoSet abstract fun bindRecallMemoryTool(tool: RecallMemoryTool): OmniTool
-    @Binds @IntoSet abstract fun bindForgetMemoryTool(tool: ForgetMemoryTool): OmniTool
     @Binds @IntoSet abstract fun bindWebSearchTool(tool: WebSearchTool): OmniTool
     @Binds @IntoSet abstract fun bindTranslateTool(tool: TranslateTool): OmniTool
     @Binds @IntoSet abstract fun bindWeatherTool(tool: WeatherTool): OmniTool
@@ -340,6 +361,9 @@ object NetworkModule {
         loggingInterceptor: HttpLoggingInterceptor
     ): OkHttpClient {
         return OkHttpClient.Builder()
+            // Адрес из имени sslip.io: роутер может подменять DNS (127.0.0.1), VPN его часто не перехватывает.
+            .dns(com.omnix.assistant.core.network.EmbeddedIpDns)
+            .addInterceptor(com.omnix.assistant.core.network.PersonFirst.shared)
             .addInterceptor(authInterceptor)
             .addInterceptor(loggingInterceptor)
             .connectTimeout(AppConstants.CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -487,7 +511,7 @@ abstract class LocalAiModule {
     @Binds
     @Singleton
     abstract fun bindModelDownloader(
-        impl: DownloadManagerModelDownloader
+        impl: WorkModelDownloader
     ): ModelDownloader
 
     companion object {

@@ -41,6 +41,21 @@ class OnDeviceLocalAi @Inject constructor(
          * токенов, а качество на длинных входах резко падает. Отдаём в облако.
          */
         const val MAX_LOCAL_INPUT_CHARS = 1200
+
+        /** Исправление опечаток — только для коротких команд. */
+        const val MAX_REPAIR_CHARS = 120
+        val REPAIR_CONFIG = GenerationConfig(maxTokens = 48, temperature = 0f, topK = 1)
+        const val REPAIR_PROMPT =
+            "Исправь опечатки в команде голосовому ассистенту. Верни только исправленную фразу, " +
+                "без пояснений и кавычек. Не меняй имена, числа, время и смысл. " +
+                "Если ошибок нет — верни фразу как есть."
+        val REPAIR_EXAMPLES = listOf(
+            "вклучи музику" to "включи музыку",
+            "поствь будилник на 7" to "поставь будильник на 7",
+            "пзвони маме" to "позвони маме",
+            "атключи фанарик" to "отключи фонарик",
+            "сделай погромчи" to "сделай погромче"
+        )
         const val MIN_COMPLEX_INPUT_CHARS = 100
 
         /** Явные задачи, для которых качество 1B-модели заведомо недостаточно. */
@@ -49,6 +64,42 @@ class OnDeviceLocalAi @Inject constructor(
             "сравни преимущества", "инвестиционн", "финансов", "учебный план", "стратегию выхода",
             "логические ошибки"
         )
+    }
+
+    /**
+     * Модель на телефоне исправляет опечатки в короткой команде (17.12): офлайн облака нет,
+     * а быстрые правила узнают только точные слова. Модель не загружена — null, без ожидания.
+     */
+    override suspend fun repairSpelling(text: String): String? {
+        if (text.isBlank() || text.length > MAX_REPAIR_CHARS) return null
+        val runtime = try {
+            modelManager.runtimeOrNull()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "spelling repair: model unavailable (${e.javaClass.simpleName})")
+            null
+        } ?: return null
+        val prompt = buildString {
+            append("<|im_start|>system\n").append(REPAIR_PROMPT).append("<|im_end|>\n")
+            for ((typed, fixed) in REPAIR_EXAMPLES) {
+                append("<|im_start|>user\n").append(typed).append("<|im_end|>\n")
+                append("<|im_start|>assistant\n").append(fixed).append("<|im_end|>\n")
+            }
+            append("<|im_start|>user\n").append(text.trim()).append("<|im_end|>\n")
+            append("<|im_start|>assistant\n")
+        }
+        return try {
+            val generated = withContext(dispatchers.default) { runtime.generate(prompt = prompt, config = REPAIR_CONFIG) }
+            ModelTextCleaner.clean(generated.text).lineSequence().firstOrNull { it.isNotBlank() }
+                ?.trim()?.trim('"', '«', '»')?.trim()
+                ?.takeIf { it.isNotEmpty() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "spelling repair failed: ${e.javaClass.simpleName}")
+            null
+        }
     }
 
     override suspend fun execute(request: ExecutionRequest): LocalAiResult {
@@ -64,6 +115,11 @@ class OnDeviceLocalAi @Inject constructor(
         if (com.omnix.assistant.domain.files.ChatImageCodec.hasImage(request.text)) {
             Log.d(TAG, "unsupported: к сообщению приложено фото")
             return LocalAiResult.Unsupported("Local model cannot read images")
+        }
+        // Файл — тоже: по презентации модель отвечала «Привет, Slide!» (скриншот владельца 22.12).
+        if (com.omnix.assistant.domain.files.ChatAttachmentCodec.hasFile(request.text)) {
+            Log.d(TAG, "unsupported: к сообщению приложен файл")
+            return LocalAiResult.Unsupported("Local model cannot read files")
         }
 
         // ------------------------------------------------------- guard: device
@@ -97,6 +153,22 @@ class OnDeviceLocalAi @Inject constructor(
         if (request.preferCloud) {
             Log.d(TAG, "unsupported: cloud preferred for conversation (auto, online, not private)")
             return LocalAiResult.Unsupported("Cloud model preferred while online")
+        }
+
+        // Факты мира (названия, имена, даты) маленькая модель выдумывает. С облаком — пусть
+        // ответит облако; «только на телефоне» — честно, что угадывать не будем.
+        if (LocalReplyGuard.isFactQuestion(request.text)) {
+            Log.d(TAG, "fact question: local model skipped")
+            if (!request.localOnly) return LocalAiResult.Unsupported("Fact question: cloud answers")
+            val reply = texts.local(ApiErrorTexts.Local.LOCAL_FACTS_NEED_CLOUD)
+            request.onSentence?.invoke(reply)
+            return LocalAiResult.Success(text = reply, metrics = InferenceMetrics())
+        }
+
+        // Просьбу что-то сделать модель на телефоне выполнить не может, а отвечает так, будто поговорили.
+        if (LocalReplyGuard.isActionRequest(request.text)) {
+            Log.d(TAG, "unsupported: просьба о действии, а не разговор")
+            return LocalAiResult.Unsupported("Action request: local model only talks")
         }
 
         if (request.text.length > MAX_LOCAL_INPUT_CHARS) {
@@ -202,8 +274,9 @@ class OnDeviceLocalAi @Inject constructor(
                     // Рантайм шлёт дельты в onToken (см. MediaPipeLlmRuntime),
                     // отмена корутины останавливает генерацию там же.
                     // Повтор реплики или мат не озвучиваем — фраза отбрасывается до TTS.
-                    val buffer = SentenceBuffer(onSentence = { sentence ->
-                        if (LocalReplyGuard.check(request.text, sentence) == LocalReplyGuard.Verdict.OK) {
+                    val buffer = SentenceBuffer(onSentence = { raw ->
+                        val sentence = ModelTextCleaner.clean(raw).trim()
+                        if (sentence.isNotEmpty() && LocalReplyGuard.check(request.text, sentence) == LocalReplyGuard.Verdict.OK) {
                             spoken += sentence
                             sentenceCb(sentence)
                         }
@@ -225,7 +298,7 @@ class OnDeviceLocalAi @Inject constructor(
                 }
             }
 
-            val text = generation.text.trim()
+            val text = ModelTextCleaner.clean(generation.text).trim()
             if (text.isEmpty()) {
                 Log.w(TAG, "inference completed, но ответ пуст")
                 return LocalAiResult.Error("Local model returned an empty response")

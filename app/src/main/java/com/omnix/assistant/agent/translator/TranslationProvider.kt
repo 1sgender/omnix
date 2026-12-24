@@ -59,6 +59,17 @@ interface TranslationProvider {
     suspend fun translate(text: String, sourceLang: String, targetLang: String): TranslationResult
 
     /**
+     * Реплика разговора: [context] — последние реплики обеих сторон («оригинал → перевод»),
+     * чтобы перевод держал нить разговора, как у живого переводчика. По умолчанию без контекста.
+     */
+    suspend fun translateInContext(
+        text: String,
+        sourceLang: String,
+        targetLang: String,
+        context: List<String>
+    ): TranslationResult = translate(text, sourceLang, targetLang)
+
+    /**
      * Кусок речи, которая ещё продолжается (синхронный перевод в ухо). [previous] — уже
      * переведённое начало фразы, чтобы перевод продолжался, а не начинался заново.
      * По умолчанию кусок переводится сам по себе.

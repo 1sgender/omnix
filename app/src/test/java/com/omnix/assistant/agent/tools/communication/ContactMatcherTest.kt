@@ -33,6 +33,19 @@ class ContactMatcherTest {
     )
 
     @Test
+    fun `adjective surname in dative and genitive`() {
+        for (saved in listOf("Данил Майковский", "Danil Maykovskiy", "Майковский Данил", "Даниил Майковский")) {
+            val people = listOf(contact("Дания"), contact("Данияр"), contact("Мердан"), contact(saved))
+            assertEquals(saved, resolved(ContactMatcher.decide("данилу майковскому", people)))
+            assertEquals(saved, resolved(ContactMatcher.decide("майковскому", people)))
+            assertEquals(saved, resolved(ContactMatcher.decide("данила майковского", people)))
+        }
+        val women = listOf(contact("Анна Майковская"), contact("Анна Петрова"))
+        assertEquals("Анна Майковская", resolved(ContactMatcher.decide("анне майковской", women)))
+        assertEquals("Анна Петрова", resolved(ContactMatcher.decide("анне петровой", women)))
+    }
+
+    @Test
     fun `cyrillic query finds latin contact`() {
         assertEquals("Osman", resolved(ContactMatcher.decide("Осман", book)))
         assertEquals("Mama", resolved(ContactMatcher.decide("Мама", book)))

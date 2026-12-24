@@ -5,7 +5,6 @@ import com.omnix.assistant.agent.decision.PrivacyLevel
 import com.omnix.assistant.core.result.Resource
 import com.omnix.assistant.data.remote.OmnixApiClient
 import com.omnix.assistant.domain.models.Message
-import com.omnix.assistant.domain.models.MessageRole
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -168,11 +167,8 @@ class OmnixApiAiClient @Inject constructor(
             // CR-03: преобразуем доменные Message → DTO, исключаем SYSTEM
             // (systemPrompt отправляется отдельно и серверный базовый промпт
             // не должен дублироваться через историю).
-            history = history
-                // Только реплики пользователя и OMNIX: SYSTEM-строки и красные
-                // ERROR-пузыри — служебные, сервер их не знает (роль "error"
-                // раньше превращала каждый следующий ответ в INVALID_REQUEST).
-                .filter { (it.role == MessageRole.USER || it.role == MessageRole.ASSISTANT) && it.text.isNotBlank() }
+            // Роли "error" сервер не знает: раньше она превращала каждый следующий ответ в INVALID_REQUEST.
+            history = com.omnix.assistant.domain.chat.ChatHistoryWindow.forModel(history)
                 .map {
                     com.omnix.assistant.data.remote.MessageDto(
                         role = it.role.value,

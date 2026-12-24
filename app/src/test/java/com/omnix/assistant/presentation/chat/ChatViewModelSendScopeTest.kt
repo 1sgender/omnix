@@ -1,6 +1,7 @@
 package com.omnix.assistant.presentation.chat
 
 import android.content.Context
+import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
 import com.omnix.assistant.agent.executor.ToolExecutor
 import com.omnix.assistant.core.result.Resource
@@ -9,7 +10,6 @@ import com.omnix.assistant.domain.chat.ChatConversationStore
 import com.omnix.assistant.domain.models.PromptExecutionResult
 import com.omnix.assistant.domain.models.VoiceSettings
 import com.omnix.assistant.domain.repository.MessageRepository
-import com.omnix.assistant.domain.usecases.ClearChatHistoryUseCase
 import com.omnix.assistant.domain.usecases.GetChatHistoryUseCase
 import com.omnix.assistant.domain.usecases.GetSettingsUseCase
 import com.omnix.assistant.domain.usecases.SendPromptUseCase
@@ -53,6 +53,7 @@ class ChatViewModelSendScopeTest {
     private lateinit var messageRepository: MessageRepository
     private lateinit var sendScope: ChatSendScope
     private val conversationStore = ChatConversationStore()
+    private val draft = ChatDraft()
 
     @Before
     fun setUp() {
@@ -87,7 +88,6 @@ class ChatViewModelSendScopeTest {
     private fun createViewModel() = ChatViewModel(
         context = context,
         getChatHistoryUseCase = getChatHistory,
-        clearChatHistoryUseCase = mockk<ClearChatHistoryUseCase>(relaxed = true),
         sendPromptUseCase = sendPrompt,
         getSettingsUseCase = getSettings,
         speechRecognizerManager = mockk<SpeechRecognizerManager>(relaxed = true),
@@ -95,7 +95,8 @@ class ChatViewModelSendScopeTest {
         messageRepository = messageRepository,
         answerOriginStore = ChatAnswerOriginStore(),
         conversationStore = conversationStore,
-        sendScope = sendScope
+        sendScope = sendScope,
+        draft = draft
     )
 
     /** sendPrompt ждёт [gate]; [finished] — дошёл ли запрос до конца, а не был отменён. */
@@ -126,6 +127,26 @@ class ChatViewModelSendScopeTest {
 
         assertTrue("запрос дошёл до сохранения ответа", finished)
         assertNull(sendScope.sendingConversationId.value)
+    }
+
+    @Test
+    fun `an unsent message waits for the chat to be opened again`() = runTest {
+        val first = createViewModel()
+        first.onInputTextChanged("не дописал")
+        ViewModelStore().apply { put("chat", first) }.clear()
+
+        assertEquals("не дописал", createViewModel().uiState.value.inputText)
+        assertEquals("черновик отдаётся один раз", "", createViewModel().uiState.value.inputText)
+    }
+
+    @Test
+    fun `a photo that was not sent yet waits too`() = runTest {
+        draft.keep(ChatDraft.Unsent(text = "", imageId = "photo-1"))
+        val reopened = createViewModel()
+        assertEquals("photo-1", reopened.uiState.value.pendingImageId)
+        ViewModelStore().apply { put("chat", reopened) }.clear()
+
+        assertEquals("photo-1", createViewModel().uiState.value.pendingImageId)
     }
 
     @Test

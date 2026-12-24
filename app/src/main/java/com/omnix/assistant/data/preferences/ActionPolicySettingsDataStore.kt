@@ -59,7 +59,9 @@ class DataStoreActionPolicySettingsProvider @Inject constructor(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val loaded = CompletableDeferred<Unit>()
-    private val state = MutableStateFlow(ActionPolicySettings())
+    private val state = MutableStateFlow(
+        ActionPolicySettings(callPolicy = parseCallPolicy(null), messagingPolicy = parseMessagingPolicy(null))
+    )
 
     override val settings: StateFlow<ActionPolicySettings> = state.asStateFlow()
 

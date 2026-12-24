@@ -88,15 +88,53 @@ object SpeechLanguage {
         }
     }
 
-    /** Язык латинского текста по особым буквам и частым английским словам; null — не ясно. */
+    /** Язык [text], если он виден по самому тексту; null — не ясно (имя, число, пара слов). */
+    fun certainLanguage(text: String): AppLanguage? {
+        val letters = text.count { it.isLetter() }
+        if (letters == 0) return null
+        val cyrillic = text.count { it.isLetter() && it in 'Ѐ'..'ӿ' }
+        val lower = text.lowercase()
+        return when {
+            cyrillic >= letters * SCRIPT_SHARE ->
+                if (lower.any { it in KAZAKH_LETTERS }) AppLanguage.KK else AppLanguage.RU
+            letters - cyrillic >= letters * SCRIPT_SHARE -> latinLanguage(lower)
+            else -> null
+        }
+    }
+
+    /** Язык латинского текста по особым буквам и частым словам; null — не ясно. */
     private fun latinLanguage(lower: String): AppLanguage? = when {
         lower.any { it in TURKMEN_LETTERS } -> AppLanguage.TK
         lower.any { it in TURKISH_LETTERS } -> AppLanguage.TR
+        isPlainTurkmen(lower) -> AppLanguage.TK
         // Английский раньше узбекского: «who's» содержит «o'», но это не узбекская буква.
         lower.split(NON_LETTERS).count { it in ENGLISH_WORDS } >= MIN_ENGLISH_WORDS -> AppLanguage.EN
         UZBEK_MARKS.any { it in lower } -> AppLanguage.UZ
         else -> null
     }
+
+    /**
+     * Туркменский без особых букв: в переписке пишут «nahili, nirede sen, gelyarin».
+     * Коротким сообщениям хватает одного такого слова, длинным — двух.
+     */
+    private fun isPlainTurkmen(lower: String): Boolean {
+        val words = lower.split(NON_LETTERS).filter { it.isNotEmpty() }
+        val hits = words.count { it in TURKMEN_WORDS || TURKMEN_VERB.matches(it) }
+        return hits >= if (words.size <= SHORT_MESSAGE_WORDS) 1 else 2
+    }
+
+    private const val SHORT_MESSAGE_WORDS = 4
+    private val TURKMEN_VERB = Regex("\\p{L}{2,}(yaryn|yarin|yarsyn|yarsin|yarys|yaris|yarlar)")
+    private val TURKMEN_WORDS = setOf(
+        "nahili", "nahilisin", "nirede", "nirde", "nira", "nireden", "hacan", "haçan", "nace", "naçe", "nadip",
+        "bolyar", "bolya", "bolyarmy", "yagday", "yagdaylar", "yagdayyn", "gowy", "gowumy", "gowymy", "gowuja",
+        "sagbol", "sagboluň", "hawa", "habar", "habarlar", "habaryn", "ertir", "agsam", "agşam", "dusundim",
+        "düşündim", "dusnukli", "düşnükli", "dostum", "hazir", "häzir", "gelyan", "gidyan", "edyan", "aydyan",
+        "aydaray", "ugrat", "ugradaryn", "ugradayyn", "oyde", "öýde", "okuwda", "kakam", "ejem", "howwa",
+        "yogam", "eyle", "eyleme", "seyle", "şeyle", "beyle", "gaty", "onat", "yagsy", "ýagşy",
+        "tuweleme", "gerekmi", "geldim", "geldin", "geldinmi", "gelersin", "gideris", "gelsene", "aytsana",
+        "salam", "salamalar", "hayys", "haýyş", "wagtyn", "wagtyň", "bilyan", "bilemok", "bilmedim"
+    )
 
     /** Доля букв одного письма, с которой текст считается написанным им. */
     private const val SCRIPT_SHARE = 0.6

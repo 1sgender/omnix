@@ -33,6 +33,14 @@ class OfflinePack @Inject constructor(
     val totalSizeMb: Int
         get() = localSpec.approxSizeMb + speechParts.sumOf { it.approxSizeMb }
 
+    /**
+     * Сколько ещё скачать, МБ: только недостающие части (17.12: модель уже была на телефоне,
+     * а вопрос при запуске называл полный размер пакета — 1848 МБ).
+     */
+    suspend fun missingSizeMb(): Int =
+        (if (localModel.isModelInstalled()) 0 else localSpec.approxSizeMb) +
+            speechParts.filterNot { speech.isInstalled(it) }.sumOf { it.approxSizeMb }
+
     /** Все части на телефоне. */
     suspend fun isInstalled(): Boolean =
         localModel.isModelInstalled() && speechParts.all { speech.isInstalled(it) }
@@ -71,7 +79,7 @@ class OfflinePack @Inject constructor(
             else -> listOf(OfflineSpeechModels.RU_ASR)
         }
         models.filter { it.isPublished && !speech.isInstalled(it) && !speech.isBusy(it) }
-            .forEach { speech.download(it, overMetered = false) }
+            .forEach { speech.download(it, overMetered = null) }
         // Новая туркменская модель на месте — прежняя (270 МБ) больше не нужна.
         if (speech.isInstalled(OfflineSpeechModels.TK_ASR)) speech.removeLegacy()
     }

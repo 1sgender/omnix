@@ -288,6 +288,15 @@ class FastCommandRouterTest {
     }
 
     @Test
+    fun `weather for tomorrow keeps the city and the day`() {
+        val handled = router.route("Какая погода завтра в Ашхабаде?") as FastRouteResult.HandledLocally
+
+        assertEquals("intelligence.weather", handled.toolCall?.toolId)
+        assertEquals("Ашхабад", handled.toolCall?.arguments?.get("location")?.jsonPrimitive?.content)
+        assertEquals("1", handled.toolCall?.arguments?.get("days_ahead")?.jsonPrimitive?.content)
+    }
+
+    @Test
     fun `weather in ashgabat is routed as named city not hardcoded`() {
         val result = router.route("погода в Ашхабаде")
         assertTrue(result is FastRouteResult.HandledLocally)
@@ -594,7 +603,12 @@ class FastCommandRouterTest {
             "позвони маме, пожалуйста" to "маме",
             "позвони папе срочно" to "папе",
             "позвони пожалуйста брату" to "брату",
-            "набери Осману сейчас" to "осману"
+            "набери Осману сейчас" to "осману",
+            // Демо на питче 19.12: запятые, «-ка» и «срочно» перед глаголом.
+            "позвони, пожалуйста, Мердану" to "мердану",
+            "позвони-ка Мердану" to "мердану",
+            "срочно позвони Мердану" to "мердану",
+            "пожалуйста, позвони маме" to "маме"
         )
         for ((phrase, recipient) in expected) {
             val call = (router.route(phrase) as FastRouteResult.HandledLocally).toolCall!!

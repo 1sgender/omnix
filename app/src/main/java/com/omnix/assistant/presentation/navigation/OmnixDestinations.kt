@@ -86,10 +86,12 @@ sealed class OmnixDestination(val route: String) {
  * privacy, settings sections) keeps Me lit. A route that belongs to no tab
  * (first run, none) lights nothing.
  */
-fun tabForRoute(route: String?): OmnixDestination? = when (route) {
+fun tabForRoute(route: String?, from: String? = null): OmnixDestination? = when (route) {
+    // «Напоминания» открываются и с «Главной», и из «Я»: горит вкладка, откуда пришли.
+    OmnixDestination.Reminders.route ->
+        if (from == OmnixDestination.Me.route) OmnixDestination.Me else OmnixDestination.Home
     OmnixDestination.Home.route,
-    OmnixDestination.Translator.route,
-    OmnixDestination.Reminders.route -> OmnixDestination.Home
+    OmnixDestination.Translator.route -> OmnixDestination.Home
     OmnixDestination.Chat.route -> OmnixDestination.Chat
     OmnixDestination.Me.route,
     OmnixDestination.Devices.route,

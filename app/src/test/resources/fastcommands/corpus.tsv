@@ -233,8 +233,8 @@ productivity.ear_briefing	утренний брифинг
 productivity.ear_briefing	что нового
 intelligence.translate	переведи на английский я тебя люблю
 intelligence.translate	переведи на турецкий спасибо
-memory.forget	забудь мой адрес
-memory.forget	удали из памяти мою машину
+local	забудь мой адрес
+local	удали из памяти мою машину
 productivity.alarm_timer	поставь будильник на 7 утра
 productivity.alarm_timer	разбуди в 6:30
 productivity.alarm_timer	таймер на 5 минут
@@ -332,7 +332,7 @@ location.navigation	поехали в Мары
 intelligence.translate	Переведи на английский: доброе утро.
 intelligence.translate	как переводится hello
 intelligence.translate	переведи thank you
-memory.forget	Забудь мой номер машины.
+local	Забудь мой номер машины.
 accessibility.screen_reader	Прочитай что на экране.
 accessibility.screen_reader	Что на экране?
 system.device_info	какая у меня модель телефона

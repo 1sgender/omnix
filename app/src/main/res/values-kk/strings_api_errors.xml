@@ -16,12 +16,13 @@
     <string name="api_err_invalid_request">Сервер сұрауды қабылдамады: мәтін мен тіркемелерді тексеріңіз.</string>
     <string name="api_err_payload_too_large">Сұрау тым ұзын.</string>
     <string name="api_err_unknown">OMNIX серверіне қосылу мүмкін болмады (код %1$s).</string>
-    <string name="api_err_network">OMNIX серверіне жүгінгенде желі қатесі: %1$s.</string>
-    <string name="api_err_net_timeout">сервер жауап бермейді (уақыт бітті)</string>
-    <string name="api_err_net_no_host">сервер табылмады — интернет жоқ немесе бұл желінің DNS-і сервер атауын таба алмайды</string>
-    <string name="api_err_net_no_connection">сервермен байланыс жоқ — интернетті тексеріңіз</string>
-    <string name="api_err_net_ssl">қорғалған байланыс мәселесі (SSL)</string>
-    <string name="api_err_net_other">желі қатесі (%1$s)</string>
+    <string name="api_err_network">OMNIX-пен байланысу мүмкін болмады: %1$s.</string>
+    <string name="api_err_net_timeout">сервер ұзақ жауап бермей жатыр</string>
+    <string name="api_err_net_busy_download">интернет OMNIX жаңартуын жүктеумен бос емес — жүктеу аяқталғанда қайталаңыз</string>
+    <string name="api_err_net_no_host">интернет жоқ немесе бұл желі серверге жібермейді — байланысты тексеріңіз немесе VPN қосыңыз</string>
+    <string name="api_err_net_no_connection">сервермен байланыс жоқ — интернетті тексеріңіз немесе VPN қосыңыз</string>
+    <string name="api_err_net_ssl">желі қорғалған байланысты үзеді — басқа желіні немесе VPN қолданып көріңіз</string>
+    <string name="api_err_net_other">байланыс жарты жолда үзілді — қайталап көріңіз</string>
     <string name="api_err_response_too_large">OMNIX сервері тым үлкен жауап жіберді.</string>
     <string name="api_err_request_failed">Сұрауды орындау мүмкін болмады.</string>
     <string name="api_err_stt_failed">Сөзді тану мүмкін болмады.</string>
@@ -35,4 +36,8 @@
     <string name="api_err_local_calm_reply">Дөрекі сөзсіз сөйлесейік. Қалай көмектесе аламын?</string>
     <string name="api_err_local_not_understood">Толық түсінбедім. Басқаша айтып бере аласыз ба?</string>
     <string name="api_err_cloud_silent_local_answer">Желі жауап бермейді, өзім жауап беремін.</string>
+    <string name="api_err_local_facts_need_cloud">Интернетсіз атауларды, есімдер мен күндерді шатастыруым мүмкін, сондықтан болжамаймын. «Авто» таңдаңыз — нақты жауап беремін.</string>
+    <string name="api_err_cloud_needed_file">Файлдар мен суреттерді бұлт оқиды, қазір ол жауап бермей тұр. Интернетті немесе VPN-ді тексеріп, қайталаңыз — файлды қайта тіркеудің қажеті жоқ.</string>
+    <string name="api_err_cloud_needed_action">Мұны істеу үшін маған бұлт керек, қазір ол жауап бермей тұр. Интернетті немесе VPN-ді тексеріп, қайталаңыз.</string>
+    <string name="api_err_cloud_needed_facts">Бұлт қазір жауап бермей тұр, онсыз атаулар мен күндерді шатастыруым мүмкін. Интернетті немесе VPN-ді тексеріп, қайталаңыз — нақты жауап беремін.</string>
 </resources>

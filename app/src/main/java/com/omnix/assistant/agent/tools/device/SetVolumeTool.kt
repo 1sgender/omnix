@@ -30,7 +30,7 @@ class SetVolumeTool @Inject constructor(
 ) : OmniTool {
 
     override val toolId: String = "device.volume"
-    override val description: String = "Управляет громкостью звука: сделать громче, тише, выключить звук, максимум или задать точный процент (0-100)"
+    override val description: String = "Управляет громкостью звука: узнать текущую, сделать громче, тише, выключить звук, максимум или задать точный процент (0-100)"
     override val category: ToolCategory = ToolCategory.DEVICE
     override val riskLevel: ToolRisk = ToolRisk.LOW
     override val isOffline: Boolean = true
@@ -41,7 +41,7 @@ class SetVolumeTool @Inject constructor(
         putJsonObject("properties") {
             putJsonObject("action") {
                 put("type", "string")
-                put("description", "up (громче), down (тише), mute (без звука), max (максимум), set (установить процент)")
+                put("description", "get (узнать текущую громкость, ничего не меняя), up (громче), down (тише), mute (без звука), max (максимум), set (установить процент)")
             }
             putJsonObject("percent") {
                 put("type", "number")
@@ -56,6 +56,7 @@ class SetVolumeTool @Inject constructor(
     override suspend fun execute(arguments: JsonObject): ToolExecutionResult {
         val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             ?: return ToolExecutionResult.failure("Аудио-служба недоступна", "NO_AUDIO_SERVICE")
+        if (isQuestion(arguments)) return currentLevel(am)
 
         val volumeAction = parseAction(arguments)
             ?: return ToolExecutionResult.failure("Неизвестное действие: ${arguments["action"]}", "UNKNOWN_ACTION")
@@ -107,6 +108,7 @@ class SetVolumeTool @Inject constructor(
     override suspend fun verify(arguments: JsonObject, draft: ToolExecutionResult): ToolExecutionResult {
         val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             ?: return ToolExecutionResult.failure("Аудио-служба недоступна", "NO_AUDIO_SERVICE")
+        if (isQuestion(arguments)) return currentLevel(am)
         val volumeAction = parseAction(arguments)
             ?: return ToolExecutionResult.failure("Неизвестное действие при верификации", "UNKNOWN_ACTION")
         // Исходное состояние — из draft.data (verify не хранит состояния в инструменте).
@@ -171,6 +173,22 @@ class SetVolumeTool @Inject constructor(
     }
 
     // ------------------------------------------------------------ helpers
+
+    private fun isQuestion(arguments: JsonObject): Boolean =
+        arguments["action"]?.jsonPrimitive?.contentOrNull?.lowercase()?.trim() == "get"
+
+    private fun currentLevel(am: AudioManager): ToolExecutionResult {
+        val now = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        val percent = ExecutionVerification.volumePercentOf(now, max)
+        return ToolExecutionResult.success(
+            summary = if (now == 0) "Звук на телефоне выключен." else "Громкость на телефоне $percent%.",
+            data = buildJsonObject {
+                put("volume", now)
+                put("max", max)
+            }
+        )
+    }
 
     private fun parseAction(arguments: JsonObject): VolumeAction? = when (
         arguments["action"]?.jsonPrimitive?.contentOrNull?.lowercase()?.trim()

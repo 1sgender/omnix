@@ -136,6 +136,8 @@ class HttpLicenseServerValidator @Inject constructor(
     // Активация — редкая операция: таймауты щедрые, чтобы медленные мобильные
     // сети (рукопожатие TLS + DNS) не превращались в ложный «сервер недоступен».
     private val client = OkHttpClient.Builder()
+        // Адрес из имени sslip.io: роутер может подменять DNS (127.0.0.1), VPN его часто не перехватывает.
+        .dns(com.omnix.assistant.core.network.EmbeddedIpDns)
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .callTimeout(30, TimeUnit.SECONDS)

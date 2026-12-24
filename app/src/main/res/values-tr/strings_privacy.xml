@@ -7,6 +7,21 @@
     <string name="omnix_privacy_card_title">Buluta ne gider</string>
     <string name="omnix_privacy_card_local">Yerel: telefondan hiçbir şey çıkmaz, cihazdaki model yanıtlar.</string>
     <string name="omnix_privacy_card_flash">Flash: isteğin metni ve son mesajlar OMNIX sunucusuna, oradan da bir yapay zeka sağlayıcısına (Google, Groq veya OpenRouter) gider.</string>
-    <string name="omnix_privacy_card_pro">Pro: aynısı, ancak sağlayıcı Anthropic (Claude). Özel istekler buluta yalnızca onayınla gider.</string>
+    <string name="omnix_privacy_card_pro">Pro: aynısı, ancak sağlayıcı Anthropic (Claude). İstekle birlikte eklenen fotoğraflar, dosyalar ve bellekten ilgili bilgiler de gider. OMNIX ayrıca sormaz.</string>
     <string name="omnix_privacy_card_speech">Konuşma: Türkmence ve çevirmen cümleleri tanıma için kısa ses olarak sunucuya ve Groq a gönderilir.</string>
+
+    <!-- Удаление памяти и истории: с разрешения администратора. -->
+    <string name="omnix_delete_needs_admin">Önce yönetici onaylar</string>
+    <string name="omnix_delete_sending">İstek gönderiliyor…</string>
+    <string name="omnix_delete_not_sent">İstek gönderilemedi. İnterneti kontrol edip tekrar deneyin.</string>
+    <string name="omnix_delete_failed">Silinemedi. Lütfen tekrar deneyin.</string>
+    <string name="omnix_delete_waiting">Yöneticinin onayı bekleniyor</string>
+    <string name="omnix_delete_rejected">Yönetici isteği reddetti</string>
+    <string name="omnix_delete_done">Silindi</string>
+    <string name="omnix_delete_now">Sil</string>
+    <string name="omnix_delete_send">İstek gönder</string>
+    <string name="omnix_delete_request_body">Yönetici yalnızca isteği görür, içeriği görmez. Onaydan sonra OMNIX verileri telefondan siler ve geri getirilemez.</string>
+    <string name="omnix_delete_take_back_title">İstek geri alınsın mı?</string>
+    <string name="omnix_delete_take_back_body">Veriler telefonda kalır. Daha sonra yeniden isteyebilirsiniz.</string>
+    <string name="omnix_delete_take_back">Geri al</string>
 </resources>

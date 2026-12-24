@@ -61,6 +61,10 @@ jobs:
           gradle-version: '8.7'
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
+      # Программа для компьютера (tools/pc) без зависимостей: её проверки идут секунды.
+      - name: Test the PC companion
+        run: node --test tools/pc/omnix-pc.test.mjs
+
       # ТОЛЬКО компиляция, без тестов, без lint, без детект, без Docker.
       # :server:compileKotlin   — JVM-сервер
       # :app:compileDevDebugKotlin — Android debug (compileDebugKotlin-variant с flavor dev)

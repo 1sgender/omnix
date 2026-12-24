@@ -16,12 +16,13 @@
     <string name="api_err_invalid_request">Сервер не принял запрос: проверьте текст и вложения.</string>
     <string name="api_err_payload_too_large">Запрос слишком длинный.</string>
     <string name="api_err_unknown">Не удалось связаться с сервером OMNIX (код %1$s).</string>
-    <string name="api_err_network">Ошибка сети при обращении к серверу OMNIX: %1$s.</string>
-    <string name="api_err_net_timeout">сервер не отвечает (таймаут)</string>
-    <string name="api_err_net_no_host">сервер не найден — нет интернета, либо DNS этой сети не резолвит домен сервера</string>
-    <string name="api_err_net_no_connection">нет соединения с сервером — проверьте подключение к интернету</string>
-    <string name="api_err_net_ssl">проблема защищённого соединения (SSL)</string>
-    <string name="api_err_net_other">сетевая ошибка (%1$s)</string>
+    <string name="api_err_network">Не получилось связаться с OMNIX: %1$s.</string>
+    <string name="api_err_net_timeout">сервер долго не отвечает</string>
+    <string name="api_err_net_busy_download">интернет занят загрузкой обновления OMNIX — повторите, когда она закончится</string>
+    <string name="api_err_net_no_host">нет интернета или эта сеть не пускает к серверу — проверьте связь или включите VPN</string>
+    <string name="api_err_net_no_connection">нет соединения с сервером — проверьте интернет или включите VPN</string>
+    <string name="api_err_net_ssl">сеть обрывает защищённое соединение — попробуйте другую сеть или VPN</string>
+    <string name="api_err_net_other">связь прервалась на полпути — попробуйте ещё раз</string>
     <string name="api_err_response_too_large">Сервер OMNIX вернул слишком большой ответ.</string>
     <string name="api_err_request_failed">Не удалось выполнить запрос.</string>
     <string name="api_err_stt_failed">Не удалось распознать речь.</string>
@@ -35,4 +36,8 @@
     <string name="api_err_local_calm_reply">Давайте без грубостей. Чем могу помочь?</string>
     <string name="api_err_local_not_understood">Не совсем понял. Скажите, пожалуйста, по-другому.</string>
     <string name="api_err_cloud_silent_local_answer">Сеть не отвечает, отвечаю сам.</string>
+    <string name="api_err_local_facts_need_cloud">Без интернета я могу перепутать названия, имена и даты, поэтому гадать не буду. Включите «Авто» — отвечу точно.</string>
+    <string name="api_err_cloud_needed_file">Файлы и фото разбирает облако, а оно сейчас не отвечает. Проверьте интернет или VPN и повторите — файл прикладывать заново не нужно.</string>
+    <string name="api_err_cloud_needed_action">Чтобы это сделать, мне нужно облако, а оно сейчас не отвечает. Проверьте интернет или VPN и повторите.</string>
+    <string name="api_err_cloud_needed_facts">Облако сейчас не отвечает, а без него я могу перепутать названия, имена и даты. Проверьте интернет или VPN и повторите — отвечу точно.</string>
 </resources>

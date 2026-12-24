@@ -5,10 +5,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import com.omnix.assistant.R
+import com.omnix.assistant.core.locale.OwnAppLocale
 import com.omnix.assistant.core.notification.OmnixNotificationStyle
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -26,6 +28,10 @@ import javax.inject.Inject
  */
 @AndroidEntryPoint
 class HinlenPlaybackService : Service() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(OwnAppLocale.wrap(newBase))
+    }
 
     @Inject lateinit var player: HinlenPlayer
 

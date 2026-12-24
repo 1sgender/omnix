@@ -5,9 +5,12 @@ import com.omnix.assistant.agent.media.MediaIntentParser
 import com.omnix.assistant.agent.media.MusicRequestParser
 import com.omnix.assistant.agent.media.MusicStyle
 import com.omnix.assistant.agent.model.ToolCall
+import com.omnix.assistant.agent.memory.v2.MemoryExtractionEngine
+import com.omnix.assistant.agent.pc.PcCommand
 import com.omnix.assistant.agent.reminder.ReminderTimeParser
 import com.omnix.assistant.agent.reminder.ReminderVoiceCommand
 import com.omnix.assistant.agent.tools.productivity.ReminderTool
+import com.omnix.assistant.agent.weather.WeatherQuestion
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -69,16 +72,22 @@ class FastCommandRouter @Inject constructor() {
         //     Только фраза целиком; есть ли что отмечать, решает инструмент
         //     («нет активного напоминания»). Раньше правила 0.9: «напомни позже».
         ReminderVoiceCommand.parse(q)?.let { command ->
-            val (action, minutes) = when (command) {
-                ReminderVoiceCommand.Command.Done -> ReminderVoiceCommand.ACTION_DONE to 0
-                is ReminderVoiceCommand.Command.Snooze -> ReminderVoiceCommand.ACTION_SNOOZE to command.minutes
+            val action = when (command) {
+                ReminderVoiceCommand.Command.Done -> ReminderVoiceCommand.ACTION_DONE
+                is ReminderVoiceCommand.Command.Snooze -> ReminderVoiceCommand.ACTION_SNOOZE
+                is ReminderVoiceCommand.Command.Cancel -> ReminderVoiceCommand.ACTION_CANCEL
             }
             return FastRouteResult.HandledLocally(
                 toolCall = ToolCall(
                     toolId = ReminderVoiceCommand.TOOL_ID,
                     arguments = buildJsonObject {
                         put(ReminderVoiceCommand.ARG_ACTION, action)
-                        if (minutes > 0) put(ReminderVoiceCommand.ARG_MINUTES, minutes)
+                        if (command is ReminderVoiceCommand.Command.Snooze) {
+                            put(ReminderVoiceCommand.ARG_MINUTES, command.minutes)
+                        }
+                        if (command is ReminderVoiceCommand.Command.Cancel) {
+                            put(ReminderVoiceCommand.ARG_ABOUT, command.about)
+                        }
                     }
                 ),
                 immediateVoiceResponse = "Секунду."
@@ -115,11 +124,41 @@ class FastCommandRouter @Inject constructor() {
                     put("value", ((command.seconds + SECONDS_PER_MINUTE - 1) / SECONDS_PER_MINUTE).coerceAtLeast(1))
                     put("seconds", command.seconds)
                 } to "Ставлю таймер."
+                is AlarmVoiceCommand.Command.CancelAlarm -> buildJsonObject {
+                    put("type", "alarm")
+                    put("action", "cancel")
+                    command.hour?.let { put("value", it) }
+                    if (command.hour != null) put("minute", command.minute)
+                } to "Выключаю будильник."
+                AlarmVoiceCommand.Command.CancelTimer -> buildJsonObject {
+                    put("type", "timer")
+                    put("action", "cancel")
+                } to "Открываю таймеры."
             }
             return FastRouteResult.HandledLocally(
                 toolCall = ToolCall(toolId = AlarmVoiceCommand.TOOL_ID, arguments = arguments),
                 immediateVoiceResponse = reply
             )
+        }
+
+        // 0.98 «… на компьютере»: понятые команды уже ушли на компьютер (PcCommand), остальное
+        //      решает ИИ — на телефоне такую фразу выполнять нельзя.
+        if (PcCommand.isAboutPc(q)) return FastRouteResult.ForwardToLlm
+
+        // 0.985 «Забудь …»: память не удаляется ни сама, ни по просьбе (владелец, 23.12).
+        //       Раньше вопросов: «забудь, где я живу» — приказ, а не вопрос «где».
+        MemoryExtractionEngine.forgetTarget(q)?.let { said ->
+            val target = said.replace(FORGET_LEADING, "").trim(',', '.', '!', ' ', '-', '—')
+            // «забудь об этом», «забудь, неважно» — реплика в разговоре, а не что стереть.
+            // «забудь всё, что я говорил про отпуск, мы не едем» — тоже.
+            if (target.isNotEmpty() && target !in FORGET_NOT_A_TARGET && !target.startsWith("это") && !target.contains(',')) {
+                return FastRouteResult.HandledLocally(immediateVoiceResponse = MEMORY_IS_NOT_DELETED)
+            }
+        }
+
+        // «Удали всё, что ты обо мне помнишь»: ИИ отвечал «удалил», хотя память цела (23.12).
+        if (ERASE_MEMORY.containsMatchIn(q) && !DEVICE_MEMORY.containsMatchIn(q)) {
+            return FastRouteResult.HandledLocally(immediateVoiceResponse = MEMORY_IS_NOT_DELETED)
         }
 
         // 0.99 Вопрос «как/почему/что такое…» или просьба написать текст — не команда
@@ -129,24 +168,6 @@ class FastCommandRouter @Inject constructor() {
         // Разговор о предмете, а не просьба: «скриншот это что», «блютуз наушники какие
         // купить», «громкость у телевизора как настроить», «яркость солнца вредна».
         if (ABOUT_A_THING.containsMatchIn(q) && !WEATHER_ASK.containsMatchIn(q)) return FastRouteResult.ForwardToLlm
-
-        // 1. Команды забывания / очистки памяти (Memory 2.0 Governance)
-        if (q.startsWith("забудь") || q.startsWith("удали из памяти") || q.startsWith("сотри из памяти")) {
-            val target = q.replace(Regex("^(забудь|удали из памяти|сотри из памяти)\\s*"), "")
-                .replace(Regex("^(что я|что у меня|обо мне|про|мою|мой)\\s*"), "").trim()
-            // «забудь об этом», «забудь, неважно» — реплика в разговоре, а не что стереть.
-            val cleanTarget = target.trim(',', '.', '!', ' ', '-', '—')
-            // «забудь всё, что я говорил про отпуск, мы не едем» — реплика, а не что стереть.
-            if (cleanTarget.isNotEmpty() && cleanTarget !in FORGET_NOT_A_TARGET && !cleanTarget.startsWith("это") && !cleanTarget.contains(',')) {
-                return FastRouteResult.HandledLocally(
-                    toolCall = ToolCall(
-                        toolId = "memory.forget",
-                        arguments = buildJsonObject { put("target", target) }
-                    ),
-                    immediateVoiceResponse = "Удаляю информацию о \"$target\" из памяти."
-                )
-            }
-        }
 
         // 1.1 Создание голосовых сценариев автоматизации ("Когда подключатся наушники — включи музыку")
         //     Только с глаголом-приказом и без признаков вопроса: «Когда зарядится
@@ -340,7 +361,18 @@ class FastCommandRouter @Inject constructor() {
         // Целыми словами и только командой: «громкое дело», «тишина», «прибавка к зарплате»,
         // «какой звук у кота» раньше меняли громкость («Сделал громче»).
         if (!aboutBrightness && isVolumeCommand(q)) {
+            // Вопрос — это не просьба: «какая громкость?» отвечает числом и ничего не меняет.
+            if (VOLUME_ASK.containsMatchIn(q)) {
+                return FastRouteResult.HandledLocally(
+                    toolCall = ToolCall(
+                        toolId = "device.volume",
+                        arguments = buildJsonObject { put("action", "get") }
+                    ),
+                    immediateVoiceResponse = "Смотрю громкость."
+                )
+            }
             val percentMatch = Regex("""(\d+)\s*(%|процент)""").find(q)
+                ?: VOLUME_NUMBER.find(q)?.takeUnless { VOLUME_STEP_WORD.containsMatchIn(q) }
             if (percentMatch != null) {
                 val percent = percentMatch.groupValues[1].toIntOrNull() ?: 50
                 return FastRouteResult.HandledLocally(
@@ -435,16 +467,11 @@ class FastCommandRouter @Inject constructor() {
         if ((((q.contains("погод") && !q.contains("погоди")) || q.contains("weather")) && !WEATHER_NOT_A_PLACE.containsMatchIn(q)) ||
             WEATHER_ASK.containsMatchIn(q)
         ) {
-            // \p{L} — любые буквы (кириллица + латиница), \w матчит только ASCII.
-            val cityMatch = Regex("""погод\p{L}*\s+(?:в|во)\s+([\p{L}\-]{2,40})""").find(q)
-            val city = cityMatch?.groupValues?.get(1)?.trim()
-                ?.let(::normalizeCityName)
-                ?.takeIf { it.isNotBlank() && it != "На" }
-
-            val arguments = if (city != null && !isCurrentLocationKeyword(city)) {
-                buildJsonObject { put("location", city) }
-            } else {
-                buildJsonObject { }
+            val asked = WeatherQuestion.parse(q)
+            val city = asked.place?.let(::normalizeCityName)?.takeIf { !isCurrentLocationKeyword(it) }
+            val arguments = buildJsonObject {
+                city?.let { put("location", it) }
+                if (asked.daysAhead > 0) put("days_ahead", asked.daysAhead)
             }
 
             return FastRouteResult.HandledLocally(
@@ -555,10 +582,14 @@ class FastCommandRouter @Inject constructor() {
         }
 
         // 11. Телефонный звонок
-        if (CALL_VERB.containsMatchIn(q)) {
-            // «позвони маме, пожалуйста»: вежливость не часть имени контакта,
-            // иначе поиск «маме пожалуйста» не находит никого.
-            val contact = stripPoliteFillers(q.replace(Regex("^(позвони|набери|вызови)\\s*(?:на номер\\s+|по номеру\\s+|на\\s+(?=[+\\d]))?"), ""))
+        // «срочно позвони Мердану», «пожалуйста, позвони маме» — то же, что «позвони …».
+        val callQ = q.replace(CALL_LEADING_FILLER, "")
+        if (CALL_VERB.containsMatchIn(callQ)) {
+            // «позвони маме, пожалуйста», «позвони, пожалуйста, маме», «позвони-ка маме»:
+            // вежливость не часть имени контакта, иначе поиск никого не находит.
+            val contact = stripPoliteFillers(
+                callQ.replace(Regex("^(позвони|набери|вызови)(?:-ка)?[\\s,]*(?:на номер\\s+|по номеру\\s+|на\\s+(?=[+\\d]))?"), "")
+            )
             val isNumber = contact.isNotEmpty() && contact.all { it.isDigit() || it in "+-() " }
             // «набери воды», «вызови такси до аэропорта» — не звонок контакту.
             if (isNumber || (contact.isNotEmpty() && !NOT_A_CONTACT.containsMatchIn(contact) && contact.split(' ').size <= MAX_CONTACT_WORDS)) {
@@ -839,7 +870,7 @@ private val TRAILING_POLITE_FILLERS = Regex(
 private val LEADING_POLITE_FILLERS = Regex("^(?:(?:пожалуйста|срочно|please)(?:[,\\s]+|$))+")
 
 private fun stripPoliteFillers(text: String): String =
-    LEADING_POLITE_FILLERS.replace(TRAILING_POLITE_FILLERS.replace(text.trim(), ""), "").trim(' ', ',', '.', '!')
+    LEADING_POLITE_FILLERS.replace(TRAILING_POLITE_FILLERS.replace(text.trim().trimStart(',', ' '), ""), "").trim(' ', ',', '.', '!')
 
 /** Глагол-приказ в правиле автоматизации: «…включи музыку», «…поставь на паузу», «…скажи привет». */
 private val AUTOMATION_ACTION_VERB = Regex(
@@ -901,13 +932,41 @@ private val KNOWLEDGE_REQUEST = Regex(
         "можно|лучше|часто|долго))(?!\\p{L})"
 )
 
-private val FORGET_NOT_A_TARGET = setOf("это", "об этом", "про это", "неважно", "не важно", "забей")
+/** Ответ на «забудь …» — и когда удалить память вздумал ИИ. */
+internal const val MEMORY_IS_NOT_DELETED =
+    "Я ничего не удаляю из памяти: ни сам, ни по просьбе. Удалить можно только вручную в приложении: " +
+        "раздел «Я», «Конфиденциальность»."
+
+private val ERASE_MEMORY = Regex(
+    "^(?:омни,?\\s+)?(?:пожалуйста,?\\s+)?(?:удали|сотри|очисти|обнули|сбрось|убери)(?:те)?(?!\\p{L}).*" +
+        "(?<!\\p{L})(?:памят\\p{L}*|воспоминани\\p{L}*|(?:помнишь|знаешь|запомнил\\p{L}*)" +
+        "(?=.*(?:обо мне|про меня)|$)|(?:обо мне|про меня)(?!\\p{L}))"
+)
+
+/** Память телефона, а не OMNIX: «очисти память телефона», «удали фото из памяти». */
+private val DEVICE_MEMORY = Regex(
+    "(?<!\\p{L})(?:телефон|устройств|смартфон|карт[ыеуа]|флеш|компьютер|ноутбук|кэш|кеш|фото|видео|файл|приложени|" +
+        "заметк|сообщени|письм|контакт|напоминани|будильник|событи|встреч|пост|запис)\\p{L}*"
+)
+
+private val FORGET_LEADING = Regex("^(?:что у меня|мою|мой)\\s+")
+private val FORGET_NOT_A_TARGET = setOf(
+    "это", "неважно", "не важно", "забей", "мне", "меня", "нем", "ней", "них",
+    "it", "that", "this", "me", "him", "her", "them", "bu", "muny", "ony", "bunu", "onu", "gitsin", "meni"
+)
 
 private val BRIEFING_PHRASES = setOf(
     "что нового", "что нового у меня", "сводка", "сводка дня", "дай сводку", "утренняя сводка", "вечерняя сводка"
 )
 
 private val VOLUME_WORD = Regex("(?<!\\p{L})(?:громкост\\p{L}*|громче|погромче|тише|потише)(?!\\p{L})")
+private val VOLUME_ASK = Regex(
+    "^(?:а\\s+)?(?:какая|какой|сколько|насколько|узнай|проверь|скажи|покажи)(?!\\p{L}).*громкост|" +
+        "^громкост\\p{L}*(?:\\s+(?:телефона|звука|сейчас|какая|сколько))*$"
+)
+/** «громкость 30», «звук на 40»: без слова «процентов» раньше просто делало громче. */
+private val VOLUME_NUMBER = Regex("(?:громкост\\p{L}*|звук)\\s+(?:\\p{L}+\\s+){0,2}(\\d{1,3})$")
+private val VOLUME_STEP_WORD = Regex("прибав|добав|убав|увелич|уменьш|громче|тише")
 private val MUTE_WORD = Regex("(?<!\\p{L})(?:мут|замуть|без звука)(?!\\p{L})")
 private val SOUND_VERB = Regex(
     "(?<!\\p{L})(?:сделай|выключи|включи|отключи|верни|убери|прибавь|убавь|уменьши|увеличь|поставь|установи)(?!\\p{L})"
@@ -945,6 +1004,8 @@ private val WEATHER_NOT_A_PLACE = Regex(
 
 private val DND_VERB = Regex("(?<!\\p{L})(?:включи|выключи|отключи|поставь|активируй|сними|убери)(?!\\p{L})")
 
+/** «срочно позвони …», «пожалуйста, позвони …»: слово перед глаголом звонка. */
+private val CALL_LEADING_FILLER = Regex("^(?:(?:срочно|пожалуйста|быстро|please)[,\\s]+)+(?=(?:позвони|набери|вызови)(?!\\p{L}))")
 private val CALL_VERB = Regex("^(?:позвони|набери|вызови)(?!\\p{L})")
 private val NOT_A_CONTACT = Regex(
     "(?<!\\p{L})(?:воды|воду|ванну|такси|скорую|полицию|лифт|мастера|врача на дом|текст|номер|вес|скорость|очки|баллы|" +

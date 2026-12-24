@@ -165,7 +165,6 @@
     <string name="omnix_chat_suggestion_2">Sunʼiy intellekt qanday ishlashini oddiy tushuntir</string>
     <string name="omnix_chat_suggestion_3">Doʻstimga qisqa tabrik yozishga yordam ber</string>
     <string name="omnix_chat_empty_title">Sizga qanday yordam bera olaman?</string>
-    <string name="omnix_chat_clear_confirm_title">Bu suhbat tozalansinmi?</string>
     <string name="omnix_chat_clear_confirm_body">Barcha xabarlar bu qurilmadan oʻchiriladi.</string>
     <string name="omnix_chat_thinking">OMNIX oʻylamoqda…</string>
     <string name="omnix_chat_dictation_start">Ovoz bilan yozish</string>
@@ -179,21 +178,17 @@
     <string name="omnix_chat_consent_allow">Bulutga yuborish</string>
     <string name="omnix_chat_consent_keep_local">Qurilmada qolsin</string>
     <string name="omnix_translator_title">Tarjimon</string>
-    <string name="omnix_translator_i_speak">Men gapiraman</string>
-    <string name="omnix_translator_partner">Suhbatdosh</string>
+    <string name="omnix_translator_i_speak">Tarjima tili</string>
+    <string name="omnix_translator_partner">Qaysi tildan</string>
     <string name="omnix_translator_status_online">ONLAYN</string>
     <string name="omnix_translator_status_offline">OFLAYN</string>
-    <string name="omnix_translator_to_ears">Quloqchinga</string>
+    <string name="omnix_translator_to_ears">Quloqchinimga</string>
     <string name="omnix_translator_to_phone">Telefonda ovoz chiqarib</string>
     <string name="omnix_translator_pause">Pauza</string>
     <string name="omnix_translator_speak">Boshlash</string>
     <string name="omnix_translator_end">Tugatish va tozalash</string>
     <string name="omnix_translator_auto_detect">Oʻzim aniqlayman</string>
-    <string name="omnix_translator_ears">Sizning quloqchiningiz: %1$s · suhbatdoshniki: %2$s</string>
-    <string name="omnix_translator_ear_left">chap</string>
-    <string name="omnix_translator_ear_right">oʻng</string>
-    <string name="omnix_translator_swap_ears">Quloqchinlarni almashtirish</string>
-    <string name="omnix_translator_hint">Ikkinchi quloqchinni suhbatdoshingizga bering, telefonni oʻrtangizga qoʻying va navbat bilan gapiring. OMNIX kim qaysi tilda gapirayotganini oʻzi aniqlaydi va boshqasining qulogʻiga tarjima qiladi.</string>
+    <string name="omnix_translator_hint">OMNIX suhbatdoshingizni tinglaydi va uning nutqini sizning tilingizga tarjima qiladi — quloqchinga yoki telefondan ovoz chiqarib. Sizning nutqingiz tarjima qilinmaydi. Tugatish uchun «stop» deng.</string>
     <string name="omnix_translator_hearing">Tinglayapman…</string>
     <string name="omnix_translator_working">Tarjima qilyapman…</string>
     <string name="omnix_translator_waiting">Tilini bilish uchun suhbatdoshning birinchi gapini kutyapman</string>
@@ -235,7 +230,7 @@
     <string name="omnix_privacy_stored_on_device">Shu telefonda saqlanadi</string>
     <string name="omnix_privacy_not_stored">Saqlanmaydi</string>
     <string name="omnix_privacy_cloud">Bulutda qayta ishlash</string>
-    <string name="omnix_privacy_cloud_controlled">Shaxsiy soʻrovlarni yuborishdan oldin soʻraydi</string>
+    <string name="omnix_privacy_cloud_controlled">So‘ramasdan darhol yuboriladi. Hammasi telefonda qolishi uchun «Sunʼiy intellekt modeli» bo‘limida «Lokal»ni tanlang</string>
     <string name="omnix_privacy_permissions">Ruxsatlar</string>
     <string name="omnix_privacy_permissions_manage">Boshqarish</string>
     <string name="omnix_privacy_delete_history">Ovoz tarixini oʻchirish</string>
@@ -285,7 +280,7 @@
     <string name="omnix_local_model_loading_screen">Mahalliy model yuklanmoqda…</string>
     <string name="omnix_launch_checking">Litsenziya tekshirilmoqda…</string>
     <string name="omnix_launch_unreachable_title">OMNIX serveriga ulanish yoʻq</string>
-    <string name="omnix_launch_unreachable_body">Litsenziyani tekshirib boʻlmadi. Internetni tekshirib, qayta urinib koʻring.</string>
+    <string name="omnix_launch_unreachable_body">Litsenziyani tekshirib boʻlmadi. Internetni tekshiring yoki VPNni yoqib, qayta urinib koʻring.</string>
     <string name="omnix_launch_retry">Qayta urinish</string>
     <string name="omnix_setup_welcome_title">Quloqchiningizdagi ovoz</string>
     <string name="omnix_setup_welcome_body">OMNIX sizni quloqchin orqali eshitadi, ovoz chiqarib javob beradi va telefoningizni boshqaradi.</string>
@@ -319,15 +314,12 @@
     <string name="omnix_language_title">Til</string>
     <string name="omnix_language_system">Telefondagi kabi</string>
     <string name="omnix_language_hint">OMNIX tanlangan tilda koʻrsatadi, tinglaydi va gapiradi. Turkman tili uchun ovoz va nutqni tanish telefonga Wi-Fi orqali oʻzi yuklab olinadi.</string>
-    <string name="omnix_language_old_android">Ilova ichida til tanlash Android 13 yoki yangisini talab qiladi. OMNIX telefon tilida gapiradi.</string>
     <string name="omnix_appearance_title">Koʻrinish</string>
     <string name="omnix_appearance_system">Tizim</string>
     <string name="omnix_appearance_light">Yorugʻ</string>
     <string name="omnix_appearance_dark">Toʻq</string>
     <string name="omnix_appearance_night">Tungi xiralashtirish</string>
     <string name="omnix_appearance_night_body">Qorongʻida yorqinlik va kontrastni pasaytirish.</string>
-    <string name="omnix_appearance_reduce_motion">Harakatni kamaytirish</string>
-    <string name="omnix_appearance_reduce_motion_body">Tizim sozlamasiga amal qiling yoki animatsiyani shu yerda oʻchiring.</string>
     <string name="omnix_about_title">Ilova haqida</string>
     <string name="omnix_about_access">OMNIX kirish</string>
     <string name="omnix_about_access_active">Faol</string>
@@ -358,11 +350,14 @@
     <string name="omnix_clip_battery_low_title">Clip batareyasi kam</string>
     <string name="omnix_voice_yes">Ha</string>
     <string name="omnix_not_configured">Hali sozlanmagan</string>
-    <string name="omnix_level_lowest">Eng sekin</string>
     <string name="omnix_level_low">Sekinroq</string>
     <string name="omnix_level_normal">Oddiy</string>
     <string name="omnix_level_high">Tezroq</string>
-    <string name="omnix_level_highest">Eng tez</string>
+    <string name="omnix_sensitivity_lowest">Past</string>
+    <string name="omnix_sensitivity_low">Odatdagidan past</string>
+    <string name="omnix_sensitivity_normal">Odatdagi</string>
+    <string name="omnix_sensitivity_high">Yuqori</string>
+    <string name="omnix_sensitivity_highest">Eng yuqori</string>
     <string name="omnix_diagnostics_title">OMNIX DIAGNOSTIKASI</string>
     <string name="omnix_diagnostics_run">TOʻLIQ TESTNI ISHGA TUSHIRISH</string>
     <string name="omnix_diagnostics_running">BAJARILMOQDA %1$d/%2$d</string>
@@ -419,6 +414,7 @@
     <string name="omnix_automations_trigger_unknown">Maxsus trigger</string>
     <string name="omnix_automations_no_actions">Amallar yoʻq</string>
     <string name="omnix_automations_action_app">%1$s ni ochish</string>
+    <string name="omnix_automations_app_calendar">taqvim</string>
     <string name="omnix_automations_action_weather">Ob-havo</string>
     <string name="omnix_automations_action_time">Vaqt</string>
     <string name="omnix_automations_action_memory">Xotira</string>
@@ -465,6 +461,7 @@
     <string name="omnix_privacy_add">Qoʻshish</string>
     <string name="omnix_privacy_remove">Olib tashlash</string>
     <string name="omnix_privacy_contacts_empty">Hali ishonchli kontaktlar yoʻq</string>
+    <string name="omnix_memory_remembered">Eslab qoldim: “%1$s”.</string>
     <string name="omnix_fact_name">Ism</string>
     <string name="omnix_fact_city">Shahar</string>
     <string name="omnix_fact_car">Mashina</string>
@@ -542,7 +539,7 @@
     <string name="omnix_privacy_where_device">TELEFONDA</string>
     <string name="omnix_privacy_where_device_body">Xotira, chatlar tarixi, protokollar, ovoz</string>
     <string name="omnix_privacy_where_cloud">BULUTDA</string>
-    <string name="omnix_privacy_where_cloud_body">So‘rov matni. Turkman tilidagi nutq va tarjimon tanish uchun qisqa audio ham yuboradi</string>
+    <string name="omnix_privacy_where_cloud_body">So‘rov matni, chatning oxirgi xabarlari, biriktirilgan rasm va fayllar, xotiradan mos ma’lumotlar. Turkman tilidagi nutq va tarjimon tanish uchun qisqa audio ham yuboradi</string>
     <string name="omnix_protocols_subtitle">Omni buni o‘zi bajaradi — vaqt, joy yoki voqeaga ko‘ra</string>
     <string name="omnix_protocols_new_label">Yangi protokol</string>
     <string name="omnix_protocols_yours_label">Sizniki</string>
@@ -580,6 +577,7 @@
     <string name="omnix_offline_state_installed">Oʻrnatildi</string>
     <string name="omnix_offline_state_not_installed">Yuklanmagan · %1$d MB</string>
     <string name="omnix_offline_state_downloading">Yuklanmoqda… %1$d%%</string>
+    <string name="omnix_offline_state_waiting">Aloqa kutilmoqda · %1$d%% yuklandi</string>
     <string name="omnix_offline_state_installing">Oʻrnatilmoqda…</string>
     <string name="omnix_offline_state_failed">Muvaffaqiyatsiz: %1$s</string>
     <string name="omnix_offline_state_builtin">Oʻrnatilgan</string>
@@ -609,4 +607,12 @@
         <item>Quloqchinni uzganimda musiqani to‘xtat</item>
         <item>Har kuni 7:30 da ob-havoni ayt</item>
     </string-array>
+    <string name="omnix_translator_pack_title">Kechikishsiz tarjima uchun %1$s yuklab oling</string>
+    <string name="omnix_translator_pack_why">Telefon suhbatdoshingizni gapirayotganda o‘zi tushunadi — tezroq va internetsiz. Taxminan 50 MB, bir marta.</string>
+    <string name="omnix_translator_pack_download">Yuklab olish</string>
+    <string name="omnix_translator_pack_downloading">%1$s yuklanmoqda…</string>
+    <string name="omnix_translator_pack_progress">%1$s yuklanmoqda… %2$d%%</string>
+    <string name="omnix_translator_pack_manual">Bu yerdan yuklab bo‘lmadi. Sozlamalar → Google (nutqni aniqlash) → Tillar → %1$s → Yuklab olish. Boshlanmasa, VPN yoqing.</string>
+    <string name="omnix_translator_pack_settings">Sozlamalarni ochish</string>
+    <string name="omnix_translator_pack_slow">Uzoq davom etyaptimi? Wi-Fi yoki VPN yoqing yoki Sozlamalar → Google (nutqni aniqlash) → Tillar orqali yuklab oling.</string>
 </resources>

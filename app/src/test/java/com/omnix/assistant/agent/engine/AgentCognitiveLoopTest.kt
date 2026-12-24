@@ -166,7 +166,18 @@ class AgentCognitiveLoopTest {
 
         assertEquals(1, planner.replanCalls)
         assertEquals(1, backup.calls)
-        assertTrue(summary.finalVoiceSummary.contains("альтернатива", ignoreCase = true))
+        assertEquals("Не удалось: boom. Сработала альтернатива.", summary.finalVoiceSummary)
+    }
+
+    @Test
+    fun `the same refusal is said once and a finished sentence keeps one full stop`() = runBlocking {
+        val parser = ToolCallParser(Json { ignoreUnknownKeys = true })
+        val tool = ScriptedTool("device.always_fails", listOf(ToolExecutionResult.failure("Нет связи.", "E")))
+        val loop = buildLoop(setOf(tool), AlwaysReplanPlanner("device.always_fails", parser))
+
+        val summary = loop.runPlan(planOf("device.always_fails"))
+
+        assertEquals("Не удалось: Нет связи.", summary.finalVoiceSummary)
     }
 
     @Test

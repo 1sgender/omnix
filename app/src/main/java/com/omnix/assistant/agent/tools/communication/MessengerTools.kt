@@ -1,5 +1,6 @@
 package com.omnix.assistant.agent.tools.communication
 
+import android.Manifest
 import android.content.Context
 import com.omnix.assistant.agent.core.OmniTool
 import com.omnix.assistant.agent.core.ToolCategory
@@ -10,6 +11,10 @@ import com.omnix.assistant.agent.messages.MessengerReplyPlanner
 import com.omnix.assistant.agent.messages.MessengerVoiceCommand
 import com.omnix.assistant.agent.messages.OmnixNotificationListener
 import com.omnix.assistant.agent.messages.ReplyTarget
+import com.omnix.assistant.agent.messages.mail.MailInbox
+import com.omnix.assistant.agent.messages.mail.MailReadResult
+import com.omnix.assistant.agent.messages.mail.MailSpeech
+import com.omnix.assistant.agent.messages.sms.SmsInbox
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.model.ToolRisk
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -46,6 +51,8 @@ internal object MessengerToolText {
         "Чтобы я читал сообщения, включите OMNIX доступ к уведомлениям: Настройки → Уведомления → Доступ к уведомлениям."
     const val NO_TARGET =
         "Не знаю, кому ответить: нет новых сообщений, на которые можно ответить. Скажите, например, «прочитай сообщения»."
+    const val SMS_ACCESS_NEEDED =
+        "Чтобы читать все SMS, разрешите OMNIX доступ к SMS в окне на экране. Текст SMS остаётся на телефоне."
     const val CHAT_CLOSED =
         "Ответить через уведомление уже нельзя — чат открыли на телефоне. Откройте мессенджер."
 
@@ -64,28 +71,36 @@ internal object MessengerToolText {
 }
 
 /**
- * Читает вслух новые сообщения мессенджеров (из уведомлений). Без облака: текст
- * сообщений не покидает телефон, если инструмент вызван голосовой командой.
+ * Читает вслух новые сообщения: мессенджеры — из уведомлений, SMS — весь ящик
+ * телефона ([SmsInbox], доступ READ_SMS), почта — весь ящик по IMAP ([MailInbox]),
+ * если он подключён. Без облака: текст сообщений не покидает телефон, если
+ * инструмент вызван голосовой командой.
  */
 @Singleton
 class MessengerReadTool @Inject constructor(
     private val store: IncomingMessageStore,
-    private val access: NotificationAccess
+    private val access: NotificationAccess,
+    private val sms: SmsInbox,
+    private val mail: MailInbox
 ) : OmniTool {
 
     override val toolId: String = MessengerVoiceCommand.READ_TOOL_ID
     override val description: String =
-        "Читает новые сообщения и письма: Telegram, WhatsApp, imo, Instagram, Viber, SMS и почта Gmail (по уведомлениям)"
+        "Читает новые сообщения и письма: Telegram, WhatsApp, imo, Instagram, Viber (по уведомлениям), " +
+            "все SMS телефона и весь почтовый ящик, если почта подключена"
     override val category: ToolCategory = ToolCategory.COMMUNICATION
     override val riskLevel: ToolRisk = ToolRisk.SAFE
     override val isOffline: Boolean = true
+
+    // Почтовый сервер может отвечать медленно (VPN): соединение, вход, поиск, письма.
+    override val executionTimeoutMs: Long = 45_000L
 
     override val parametersSchema: JsonObject = buildJsonObject {
         put("type", "object")
         putJsonObject("properties") {
             putJsonObject(MessengerVoiceCommand.ARG_APP) {
                 put("type", "string")
-                put("description", "Мессенджер: telegram, whatsapp, imo, instagram, viber, sms, gmail. Пусто — все")
+                put("description", "Мессенджер: telegram, whatsapp, imo, instagram, viber, sms, gmail (почта). Пусто — все")
             }
             putJsonObject(MessengerVoiceCommand.ARG_SENDER) {
                 put("type", "string")
@@ -95,21 +110,48 @@ class MessengerReadTool @Inject constructor(
                 put("type", "boolean")
                 put("description", "true — повторить и уже прочитанные сообщения")
             }
+            putJsonObject(MessengerVoiceCommand.ARG_IMPORTANT) {
+                put("type", "boolean")
+                put("description", "true — спросили про важное (в любом канале: SMS, мессенджеры, почта, или без канала — по всем сразу). Тогда читаются сообщения от людей за неделю, а реклама, банк, коды и группы только считаются. Ставь true при любом «важное/важные/важного», даже с опечаткой")
+            }
         }
         put("required", buildJsonArray { })
     }
 
     override suspend fun execute(arguments: JsonObject): ToolExecutionResult {
-        if (!access.isGranted()) return MessengerToolText.accessNeeded(access)
         val app = MessengerToolText.app(arguments)
         val sender = MessengerToolText.string(arguments, MessengerVoiceCommand.ARG_SENDER)
         val includeHeard = (arguments[MessengerVoiceCommand.ARG_ALL] as? JsonPrimitive)?.booleanOrNull == true
+        val important = (arguments[MessengerVoiceCommand.ARG_IMPORTANT] as? JsonPrimitive)?.booleanOrNull == true
 
+        // «Какие важные сообщения пришли» без названного канала — сводка по всем:
+        // мессенджеры, SMS и почта, в каждом только письма и сообщения от людей.
+        if (important && sender == null && app == null) return readImportantEverywhere()
+        if (app == MessengerApp.SMS) return readSms(sender, includeHeard, important)
+        if (app == MessengerApp.GMAIL && mail.isConnected()) return readMail(sender, includeHeard, important)
+        if (!access.isGranted()) {
+            // «Что написал Ахмед» без доступа к уведомлениям: SMS от него всё равно прочитаем.
+            if (app == null && sender != null && sms.hasAccess() && sms.knowsSender(sender)) return readSms(sender, true)
+            return MessengerToolText.accessNeeded(access)
+        }
+
+        if (important && sender == null) {
+            val found = store.important(app, sinceMs = System.currentTimeMillis() - IMPORTANT_WINDOW_MS)
+            store.markHeard(found.messages.map { it.id })
+            found.messages.lastOrNull()?.let { store.rememberTarget(it) }
+            return ToolExecutionResult.success(
+                summary = MessageSpeech.importantChats(found.messages, found.skippedGroups),
+                data = buildJsonObject { put("count", found.messages.size) }
+            )
+        }
         var list = store.unheard(app, sender)
         if (list.isEmpty() && (includeHeard || sender != null)) list = store.recent(app, sender, limit = HISTORY_LIMIT)
         if (list.isEmpty()) {
+            // Отправитель не писал в мессенджеры, но есть в SMS — весь ящик SMS.
+            if (app == null && sender != null && sms.hasAccess() && sms.knowsSender(sender)) return readSms(sender, true)
+            val none = MessageSpeech.noNew(app, sender)
             return ToolExecutionResult.success(
-                summary = MessageSpeech.noNew(app, sender),
+                summary = if (app == MessengerApp.GMAIL) "$none ${MailSpeech.NOT_CONNECTED_HINT}" else none,
                 data = buildJsonObject { put("count", 0) }
             )
         }
@@ -121,8 +163,107 @@ class MessengerReadTool @Inject constructor(
         )
     }
 
+    /** Сводка важного по всем каналам; канал без доступа просто пропускается. */
+    private suspend fun readImportantEverywhere(): ToolExecutionResult {
+        val now = System.currentTimeMillis()
+        val parts = mutableListOf<String>()
+        var count = 0
+        if (access.isGranted()) {
+            val chats = store.important(null, sinceMs = now - IMPORTANT_WINDOW_MS)
+            val personal = chats.messages.filter { it.app != MessengerApp.GMAIL || !mail.isConnected() }
+            if (personal.isNotEmpty()) {
+                store.markHeard(personal.map { it.id })
+                store.rememberTarget(personal.last())
+                parts += MessageSpeech.importantChats(personal, chats.skippedGroups)
+                count += personal.size
+            }
+        }
+        if (sms.hasAccess()) {
+            val found = sms.important(now)
+            if (found.messages.isNotEmpty()) {
+                sms.markHeard(found.messages.map { it.id })
+                parts += MessageSpeech.importantSms(SmsInbox.toSpoken(found.messages), found.skippedService)
+                count += found.messages.size
+            }
+        }
+        if (mail.isConnected()) {
+            val letters = mail.read(newOnly = true)
+            if (letters is MailReadResult.Messages && letters.messages.isNotEmpty()) {
+                mail.markHeard(letters.messages.map { it.key })
+                parts += MailSpeech.describe(letters.messages, letters.newOnly, skippedBulk = letters.skippedBulk)
+                count += letters.messages.size
+            }
+        }
+        val summary = parts.joinToString(" ").ifEmpty { "Важного ничего нет: ни в мессенджерах, ни в SMS, ни в почте." }
+        return ToolExecutionResult.success(summary = summary, data = buildJsonObject { put("count", count) })
+    }
+
+    /** Весь ящик SMS телефона; без доступа — системный запрос READ_SMS и повтор команды. */
+    private fun readSms(sender: String?, includeHeard: Boolean, important: Boolean = false): ToolExecutionResult {
+        if (!sms.hasAccess()) {
+            return ToolExecutionResult.permissionRequired(
+                summary = MessengerToolText.SMS_ACCESS_NEEDED,
+                permissions = listOf(Manifest.permission.READ_SMS)
+            )
+        }
+        // «Какие важные SMS пришли»: SMS от людей за неделю, сервисные только считаем.
+        if (important && sender == null) {
+            val found = sms.important(System.currentTimeMillis())
+            sms.markHeard(found.messages.map { it.id })
+            return ToolExecutionResult.success(
+                summary = MessageSpeech.importantSms(SmsInbox.toSpoken(found.messages), found.skippedService),
+                data = buildJsonObject { put("count", found.messages.size) }
+            )
+        }
+        var list = sms.unheard(sender)
+        val fresh = list.isNotEmpty()
+        if (!fresh && (includeHeard || sender != null)) list = sms.recent(sender)
+        if (list.isEmpty()) {
+            return ToolExecutionResult.success(
+                summary = MessageSpeech.noNew(MessengerApp.SMS, sender),
+                data = buildJsonObject { put("count", 0) }
+            )
+        }
+        sms.markHeard(list.map { it.id })
+        // Те же SMS из уведомлений больше не «новые».
+        store.markHeard(store.unheard(MessengerApp.SMS).map { it.id })
+        return ToolExecutionResult.success(
+            summary = MessageSpeech.describe(SmsInbox.toSpoken(list), announceCount = fresh),
+            data = buildJsonObject { put("count", list.size) }
+        )
+    }
+
+    private suspend fun readMail(sender: String?, includeHeard: Boolean, important: Boolean): ToolExecutionResult {
+        val newOnly = !includeHeard && sender == null
+        val result = when (val first = mail.read(newOnly = newOnly, important = important, sender = sender)) {
+            // Новых нет, но спросили про человека — последние письма от него.
+            is MailReadResult.Messages ->
+                if (first.messages.isEmpty() && sender != null && newOnly) mail.read(newOnly = false, sender = sender) else first
+            else -> first
+        }
+        return when (result) {
+            is MailReadResult.Messages -> {
+                if (result.messages.isEmpty()) {
+                    val text = if (result.newOnly) MailSpeech.noNew(sender, important) else MailSpeech.noRecent(sender)
+                    return ToolExecutionResult.success(summary = text, data = buildJsonObject { put("count", 0) })
+                }
+                mail.markHeard(result.messages.map { it.key })
+                // Те же письма из уведомлений Gmail больше не «новые».
+                store.markHeard(store.unheard(MessengerApp.GMAIL).map { it.id })
+                ToolExecutionResult.success(
+                    summary = MailSpeech.describe(result.messages, result.newOnly, important, result.skippedBulk),
+                    data = buildJsonObject { put("count", result.messages.size) }
+                )
+            }
+            is MailReadResult.Failed -> ToolExecutionResult.failure(MailSpeech.failed(result.kind), "MAIL_${result.kind.name}")
+            MailReadResult.NotConnected -> ToolExecutionResult.failure(MailSpeech.NOT_CONNECTED_HINT, "MAIL_NOT_CONNECTED")
+        }
+    }
+
     private companion object {
         const val HISTORY_LIMIT = 3
+        /** «Важное» — за последнюю неделю. */
+        const val IMPORTANT_WINDOW_MS = 7L * 24 * 60 * 60 * 1000
     }
 }
 

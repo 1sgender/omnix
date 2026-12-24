@@ -10,9 +10,12 @@ import com.omnix.assistant.domain.models.Message
 import com.omnix.assistant.domain.repository.MessageRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,11 +29,15 @@ class MessageRepositoryImpl @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun getMessagesStream(): Flow<List<Message>> {
-        return conversations.currentId
-            .flatMapLatest { id -> messageDao.getConversationStream(id) }
+        return combine(conversations.currentId, conversations.visibleMessages) { id, limit -> id to limit }
+            .onStart { conversations.resumeLatest(::latestConversationId) }
+            .distinctUntilChanged()
+            .flatMapLatest { (id, limit) -> messageDao.getConversationStream(id, limit) }
             .map { list -> list.map { it.toDomain() } }
             .flowOn(dispatchers.io)
     }
+
+    private suspend fun latestConversationId(): Long? = messageDao.getLastMessage()?.conversationId
 
     // Новый чат не видит прошлых разговоров: в контекст ИИ идёт только
     // текущий (долговременная память — отдельно, OmniMemoryManager).

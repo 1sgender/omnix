@@ -4,4 +4,5 @@
     <string name="omnix_activation_expired_title">Obuna muddati tugadi</string>
     <string name="omnix_activation_expired_body">Davom etish uchun tarifni uzaytiring.</string>
     <string name="omnix_activation_renew">Obunani uzaytirish</string>
+    <string name="omnix_activation_admin_code">Administrator kodi</string>
 </resources>

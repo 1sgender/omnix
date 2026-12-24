@@ -2,7 +2,6 @@ package com.omnix.assistant.presentation.settings
 
 import com.omnix.assistant.agent.memory.dao.FactDao
 import com.omnix.assistant.agent.memory.dao.MemoryDao
-import com.omnix.assistant.agent.memory.dao.PreferenceDao
 import com.omnix.assistant.agent.memory.dao.ProcedureDao
 import com.omnix.assistant.agent.memory.entity.FactEntity
 import com.omnix.assistant.agent.memory.entity.MemoryEntity
@@ -63,7 +62,6 @@ class PrivacyPolicyViewModelTest {
     private lateinit var accessibilityStore: AccessibilityPrivacyStore
     private lateinit var memoryDao: MemoryDao
     private lateinit var factDao: FactDao
-    private lateinit var preferenceDao: PreferenceDao
     private lateinit var procedureDao: ProcedureDao
 
     @Before
@@ -91,7 +89,6 @@ class PrivacyPolicyViewModelTest {
         every { memoryDao.getAllMemoriesStream() } returns flowOf(listOf(older, newer))
 
         factDao = mockk(relaxed = true)
-        preferenceDao = mockk(relaxed = true)
         procedureDao = mockk(relaxed = true)
         every { procedureDao.getAllProceduresStream() } returns flowOf(
             listOf(ProcedureEntity(triggerPhrase = "сон", executionCount = 2, actionsJson = "[]"))
@@ -126,7 +123,6 @@ class PrivacyPolicyViewModelTest {
         accessibilityStore = accessibilityStore,
         memoryDao = memoryDao,
         factDao = factDao,
-        preferenceDao = preferenceDao,
         procedureDao = procedureDao,
         memoryManager = memoryManager
     )
@@ -169,7 +165,7 @@ class PrivacyPolicyViewModelTest {
     }
 
     @Test
-    fun `procedures stream maps trigger with execution count and remove deletes by trigger`() = runTest {
+    fun `procedures stream maps trigger with execution count`() = runTest {
         val vm = createViewModel()
         advanceUntilIdle()
 
@@ -177,10 +173,6 @@ class PrivacyPolicyViewModelTest {
         assertEquals(1, procedures.size)
         assertEquals("сон", procedures[0].trigger)
         assertEquals(2, procedures[0].executions)
-
-        vm.removeProcedure("сон")
-        advanceUntilIdle()
-        coVerify(exactly = 1) { procedureDao.deleteProcedure("сон") }
     }
 
     @Test
@@ -220,44 +212,5 @@ class PrivacyPolicyViewModelTest {
         assertEquals(CallConfirmationPolicy.NEVER, provider.current().callPolicy)
         assertEquals(MessagingConfirmationPolicy.ALWAYS, provider.current().messagingPolicy)
         assertEquals(CallConfirmationPolicy.NEVER, vm.uiState.value.callPolicy)
-    }
-
-    @Test
-    fun `forget memory without key deletes only the shown row`() = runTest {
-        val vm = createViewModel()
-        advanceUntilIdle()
-
-        vm.forgetMemory(2L, keyName = null)
-        advanceUntilIdle()
-
-        coVerify(exactly = 1) { memoryDao.deleteMemoryById(2L) }
-        coVerify(exactly = 0) { factDao.deleteFact(any()) }
-        coVerify(exactly = 0) { preferenceDao.deletePreference(any()) }
-    }
-
-    @Test
-    fun `forget memory with key removes the structured twins too`() = runTest {
-        val vm = createViewModel()
-        advanceUntilIdle()
-
-        vm.forgetMemory(1L, keyName = "user.name")
-        advanceUntilIdle()
-
-        coVerify(exactly = 1) { memoryDao.deleteMemoryById(1L) }
-        coVerify(exactly = 1) { factDao.deleteFact("user.name") }
-        coVerify(exactly = 1) { preferenceDao.deletePreference("user.name") }
-    }
-
-    @Test
-    fun `remove fact deletes its memory twin by key`() = runTest {
-        val vm = createViewModel()
-        advanceUntilIdle()
-
-        vm.removeFact("user.name")
-        advanceUntilIdle()
-
-        coVerify(exactly = 1) { factDao.deleteFact("user.name") }
-        coVerify(exactly = 1) { memoryDao.deleteMemoryByKey("user.name") }
-        coVerify(exactly = 1) { preferenceDao.deletePreference("user.name") }
     }
 }

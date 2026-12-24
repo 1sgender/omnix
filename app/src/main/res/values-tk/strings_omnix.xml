@@ -213,7 +213,6 @@
     <string name="omnix_chat_suggestion_2">Emeli aňyň nähili işleýändigini ýönekeý düşündir</string>
     <string name="omnix_chat_suggestion_3">Dosta gysga gutlag ýazmaga kömek et</string>
     <string name="omnix_chat_empty_title">Size nähili kömek edip bilerin?</string>
-    <string name="omnix_chat_clear_confirm_title">Bu söhbedi arassalaýaýmyňyz?</string>
     <string name="omnix_chat_clear_confirm_body">Ähli habarlar bu enjamdan pozular.</string>
     <string name="omnix_chat_thinking">OMNIX pikirlenýär…</string>
     <string name="omnix_chat_dictation_start">Ses bilen ýazdyr</string>
@@ -229,21 +228,17 @@
 
     <!-- ===== Tercime (§24, §42) ===== -->
     <string name="omnix_translator_title">Terjimeçi</string>
-    <string name="omnix_translator_i_speak">Men gürleýärin</string>
-    <string name="omnix_translator_partner">Gürrüňdeş</string>
+    <string name="omnix_translator_i_speak">Terjime dili</string>
+    <string name="omnix_translator_partner">Haýsy dilden</string>
     <string name="omnix_translator_status_online">ONLAÝN</string>
     <string name="omnix_translator_status_offline">OFLAÝN</string>
-    <string name="omnix_translator_to_ears">Gulaklyga</string>
+    <string name="omnix_translator_to_ears">Maňa gulaklyga</string>
     <string name="omnix_translator_to_phone">Telefonda sesli</string>
     <string name="omnix_translator_pause">Arakesme</string>
     <string name="omnix_translator_speak">Başla</string>
     <string name="omnix_translator_end">Gutar we arassala</string>
     <string name="omnix_translator_auto_detect">Özüm kesgitlärin</string>
-    <string name="omnix_translator_ears">Siziň gulaklygyňyz: %1$s · gürrüňdeşiňiziňki: %2$s</string>
-    <string name="omnix_translator_ear_left">çep</string>
-    <string name="omnix_translator_ear_right">sag</string>
-    <string name="omnix_translator_swap_ears">Gulaklyklary çalyş</string>
-    <string name="omnix_translator_hint">Ikinji gulaklygy gürrüňdeşiňize beriň, telefony araňyzda goýuň we gezekli-gezegine gürläň. OMNIX kimiň haýsy dilde gürleýändigini özi anyklap, beýlekisiniň gulagyna terjime eder.</string>
+    <string name="omnix_translator_hint">OMNIX gürrüňdeşiňizi diňleýär we onuň sözlerini siziň diliňize terjime edýär — gulaklyga ýa-da telefondan sesli. Siziň sözleriňiz terjime edilmeýär. Gutarmak üçin «bes» diýiň.</string>
     <string name="omnix_translator_hearing">Diňleýärin…</string>
     <string name="omnix_translator_working">Terjime edýärin…</string>
     <string name="omnix_translator_waiting">Gürrüňdeşiňiziň dilini bilmek üçin onuň ilkinji sözlemine garaşýaryn</string>
@@ -289,7 +284,7 @@
     <string name="omnix_privacy_stored_on_device">Bu telefonda saklanýar</string>
     <string name="omnix_privacy_not_stored">Saklanmaýar</string>
     <string name="omnix_privacy_cloud">Bulutda işlenmek</string>
-    <string name="omnix_privacy_cloud_controlled">Hususy haýyşlary ibermän öň soraýar</string>
+    <string name="omnix_privacy_cloud_controlled">Soralman, derrew iberilýär. Hemmesi telefonda galsyn diýseňiz, «EA modeli» bölüminde «Lokal» saýlaň</string>
     <string name="omnix_privacy_permissions">Rugsatlar</string>
     <string name="omnix_privacy_permissions_manage">Dolandyr</string>
     <string name="omnix_privacy_delete_history">Dawuş taryhyny poz</string>
@@ -341,7 +336,7 @@
     <string name="omnix_local_model_loading_screen">Enjamdaky model ýada ýüklenýär…</string>
     <string name="omnix_launch_checking">Ygtyýarnamany barlaýaryn…</string>
     <string name="omnix_launch_unreachable_title">OMNIX serweri bilen aragatnaşyk ýok</string>
-    <string name="omnix_launch_unreachable_body">Ygtyýarnamany barlap bolmady. Interneti barlaň we täzeden synanyşyň.</string>
+    <string name="omnix_launch_unreachable_body">Ygtyýarnamany barlap bolmady. Interneti barlaň ýa-da VPN-i açyň we täzeden synanyşyň.</string>
     <string name="omnix_launch_retry">Gaýtala</string>
     <string name="omnix_setup_welcome_title">Gulaklyklaryňyzda ses</string>
     <string name="omnix_setup_welcome_body">OMNIX sizi gulaklyk arkaly eşidýär, sesli jogap berýär we telefony dolandyrýar.</string>
@@ -376,7 +371,6 @@
     <string name="omnix_language_title">Dil</string>
     <string name="omnix_language_system">Telefondaky ýaly</string>
     <string name="omnix_language_hint">OMNIX saýlanan dilde görkezýär, diňleýär we gürleýär. Türkmen dili üçin ses we sözi tanamak telefona Wi-Fi arkaly özbaşdak ýüklenýär.</string>
-    <string name="omnix_language_old_android">Programmada dil saýlamak Android 13-den başlap bar. OMNIX telefonyň dilinde gürleýär.</string>
 
 
     <string name="omnix_appearance_title">Görnüş</string>
@@ -385,8 +379,6 @@
     <string name="omnix_appearance_dark">Garaňky</string>
     <string name="omnix_appearance_night">Gije kemeltmek</string>
     <string name="omnix_appearance_night_body">Garaňkyda ýagtylygy we kontrasty peseldýär.</string>
-    <string name="omnix_appearance_reduce_motion">Hereketleri azalt</string>
-    <string name="omnix_appearance_reduce_motion_body">Ulgamyň sazlamasyny yzarlaň ýa-da şu ýerde animasiýany öçüriň.</string>
 
     <string name="omnix_about_title">Barada</string>
     <string name="omnix_about_access">OMNIX Access</string>
@@ -430,11 +422,14 @@
     <!-- Ynançly mümkinçilik ýagdaýlary (§3, §33) -->
     <string name="omnix_not_configured">Entäk düzülmedik</string>
     <!-- Yzygiderli bahalaryň ady (§42) -->
-    <string name="omnix_level_lowest">Iň haýal</string>
     <string name="omnix_level_low">Haýal</string>
     <string name="omnix_level_normal">Adaty</string>
     <string name="omnix_level_high">Çalt</string>
-    <string name="omnix_level_highest">Iň çalt</string>
+    <string name="omnix_sensitivity_lowest">Pes</string>
+    <string name="omnix_sensitivity_low">Adatydan pes</string>
+    <string name="omnix_sensitivity_normal">Adaty</string>
+    <string name="omnix_sensitivity_high">Ýokary</string>
+    <string name="omnix_sensitivity_highest">Iň ýokary</string>
     <!-- OMNIX DIAGNOSTIKA (§21) -->
     <string name="omnix_diagnostics_title">OMNIX DIAGNOSTIKASY</string>
     <string name="omnix_diagnostics_run">DOLU SYNAGY GEÇIR</string>
@@ -495,6 +490,7 @@
     <string name="omnix_automations_trigger_unknown">Öz tetigi</string>
     <string name="omnix_automations_no_actions">Hereket ýok</string>
     <string name="omnix_automations_action_app">%1$s aç</string>
+    <string name="omnix_automations_app_calendar">senenama</string>
     <string name="omnix_automations_action_weather">Howa</string>
     <string name="omnix_automations_action_time">Wagt</string>
     <string name="omnix_automations_action_memory">Ýat</string>
@@ -545,6 +541,7 @@
     <string name="omnix_privacy_add">Goş</string>
     <string name="omnix_privacy_remove">Aýyr</string>
     <string name="omnix_privacy_contacts_empty">Ynamly baglanyşyk häzirlikçe ýok</string>
+    <string name="omnix_memory_remembered">Ýatda sakladym: «%1$s».</string>
     <string name="omnix_fact_name">At</string>
     <string name="omnix_fact_city">Şäher</string>
     <string name="omnix_fact_car">Maşyn</string>
@@ -618,7 +615,7 @@
     <string name="omnix_privacy_where_device">TELEFONDA</string>
     <string name="omnix_privacy_where_device_body">Ýat, söhbet taryhy, protokollar, ses</string>
     <string name="omnix_privacy_where_cloud">BULUTDA</string>
-    <string name="omnix_privacy_where_cloud_body">Soragyň teksti. Türkmen sözleri we terjimeçi gysga ses bölekleri hökmünde tanamak üçin hem iberilýär</string>
+    <string name="omnix_privacy_where_cloud_body">Soragyň teksti, söhbetiň soňky habarlary, goşulan suratlar we faýllar, ýatdan degişli maglumatlar. Türkmen sözleri we terjimeçi gysga ses bölekleri hökmünde tanamak üçin hem iberilýär</string>
     <string name="omnix_protocols_subtitle">Omni muny özi edýär — wagta, ýere ýa-da waka görä</string>
     <string name="omnix_protocols_new_label">Täze protokol</string>
     <string name="omnix_protocols_yours_label">Siziňkiler</string>
@@ -656,6 +653,7 @@
     <string name="omnix_offline_state_installed">Guruldy</string>
     <string name="omnix_offline_state_not_installed">Ýüklenmedi · %1$d MB</string>
     <string name="omnix_offline_state_downloading">Ýüklenýär… %1$d%%</string>
+    <string name="omnix_offline_state_waiting">Aragatnaşyga garaşýar · %1$d%% ýüklendi</string>
     <string name="omnix_offline_state_installing">Gurulýar…</string>
     <string name="omnix_offline_state_failed">Şowsuz boldy: %1$s</string>
     <string name="omnix_offline_state_builtin">Ýerleşdirilen</string>
@@ -685,4 +683,12 @@
         <item>Nauşnik aýrylanda aýdymy saklat</item>
         <item>Her gün 7:30-da howany aýt</item>
     </string-array>
+    <string name="omnix_translator_pack_title">%1$s dilini ýükläň — terjime gijikmesiz</string>
+    <string name="omnix_translator_pack_why">Telefon gürrüňdeşiňizi gürläp durka özi düşüner — has çalt we internetsiz. Takmynan 50 MB, bir gezek.</string>
+    <string name="omnix_translator_pack_download">Ýükle</string>
+    <string name="omnix_translator_pack_downloading">%1$s ýüklenýär…</string>
+    <string name="omnix_translator_pack_progress">%1$s ýüklenýär… %2$d%%</string>
+    <string name="omnix_translator_pack_manual">Şu ýerden ýükläp bolmady. Sazlamalar → Google (sesi tanamak) → Diller → %1$s → Ýükle. Ýüklenmese, VPN açyň.</string>
+    <string name="omnix_translator_pack_settings">Sazlamalary aç</string>
+    <string name="omnix_translator_pack_slow">Uzak dowam edýärmi? Wi-Fi ýa-da VPN açyň, ýa-da Sazlamalar → Google (sesi tanamak) → Diller arkaly ýükläň.</string>
 </resources>

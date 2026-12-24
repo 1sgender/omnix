@@ -28,6 +28,9 @@ class ClientPlanGate @Inject constructor(
     private val licenseManager: LicenseManager
 ) {
     companion object {
+        /** Владелец и пилот работают без наушников: только staging-сборка, в prod замок на месте. */
+        private val OWNER_BUILD: Boolean = com.omnix.assistant.BuildConfig.FLAVOR == "staging"
+
         private const val PREFS_NAME = "omnix_plan_quotas"
 
         /** toolId → требуемый boolean-гейт. Остальные tools гейтов не имеют. */
@@ -56,15 +59,15 @@ class ClientPlanGate @Inject constructor(
      * есть ACTIVE-пара; голос и прочее облачное — только с подключённой парой.
      */
     fun isCloudChatUnlocked(): Boolean =
-        com.omnix.assistant.core.clip.ClipPairGate.isCloudChatUnlocked(clipState())
+        OWNER_BUILD || com.omnix.assistant.core.clip.ClipPairGate.isCloudChatUnlocked(clipState())
 
     /** @param connectedAddresses BT-адреса подключённых сейчас аудиоустройств. */
     fun isCloudVoiceUnlocked(connectedAddresses: Collection<String>): Boolean =
-        com.omnix.assistant.core.clip.ClipPairGate.isCloudVoiceUnlocked(clipState(), connectedAddresses)
+        OWNER_BUILD || com.omnix.assistant.core.clip.ClipPairGate.isCloudVoiceUnlocked(clipState(), connectedAddresses)
 
     /** Голосовой режим: только с наушниками OMNIX (см. ClipPairGate.isVoiceHeadsetReady). */
     fun isVoiceHeadsetReady(connectedAddresses: Collection<String>, anyHeadsetConnected: Boolean): Boolean =
-        com.omnix.assistant.core.clip.ClipPairGate.isVoiceHeadsetReady(clipState(), connectedAddresses, anyHeadsetConnected)
+        OWNER_BUILD || com.omnix.assistant.core.clip.ClipPairGate.isVoiceHeadsetReady(clipState(), connectedAddresses, anyHeadsetConnected)
 
     /** Boolean-гейт тарифа для tool. true = разрешён. */
     fun isToolAllowed(toolId: String): Boolean {

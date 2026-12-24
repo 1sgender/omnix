@@ -42,8 +42,9 @@ Confirmation?
    «Отправь Ивану 50 000» → CRITICAL, prompt с суммой. Детектор понимает
    «50 000», «50000 рублей», «50 тысяч», «$100», «2.5 млн», денежные глаголы.
 2. **PAYMENT-инструменты** (`payment.*`, `*transfer*`) — подтверждение всегда.
-3. **DELETE-инструменты** (`memory.forget`, `*delete*`, `*wipe*`) — всегда
-   («Действие необратимо»).
+3. **DELETE-инструменты** (`*delete*`, `*wipe*`, `*clear*`) — всегда
+   («Действие необратимо»). Память OMNIX не удаляется ни сама, ни голосом,
+   ни через ИИ: только вручную на экране.
 4. **ACCESSIBILITY-запись** (`accessibility.type_text`, `ui_click`) — всегда;
    чтение экрана (`screen_reader`) — разрешено без подтверждения.
 5. **AUTOMATION + CALL/MESSAGE** — подтверждение всегда, даже при NEVER-политике
@@ -76,7 +77,7 @@ Confirmation?
 | CALL | communication.call | по политике звонков |
 | MESSAGE | communication.sms, communication.telegram | по политике сообщений (+деньги форс) |
 | PAYMENT | *pay*, *transfer* | **forced confirm** |
-| DELETE | memory.forget, *delete*, *wipe*, *clear* | **forced confirm** |
+| DELETE | *delete*, *wipe*, *clear* | **forced confirm** |
 | OTHER | memory.remember, intelligence.*, productivity.* | статический пол риска |
 
 ## Связь с очередью подтверждений

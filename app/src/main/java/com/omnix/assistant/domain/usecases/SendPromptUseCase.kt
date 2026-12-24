@@ -20,6 +20,7 @@ import com.omnix.assistant.agent.pipeline.AgentPipeline
 import com.omnix.assistant.agent.tools.accessibility.ScreenContentPrivacy
 import com.omnix.assistant.core.request.RequestIds
 import com.omnix.assistant.core.result.Resource
+import com.omnix.assistant.domain.chat.ChatHistoryWindow
 import com.omnix.assistant.domain.models.Message
 import com.omnix.assistant.domain.models.MessageRole
 import com.omnix.assistant.domain.models.PromptExecutionResult
@@ -99,6 +100,7 @@ class SendPromptUseCase @Inject constructor(
         val conversationId = conversationStore.currentId.value
 
         // 1. Фиксируем последнюю реплику (для анафоры) и разрешаем контекст.
+        memoryManager.workingMemory.enterConversation(conversationId)
         memoryManager.workingMemory.setLastMessage(trimmedPrompt)
         val resolvedPrompt = memoryManager.workingMemory.resolveContextualQuery(trimmedPrompt)
 
@@ -113,7 +115,11 @@ class SendPromptUseCase @Inject constructor(
                 conversationId = conversationId
             )
         )
-        memoryManager.processTurnGovernance(resolvedPrompt)
+        // Прошлые реплики пользователя — для «я же говорил…»: проверить, звучало ли это раньше.
+        val earlierUserTexts = messageRepository.getRecentMessages(limit = 11)
+            .filter { it.role == MessageRole.USER && it.text != trimmedPrompt }
+            .map { it.text }
+        memoryManager.processTurnGovernance(resolvedPrompt, earlierUserTexts)
         memoryManager.workingMemory.updateEntityFromResponse(trimmedPrompt)
 
         // H-02 / Refactor #3: ЕДИНСТВЕННОЕ место на запросе, где вызывается
@@ -127,10 +133,7 @@ class SendPromptUseCase @Inject constructor(
         // Реплика пользователя уже сохранена выше: последняя запись истории —
         // она же, а prompt уходит модели отдельно. Без отсечения модель видела
         // текущий вопрос дважды.
-        val history = messageRepository.getRecentMessages(limit = 11).let { recent ->
-            val last = recent.lastOrNull()
-            if (last != null && last.role == MessageRole.USER && last.text == trimmedPrompt) recent.dropLast(1) else recent.takeLast(10)
-        }
+        val history = ChatHistoryWindow.select(messageRepository.getRecentMessages(limit = ChatHistoryWindow.FETCH), trimmedPrompt)
         val systemPrompt = settingsRepository.systemPromptFlow.first()
 
         // MEMORY: Query → Memory retrieval → Relevant memories only → AI.
@@ -139,7 +142,8 @@ class SendPromptUseCase @Inject constructor(
         // бюджет ~800 символов). Retrieval локальный (Room + featurize) —
         // дешевле и быстрее, чем отправка всего контекста в облако, и
         // убирает round-trip «LLM просит RecallMemoryTool → второй вызов».
-        val memoryContext = memoryManager.buildPromptMemoryContext(resolvedPrompt)
+        // Memory 2.0: объём — по намерению вопроса; чувствительное — только модели на телефоне.
+        val (memoryContext, localOnlyMemoryContext) = memoryManager.buildMemoryContexts(resolvedPrompt)
 
         // Строим ExecutionRequest с единой контекстной классификацией:
         // текст + systemPrompt + тексты истории + память → один вызов classifySafely.
@@ -153,6 +157,7 @@ class SendPromptUseCase @Inject constructor(
             cloudExplicitlyAllowed = cloudExplicitlyAllowed,
             originTimestampMs = originTimestampMs,
             memoryContext = memoryContext,
+            localOnlyMemoryContext = localOnlyMemoryContext,
             requestId = requestId,
             onSentence = onSentence
         )

@@ -15,6 +15,7 @@ import com.omnix.assistant.agent.localai.downloader.ModelDownloadStatus
 import com.omnix.assistant.agent.localai.downloader.ModelDownloader
 import com.omnix.assistant.agent.localai.downloader.ModelFileIntegrity
 import com.omnix.assistant.agent.localai.downloader.ModelIntegrity
+import com.omnix.assistant.agent.localai.downloader.WaitingForNetwork
 import com.omnix.assistant.agent.localai.downloader.externalFallbackFile
 import com.omnix.assistant.agent.localai.downloader.filesDirRelativePath
 import com.omnix.assistant.agent.localai.pack.PackModelLocator
@@ -428,7 +429,7 @@ class MediaPipeModelManager @Inject constructor(
      * либо из [initialize], который мьютекс уже держит.
      */
     private suspend fun ensureModelLocked(): LocalModelState {
-        if (currentState is LocalModelState.Downloading) return currentState
+        if ((currentState as? LocalModelState.Downloading)?.waiting == false) return currentState
         // Если стартовая уборка ещё не прошла — не подцепить загрузку прежней модели.
         forgetPreviousModelIfChanged()
 
@@ -465,9 +466,7 @@ class MediaPipeModelManager @Inject constructor(
         val storedId = settings.localModelDownloadIdFlow.first()
         if (storedId != ModelDownloadPolicy.NO_DOWNLOAD_ID) {
             val obs = runCatching { downloader.observe(storedId) }.getOrNull()
-            if (obs != null &&
-                (obs.status == ModelDownloadStatus.RUNNING || obs.status == ModelDownloadStatus.PAUSED)
-            ) {
+            if (obs != null && obs.status == ModelDownloadStatus.RUNNING) {
                 startObserving(storedId)
                 return currentState
             }
@@ -478,15 +477,14 @@ class MediaPipeModelManager @Inject constructor(
                 setState(LocalModelState.NotInitialized)
                 return currentState
             }
-            // Протухший id — ниже встанем в очередь заново.
+            // Ждущую сеть или потерянную загрузку ниже ставим в очередь заново: скачанное остаётся.
         }
 
         if (file.exists()) runCatching { file.delete() }
         val id = try {
             downloader.enqueue(
-                url = spec.downloadUrl,
+                urls = listOf(spec.mirrorUrl, spec.downloadUrl),
                 destFile = file,
-                title = "OMNIX · локальная модель",
                 allowedOverMetered = ModelDownloadPolicy.allowedOverMetered(consent)
             )
         } catch (e: Exception) {
@@ -600,6 +598,7 @@ class MediaPipeModelManager @Inject constructor(
             )
         )
         downloadJob = lifecycleScope.launch {
+            val waiting = WaitingForNetwork()
             while (true) {
                 delay(ModelDownloadPolicy.POLL_INTERVAL_MS)
                 val obs = runCatching { downloader.observe(downloadId) }.getOrNull()
@@ -618,7 +617,8 @@ class MediaPipeModelManager @Inject constructor(
                                     total
                                 ),
                                 downloadedBytes = obs.downloadedBytes,
-                                totalBytes = total
+                                totalBytes = total,
+                                waiting = waiting.after(obs.status)
                             )
                         )
                     }

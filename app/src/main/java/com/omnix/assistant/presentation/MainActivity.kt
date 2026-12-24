@@ -1,5 +1,6 @@
 package com.omnix.assistant.presentation
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -23,9 +24,9 @@ import com.omnix.assistant.core.permission.PermissionOutcome
 import com.omnix.assistant.core.permission.PermissionPrompts
 import com.omnix.assistant.core.permission.PermissionTexts
 import com.omnix.assistant.presentation.permission.PermissionSettingsDialog
-import com.omnix.assistant.domain.chat.ChatConversationStore
 import com.omnix.assistant.presentation.activation.ActivationScreen
 import com.omnix.assistant.presentation.localmodel.OfflinePackDialog
+import com.omnix.assistant.presentation.localmodel.OfflinePackPrompt
 import com.omnix.assistant.voice.offline.OfflinePack
 import com.omnix.assistant.voice.offline.OfflineSpeechModelStore
 import com.omnix.assistant.presentation.launch.LaunchStatus
@@ -39,6 +40,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.omnix.assistant.data.preferences.OmnixExperienceStore
 import com.omnix.assistant.presentation.firstrun.FirstRunRoute
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.omnix.assistant.core.locale.OwnAppLocale
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.settings.AppearanceViewModel
 import com.omnix.assistant.presentation.settings.TariffsScreen
@@ -52,11 +54,19 @@ private const val TOAST_MAX_CHARS = 80
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(OwnAppLocale.wrap(newBase))
+    }
+
     @Inject
     lateinit var licenseManager: LicenseManager
 
     @Inject
     lateinit var experienceStore: OmnixExperienceStore
+
+    /** Просьбы стереть память или историю: ответ админа узнаём, когда приложение открыто. */
+    @Inject
+    lateinit var deletionApprovals: com.omnix.assistant.core.privacy.DeletionApprovals
 
     @Inject
     lateinit var localModelManager: LocalModelManager
@@ -71,9 +81,6 @@ class MainActivity : ComponentActivity() {
     /** Ход OTA-загрузки для дуги ядра (см. AppUpdatePrompt). */
     @Inject
     lateinit var otaDownloadMonitor: OtaDownloadMonitor
-
-    @Inject
-    lateinit var chatConversations: ChatConversationStore
 
     private val permissionPromptLauncher = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
@@ -128,6 +135,7 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         handleWizardExtra(intent)
         handleMusicExtra(intent)
+        com.omnix.assistant.presentation.chat.ChatShareRequest.accept(this, intent)
     }
 
     /** Нажатие на уведомление / карточку плеера в шторке: открыть полноэкранный плеер. */
@@ -158,6 +166,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             handleWizardExtra(intent)
             handleMusicExtra(intent)
+            com.omnix.assistant.presentation.chat.ChatShareRequest.accept(this, intent)
         }
         // Инструменту не хватило разрешения: спрашиваем системным диалогом сразу.
         lifecycleScope.launch {
@@ -174,10 +183,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        // Each fresh open of the app starts a new chat; the process may have
-        // stayed alive for the voice service. A recreated activity (rotation,
-        // theme) keeps the open conversation.
-        if (savedInstanceState == null) chatConversations.startNew()
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { deletionApprovals.sync() }
+        }
+        // Чат не начинается заново при каждом открытии: разговор один, большой,
+        // и продолжается с того же места (ChatConversationStore).
 
         // Cheaper and more reliable than drawing a placeholder: the window
         // simply does not draw until the theme is known.
@@ -198,8 +208,7 @@ class MainActivity : ComponentActivity() {
 
             OmnixTheme(
                 appearance = appearanceState.appearance,
-                nightMode = appearanceState.nightDimming,
-                reducedMotionOverride = appearanceState.reducedMotion
+                nightMode = appearanceState.nightDimming
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -303,7 +312,10 @@ class MainActivity : ComponentActivity() {
                             val packInstalled by produceState<Boolean?>(null, modelState, speechStates) {
                                 value = offlinePack.isInstalled()
                             }
-                            var packPromptDismissed by rememberSaveable { mutableStateOf(false) }
+                            val packMissingMb by produceState(offlinePack.totalSizeMb, modelState, speechStates) {
+                                value = offlinePack.missingSizeMb()
+                            }
+                            val packPromptDismissed by OfflinePackPrompt.dismissed.collectAsState()
                             // Свой голос OMNIX — основной: качается сам по Wi-Fi при подходящем языке.
                             LaunchedEffect(Unit) { offlinePack.ensurePrimaryVoice() }
                             // Навграф не убирается, пока локальная модель грузится в
@@ -318,16 +330,16 @@ class MainActivity : ComponentActivity() {
                                 !offlinePack.isDownloading(modelState)
                             ) {
                                 OfflinePackDialog(
-                                    totalSizeMb = offlinePack.totalSizeMb,
+                                    totalSizeMb = packMissingMb,
                                     onDownloadAny = {
-                                        packPromptDismissed = true
+                                        OfflinePackPrompt.dismiss()
                                         lifecycleScope.launch { offlinePack.downloadAll(overMetered = true) }
                                     },
                                     onDownloadWifi = {
-                                        packPromptDismissed = true
+                                        OfflinePackPrompt.dismiss()
                                         lifecycleScope.launch { offlinePack.downloadAll(overMetered = false) }
                                     },
-                                    onLater = { packPromptDismissed = true }
+                                    onLater = OfflinePackPrompt::dismiss
                                 )
                             }
                             // Только с наушниками OMNIX (решение владельца 14.12): без

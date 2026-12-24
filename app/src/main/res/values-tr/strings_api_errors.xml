@@ -16,12 +16,13 @@
     <string name="api_err_invalid_request">Sunucu isteği kabul etmedi: metni ve ekleri kontrol edin.</string>
     <string name="api_err_payload_too_large">İstek çok uzun.</string>
     <string name="api_err_unknown">OMNIX sunucusuna bağlanılamadı (kod %1$s).</string>
-    <string name="api_err_network">OMNIX sunucusuna erişirken ağ hatası: %1$s.</string>
-    <string name="api_err_net_timeout">sunucu yanıt vermiyor (zaman aşımı)</string>
-    <string name="api_err_net_no_host">sunucu bulunamadı — internet yok ya da bu ağın DNS\'i sunucu adını çözemiyor</string>
-    <string name="api_err_net_no_connection">sunucuya bağlantı yok — internet bağlantınızı kontrol edin</string>
-    <string name="api_err_net_ssl">güvenli bağlantı sorunu (SSL)</string>
-    <string name="api_err_net_other">ağ hatası (%1$s)</string>
+    <string name="api_err_network">OMNIX\'e ulaşılamadı: %1$s.</string>
+    <string name="api_err_net_timeout">sunucu uzun süredir yanıt vermiyor</string>
+    <string name="api_err_net_busy_download">internet OMNIX güncellemesini indirmekle meşgul — indirme bitince yeniden deneyin</string>
+    <string name="api_err_net_no_host">internet yok ya da bu ağ sunucuyu engelliyor — bağlantıyı kontrol edin veya VPN açın</string>
+    <string name="api_err_net_no_connection">sunucuya bağlantı yok — interneti kontrol edin veya VPN açın</string>
+    <string name="api_err_net_ssl">ağ güvenli bağlantıyı kesiyor — başka bir ağ veya VPN deneyin</string>
+    <string name="api_err_net_other">bağlantı yarıda kesildi — lütfen tekrar deneyin</string>
     <string name="api_err_response_too_large">OMNIX sunucusu çok büyük bir yanıt gönderdi.</string>
     <string name="api_err_request_failed">İstek tamamlanamadı.</string>
     <string name="api_err_stt_failed">Konuşma tanınamadı.</string>
@@ -35,4 +36,8 @@
     <string name="api_err_local_calm_reply">Kibar kalalım. Nasıl yardımcı olabilirim?</string>
     <string name="api_err_local_not_understood">Tam anlayamadım. Başka bir şekilde söyler misiniz?</string>
     <string name="api_err_cloud_silent_local_answer">Ağ yanıt vermiyor, kendim yanıtlıyorum.</string>
+    <string name="api_err_local_facts_need_cloud">İnternet olmadan isimleri, tarihleri ve başlıkları karıştırabilirim, bu yüzden tahmin etmeyeceğim. «Otomatik»i seçin, doğru cevap vereyim.</string>
+    <string name="api_err_cloud_needed_file">Dosyaları ve fotoğrafları bulut okuyor, şu anda yanıt vermiyor. İnterneti veya VPN\'i kontrol edip tekrarlayın — dosyayı yeniden eklemeniz gerekmez.</string>
+    <string name="api_err_cloud_needed_action">Bunu yapmak için buluta ihtiyacım var, şu anda yanıt vermiyor. İnterneti veya VPN\'i kontrol edip tekrarlayın.</string>
+    <string name="api_err_cloud_needed_facts">Bulut şu anda yanıt vermiyor, onsuz isimleri ve tarihleri karıştırabilirim. İnterneti veya VPN\'i kontrol edip tekrarlayın — kesin yanıt veririm.</string>
 </resources>

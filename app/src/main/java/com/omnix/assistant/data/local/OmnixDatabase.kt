@@ -8,6 +8,10 @@ import com.omnix.assistant.agent.memory.dao.*
 import com.omnix.assistant.agent.reminder.ReminderDao
 import com.omnix.assistant.agent.reminder.ReminderEntity
 import com.omnix.assistant.agent.memory.entity.*
+import com.omnix.assistant.agent.memory.v2.store.MemoryEmbeddingEntity
+import com.omnix.assistant.agent.memory.v2.store.MemoryFactEntity
+import com.omnix.assistant.agent.memory.v2.store.MemoryRelationEntity
+import com.omnix.assistant.agent.memory.v2.store.MemoryV2Dao
 import com.omnix.assistant.data.local.dao.MessageDao
 import com.omnix.assistant.data.local.entity.MessageEntity
 
@@ -19,7 +23,10 @@ import com.omnix.assistant.data.local.entity.MessageEntity
         PreferenceEntity::class,
         ProcedureEntity::class,
         AutomationEntity::class,
-        ReminderEntity::class
+        ReminderEntity::class,
+        MemoryFactEntity::class,
+        MemoryRelationEntity::class,
+        MemoryEmbeddingEntity::class
     ],
     version = OmnixMigrations.CURRENT_VERSION,
     // Пункт аудита #7: схема экспортируется в app/schemas/ — обязательное
@@ -35,4 +42,5 @@ abstract class OmnixDatabase : RoomDatabase() {
     abstract fun procedureDao(): ProcedureDao
     abstract fun automationDao(): AutomationDao
     abstract fun reminderDao(): ReminderDao
+    abstract fun memoryV2Dao(): MemoryV2Dao
 }

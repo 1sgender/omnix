@@ -30,6 +30,7 @@ import com.omnix.assistant.voice.live.LiveAudioCapture
 import com.omnix.assistant.voice.live.LiveMicMode
 import com.omnix.assistant.voice.live.LiveMicSettings
 import com.omnix.assistant.voice.live.PcmPipeFeeder
+import com.omnix.assistant.voice.conversation.TranslatorScreenRequest
 import com.omnix.assistant.voice.bargein.BargeInListener
 import com.omnix.assistant.voice.bargein.BargeInPhrases
 import com.omnix.assistant.voice.bargein.ResumePoint
@@ -92,7 +93,10 @@ class VoiceInteractionOrchestrator @Inject constructor(
         com.omnix.assistant.agent.engine.PlanContinuation(),
     /** Голос только с наушниками OMNIX (14.12); в проде — ClipVoiceHeadsetGate. */
     private val voiceHeadsetGate: com.omnix.assistant.agent.decision.VoiceHeadsetGate =
-        com.omnix.assistant.agent.decision.VoiceHeadsetGate.OPEN
+        com.omnix.assistant.agent.decision.VoiceHeadsetGate.OPEN,
+    /** Идёт ли переписка вместо пользователя: «стоп» тогда заканчивает её. */
+    private val autoChat: com.omnix.assistant.agent.messages.autochat.AutoChatState =
+        com.omnix.assistant.agent.messages.autochat.AutoChatState()
 ) {
     companion object {
         private const val TAG = "VoiceOrchestrator"
@@ -697,6 +701,8 @@ class VoiceInteractionOrchestrator @Inject constructor(
      * музыка — обычный режим: звук в наушниках в полном качестве, слушает микрофон телефона.
      */
     private fun routeForStandby(media: Boolean) {
+        // Переводчик сам выбрал маршрут (обычный звук, микрофон телефона) — не трогаем.
+        if (com.omnix.assistant.voice.conversation.TranslatorMicHold.held) return
         if (!media && bluetoothAudioRouter.checkHeadsetConnection()) {
             bluetoothAudioRouter.routeAudioToEarbud()
         } else {
@@ -1125,7 +1131,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
                                     if (bargeInPending && handleBargeInUtterance(cleaned)) {
                                         // Перебивание оказалось эхом/«стоп» — обработано.
                                     } else if (BargeInPhrases.isCancel(cleaned)) {
-                                        handleCancel()
+                                        cancelOrStopAutoChat(cleaned)
                                     } else if (current == OrchestratorMode.CONTINUOUS_CONVERSATION &&
                                         !isAddressedFollowUp(event.partialText, cleaned)
                                     ) {
@@ -1164,7 +1170,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
                         val listeningMode = _currentMode.value == OrchestratorMode.LISTENING_USER_QUERY ||
                             _currentMode.value == OrchestratorMode.CONTINUOUS_CONVERSATION
                         if (listeningMode && BargeInPhrases.isCancel(text)) {
-                            handleCancel()
+                            cancelOrStopAutoChat(text)
                             return@collectLatest
                         }
 
@@ -1284,6 +1290,11 @@ class VoiceInteractionOrchestrator @Inject constructor(
         }
     }
 
+    /** «Стоп» во время переписки вместо пользователя — команда закончить её, а не отмена слушания. */
+    private fun cancelOrStopAutoChat(text: String) {
+        if (autoChat.active) processUserQuery(text) else handleCancel()
+    }
+
     private fun processUserQuery(query: String) {
         // Voice Latency: финальный STT — точка отсчёта «STT → Router»
         // (originTimestampMs протаскивается в ExecutionRequest) и конец
@@ -1320,8 +1331,12 @@ class VoiceInteractionOrchestrator @Inject constructor(
         _privacyClassification.value = quickClassification
 
         // Команда активации режима синхронного переводчика
-        LiveInterpretCommand.parse(clean)?.let { source ->
-            startLiveEarInterpreter(source, LiveInterpretCommand.parseMic(clean))
+        // Команда переводчика открывает экран переводчика (распознавание сервером, перевод
+        // собеседника в наушник, «стоп» — выход). Старый режим со своим распознавателем
+        // на телефоне владельца не слышал речь (17.12).
+        if (LiveInterpretCommand.parse(clean) != null) {
+            TranslatorScreenRequest.open(context, LiveInterpretCommand.namedLanguage(clean))
+            startStandbyMode()
             return
         }
 
@@ -1979,6 +1994,9 @@ class VoiceInteractionOrchestrator @Inject constructor(
         val mode = _currentMode.value
         if (bargeInArmedText == null || bargeInListener != null) return
         if (mode != OrchestratorMode.TTS_SPEAKING && mode != OrchestratorMode.AWAITING_CONFIRMATION) return
+        // Без наушников ответ идёт из динамика телефона, и микрофон слышит самого OMNIX:
+        // «перебивание» срабатывало на собственный голос и обрывало ответ.
+        if (!headsetOutputConnected()) return
         speakingStartedAt = latencyMetrics.nowMs()
         bargeInStartJob?.cancel()
         bargeInStartJob = scope.launch {
@@ -2000,6 +2018,18 @@ class VoiceInteractionOrchestrator @Inject constructor(
             bargeInListener = listener
         }
     }
+
+    private fun headsetOutputConnected(): Boolean = runCatching {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+        am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).any {
+            it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                it.type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                it.type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                it.type == android.media.AudioDeviceInfo.TYPE_USB_HEADSET ||
+                (android.os.Build.VERSION.SDK_INT >= 31 && it.type == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET)
+        }
+    }.getOrDefault(true)
 
     /** OMNIX договорил (или его остановили): слушать перебивание больше не нужно. */
     private fun onSpeechStoppedForBargeIn() {

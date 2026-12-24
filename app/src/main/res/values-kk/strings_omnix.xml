@@ -165,7 +165,6 @@
     <string name="omnix_chat_suggestion_2">Жасанды интеллект қалай жұмыс істейтінін қарапайым түсіндір</string>
     <string name="omnix_chat_suggestion_3">Досыма қысқа құттықтау жазуға көмектес</string>
     <string name="omnix_chat_empty_title">Сізге қалай көмектесе аламын?</string>
-    <string name="omnix_chat_clear_confirm_title">Бұл әңгіме тазалансын ба?</string>
     <string name="omnix_chat_clear_confirm_body">Барлық хабарлар осы құрылғыдан жойылады.</string>
     <string name="omnix_chat_thinking">OMNIX ойланып жатыр…</string>
     <string name="omnix_chat_dictation_start">Дауыспен жазу</string>
@@ -179,21 +178,17 @@
     <string name="omnix_chat_consent_allow">Бұлтқа жіберу</string>
     <string name="omnix_chat_consent_keep_local">Құрылғыда қалсын</string>
     <string name="omnix_translator_title">Аудармашы</string>
-    <string name="omnix_translator_i_speak">Мен сөйлеймін</string>
-    <string name="omnix_translator_partner">Әңгімелесуші</string>
+    <string name="omnix_translator_i_speak">Аударма тілі</string>
+    <string name="omnix_translator_partner">Қай тілден</string>
     <string name="omnix_translator_status_online">ОНЛАЙН</string>
     <string name="omnix_translator_status_offline">ОФЛАЙН</string>
-    <string name="omnix_translator_to_ears">Құлаққапқа</string>
+    <string name="omnix_translator_to_ears">Құлаққабыма</string>
     <string name="omnix_translator_to_phone">Телефонда дауыстап</string>
     <string name="omnix_translator_pause">Кідірту</string>
     <string name="omnix_translator_speak">Бастау</string>
     <string name="omnix_translator_end">Аяқтау және тазалау</string>
     <string name="omnix_translator_auto_detect">Өзім анықтаймын</string>
-    <string name="omnix_translator_ears">Сіздің құлаққабыңыз: %1$s · әңгімелесушінікі: %2$s</string>
-    <string name="omnix_translator_ear_left">сол</string>
-    <string name="omnix_translator_ear_right">оң</string>
-    <string name="omnix_translator_swap_ears">Құлаққаптарды ауыстыру</string>
-    <string name="omnix_translator_hint">Екінші құлаққапты әңгімелесушіге беріңіз, телефонды араңызға қойып, кезекпен сөйлеңіз. OMNIX кімнің қай тілде сөйлейтінін өзі анықтап, екіншісінің құлағына аударады.</string>
+    <string name="omnix_translator_hint">OMNIX әңгімелесушіні тыңдап, оның сөзін сіздің тіліңізге аударады — құлаққапқа немесе телефоннан дауыстап. Сіздің сөзіңіз аударылмайды. Аяқтау үшін «стоп» деңіз.</string>
     <string name="omnix_translator_hearing">Тыңдап тұрмын…</string>
     <string name="omnix_translator_working">Аударып жатырмын…</string>
     <string name="omnix_translator_waiting">Тілін білу үшін әңгімелесушінің алғашқы сөйлемін күтудемін</string>
@@ -235,7 +230,7 @@
     <string name="omnix_privacy_stored_on_device">Осы телефонда сақталады</string>
     <string name="omnix_privacy_not_stored">Сақталмайды</string>
     <string name="omnix_privacy_cloud">Бұлтта өңдеу</string>
-    <string name="omnix_privacy_cloud_controlled">Жеке сұрауларды жібермес бұрын сұрайды</string>
+    <string name="omnix_privacy_cloud_controlled">Сұрамай, бірден жіберіледі. Бәрі телефонда қалсын десеңіз, «Жасанды интеллект моделі» бөлімінде «Жергілікті» таңдаңыз</string>
     <string name="omnix_privacy_permissions">Рұқсаттар</string>
     <string name="omnix_privacy_permissions_manage">Басқару</string>
     <string name="omnix_privacy_delete_history">Дауыс тарихын жою</string>
@@ -285,7 +280,7 @@
     <string name="omnix_local_model_loading_screen">Жергілікті модель жүктелуде…</string>
     <string name="omnix_launch_checking">Лицензия тексерілуде…</string>
     <string name="omnix_launch_unreachable_title">OMNIX серверіне байланыс жоқ</string>
-    <string name="omnix_launch_unreachable_body">Лицензияны тексеру мүмкін болмады. Интернетті тексеріп, қайталап көріңіз.</string>
+    <string name="omnix_launch_unreachable_body">Лицензияны тексеру мүмкін болмады. Интернетті тексеріңіз немесе VPN қосып, қайталап көріңіз.</string>
     <string name="omnix_launch_retry">Қайталау</string>
     <string name="omnix_setup_welcome_title">Құлаққабыңыздағы дауыс</string>
     <string name="omnix_setup_welcome_body">OMNIX сізді құлаққап арқылы естиді, дауыстап жауап береді және телефоныңызды басқарады.</string>
@@ -319,15 +314,12 @@
     <string name="omnix_language_title">Тіл</string>
     <string name="omnix_language_system">Телефондағыдай</string>
     <string name="omnix_language_hint">OMNIX таңдалған тілде көрсетеді, тыңдайды және сөйлейді. Түрікмен тілі үшін дауыс пен сөйлеуді тану телефонға Wi-Fi арқылы өздігінен жүктеледі.</string>
-    <string name="omnix_language_old_android">Қолданба ішінде тіл таңдау үшін Android 13 немесе жаңасы қажет. OMNIX телефон тілінде сөйлейді.</string>
     <string name="omnix_appearance_title">Көрініс</string>
     <string name="omnix_appearance_system">Жүйелік</string>
     <string name="omnix_appearance_light">Ашық</string>
     <string name="omnix_appearance_dark">Қараңғы</string>
     <string name="omnix_appearance_night">Түнгі күңгірттеу</string>
     <string name="omnix_appearance_night_body">Қараңғыда жарықтық пен контрастты төмендету.</string>
-    <string name="omnix_appearance_reduce_motion">Қозғалысты азайту</string>
-    <string name="omnix_appearance_reduce_motion_body">Жүйе баптауына сүйеніңіз немесе анимацияны осы жерде өшіріңіз.</string>
     <string name="omnix_about_title">Қолданба туралы</string>
     <string name="omnix_about_access">OMNIX қолжетімділігі</string>
     <string name="omnix_about_access_active">Белсенді</string>
@@ -358,11 +350,14 @@
     <string name="omnix_clip_battery_low_title">Clip батареясы аз</string>
     <string name="omnix_voice_yes">Иә</string>
     <string name="omnix_not_configured">Әлі бапталмаған</string>
-    <string name="omnix_level_lowest">Ең баяу</string>
     <string name="omnix_level_low">Баяуырақ</string>
     <string name="omnix_level_normal">Қалыпты</string>
     <string name="omnix_level_high">Жылдамырақ</string>
-    <string name="omnix_level_highest">Ең жылдам</string>
+    <string name="omnix_sensitivity_lowest">Төмен</string>
+    <string name="omnix_sensitivity_low">Қалыптыдан төмен</string>
+    <string name="omnix_sensitivity_normal">Қалыпты</string>
+    <string name="omnix_sensitivity_high">Жоғары</string>
+    <string name="omnix_sensitivity_highest">Ең жоғары</string>
     <string name="omnix_diagnostics_title">OMNIX ДИАГНОСТИКАСЫ</string>
     <string name="omnix_diagnostics_run">ТОЛЫҚ ТЕСТІ ІСКЕ ҚОСУ</string>
     <string name="omnix_diagnostics_running">ОРЫНДАЛУДА %1$d/%2$d</string>
@@ -419,6 +414,7 @@
     <string name="omnix_automations_trigger_unknown">Арнайы триггер</string>
     <string name="omnix_automations_no_actions">Әрекеттер жоқ</string>
     <string name="omnix_automations_action_app">%1$s ашу</string>
+    <string name="omnix_automations_app_calendar">күнтізбе</string>
     <string name="omnix_automations_action_weather">Ауа райы</string>
     <string name="omnix_automations_action_time">Уақыт</string>
     <string name="omnix_automations_action_memory">Жад</string>
@@ -465,6 +461,7 @@
     <string name="omnix_privacy_add">Қосу</string>
     <string name="omnix_privacy_remove">Алып тастау</string>
     <string name="omnix_privacy_contacts_empty">Әзірге сенімді контактілер жоқ</string>
+    <string name="omnix_memory_remembered">Есте сақтадым: «%1$s».</string>
     <string name="omnix_fact_name">Аты</string>
     <string name="omnix_fact_city">Қала</string>
     <string name="omnix_fact_car">Көлік</string>
@@ -542,7 +539,7 @@
     <string name="omnix_privacy_where_device">ТЕЛЕФОНДА</string>
     <string name="omnix_privacy_where_device_body">Жад, чат тарихы, протоколдар, дауыс</string>
     <string name="omnix_privacy_where_cloud">БҰЛТТА</string>
-    <string name="omnix_privacy_where_cloud_body">Сұрау мәтіні. Түрікмен сөзі мен аудармашы танылу үшін қысқа аудионы да жібереді</string>
+    <string name="omnix_privacy_where_cloud_body">Сұрау мәтіні, чаттың соңғы хабарлары, тіркелген фото мен файлдар, жадтан сәйкес деректер. Түрікмен сөзі мен аудармашы танылу үшін қысқа аудионы да жібереді</string>
     <string name="omnix_protocols_subtitle">Omni мұны өзі жасайды — уақытқа, орынға немесе оқиғаға қарай</string>
     <string name="omnix_protocols_new_label">Жаңа протокол</string>
     <string name="omnix_protocols_yours_label">Сіздікі</string>
@@ -580,6 +577,7 @@
     <string name="omnix_offline_state_installed">Орнатылды</string>
     <string name="omnix_offline_state_not_installed">Жүктелмеген · %1$d МБ</string>
     <string name="omnix_offline_state_downloading">Жүктелуде… %1$d%%</string>
+    <string name="omnix_offline_state_waiting">Байланыс күтілуде · %1$d%% жүктелді</string>
     <string name="omnix_offline_state_installing">Орнатылуда…</string>
     <string name="omnix_offline_state_failed">Сәтсіз: %1$s</string>
     <string name="omnix_offline_state_builtin">Кірістірілген</string>
@@ -609,4 +607,12 @@
         <item>Құлаққапты ажыратқанда музыканы кідірт</item>
         <item>Күн сайын 7:30-да ауа райын айт</item>
     </string-array>
+    <string name="omnix_translator_pack_title">Кідіріссіз аударма үшін %1$s жүктеңіз</string>
+    <string name="omnix_translator_pack_why">Телефон әңгімелесушіні сөйлеп жатқанда өзі түсінеді — жылдамырақ әрі интернетсіз. Шамамен 50 МБ, бір рет.</string>
+    <string name="omnix_translator_pack_download">Жүктеу</string>
+    <string name="omnix_translator_pack_downloading">%1$s жүктелуде…</string>
+    <string name="omnix_translator_pack_progress">%1$s жүктелуде… %2$d%%</string>
+    <string name="omnix_translator_pack_manual">Осы жерден жүктелмеді. Баптаулар → Google (сөзді тану) → Тілдер → %1$s → Жүктеу. Басталмаса, VPN қосыңыз.</string>
+    <string name="omnix_translator_pack_settings">Баптауларды ашу</string>
+    <string name="omnix_translator_pack_slow">Ұзаққа созылды ма? Wi-Fi не VPN қосыңыз немесе Баптаулар → Google (сөзді тану) → Тілдер арқылы жүктеңіз.</string>
 </resources>

@@ -2,27 +2,46 @@ package com.omnix.assistant.agent.decision
 
 import android.util.Log
 import com.omnix.assistant.agent.executor.ToolExecutor
-import com.omnix.assistant.agent.fast.FastCommandRouter
+import com.omnix.assistant.agent.fast.CommandFuzzy
 import com.omnix.assistant.agent.fast.CommandText
+import com.omnix.assistant.agent.fast.FastCommandRouter
+import com.omnix.assistant.agent.fast.MEMORY_IS_NOT_DELETED
 import com.omnix.assistant.agent.fast.SmsDialogManager
 import com.omnix.assistant.agent.journal.JournalStorage
 import com.omnix.assistant.agent.journal.JournalStore
 import com.omnix.assistant.agent.journal.JournalVoiceCommand
+import com.omnix.assistant.agent.memory.WorkingMemory
 import com.omnix.assistant.agent.messages.IncomingMessageStore
 import com.omnix.assistant.agent.messages.MessengerReplyDialog
 import com.omnix.assistant.agent.messages.MessengerReplyPlanner
 import com.omnix.assistant.agent.messages.MessengerVoiceCommand
 import com.omnix.assistant.agent.messages.ReplyTarget
-import com.omnix.assistant.agent.memory.WorkingMemory
+import com.omnix.assistant.agent.messages.sms.SmsInbox
+import com.omnix.assistant.agent.messages.sms.SmsInboxSource
 import com.omnix.assistant.agent.metrics.ExecutionRouterMetrics
+import com.omnix.assistant.agent.messages.autochat.AutoChatCommand
+import com.omnix.assistant.agent.messages.autochat.AutoChatRequest
+import com.omnix.assistant.agent.messages.autochat.AutoChatState
 import com.omnix.assistant.agent.metrics.VoiceLatencyMetrics
+import com.omnix.assistant.agent.pc.PcAssistant
+import com.omnix.assistant.agent.pc.PcCommand
+import com.omnix.assistant.agent.pc.PcCommands
+import com.omnix.assistant.agent.pc.PcPowerTool
+import com.omnix.assistant.agent.tools.communication.AutoChatTool
 import com.omnix.assistant.agent.model.ToolExecutionStatus
 import com.omnix.assistant.agent.tools.productivity.ReminderTool
 import com.omnix.assistant.core.result.Resource
+import com.omnix.assistant.agent.localai.LocalReplyGuard
 import com.omnix.assistant.data.remote.ApiErrorTexts
+import com.omnix.assistant.data.remote.NetworkErrorMessages
+import com.omnix.assistant.domain.files.ChatAttachmentCodec
+import com.omnix.assistant.domain.files.ChatImageCodec
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -88,10 +107,17 @@ class ExecutionDecisionEngine @Inject constructor(
     private val smsDialog: SmsDialogManager = SmsDialogManager(),
     // Мессенджеры голосом: входящие из уведомлений и чат для «ответь …».
     private val messageStore: IncomingMessageStore = IncomingMessageStore(),
+    // Весь ящик SMS (READ_SMS): «что написал Ахмед», если он писал только в SMS.
+    private val smsInbox: SmsInbox = SmsInbox(SmsInboxSource.NONE),
     // Дневник дня: записи голосом, итог дня, обещания → напоминания.
     private val journal: JournalStore = JournalStore(JournalStorage.InMemory()),
     // Тексты ошибок на языке приложения; дефолт — русские (JVM-тесты).
-    private val texts: ApiErrorTexts = ApiErrorTexts.Russian
+    private val texts: ApiErrorTexts = ApiErrorTexts.Russian,
+    private val missLog: RouterMissLog = RouterMissLog.NONE,
+    // Переписка вместо пользователя: «стоп» и ответ на «где переписываться?».
+    private val autoChat: AutoChatState = AutoChatState(),
+    // Компьютер в домашней сети и Claude Code на нём.
+    private val pc: PcCommands = PcCommands.NONE
 ) {
 
     private fun recordLaneStage(lane: VoiceLatencyMetrics.VoiceLane, stage: VoiceLatencyMetrics.VoiceStage, fromMs: Long) {
@@ -104,6 +130,10 @@ class ExecutionDecisionEngine @Inject constructor(
         var localTried: Boolean = false
     }
     companion object {
+        /** Инструменты, которые меняют или читают сам телефон. */
+        private val PHONE_TOOLS = listOf("device.", "system.")
+        private const val FORGET_TOOL = "memory.forget"
+
         /** Исходы инструментов, о которых OMNIX сообщает обычным ответом, а не ошибкой. */
         val CONVERSATIONAL_TOOL_OUTCOMES = setOf(
             "APP_NOT_INSTALLED", "AMBIGUOUS_APP", "APP_UNKNOWN", "MISSING_PARAM",
@@ -113,6 +143,24 @@ class ExecutionDecisionEngine @Inject constructor(
         private const val TAG = "DecisionEngine"
 
         private const val JOURNAL_PREVIEW_CHARS = 60
+
+        private const val DROPPED_RETRY_WINDOW_MS = 6_000L
+        private const val DROPPED_RETRY_DELAY_MS = 800L
+
+        /** Точка в конце итога, если её ещё нет: «Почта..» и «нет..» были в чате (16.12). */
+        fun withFinalStop(text: String): String {
+            val t = text.trimEnd()
+            return if (t.isEmpty() || t.last() in ".!?…»\")") t else "$t."
+        }
+
+        /** Вид записи в журнале промахов: фраза понялась только после исправления опечаток. */
+        const val KIND_TYPO_FIXED = "typo-fixed"
+        const val KIND_LOCAL_REPAIR = "local-repair"
+        private const val MAX_REPAIR_SHARE = 0.25f
+        private const val MIN_REPAIR_EDITS = 2
+
+        /** Исправлять опечатки только в коротких вопросах. */
+        private const val MAX_TYPO_FIX_WORDS = 10
 
         /** Ключ metadata: номер созданного напоминания (см. AgentPipeline). */
         const val REMINDER_ID_KEY = "reminder_id"
@@ -191,11 +239,25 @@ class ExecutionDecisionEngine @Inject constructor(
         // в конце и с числами цифрами («разбуди в семь»). ИИ получает фразу как есть.
         val command = request.copy(text = CommandText.normalize(request.text))
         val routing = FastRouteConfidence.from(fastCommandRouter.route(command.text))
-        tryJournal(command, routing)?.let { return it }
-        tryMessenger(command, routing)?.let { return it }
-        trySmsDialog(command, routing)?.let { return it }
-        val deviceResult = tryDeviceTool(command, routing, decidedAt)
-        if (deviceResult != null) return deviceResult
+        tryAutoChat(command)?.let { return it }
+        tryPc(command)?.let { return it }
+        tryFastLane(command, routing, decidedAt)?.let { return it }
+        // Вторая попытка для вопросов о сообщениях с исправленными опечатками («важрые смс»).
+        // Только чтение сообщений: команды телефона по исправленной фразе не выполняются —
+        // «установи» в шаге от «останови». Длинный текст — не команда.
+        val fixedText = CommandFuzzy.correct(command.text)
+        if (fixedText != command.text && command.text.split(' ').size <= MAX_TYPO_FIX_WORDS) {
+            tryMessenger(command.copy(text = fixedText), routing)?.let {
+                missLog.record(request.text, KIND_TYPO_FIXED, fixedText)
+                return it
+            }
+        }
+        // Без облака (нет сети или выбрано «На телефоне») опечатку в команде исправляет модель
+        // на телефоне, и команда идёт по исправленной фразе (17.12: «ошибся на букву — команда
+        // не выполнилась»). С облаком опечатки понимает облачная модель.
+        if (modelChoice.current() == AiModelChoice.ON_DEVICE || !cloudAi.isAvailableFor(request.source)) {
+            repairedCommand(command, decidedAt)?.let { return it }
+        }
 
         // ------------------------------------------------ PRIORITY 4*: AGENT
         // Проверяется раньше локального слоя: многошаговый запрос не должен
@@ -424,6 +486,57 @@ class ExecutionDecisionEngine @Inject constructor(
      * Фраза, похожая на команду, но без такого чата («что Пушкин написал о любви»,
      * «ответь на вопрос»), идёт дальше обычным путём — к ИИ.
      */
+    /**
+     * «Пообщайся с … в тг, пока не скажу стоп» и «стоп» во время такой переписки. Стоит первым:
+     * иначе «стоп» останавливает музыку, а просьба уходит модели, которая отвечает словами.
+     */
+    private suspend fun tryAutoChat(request: ExecutionRequest): ExecutionResult? {
+        if (autoChat.active && AutoChatCommand.isStop(request.text)) {
+            return autoChatCall(request, AutoChatCommand.STOP_TOOL_ID, null)
+        }
+        val asked = autoChat.takeQuestion()
+        val command = asked?.let { AutoChatCommand.answerWhere(it, request.text) } ?: AutoChatCommand.parse(request.text) ?: return null
+        if (command.app == null && messageStore.findTarget(command.contact) == null) {
+            autoChat.askWhere(command)
+            return ExecutionResult.ClarificationRequired(AutoChatTool.whereQuestion(command.contact))
+        }
+        return autoChatCall(request, AutoChatCommand.START_TOOL_ID, command)
+    }
+
+    /** «Открой хром на компьютере», «скажи Клоду, чтобы…»: до быстрых команд, иначе хром откроется на телефоне. */
+    private suspend fun tryPc(request: ExecutionRequest): ExecutionResult? {
+        val command = PcCommand.parse(request.text) ?: return null
+        logRoute(ExecutionType.DEVICE_TOOL, DecisionReason.FAST_ROUTER_CONFIDENT, FastRouteConfidence.TOOL_MATCH, request.requestId)
+        metrics.noteToolExecution()
+        if (command is PcCommand.Power && (command.action == PcCommand.SHUTDOWN || command.action == PcCommand.RESTART)) {
+            val call = com.omnix.assistant.agent.model.ToolCall(
+                toolId = PcPowerTool.TOOL_ID,
+                arguments = buildJsonObject { put(PcPowerTool.ARG_ACTION, command.action) }
+            )
+            return executeSingleToolCall(request, call, FastRouteConfidence.TOOL_MATCH)
+        }
+        return messengerText(request, pc.run(command))
+    }
+
+    private suspend fun autoChatCall(request: ExecutionRequest, toolId: String, command: AutoChatRequest?): ExecutionResult {
+        logRoute(ExecutionType.DEVICE_TOOL, DecisionReason.FAST_ROUTER_CONFIDENT, FastRouteConfidence.TOOL_MATCH, request.requestId)
+        metrics.noteToolExecution()
+        return executeSingleToolCall(
+            request,
+            com.omnix.assistant.agent.model.ToolCall(
+                toolId = toolId,
+                arguments = buildJsonObject {
+                    command?.let {
+                        put(MessengerVoiceCommand.ARG_RECIPIENT, it.contact)
+                        it.app?.let { app -> put(MessengerVoiceCommand.ARG_APP, app.name) }
+                        it.topic?.let { topic -> put(AutoChatCommand.ARG_TOPIC, topic) }
+                    }
+                }
+            ),
+            FastRouteConfidence.TOOL_MATCH
+        )
+    }
+
     private suspend fun tryMessenger(request: ExecutionRequest, routing: CommandRoutingResult): ExecutionResult? {
         val command = MessengerVoiceCommand.parse(request.text)
         // Ответ после озвучки — только голосом: напечатанное в чат туда не уходит.
@@ -451,7 +564,10 @@ class ExecutionDecisionEngine @Inject constructor(
             is MessengerVoiceCommand.Command.Read -> {
                 // «Что Пушкин написал о любви» — не про сообщения: такого отправителя нет.
                 // Без доступа к уведомлениям имя проверить нельзя — такая фраза тоже идёт к ИИ.
-                if (command.sender != null && command.app == null && (!knownStore || !messageStore.knowsSender(command.sender))) return null
+                if (command.sender != null && command.app == null &&
+                    (!knownStore || !messageStore.knowsSender(command.sender)) &&
+                    !withContext(Dispatchers.IO) { smsInbox.knowsSender(command.sender) }
+                ) return null
                 logRoute(ExecutionType.DEVICE_TOOL, DecisionReason.FAST_ROUTER_CONFIDENT, FastRouteConfidence.TOOL_MATCH, request.requestId)
                 metrics.noteToolExecution()
                 executeSingleToolCall(
@@ -462,6 +578,7 @@ class ExecutionDecisionEngine @Inject constructor(
                             command.app?.let { put(MessengerVoiceCommand.ARG_APP, it.name) }
                             command.sender?.let { put(MessengerVoiceCommand.ARG_SENDER, it) }
                             put(MessengerVoiceCommand.ARG_ALL, command.includeHeard)
+                            if (MessengerVoiceCommand.isImportant(request.text)) put(MessengerVoiceCommand.ARG_IMPORTANT, true)
                         }
                     ),
                     FastRouteConfidence.TOOL_MATCH
@@ -620,11 +737,40 @@ class ExecutionDecisionEngine @Inject constructor(
      * policy ToolExecutor'а (подтверждения), честный итог вместо оптимистичной
      * реплики.
      */
+    /** Все быстрые команды по одной фразе: журнал, мессенджеры, SMS-диалог, команды телефона. */
+    private suspend fun tryFastLane(
+        command: ExecutionRequest,
+        routing: CommandRoutingResult,
+        decidedAt: Long
+    ): ExecutionResult? {
+        tryJournal(command, routing)?.let { return it }
+        tryMessenger(command, routing)?.let { return it }
+        trySmsDialog(command, routing)?.let { return it }
+        return tryDeviceTool(command, routing, decidedAt)
+    }
+
+    /**
+     * Смысл, который не зависит от того, кто собрал вызов (быстрый разбор или облачный ИИ):
+     * «какие важные…» всегда читает только важное.
+     */
+    private fun withMeaningFromText(
+        request: ExecutionRequest,
+        call: com.omnix.assistant.agent.model.ToolCall
+    ): com.omnix.assistant.agent.model.ToolCall {
+        if (call.toolId != MessengerVoiceCommand.READ_TOOL_ID) return call
+        if (call.arguments.containsKey(MessengerVoiceCommand.ARG_IMPORTANT)) return call
+        if (!MessengerVoiceCommand.isImportant(request.text)) return call
+        return call.copy(arguments = kotlinx.serialization.json.JsonObject(
+            call.arguments + (MessengerVoiceCommand.ARG_IMPORTANT to kotlinx.serialization.json.JsonPrimitive(true))
+        ))
+    }
+
     private suspend fun executeSingleToolCall(
         request: ExecutionRequest,
-        call: com.omnix.assistant.agent.model.ToolCall,
+        rawCall: com.omnix.assistant.agent.model.ToolCall,
         confidence: Float
     ): ExecutionResult {
+        val call = withMeaningFromText(request, rawCall)
         // CR-18: явное разрешение Boolean? — fail-closed на null.
         val disclosesExternally = when (toolExecutor.mayDiscloseExternally(call.toolId)) {
             true -> true
@@ -662,7 +808,7 @@ class ExecutionDecisionEngine @Inject constructor(
         // итогом (существующее правило проекта).
         return when {
             result.isSuccess -> ExecutionResult.Success(
-                text = "${result.summary}.",
+                text = withFinalStop(result.summary),
                 executionType = ExecutionType.DEVICE_TOOL,
                 // Accessibility Lockdown: summary screen_reader — экральный
                 // контент, в историю чата пойдёт placeholder.
@@ -764,7 +910,7 @@ class ExecutionDecisionEngine @Inject constructor(
             }
             Log.i(TAG, "route=BLOCKED reason=${if (blocked == null) "OFFLINE" else "NO_OMNIX_PAIR"}")
             return ExecutionResult.Error(
-                message = blocked ?: offlineMessage,
+                message = blocked ?: cloudNeededMessage(request) ?: offlineMessage,
                 reason = DecisionReason.CLOUD_FAILED
             )
         }
@@ -791,6 +937,7 @@ class ExecutionDecisionEngine @Inject constructor(
                 )
                 return phoneAnswerResult(request, answer.text)
             }
+            is SilenceOutcome.Command -> return answer.result
         }
         latency.record(
             VoiceLatencyMetrics.VoiceStage.AI,
@@ -811,6 +958,18 @@ class ExecutionDecisionEngine @Inject constructor(
                     Log.i(TAG, "route=BLOCKED reason=NO_OMNIX_PAIR_FOR_TOOLS")
                     return ExecutionResult.Error(message = toolsBlocked, reason = DecisionReason.CLOUD_FAILED)
                 }
+                // Такого инструмента больше нет, но модель может вспомнить его из истории чата.
+                if (llmPlan != null && llmPlan.steps.any { it.toolCall.toolId == FORGET_TOOL }) {
+                    Log.i(TAG, "route=BLOCKED reason=MEMORY_IS_NOT_DELETED")
+                    return messengerText(request, MEMORY_IS_NOT_DELETED)
+                }
+                // «Сделай ярче экран на компьютере»: ИИ знает только инструменты телефона (23.12).
+                if (llmPlan != null && PcCommand.isAboutPc(request.text) &&
+                    llmPlan.steps.any { step -> PHONE_TOOLS.any { step.toolCall.toolId.startsWith(it) } }
+                ) {
+                    Log.i(TAG, "route=BLOCKED reason=PHONE_TOOL_FOR_COMPUTER")
+                    return messengerText(request, PcAssistant.CANNOT_YET)
+                }
                 if (llmPlan != null) {
                     // AGENT-CORE принцип: «не использовать агента там, где
                     // достаточно Tool». Ровно ОДИН tool_call из ответа модели —
@@ -826,6 +985,9 @@ class ExecutionDecisionEngine @Inject constructor(
                         )
                         metrics.noteToolExecution()
                         val singleStartedAt = latency.nowMs()
+                        // Быстрый разбор эту фразу не понял, а ИИ понял как команду телефона —
+                        // в журнал промахов, чтобы научить быстрый разбор всей группе таких фраз.
+                        llmPlan.steps.first().toolCall.let { missLog.record(request.text, it.toolId, it.arguments.toString()) }
                         val singleResult = executeSingleToolCall(
                             request,
                             llmPlan.steps.first().toolCall,
@@ -875,8 +1037,9 @@ class ExecutionDecisionEngine @Inject constructor(
 
             is Resource.Error -> {
                 Log.w(TAG, "route=CLOUD_AI outcome=FAILED reason=${DecisionReason.CLOUD_FAILED}")
+                val needed = if (NetworkErrorMessages.isUnreachable(cloudResult.exception)) cloudNeededMessage(request) else null
                 ExecutionResult.Error(
-                    message = cloudResult.message
+                    message = needed ?: cloudResult.message
                         ?: "Не удалось связаться с сервером AI. Проверьте ключ в настройках.",
                     reason = DecisionReason.CLOUD_FAILED
                 )
@@ -898,6 +1061,31 @@ class ExecutionDecisionEngine @Inject constructor(
     private sealed interface SilenceOutcome {
         data class Cloud(val result: Resource<String>) : SilenceOutcome
         data class Local(val text: String) : SilenceOutcome
+        /** Сервер недоступен, а фраза — команда с опечаткой: выполнена по исправленной. */
+        data class Command(val result: ExecutionResult) : SilenceOutcome
+    }
+
+    /**
+     * Опечатка в команде, облака нет: модель на телефоне исправляет фразу, быстрые правила
+     * разбирают исправленную. Принимается только исправление, а не пересказ: фраза должна
+     * остаться почти той же (не больше четверти букв).
+     */
+    private suspend fun repairedCommand(command: ExecutionRequest, decidedAt: Long): ExecutionResult? {
+        val original = command.text
+        if (original.isBlank() || original.split(' ').size > MAX_TYPO_FIX_WORDS) return null
+        val fixed = localAi.repairSpelling(original)?.let { CommandText.normalize(it) }
+            ?.takeIf { it.isNotBlank() && !it.equals(original, ignoreCase = true) }
+            ?: return null
+        val limit = (original.length * MAX_REPAIR_SHARE).toInt().coerceAtLeast(MIN_REPAIR_EDITS)
+        if (CommandFuzzy.distance(original.lowercase(), fixed.lowercase(), limit) > limit) {
+            Log.i(TAG, "spelling repair rejected: rewritten, not corrected")
+            return null
+        }
+        val routing = FastRouteConfidence.from(fastCommandRouter.route(fixed))
+        val result = tryFastLane(command.copy(text = fixed), routing, decidedAt) ?: return null
+        Log.i(TAG, "route=FAST reason=LOCAL_SPELLING_REPAIR")
+        missLog.record(original, KIND_LOCAL_REPAIR, fixed)
+        return result
     }
 
     /**
@@ -905,16 +1093,21 @@ class ExecutionDecisionEngine @Inject constructor(
      * спрашиваем модель на телефоне. Ответила — облачный запрос отменяем; не
      * смогла (модели нет, не уверена) — ждём облако дальше, как раньше.
      * Веб-запросы (погода, новости) не подменяем: локальная модель их выдумает.
+     * Только в «Авто» (17.12, владелец): выбран Flash или Pro — отвечает только облако.
      */
     private suspend fun cloudOrLocalOnSilence(request: ExecutionRequest): SilenceOutcome = coroutineScope {
         val silenceMs = config.cloudSilenceFallbackMs
-        if (silenceMs <= 0 || request.requiresWeb) {
-            return@coroutineScope localIfUnreachable(request, cloudAi.complete(request))
+        if (silenceMs <= 0 || request.requiresWeb || modelChoice.current().cloudOnly) {
+            return@coroutineScope localIfUnreachable(request, askCloud(request))
         }
-        val cloud = async { cloudAi.complete(request) }
+        val cloud = async { askCloud(request) }
         val early = withTimeoutOrNull(silenceMs) { cloud.await() }
         if (early != null) return@coroutineScope localIfUnreachable(request, early)
         Log.w(TAG, "route=CLOUD_AI silent > ${silenceMs}ms — пробую модель на телефоне")
+        repairedCommand(request.copy(text = CommandText.normalize(request.text)), latency.nowMs())?.let {
+            cloud.cancel()
+            return@coroutineScope SilenceOutcome.Command(it)
+        }
         val local = phoneAnswer(request)
         if (local != null) {
             cloud.cancel()
@@ -926,14 +1119,33 @@ class ExecutionDecisionEngine @Inject constructor(
     }
 
     /**
+     * Запрос в облако с одним повтором, если соединение оборвалось сразу: VPN переключил
+     * сервер, телефон сменил сеть. Ответ, который уже звучит, не повторяется.
+     */
+    private suspend fun askCloud(request: ExecutionRequest): Resource<String> {
+        val startedAt = latency.nowMs()
+        val first = cloudAi.complete(request)
+        val dropped = first is Resource.Error && NetworkErrorMessages.isDropped(first.exception)
+        if (!dropped || request.onSentence != null || latency.nowMs() - startedAt > DROPPED_RETRY_WINDOW_MS) return first
+        Log.w(TAG, "route=CLOUD_AI connection dropped, one retry")
+        delay(DROPPED_RETRY_DELAY_MS)
+        return cloudAi.complete(request)
+    }
+
+    /**
      * Сервер OMNIX недоступен: сеть у телефона есть, а соединения нет
      * (адрес заблокирован, сервер перезапускается). Вместо «ошибки сети»
      * отвечает модель на телефоне (скриншот владельца 15.12: «Как называется
      * фильм про Стива Джобса?» → «нет соединения с сервером»).
      */
     private suspend fun localIfUnreachable(request: ExecutionRequest, result: Resource<String>): SilenceOutcome {
-        if (result !is Resource.Error || !isServerUnreachable(result.exception)) return SilenceOutcome.Cloud(result)
+        if (result !is Resource.Error || !NetworkErrorMessages.isUnreachable(result.exception)) return SilenceOutcome.Cloud(result)
         Log.w(TAG, "route=CLOUD_AI unreachable (${result.exception.javaClass.simpleName}) — пробую модель на телефоне")
+        repairedCommand(request.copy(text = CommandText.normalize(request.text)), latency.nowMs())?.let {
+            return SilenceOutcome.Command(it)
+        }
+        // Flash и Pro — только облако: без связи честная ошибка, а не ответ модели на телефоне.
+        if (modelChoice.current().cloudOnly) return SilenceOutcome.Cloud(result)
         val local = phoneAnswer(request) ?: return SilenceOutcome.Cloud(result)
         Log.i(TAG, "route=LOCAL_AI reason=CLOUD_UNREACHABLE")
         return SilenceOutcome.Local(local)
@@ -945,6 +1157,8 @@ class ExecutionDecisionEngine @Inject constructor(
      * сама не берёт — здесь лучше ответ по её знаниям, чем ошибка.
      */
     private suspend fun phoneAnswer(request: ExecutionRequest): String? {
+        // Файл или просьба что-то сделать: модель на телефоне не справится, ждём облако.
+        if (cloudOnlyTask(request) != null) return null
         val forced = request.copy(localOnly = true, preferCloud = false, requiresWeb = false)
         val local = try {
             localAi.tryHandle(forced)
@@ -954,7 +1168,26 @@ class ExecutionDecisionEngine @Inject constructor(
             Log.w(TAG, "phone model failed: ${e.javaClass.simpleName}")
             null
         }
-        return (local as? LocalAiOutcome.Handled)?.text?.takeIf { it.isNotBlank() }
+        // «Без интернета гадать не буду» — не ответ: медленное облако ответит точно.
+        val refusal = texts.local(ApiErrorTexts.Local.LOCAL_FACTS_NEED_CLOUD)
+        return (local as? LocalAiOutcome.Handled)?.text?.takeIf { it.isNotBlank() && it != refusal }
+    }
+
+    /** Что умеет только облако: разобрать файл, выполнить непонятую телефоном просьбу. */
+    private fun cloudOnlyTask(request: ExecutionRequest): ApiErrorTexts.Local? = when {
+        ChatAttachmentCodec.hasFile(request.text) || ChatImageCodec.hasImage(request.text) -> ApiErrorTexts.Local.CLOUD_NEEDED_FILE
+        LocalReplyGuard.isActionRequest(request.text) -> ApiErrorTexts.Local.CLOUD_NEEDED_ACTION
+        else -> null
+    }
+
+    /**
+     * Связи с облаком нет, а без него никак: что именно не вышло и что сделать. null — обычный
+     * текст ошибки сети.
+     */
+    private fun cloudNeededMessage(request: ExecutionRequest): String? {
+        val task = cloudOnlyTask(request)
+            ?: ApiErrorTexts.Local.CLOUD_NEEDED_FACTS.takeIf { LocalReplyGuard.isFactQuestion(request.text) }
+        return task?.let { texts.local(it) }
     }
 
     private fun phoneAnswerResult(request: ExecutionRequest, text: String): ExecutionResult.Success {
@@ -969,14 +1202,6 @@ class ExecutionDecisionEngine @Inject constructor(
             )
         )
     }
-
-    /** Соединение с сервером не установлено: ответа сервера не было вовсе. */
-    private fun isServerUnreachable(e: Throwable): Boolean =
-        e is java.net.ConnectException ||
-            e is java.net.UnknownHostException ||
-            e is java.net.NoRouteToHostException ||
-            e is java.net.SocketTimeoutException ||
-            e is javax.net.ssl.SSLException
 
     /** Номер созданного напоминания: по нему чат рисует карточку вместо обычного ответа. */
     private fun reminderIdMetadata(

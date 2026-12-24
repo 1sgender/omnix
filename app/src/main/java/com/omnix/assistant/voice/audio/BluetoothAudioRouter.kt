@@ -3,6 +3,7 @@ package com.omnix.assistant.voice.audio
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothHeadset
 import android.bluetooth.BluetoothProfile
@@ -112,6 +113,13 @@ class BluetoothAudioRouter @Inject constructor(
         ) == PackageManager.PERMISSION_GRANTED
     }
 
+    private fun isAudioDevice(device: BluetoothDevice?): Boolean = try {
+        hasBluetoothConnectPermission() &&
+            device?.bluetoothClass?.majorDeviceClass == BluetoothClass.Device.Major.AUDIO_VIDEO
+    } catch (_: SecurityException) {
+        false
+    }
+
     private val profileListener = object : BluetoothProfile.ServiceListener {
         override fun onServiceConnected(profile: Int, proxy: BluetoothProfile?) {
             if (disposed.get()) {
@@ -179,8 +187,10 @@ class BluetoothAudioRouter @Inject constructor(
                         // наушником и перестраиваем роутинг только если реально
                         // появился аудиовыход-гарнитура (checkHeadsetConnection
                         // слушает getDevices(GET_DEVICES_OUTPUTS), а не ACL).
+                        // Имя берём только у аудиоустройства: при подключённых
+                        // наушниках стилус S Pen показывался вместо них («SPEN NA»).
                         if (checkHeadsetConnection()) {
-                            markBluetoothConnected(name)
+                            if (isAudioDevice(device)) markBluetoothConnected(name)
                         }
                     }
                     BluetoothDevice.ACTION_ACL_DISCONNECTED,

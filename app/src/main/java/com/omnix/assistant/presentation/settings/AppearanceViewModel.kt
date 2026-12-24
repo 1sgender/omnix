@@ -16,13 +16,14 @@ import javax.inject.Inject
  * Presentation preferences that shape the app itself (§29, §47).
  *
  * These are read at the very top of the tree — above the theme — because
- * appearance and reduced motion must apply to every screen at once, not to
- * whichever screen happens to observe them.
+ * appearance must apply to every screen at once, not to whichever screen
+ * happens to observe it. Своей настройки «Меньше движения» нет: она незаметно
+ * замораживала логотип и «Думаю» (решение владельца 22.12), движение убирает
+ * только системная настройка телефона.
  */
 data class AppearanceUiState(
     val appearance: OmnixAppearance = OmnixAppearance.System,
     val nightDimming: Boolean = false,
-    val reduceMotionOverride: String = REDUCE_MOTION_SYSTEM,
     val haptics: Boolean = true,
     /**
      * True once the stored values have actually been read. Until then the
@@ -30,20 +31,7 @@ data class AppearanceUiState(
      * light frame on every cold start.
      */
     val loaded: Boolean = false
-) {
-    /**
-     * Resolves the stored override into the tri-state the theme expects:
-     * `null` means "defer to the operating system's accessibility setting",
-     * which is the correct default — the OS preference already reflects a
-     * decision the user made once, for every app.
-     */
-    val reducedMotion: Boolean?
-        get() = when (reduceMotionOverride) {
-            REDUCE_MOTION_ON -> true
-            REDUCE_MOTION_OFF -> false
-            else -> null
-        }
-}
+)
 
 @HiltViewModel
 class AppearanceViewModel @Inject constructor(
@@ -53,14 +41,12 @@ class AppearanceViewModel @Inject constructor(
     private val presentation = combine(
         store.appearance,
         store.nightDimming,
-        store.reduceMotionOverride,
         store.haptics
-    ) { appearance, nightDimming, reduceMotion, haptics ->
+    ) { appearance, nightDimming, haptics ->
         AppearanceUiState(
             haptics = haptics,
             appearance = appearanceOf(appearance),
             nightDimming = nightDimming,
-            reduceMotionOverride = reduceMotion,
             loaded = true
         )
     }
@@ -79,10 +65,6 @@ class AppearanceViewModel @Inject constructor(
 
     fun setNightDimming(enabled: Boolean) {
         viewModelScope.launch { store.setNightDimming(enabled) }
-    }
-
-    fun setReduceMotionOverride(value: String) {
-        viewModelScope.launch { store.setReduceMotionOverride(value) }
     }
 
     fun setHaptics(enabled: Boolean) {

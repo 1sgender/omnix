@@ -4,4 +4,5 @@
     <string name="omnix_activation_expired_title">Aboneliğinizin süresi doldu</string>
     <string name="omnix_activation_expired_body">Devam etmek için planınızı yenileyin.</string>
     <string name="omnix_activation_renew">Aboneliği yenile</string>
+    <string name="omnix_activation_admin_code">Yöneticinin kodu</string>
 </resources>

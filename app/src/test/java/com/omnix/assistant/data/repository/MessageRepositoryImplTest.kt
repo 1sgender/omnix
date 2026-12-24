@@ -55,6 +55,43 @@ class MessageRepositoryImplTest {
     }
 
     @Test
+    fun `the first launch continues the latest conversation instead of an empty chat`() = runTest {
+        val dao = FakeMessageDao().apply {
+            messages.value = listOf(MessageEntity(1, "user", "вчерашний вопрос", 10, 77))
+            last = messages.value.single()
+        }
+
+        val shown = repository(dao).getMessagesStream().first()
+
+        assertEquals(listOf("вчерашний вопрос"), shown.map(Message::text))
+        assertEquals(77L, store.currentId.value)
+    }
+
+    @Test
+    fun `a chat started by the user is not replaced by the latest one`() = runTest {
+        val dao = FakeMessageDao().apply {
+            messages.value = listOf(MessageEntity(1, "user", "старое", 10, 77))
+            last = messages.value.single()
+        }
+        store.startNew()
+
+        assertEquals(emptyList<Message>(), repository(dao).getMessagesStream().first())
+    }
+
+    @Test
+    fun `a long chat is shown page by page`() = runTest {
+        val dao = FakeMessageDao()
+        val current = store.currentId.value
+        val total = ChatConversationStore.PAGE_MESSAGES + 5
+        dao.messages.value = (1..total).map { MessageEntity(it.toLong(), "user", "m$it", it.toLong(), current) }
+        val repository = repository(dao)
+
+        assertEquals("m6", repository.getMessagesStream().first().first().text)
+        store.showEarlier()
+        assertEquals("m1", repository.getMessagesStream().first().first().text)
+    }
+
+    @Test
     fun `recent messages come only from the current conversation, in order`() = runTest {
         val dao = FakeMessageDao().apply {
             recent = listOf(
@@ -150,8 +187,8 @@ class MessageRepositoryImplTest {
 
         override fun getAllMessagesStream(): Flow<List<MessageEntity>> = messages
         override suspend fun getRecentMessages(limit: Int): List<MessageEntity> = recent
-        override fun getConversationStream(conversationId: Long): Flow<List<MessageEntity>> =
-            messages.map { list -> list.filter { it.conversationId == conversationId } }
+        override fun getConversationStream(conversationId: Long, limit: Int): Flow<List<MessageEntity>> =
+            messages.map { list -> list.filter { it.conversationId == conversationId }.takeLast(limit) }
         override suspend fun getRecentMessagesInConversation(conversationId: Long, limit: Int): List<MessageEntity> {
             failure?.let { throw it }
             lastLimit = limit

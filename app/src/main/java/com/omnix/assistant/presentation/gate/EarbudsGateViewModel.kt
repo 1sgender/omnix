@@ -102,7 +102,7 @@ class EarbudsGateViewModel @Inject constructor(
     private suspend fun recompute() {
         val binding = licenseManager.getLicenseInfo().clipBinding
         val connected = bluetoothAudioRouter.connectedAudioAddresses()
-        if (operatorBypass || ClipPairGate.isAppUnlocked(binding, connected)) {
+        if (operatorBypass || com.omnix.assistant.BuildConfig.FLAVOR == "staging" || ClipPairGate.isAppUnlocked(binding, connected)) {
             setStep(EarbudsGateStep.OPEN)
             ClipPairGate.connectedOwnPair(binding, connected)?.btAddress
                 ?.let(ClipPairGate::normalize)

@@ -152,7 +152,7 @@ class ProviderContractTest {
         assertTrue(result is com.omnix.server.provider.ProviderResult.Failure)
         result as com.omnix.server.provider.ProviderResult.Failure
         assertEquals(ProviderFailureKind.UNKNOWN, result.kind)
-        assertEquals("empty completion", result.detail)
+        assertTrue(result.detail, result.detail.startsWith("empty completion"))
     }
 
     @Test

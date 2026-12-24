@@ -29,6 +29,27 @@ class IncomingMessageStoreTest {
     }
 
     @Test
+    fun `important messages come from personal chats, groups are only counted`() {
+        val s = store()
+        val day = 24L * 60 * 60 * 1000
+        s.onPosted("old", MessengerApp.TELEGRAM, null, listOf(ParsedMessage("Батыр", "Старое", now - 9 * day)), channel, now - 9 * day)
+        s.onPosted("g1", MessengerApp.TELEGRAM, "Хакатон 2026", listOf(ParsedMessage("Мерген", "Всем привет", now - 5_000)), channel, now)
+        val mom = s.onPosted("k1", MessengerApp.WHATSAPP, null, listOf(ParsedMessage("Мама", "Позвони", now - 4_000)), channel, now)
+        s.markHeard(mom.map { it.id }) // уже озвученное тоже важно
+        s.onPosted("k2", MessengerApp.TELEGRAM, null, listOf(ParsedMessage("Давут", "Директор ждёт в 15:00", now - 3_000)), channel, now)
+
+        val all = s.important(sinceMs = now - 7 * day)
+        assertEquals(listOf("Позвони", "Директор ждёт в 15:00"), all.messages.map { it.text })
+        assertEquals(1, all.skippedGroups)
+        assertEquals(listOf("Давут"), s.important(MessengerApp.TELEGRAM, sinceMs = now - 7 * day).messages.map { it.sender })
+
+        val speech = MessageSpeech.importantChats(all.messages, all.skippedGroups)
+        assertTrue(speech, speech.startsWith("Важные сообщения: 2."))
+        assertTrue(speech, speech.endsWith("Ещё 1 сообщение в группах — не читаю."))
+        assertEquals("Важных сообщений нет.", MessageSpeech.importantChats(emptyList(), 0))
+    }
+
+    @Test
     fun `heard and removed`() {
         val s = store()
         val added = s.onPosted("k1", MessengerApp.WHATSAPP, null, listOf(ParsedMessage("Ахмед", "Завтра в 9", 0)), channel, now)
@@ -100,6 +121,14 @@ class IncomingMessageStoreTest {
         assertTrue(NameMatch.matches("мамой", "Мамочка"))
         assertTrue(NameMatch.matches("сердару", "Сердар Мамедов"))
         assertFalse(NameMatch.matches("папе", "Мама"))
+        // Имя из речи кириллицей, отправитель письма — латиницей.
+        assertTrue(NameMatch.matches("давута", "Dawut"))
+        assertTrue(NameMatch.matches("давута", "Davut Annayev"))
+        assertTrue(NameMatch.matches("мердана", "merdan.a"))
+        assertTrue(NameMatch.matchesExactly("сердара", "Serdar"))
+        assertFalse(NameMatch.matches("давута", "David Smith"))
+        assertFalse(NameMatch.matches("давута", "Dawlet"))
+        assertFalse(NameMatch.matches("мердана", "Merjen"))
         assertEquals("Привет как дела", MessageText.clean("Привет 👋  как дела 😊"))
     }
 

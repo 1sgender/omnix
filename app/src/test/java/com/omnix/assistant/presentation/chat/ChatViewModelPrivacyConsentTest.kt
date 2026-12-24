@@ -11,7 +11,6 @@ import com.omnix.assistant.domain.models.VoiceSettings
 import com.omnix.assistant.domain.chat.ChatAnswerOriginStore
 import com.omnix.assistant.domain.chat.ChatConversationStore
 import com.omnix.assistant.domain.repository.MessageRepository
-import com.omnix.assistant.domain.usecases.ClearChatHistoryUseCase
 import com.omnix.assistant.domain.usecases.GetChatHistoryUseCase
 import com.omnix.assistant.domain.usecases.GetSettingsUseCase
 import com.omnix.assistant.domain.usecases.SendPromptUseCase
@@ -48,7 +47,6 @@ class ChatViewModelPrivacyConsentTest {
 
     private lateinit var context: Context
     private lateinit var getChatHistory: GetChatHistoryUseCase
-    private lateinit var clearHistory: ClearChatHistoryUseCase
     private lateinit var sendPrompt: SendPromptUseCase
     private lateinit var getSettings: GetSettingsUseCase
     private lateinit var stt: SpeechRecognizerManager
@@ -69,7 +67,6 @@ class ChatViewModelPrivacyConsentTest {
 
         getChatHistory = mockk(relaxed = true)
         coEvery { getChatHistory.invoke() } returns flowOf(emptyList())
-        clearHistory = mockk(relaxed = true)
         getSettings = mockk(relaxed = true)
         every { getSettings.invoke() } returns flowOf(
             VoiceSettings(
@@ -99,7 +96,6 @@ class ChatViewModelPrivacyConsentTest {
     private fun createViewModel() = ChatViewModel(
         context = context,
         getChatHistoryUseCase = getChatHistory,
-        clearChatHistoryUseCase = clearHistory,
         sendPromptUseCase = sendPrompt,
         getSettingsUseCase = getSettings,
         speechRecognizerManager = stt,

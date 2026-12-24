@@ -4,4 +4,5 @@
     <string name="omnix_activation_expired_title">Abunanyň möhleti geçdi</string>
     <string name="omnix_activation_expired_body">Dowam etmek üçin tarifi uzaldyň.</string>
     <string name="omnix_activation_renew">Abunany uzalt</string>
+    <string name="omnix_activation_admin_code">Administratoryň kody</string>
 </resources>

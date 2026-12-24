@@ -51,7 +51,8 @@ class ProviderManagerTest {
         providers: List<com.omnix.server.provider.AiProvider>,
         health: ProviderHealthTracker = ProviderHealthTracker(CircuitBreakerConfig()),
         policy: ExecutionPolicyConfig = ExecutionPolicyConfig(maxRetriesPerProvider = 0),
-        configs: Map<ProviderId, ProviderConfig> = this.configs
+        configs: Map<ProviderId, ProviderConfig> = this.configs,
+        clock: () -> Long = System::currentTimeMillis
     ): ProviderManager = ProviderManager(
         providers = providers,
         configs = configs,
@@ -59,7 +60,8 @@ class ProviderManagerTest {
         policy = policy,
         selectionPolicy = DefaultProviderSelectionPolicy(configs, health),
         logger = ConsoleStructuredLogger(sink = {}),
-        metrics = Metrics()
+        metrics = Metrics(),
+        clock = clock
     )
 
     private fun request() = ProviderRequest(
@@ -124,6 +126,91 @@ class ProviderManagerTest {
         assertEquals(ProviderId.GEMINI, (outcome as ManagerOutcome.Success).providerId)
         assertEquals(1, groq.calls.get())
         assertEquals(1, gemini.calls.get())
+    }
+
+    private fun emptyThen(vararg next: ProviderResult) = FakeAiProvider(
+        ProviderId.GROQ,
+        listOf<ProviderResult>(ProviderResult.Failure(ProviderFailureKind.UNKNOWN, detail = "empty completion")) + next
+    )
+
+    /** 23.12: Groq ответил пустотой, запасной не успел за 10 с — человек прочёл «ИИ перегружен». */
+    @Test
+    fun `an empty answer is asked again before the fallback`() = runBlocking {
+        val groq = emptyThen(ProviderResult.Success("со второго раза", "m", null, null, null))
+        val gemini = FakeAiProvider.ok(ProviderId.GEMINI, "от gemini")
+
+        val outcome = manager(listOf(groq, gemini)).execute(request(), ProviderRequirements())
+
+        assertEquals("со второго раза", (outcome as ManagerOutcome.Success).text)
+        assertEquals("low", groq.lastRequest!!.reasoningEffort)
+        assertEquals(2, groq.calls.get())
+        assertEquals(0, gemini.calls.get())
+    }
+
+    @Test
+    fun `two empty answers go to the fallback`() = runBlocking {
+        val groq = emptyThen()
+        val gemini = FakeAiProvider.ok(ProviderId.GEMINI, "от gemini")
+
+        val outcome = manager(listOf(groq, gemini)).execute(request(), ProviderRequirements())
+
+        assertEquals(ProviderId.GEMINI, (outcome as ManagerOutcome.Success).providerId)
+        assertEquals(2, groq.calls.get())
+    }
+
+    /** 23.12: запасным стоял gemini-3.8-flash, который молчал дольше 40 с, — ответа не было ни разу. */
+    @Test
+    fun `the fallback answers on the quick model`() = runBlocking {
+        val groq = FakeAiProvider.failing(ProviderId.GROQ, ProviderFailureKind.TIMEOUT)
+        val gemini = FakeAiProvider.ok(ProviderId.GEMINI)
+
+        manager(listOf(groq, gemini)).execute(request().copy(quickModel = "lite"), ProviderRequirements())
+
+        assertEquals("lite", gemini.lastRequest!!.modelOverride)
+    }
+
+    /** Фото и PDF идут сразу в Gemini: если его основная модель молчит, отвечает быстрая. */
+    @Test
+    fun `a silent main model is replaced and rests for a while`() = runBlocking {
+        val gemini = FakeAiProvider.failThenOk(ProviderId.GEMINI, ProviderFailureKind.TIMEOUT, failures = 1)
+        val asked = manager(listOf(gemini))
+        val question = request().copy(quickModel = "lite")
+
+        assertTrue(asked.execute(question, ProviderRequirements()) is ManagerOutcome.Success)
+        assertEquals("lite", gemini.lastRequest!!.modelOverride)
+        assertEquals(2, gemini.calls.get())
+
+        assertTrue(asked.execute(question, ProviderRequirements()) is ManagerOutcome.Success)
+        assertEquals("lite", gemini.lastRequest!!.modelOverride)
+        assertEquals("основную модель больше не ждём", 3, gemini.calls.get())
+    }
+
+    /** 24.12: каждое первое фото после десяти минут ждало молчащую модель ещё 10 с. */
+    @Test
+    fun `a main model that stays silent rests longer each time`() = runBlocking {
+        val silent = ProviderResult.Failure(ProviderFailureKind.TIMEOUT, "TIMEOUT")
+        val ok = ProviderResult.Success("ответ", "lite", null, null, null)
+        val gemini = FakeAiProvider(ProviderId.GEMINI, listOf(silent, ok, silent, ok, ok))
+        var minute = 0L
+        val asked = manager(listOf(gemini), clock = { minute * 60_000 })
+        val question = request().copy(quickModel = "lite")
+
+        asked.execute(question, ProviderRequirements())
+        minute = 11
+        asked.execute(question, ProviderRequirements())
+        assertEquals("через 10 минут основную пробуем снова", 4, gemini.calls.get())
+        minute = 22
+        asked.execute(question, ProviderRequirements())
+        assertEquals("второй отдых — 20 минут", 5, gemini.calls.get())
+    }
+
+    @Test
+    fun `a healthy main model is not replaced`() = runBlocking {
+        val gemini = FakeAiProvider.ok(ProviderId.GEMINI)
+
+        manager(listOf(gemini)).execute(request().copy(quickModel = "lite"), ProviderRequirements())
+
+        assertEquals(null, gemini.lastRequest!!.modelOverride)
     }
 
     /** Timeout primary → fallback. */
@@ -375,6 +462,21 @@ class ProviderManagerTest {
         assertTrue(outcome is ManagerOutcome.Failure)
         assertEquals(ProviderFailureKind.TIMEOUT, (outcome as ManagerOutcome.Failure).lastKind)
         assertEquals(0, groq.calls.get())
+    }
+
+    /** 23.12: осталось 5 с при таймауте 10 с — запасной ИИ всё равно пробуем. */
+    @Test
+    fun `fallback runs when enough time is left for a normal answer`() = runBlocking {
+        val gemini = FakeAiProvider.ok(ProviderId.GEMINI, "ответ")
+        val mgr = manager(
+            listOf(gemini),
+            configs = mapOf(ProviderId.GEMINI to cfg(ProviderId.GEMINI, 1).copy(requestTimeoutMs = 10_000))
+        )
+
+        val outcome = mgr.execute(request().copy(deadlineEpochMs = System.currentTimeMillis() + 5_000), ProviderRequirements())
+
+        assertTrue("expected success, got $outcome", outcome is ManagerOutcome.Success)
+        assertEquals(1, gemini.calls.get())
     }
 
     /** CR-06: per-provider timeout режется remaining budget (не запускаем

@@ -43,6 +43,17 @@ class SpeakerResolver(val mine: String, theirs: String? = null) {
         }
     }
 
+    /**
+     * Распознаватель в шуме путает язык (английский слышит как хинди). Если назван язык
+     * не из пары — переспросить с подсказкой: скорее всего это собеседник.
+     */
+    fun retryHint(detected: String?): String? {
+        val other = theirs ?: return null
+        val lang = detected?.lowercase() ?: return other
+        val known = lang == mine || lang == other || sameFamily(lang, mine) || sameFamily(lang, other)
+        return if (known) null else other
+    }
+
     /** Ещё не знаем язык собеседника — моя фраза не переводится, но не теряется. */
     val waitingForThem: Boolean get() = theirs == null
 

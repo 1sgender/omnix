@@ -113,6 +113,10 @@ class FileAttachmentsTest {
     @Test
     fun `prompt without files is unchanged`() {
         assertEquals("О чём файл?", request().promptWithFiles(nativeDocuments = false))
+        // С файлом вопрос явно относится к нему: «Как тебе?» — это мнение о документе.
+        val withFile = request(listOf(ProviderAttachment("a.docx", "план", "docx"))).promptWithFiles(false)
+        assertTrue(withFile, withFile.indexOf("writes about it") > withFile.indexOf(">>>"))
+        assertTrue(withFile, withFile.endsWith("Message: О чём файл?"))
     }
 
     @Test

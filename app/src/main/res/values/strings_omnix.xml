@@ -214,7 +214,6 @@
     <string name="omnix_chat_suggestion_2">Explain simply how AI works</string>
     <string name="omnix_chat_suggestion_3">Help me write a short greeting to a friend</string>
     <string name="omnix_chat_empty_title">What can I help with?</string>
-    <string name="omnix_chat_clear_confirm_title">Clear this conversation?</string>
     <string name="omnix_chat_clear_confirm_body">All messages will be deleted from this device.</string>
     <string name="omnix_chat_thinking">OMNIX is thinking…</string>
     <string name="omnix_chat_dictation_start">Dictate</string>
@@ -230,21 +229,17 @@
 
     <!-- ===== Translator (§24, §42) ===== -->
     <string name="omnix_translator_title">Translator</string>
-    <string name="omnix_translator_i_speak">I speak</string>
-    <string name="omnix_translator_partner">The other person</string>
+    <string name="omnix_translator_i_speak">Translate into</string>
+    <string name="omnix_translator_partner">From</string>
     <string name="omnix_translator_status_online">ONLINE</string>
     <string name="omnix_translator_status_offline">OFFLINE</string>
-    <string name="omnix_translator_to_ears">To headphones</string>
+    <string name="omnix_translator_to_ears">To my earbud</string>
     <string name="omnix_translator_to_phone">Aloud on the phone</string>
     <string name="omnix_translator_pause">Pause</string>
     <string name="omnix_translator_speak">Start</string>
     <string name="omnix_translator_end">End and clear</string>
     <string name="omnix_translator_auto_detect">I’ll detect it</string>
-    <string name="omnix_translator_ears">Your earbud: %1$s · theirs: %2$s</string>
-    <string name="omnix_translator_ear_left">left</string>
-    <string name="omnix_translator_ear_right">right</string>
-    <string name="omnix_translator_swap_ears">Swap earbuds</string>
-    <string name="omnix_translator_hint">Give the other person your second earbud, put the phone between you and take turns. OMNIX works out who speaks which language and translates into the other ear.</string>
+    <string name="omnix_translator_hint">OMNIX listens to the other person and translates their speech into your language: into your earbud or aloud on the phone. Your own speech is not translated. Say stop to finish.</string>
     <string name="omnix_translator_hearing">Listening…</string>
     <string name="omnix_translator_working">Translating…</string>
     <string name="omnix_translator_waiting">Waiting for the other person’s first phrase to learn their language</string>
@@ -290,7 +285,7 @@
     <string name="omnix_privacy_stored_on_device">Stored on this phone</string>
     <string name="omnix_privacy_not_stored">Not stored</string>
     <string name="omnix_privacy_cloud">Cloud processing</string>
-    <string name="omnix_privacy_cloud_controlled">Asks before sending private requests</string>
+    <string name="omnix_privacy_cloud_controlled">Sent right away, without asking. To keep everything on the phone, choose “Local” in “AI model”</string>
     <string name="omnix_privacy_permissions">Permissions</string>
     <string name="omnix_privacy_permissions_manage">Manage</string>
     <string name="omnix_privacy_delete_history">Delete voice history</string>
@@ -342,7 +337,7 @@
     <string name="omnix_local_model_loading_screen">Loading local model…</string>
     <string name="omnix_launch_checking">Checking the licence…</string>
     <string name="omnix_launch_unreachable_title">No connection to the OMNIX server</string>
-    <string name="omnix_launch_unreachable_body">The licence could not be checked. Check the internet and try again.</string>
+    <string name="omnix_launch_unreachable_body">The licence could not be checked. Check the internet or turn on VPN and try again.</string>
     <string name="omnix_launch_retry">Try again</string>
     <string name="omnix_setup_welcome_title">A voice in your headphones</string>
     <string name="omnix_setup_welcome_body">OMNIX hears you through your headphones, answers aloud and runs your phone.</string>
@@ -377,7 +372,6 @@
     <string name="omnix_language_title">Language</string>
     <string name="omnix_language_system">As on the phone</string>
     <string name="omnix_language_hint">OMNIX shows, hears and speaks the chosen language. For Turkmen, the voice and speech recognition download to the phone by themselves over Wi-Fi.</string>
-    <string name="omnix_language_old_android">Choosing a language inside the app needs Android 13 or newer. OMNIX follows the phone’s language.</string>
 
 
     <string name="omnix_appearance_title">Appearance</string>
@@ -386,8 +380,6 @@
     <string name="omnix_appearance_dark">Dark</string>
     <string name="omnix_appearance_night">Night dimming</string>
     <string name="omnix_appearance_night_body">Lower brightness and contrast in the dark.</string>
-    <string name="omnix_appearance_reduce_motion">Reduce motion</string>
-    <string name="omnix_appearance_reduce_motion_body">Follow the system setting, or turn animation off here.</string>
 
     <string name="omnix_about_title">About</string>
     <string name="omnix_about_access">OMNIX Access</string>
@@ -432,11 +424,14 @@
     <!-- Honest capability states (§3, §33) -->
     <string name="omnix_not_configured">Not set up yet</string>
     <!-- Human labels for continuous values (§42) -->
-    <string name="omnix_level_lowest">Slowest</string>
     <string name="omnix_level_low">Slower</string>
     <string name="omnix_level_normal">Normal</string>
     <string name="omnix_level_high">Faster</string>
-    <string name="omnix_level_highest">Fastest</string>
+    <string name="omnix_sensitivity_lowest">Low</string>
+    <string name="omnix_sensitivity_low">Below normal</string>
+    <string name="omnix_sensitivity_normal">Normal</string>
+    <string name="omnix_sensitivity_high">High</string>
+    <string name="omnix_sensitivity_highest">Maximum</string>
     <!-- OMNIX DIAGNOSTICS (§21) -->
     <string name="omnix_diagnostics_title">OMNIX DIAGNOSTICS</string>
     <string name="omnix_diagnostics_run">RUN FULL TEST</string>
@@ -497,6 +492,7 @@
     <string name="omnix_automations_trigger_unknown">Custom trigger</string>
     <string name="omnix_automations_no_actions">No actions</string>
     <string name="omnix_automations_action_app">Open %1$s</string>
+    <string name="omnix_automations_app_calendar">calendar</string>
     <string name="omnix_automations_action_weather">Weather</string>
     <string name="omnix_automations_action_time">Time</string>
     <string name="omnix_automations_action_memory">Memory</string>
@@ -547,6 +543,7 @@
     <string name="omnix_privacy_add">Add</string>
     <string name="omnix_privacy_remove">Remove</string>
     <string name="omnix_privacy_contacts_empty">No trusted contacts yet</string>
+    <string name="omnix_memory_remembered">Got it: “%1$s”.</string>
     <string name="omnix_fact_name">Name</string>
     <string name="omnix_fact_city">City</string>
     <string name="omnix_fact_car">Car</string>
@@ -620,7 +617,7 @@
     <string name="omnix_privacy_where_device">ON THE PHONE</string>
     <string name="omnix_privacy_where_device_body">Memory, chat history, protocols, voice</string>
     <string name="omnix_privacy_where_cloud">IN THE CLOUD</string>
-    <string name="omnix_privacy_where_cloud_body">The text of a request. Turkmen and interpreter phrases also go as short audio for recognition</string>
+    <string name="omnix_privacy_where_cloud_body">The text of a request, the latest chat messages, attached photos and files, matching facts from memory. Turkmen and interpreter phrases also go as short audio for recognition</string>
     <string name="omnix_protocols_subtitle">Omni does it on its own — by time, place or event</string>
     <string name="omnix_protocols_new_label">New protocol</string>
     <string name="omnix_protocols_yours_label">Yours</string>
@@ -658,6 +655,7 @@
     <string name="omnix_offline_state_installed">Installed</string>
     <string name="omnix_offline_state_not_installed">Not downloaded · %1$d MB</string>
     <string name="omnix_offline_state_downloading">Downloading… %1$d%%</string>
+    <string name="omnix_offline_state_waiting">Waiting for a connection · %1$d%% downloaded</string>
     <string name="omnix_offline_state_installing">Installing…</string>
     <string name="omnix_offline_state_failed">Failed: %1$s</string>
     <string name="omnix_offline_state_builtin">Built in</string>
@@ -688,4 +686,12 @@
         <item>When I disconnect my earbuds, pause the music</item>
         <item>Every day at 7:30, tell me the weather</item>
     </string-array>
+    <string name="omnix_translator_pack_title">Download %1$s to translate without delay</string>
+    <string name="omnix_translator_pack_why">The phone will understand the other person as they speak — faster and without internet. About 50 MB, once.</string>
+    <string name="omnix_translator_pack_download">Download</string>
+    <string name="omnix_translator_pack_downloading">Downloading %1$s…</string>
+    <string name="omnix_translator_pack_progress">Downloading %1$s… %2$d%%</string>
+    <string name="omnix_translator_pack_manual">Couldn’t download from here. Open settings → Google (speech recognition) → Languages → %1$s → Download. If it doesn’t start, turn on VPN.</string>
+    <string name="omnix_translator_pack_settings">Open settings</string>
+    <string name="omnix_translator_pack_slow">Taking long? Turn on Wi-Fi or VPN, or download it in settings → Google (speech recognition) → Languages.</string>
 </resources>

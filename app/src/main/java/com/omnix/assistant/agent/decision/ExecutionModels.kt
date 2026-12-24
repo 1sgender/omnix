@@ -75,6 +75,12 @@ data class ExecutionRequest(
      */
     val memoryContext: String = "",
     /**
+     * Memory 2.0: чувствительные воспоминания (здоровье, документы, пароли) —
+     * ТОЛЬКО для модели на телефоне ([com.omnix.assistant.agent.localai.OmniLocalPromptBuilder]).
+     * В облачный запрос и в privacy-классификацию облака не входит.
+     */
+    val localOnlyMemoryContext: String = "",
+    /**
      * OBSERVABILITY: единый request id (`omx_01J…`, [RequestIds]) на весь путь
      * Voice → Router → Tool → AI → Server → Provider. Генерируется ОДИН РАЗ на
      * пользовательский запрос (SendPromptUseCase / оркестратор); copy() и
@@ -182,6 +188,7 @@ data class ExecutionRequest(
             cloudExplicitlyAllowed: Boolean = false,
             originTimestampMs: Long? = null,
             memoryContext: String = "",
+            localOnlyMemoryContext: String = "",
             requestId: String = RequestIds.newId(),
             onSentence: ((String) -> Unit)? = null
         ): ExecutionRequest {
@@ -207,6 +214,7 @@ data class ExecutionRequest(
                 privacyClassification = classification,
                 originTimestampMs = originTimestampMs,
                 memoryContext = memoryContext,
+                localOnlyMemoryContext = localOnlyMemoryContext,
                 requestId = requestId,
                 onSentence = onSentence
             )

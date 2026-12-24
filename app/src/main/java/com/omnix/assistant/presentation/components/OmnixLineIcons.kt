@@ -95,6 +95,13 @@ val OmnixOnDeviceLineIcon: ImageVector = omnixLineIcon(
     "M10 11h4"
 )
 
+/** Ноутбук: экран и подставка. */
+val OmnixComputerLineIcon: ImageVector = omnixLineIcon(
+    "Computer",
+    "M6 5h12a1.5 1.5 0 0 1 1.5 1.5v8.5h-15v-8.5a1.5 1.5 0 0 1 1.5-1.5z",
+    "M2.5 19h19"
+)
+
 // ---- Translator ----
 
 val OmnixBackLineIcon: ImageVector = omnixLineIcon("Back", "M15 18l-6-6 6-6")
@@ -194,6 +201,13 @@ val OmnixMoreIcon: ImageVector = ImageVector.Builder(
         )
     }
 }.build()
+
+/** Дождь в схемах: туча и три капли. */
+val OmnixRainLineIcon: ImageVector = omnixLineIcon(
+    "Rain", 2f,
+    "M17 15a4 4 0 1 0-1.2-7.8A5.5 5.5 0 0 0 5 8.8a3.6 3.6 0 0 0 1 6.2z",
+    "M8 18.5l-1 2.5", "M12.5 18.5l-1 2.5", "M17 18.5l-1 2.5"
+)
 
 val OmnixCloudLineIcon: ImageVector = omnixLineIcon(
     "Cloud",

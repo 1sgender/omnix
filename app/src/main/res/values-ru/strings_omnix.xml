@@ -212,7 +212,6 @@
     <string name="omnix_chat_suggestion_2">Объясни просто, как работает ИИ</string>
     <string name="omnix_chat_suggestion_3">Помоги написать короткое поздравление другу</string>
     <string name="omnix_chat_empty_title">Чем могу помочь?</string>
-    <string name="omnix_chat_clear_confirm_title">Очистить этот диалог?</string>
     <string name="omnix_chat_clear_confirm_body">Все сообщения будут удалены с этого устройства.</string>
     <string name="omnix_chat_thinking">OMNIX думает…</string>
     <string name="omnix_chat_dictation_start">Голосовой ввод</string>
@@ -228,21 +227,17 @@
 
     <!-- ===== Переводчик ===== -->
     <string name="omnix_translator_title">Переводчик</string>
-    <string name="omnix_translator_i_speak">Я говорю</string>
-    <string name="omnix_translator_partner">Собеседник</string>
+    <string name="omnix_translator_i_speak">Перевод на</string>
+    <string name="omnix_translator_partner">С языка</string>
     <string name="omnix_translator_status_online">ОНЛАЙН</string>
     <string name="omnix_translator_status_offline">ОФЛАЙН</string>
-    <string name="omnix_translator_to_ears">В наушники</string>
+    <string name="omnix_translator_to_ears">Мне в наушник</string>
     <string name="omnix_translator_to_phone">Вслух на телефоне</string>
     <string name="omnix_translator_pause">Пауза</string>
     <string name="omnix_translator_speak">Начать</string>
     <string name="omnix_translator_end">Завершить и очистить</string>
     <string name="omnix_translator_auto_detect">Определю сам</string>
-    <string name="omnix_translator_ears">Ваш наушник: %1$s · собеседника: %2$s</string>
-    <string name="omnix_translator_ear_left">левый</string>
-    <string name="omnix_translator_ear_right">правый</string>
-    <string name="omnix_translator_swap_ears">Поменять наушники</string>
-    <string name="omnix_translator_hint">Дайте собеседнику второй наушник, положите телефон между вами и говорите по очереди. OMNIX сам поймёт, кто на каком языке говорит, и переведёт в ухо другому.</string>
+    <string name="omnix_translator_hint">OMNIX слушает собеседника и переводит его речь на ваш язык — в наушник или вслух с телефона. Вашу речь он не переводит. В «С языка» можно оставить «Определю сам». Чтобы закончить, скажите «стоп».</string>
     <string name="omnix_translator_hearing">Слушаю…</string>
     <string name="omnix_translator_working">Перевожу…</string>
     <string name="omnix_translator_waiting">Жду первую фразу собеседника, чтобы понять его язык</string>
@@ -288,7 +283,7 @@
     <string name="omnix_privacy_stored_on_device">Хранится на телефоне</string>
     <string name="omnix_privacy_not_stored">Не хранится</string>
     <string name="omnix_privacy_cloud">Обработка в облаке</string>
-    <string name="omnix_privacy_cloud_controlled">Спрашивает перед отправкой личных запросов</string>
+    <string name="omnix_privacy_cloud_controlled">Отправляется сразу, без вопроса. Чтобы всё оставалось на телефоне, выберите «Локально» в разделе «ИИ-модель»</string>
     <string name="omnix_privacy_permissions">Разрешения</string>
     <string name="omnix_privacy_permissions_manage">Управлять</string>
     <string name="omnix_privacy_delete_history">Удалить историю запросов</string>
@@ -340,7 +335,7 @@
     <string name="omnix_local_model_loading_screen">Локальная модель загружается в память…</string>
     <string name="omnix_launch_checking">Проверяю лицензию…</string>
     <string name="omnix_launch_unreachable_title">Нет связи с сервером OMNIX</string>
-    <string name="omnix_launch_unreachable_body">Не получилось проверить лицензию. Проверьте интернет и попробуйте снова.</string>
+    <string name="omnix_launch_unreachable_body">Не получилось проверить лицензию. Проверьте интернет или включите VPN и попробуйте снова.</string>
     <string name="omnix_launch_retry">Повторить</string>
     <string name="omnix_setup_welcome_title">Голос в ваших наушниках</string>
     <string name="omnix_setup_welcome_body">OMNIX слышит вас через наушники, отвечает голосом и управляет телефоном.</string>
@@ -375,7 +370,6 @@
     <string name="omnix_language_title">Язык</string>
     <string name="omnix_language_system">Как на телефоне</string>
     <string name="omnix_language_hint">OMNIX показывает, слушает и говорит на выбранном языке. Для туркменского голос и распознавание речи сами скачиваются на телефон по Wi-Fi.</string>
-    <string name="omnix_language_old_android">Выбор языка в приложении есть с Android 13. OMNIX говорит на языке телефона.</string>
 
 
     <string name="omnix_appearance_title">Оформление</string>
@@ -384,8 +378,6 @@
     <string name="omnix_appearance_dark">Тёмное</string>
     <string name="omnix_appearance_night">Ночное затемнение</string>
     <string name="omnix_appearance_night_body">Меньше яркости и контраста в темноте.</string>
-    <string name="omnix_appearance_reduce_motion">Меньше движения</string>
-    <string name="omnix_appearance_reduce_motion_body">Следовать системной настройке или отключить анимацию здесь.</string>
 
     <string name="omnix_about_title">О программе</string>
     <string name="omnix_about_access">Доступ OMNIX</string>
@@ -429,11 +421,14 @@
     <!-- Honest capability states (§3, §33) -->
     <string name="omnix_not_configured">Ещё не настроено</string>
     <!-- Human labels for continuous values (§42) -->
-    <string name="omnix_level_lowest">Самая медленная</string>
     <string name="omnix_level_low">Медленнее</string>
     <string name="omnix_level_normal">Обычная</string>
     <string name="omnix_level_high">Быстрее</string>
-    <string name="omnix_level_highest">Самая быстрая</string>
+    <string name="omnix_sensitivity_lowest">Низкая</string>
+    <string name="omnix_sensitivity_low">Ниже обычной</string>
+    <string name="omnix_sensitivity_normal">Обычная</string>
+    <string name="omnix_sensitivity_high">Высокая</string>
+    <string name="omnix_sensitivity_highest">Максимальная</string>
     <!-- OMNIX DIAGNOSTICS (§21) -->
     <string name="omnix_diagnostics_title">ДИАГНОСТИКА OMNIX</string>
     <string name="omnix_diagnostics_run">ЗАПУСТИТЬ ВСЕ ТЕСТЫ</string>
@@ -494,6 +489,7 @@
     <string name="omnix_automations_trigger_unknown">Свой триггер</string>
     <string name="omnix_automations_no_actions">Нет действий</string>
     <string name="omnix_automations_action_app">Открыть %1$s</string>
+    <string name="omnix_automations_app_calendar">календарь</string>
     <string name="omnix_automations_action_weather">Погода</string>
     <string name="omnix_automations_action_time">Время</string>
     <string name="omnix_automations_action_memory">Память</string>
@@ -546,6 +542,7 @@
     <string name="omnix_privacy_add">Добавить</string>
     <string name="omnix_privacy_remove">Убрать</string>
     <string name="omnix_privacy_contacts_empty">Доверенных контактов пока нет</string>
+    <string name="omnix_memory_remembered">Запомнил: «%1$s».</string>
     <string name="omnix_fact_name">Имя</string>
     <string name="omnix_fact_city">Город</string>
     <string name="omnix_fact_car">Машина</string>
@@ -619,7 +616,7 @@
     <string name="omnix_privacy_where_device">НА ТЕЛЕФОНЕ</string>
     <string name="omnix_privacy_where_device_body">Память, история чатов, протоколы, голос</string>
     <string name="omnix_privacy_where_cloud">В ОБЛАКЕ</string>
-    <string name="omnix_privacy_where_cloud_body">Текст запроса. Туркменская речь и переводчик также отправляют короткие фразы аудио на распознавание</string>
+    <string name="omnix_privacy_where_cloud_body">Текст запроса, последние сообщения чата, приложенные фото и файлы, подходящие факты из памяти. Туркменская речь и переводчик также отправляют короткие фразы аудио на распознавание</string>
     <string name="omnix_protocols_subtitle">Omni делает это сам — по времени, месту или событию</string>
     <string name="omnix_protocols_new_label">Новый протокол</string>
     <string name="omnix_protocols_yours_label">Ваши</string>
@@ -657,6 +654,7 @@
     <string name="omnix_offline_state_installed">Установлено</string>
     <string name="omnix_offline_state_not_installed">Не скачано · %1$d МБ</string>
     <string name="omnix_offline_state_downloading">Скачивается… %1$d%%</string>
+    <string name="omnix_offline_state_waiting">Ждёт связи · скачано %1$d%%</string>
     <string name="omnix_offline_state_installing">Установка…</string>
     <string name="omnix_offline_state_failed">Не удалось: %1$s</string>
     <string name="omnix_offline_state_builtin">Встроено</string>
@@ -686,4 +684,12 @@
         <item>Когда отключу наушники, поставь музыку на паузу</item>
         <item>Каждый день в 7:30 расскажи погоду</item>
     </string-array>
+    <string name="omnix_translator_pack_title">Скачайте %1$s — перевод без задержки</string>
+    <string name="omnix_translator_pack_why">Телефон будет сам понимать собеседника по ходу речи — быстрее и без интернета. Около 50 МБ, один раз.</string>
+    <string name="omnix_translator_pack_download">Скачать</string>
+    <string name="omnix_translator_pack_downloading">Скачиваю %1$s…</string>
+    <string name="omnix_translator_pack_progress">Скачиваю %1$s… %2$d%%</string>
+    <string name="omnix_translator_pack_manual">Отсюда скачать не вышло. Откройте настройки → Google (распознавание речи) → Языки → %1$s → Скачать. Если не качается — включите VPN.</string>
+    <string name="omnix_translator_pack_settings">Открыть настройки</string>
+    <string name="omnix_translator_pack_slow">Долго? Включите Wi-Fi или VPN, либо скачайте в настройках → Google (распознавание речи) → Языки.</string>
 </resources>

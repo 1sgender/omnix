@@ -100,7 +100,6 @@ private fun systemReducedMotion(): Boolean {
 fun OmnixTheme(
     appearance: OmnixAppearance = OmnixAppearance.System,
     nightMode: Boolean = false,
-    reducedMotionOverride: Boolean? = null,
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -116,7 +115,7 @@ fun OmnixTheme(
         else -> OmnixLightColors
     }
 
-    val reduced = reducedMotionOverride ?: systemReducedMotion()
+    val reduced = systemReducedMotion()
     val motion = remember(reduced) { if (reduced) OmnixMotion.reduced() else OmnixMotion }
 
     val view = LocalView.current

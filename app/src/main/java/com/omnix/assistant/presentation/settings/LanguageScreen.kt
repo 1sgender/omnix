@@ -28,6 +28,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.omnix.assistant.R
 import com.omnix.assistant.core.locale.AppLanguage
+import com.omnix.assistant.core.locale.OwnAppLocale
+import com.omnix.assistant.presentation.RestartActivity
 import com.omnix.assistant.presentation.components.OmnixCheckIcon
 import com.omnix.assistant.presentation.design.OmnixMonoLabelStyle
 import com.omnix.assistant.presentation.design.OmnixTheme
@@ -36,12 +38,11 @@ import com.omnix.assistant.presentation.design.OmnixTheme
  * Язык (решение владельца 2026-10-22: шесть языков). Выбор — тот же per-app
  * язык Android 13+, что в системных настройках приложения: экран
  * пересоздаётся на новом языке, OMNIX начинает слушать и говорить на нём.
- * На Android 10–12 выбора в приложении нет — язык как в системе.
+ * На Android 10–12 выбор хранит сам OMNIX ([OwnAppLocale]) и перезапускается.
  */
 @Composable
 internal fun LanguageSettingsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
     val context = LocalContext.current
-    val perAppSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     var selected by remember { mutableStateOf(currentAppLanguage(context)) }
 
     SectionScaffold(stringResource(R.string.omnix_language_title), modifier, onBack) {
@@ -52,18 +53,6 @@ internal fun LanguageSettingsScreen(modifier: Modifier = Modifier, onBack: (() -
             color = OmnixTheme.colors.textSecondary
         )
         Spacer(Modifier.height(spacing.sm))
-
-        if (!perAppSupported) {
-            OmnixSettingsGroup {
-                OmnixSettingRow(
-                    title = stringResource(R.string.omnix_language_system),
-                    value = context.resources.configuration.locales[0].displayLanguage,
-                    subtitle = stringResource(R.string.omnix_language_old_android),
-                    inset = true
-                )
-            }
-            return@SectionScaffold
-        }
 
         OmnixSettingsGroup {
             LanguageRow(
@@ -129,14 +118,19 @@ private fun LanguageRow(
 
 /** null — язык как в системе (per-app язык не задан). */
 private fun currentAppLanguage(context: Context): AppLanguage? {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return OwnAppLocale.chosen(context)
     val locales = context.getSystemService(LocaleManager::class.java)?.applicationLocales ?: return null
     if (locales.isEmpty) return null
     return AppLanguage.fromLocale(locales[0])
 }
 
 private fun applyAppLanguage(context: Context, language: AppLanguage?) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        if (language == OwnAppLocale.chosen(context)) return
+        OwnAppLocale.choose(context, language)
+        RestartActivity.restart(context)
+        return
+    }
     val manager = context.getSystemService(LocaleManager::class.java) ?: return
     manager.applicationLocales = if (language == null) {
         LocaleList.getEmptyLocaleList()

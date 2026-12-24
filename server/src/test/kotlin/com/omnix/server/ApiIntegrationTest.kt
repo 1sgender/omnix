@@ -459,6 +459,18 @@ class ApiIntegrationTest {
         assertEquals(ApiErrorCode.PROVIDER_TIMEOUT.name, errorOf(response.body).error.code)
     }
 
+    /** Вопрос пришёл, когда времени на ответ уже нет: виновата связь, а не «перегруженный ИИ». */
+    @Test
+    fun `request that arrives too late is a timeout and not an overload`() = runBlocking {
+        val h = harness()
+
+        val response = h.handler.handle(post(requestBody()).copy(deadlineEpochMs = System.currentTimeMillis()))
+
+        assertEquals(504, response.status)
+        assertEquals(ApiErrorCode.PROVIDER_TIMEOUT.name, errorOf(response.body).error.code)
+        assertEquals(0, h.providers[0].calls.get())
+    }
+
     /** Пустой текст → INVALID_REQUEST. */
     @Test
     fun `empty text is rejected`() = runBlocking {
@@ -561,6 +573,41 @@ class ApiIntegrationTest {
         assertEquals(200, response.status)
         assertEquals(1, p.lastRequest!!.attachments.size)
         assertEquals("a.docx", p.lastRequest!!.attachments[0].name)
+    }
+
+    /** Переводчик получает роль переводчика, а не ассистента, и не урезанный бюджет ответа. */
+    @Test
+    fun `translate request uses interpreter role not assistant`() = runBlocking {
+        val p = FakeAiProvider.ok(ProviderId.GROQ, "Как дела?")
+        val h = harness(providers = listOf(p))
+        val body = """{"text":"How are you?","source":"TRANSLATE","privacyLevel":"NORMAL","requiresWeb":false,""" +
+            """"systemContext":"Source language: English. Target language: Russian."}"""
+
+        val response = h.handler.handle(post(body))
+
+        assertEquals(200, response.status)
+        val sent = p.lastRequest!!
+        assertTrue(sent.systemPrompt.startsWith("You are a professional conference and diplomatic interpreter"))
+        assertTrue(sent.systemPrompt.endsWith("Source language: English. Target language: Russian."))
+        assertFalse("роль ассистента не должна попадать в перевод", sent.systemPrompt.contains("Ты OMNIX"))
+        assertEquals(AiGenerationConfig().translateMaxTokens, sent.maxTokens)
+        assertEquals(0.2, sent.temperature, 1e-9)
+        assertEquals("low", sent.reasoningEffort)
+    }
+
+    /** Перевод не тратит суточный лимит Groq: первым идёт Gemini Flash-Lite. */
+    @Test
+    fun `translate goes to gemini lite first and groq stays a fallback`() = runBlocking {
+        val groq = FakeAiProvider.ok(ProviderId.GROQ, "groq")
+        val gemini = FakeAiProvider.ok(ProviderId.GEMINI, "Как дела?")
+        val h = harness(providers = listOf(groq, gemini))
+        val body = """{"text":"How are you?","source":"TRANSLATE","privacyLevel":"NORMAL","requiresWeb":false}"""
+
+        val response = h.handler.handle(post(body))
+
+        assertEquals(200, response.status)
+        assertEquals(0, groq.calls.get())
+        assertEquals(AiGenerationConfig().freeTierGeminiModel, gemini.lastRequest!!.modelOverride)
     }
 
     /** PDF без текста (скан) уходит только модели, которая читает документы. */

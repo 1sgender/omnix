@@ -60,7 +60,16 @@ fun VoiceSettingsScreen(
     messagesAccess: Boolean = false,
     announceMessages: Boolean = true,
     onOpenNotificationAccess: () -> Unit = {},
-    onAnnounceMessagesChange: (Boolean) -> Unit = {}
+    onAnnounceMessagesChange: (Boolean) -> Unit = {},
+    smsAccess: Boolean = false,
+    onRequestSmsAccess: () -> Unit = {},
+    mailEmail: String? = null,
+    onOpenMail: () -> Unit = {},
+    /** Установленные мессенджеры, которые OMNIX будет читать («Telegram, WhatsApp»). */
+    installedMessengers: String? = null,
+    /** Доступ открывали, а он так и не включился: Android 13+ серым прячет переключатель. */
+    showRestrictedHint: Boolean = false,
+    onOpenAppInfo: () -> Unit = {}
 ) {
     SectionScaffold(stringResource(R.string.omnix_voice_title), modifier, onBack) {
         OmnixSettingsSectionHeader(stringResource(R.string.omnix_voice_listening))
@@ -90,7 +99,7 @@ fun VoiceSettingsScreen(
             OmnixSliderRow(
                 title = stringResource(R.string.omnix_voice_sensitivity),
                 value = wakeSensitivity,
-                valueLabel = levelLabel(wakeSensitivity, 0f, 1f),
+                valueLabel = sensitivityLabel(wakeSensitivity),
                 valueRange = 0f..1f,
                 // Сохраняется на каждом изменении (onWakeWordSensitivityChanged);
                 // общий «сохранить всё» здесь не нужен.
@@ -141,7 +150,11 @@ fun VoiceSettingsScreen(
         OmnixSettingsGroup {
             OmnixSettingRow(
                 title = stringResource(R.string.omnix_messages_access),
-                subtitle = stringResource(R.string.omnix_messages_access_body),
+                subtitle = when {
+                    installedMessengers == null -> stringResource(R.string.omnix_messages_access_body)
+                    messagesAccess -> stringResource(R.string.omnix_messages_connected_apps, installedMessengers)
+                    else -> stringResource(R.string.omnix_messages_found_apps, installedMessengers)
+                },
                 value = stringResource(
                     if (messagesAccess) R.string.omnix_messages_access_on else R.string.omnix_messages_access_off
                 ),
@@ -149,6 +162,17 @@ fun VoiceSettingsScreen(
                 chevron = true,
                 onClick = onOpenNotificationAccess
             )
+            if (!messagesAccess && showRestrictedHint) {
+                OmnixGroupDivider()
+                OmnixSettingRow(
+                    title = stringResource(R.string.omnix_messages_restricted_title),
+                    subtitle = stringResource(R.string.omnix_messages_restricted_body),
+                    value = stringResource(R.string.omnix_messages_open_app_info),
+                    inset = true,
+                    chevron = true,
+                    onClick = onOpenAppInfo
+                )
+            }
             if (messagesAccess) {
                 OmnixGroupDivider()
                 OmnixToggleRow(
@@ -159,6 +183,28 @@ fun VoiceSettingsScreen(
                     inset = true
                 )
             }
+            // Весь ящик SMS (READ_SMS) — не только новые уведомления.
+            OmnixGroupDivider()
+            OmnixSettingRow(
+                title = stringResource(R.string.omnix_messages_sms),
+                subtitle = stringResource(R.string.omnix_messages_sms_body),
+                value = stringResource(
+                    if (smsAccess) R.string.omnix_messages_access_on else R.string.omnix_messages_access_off
+                ),
+                inset = true,
+                chevron = !smsAccess,
+                onClick = if (smsAccess) null else onRequestSmsAccess
+            )
+            // Весь почтовый ящик по паролю приложения (IMAP).
+            OmnixGroupDivider()
+            OmnixSettingRow(
+                title = stringResource(R.string.omnix_mail_title),
+                subtitle = mailEmail ?: stringResource(R.string.omnix_mail_body),
+                value = stringResource(if (mailEmail != null) R.string.omnix_mail_on else R.string.omnix_mail_connect),
+                inset = true,
+                chevron = true,
+                onClick = onOpenMail
+            )
         }
 
         OmnixSettingsSectionHeader(stringResource(R.string.omnix_voice_automations))
@@ -231,15 +277,14 @@ private const val SPEED_FAST = 1.3f
  * underlying value stays continuous — only the label is quantised.
  */
 @Composable
-private fun levelLabel(value: Float, min: Float, max: Float): String {
-    val normalised = ((value - min) / (max - min)).coerceIn(0f, 1f)
+private fun sensitivityLabel(value: Float): String {
     return stringResource(
         when {
-            normalised < 0.2f -> R.string.omnix_level_lowest
-            normalised < 0.4f -> R.string.omnix_level_low
-            normalised < 0.6f -> R.string.omnix_level_normal
-            normalised < 0.8f -> R.string.omnix_level_high
-            else -> R.string.omnix_level_highest
+            value < 0.2f -> R.string.omnix_sensitivity_lowest
+            value < 0.4f -> R.string.omnix_sensitivity_low
+            value < 0.6f -> R.string.omnix_sensitivity_normal
+            value < 0.8f -> R.string.omnix_sensitivity_high
+            else -> R.string.omnix_sensitivity_highest
         }
     )
 }

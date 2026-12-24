@@ -96,15 +96,22 @@ internal fun OfflineSpeechScreen(
     val speechParts = listOf(OfflineSpeechModels.TK_VOICE, OfflineSpeechModels.RU_VOICE, OfflineSpeechModels.TK_ASR)
     val allInstalled = localInstalled &&
         speechParts.filter { it.isPublished }.all { states[it.id] == OfflineModelState.Installed }
-    val busy = localState is LocalModelState.Downloading ||
-        speechParts.any { states[it.id] is OfflineModelState.Downloading || states[it.id] == OfflineModelState.Installing }
+    // На кнопке — сколько осталось скачать, а не размер всего пакета.
+    val missingMb = (if (localInstalled) 0 else viewModel.totalSizeMb - speechMb()) +
+        speechParts.filter { it.isPublished && states[it.id] != OfflineModelState.Installed }.sumOf { it.approxSizeMb }
+    // Загрузка без связи не занята делом: «Скачать» начнёт её сразу или разрешит мобильную сеть.
+    val busy = (localState as? LocalModelState.Downloading)?.waiting == false || speechParts.any {
+        val modelState = states[it.id]
+        modelState == OfflineModelState.Installing || (modelState as? OfflineModelState.Downloading)?.waiting == false
+    }
 
     val showDownloadAll = !allInstalled && !busy
     // «Скачать» в строке слушается того же «Только по Wi-Fi», поэтому выбор
     // виден, пока хоть одну модель можно скачать.
     val rowCanDownload = (speechParts + OfflineSpeechModels.RU_ASR).any {
         val modelState = states[it.id]
-        modelState == OfflineModelState.NotInstalled || modelState is OfflineModelState.Failed
+        modelState == OfflineModelState.NotInstalled || modelState is OfflineModelState.Failed ||
+            (modelState as? OfflineModelState.Downloading)?.waiting == true
     }
     // Удаление стирает сотни мегабайт (локальный ИИ — больше гигабайта): сначала спрашиваем.
     var pendingRemove by remember { mutableStateOf<PendingRemove?>(null) }
@@ -119,7 +126,7 @@ internal fun OfflineSpeechScreen(
         Spacer(Modifier.height(OmnixTheme.spacing.sm))
         if (showDownloadAll) {
             OmnixPrimaryButton(
-                text = stringResource(R.string.omnix_offline_download_all, viewModel.totalSizeMb),
+                text = stringResource(R.string.omnix_offline_download_all, missingMb),
                 onClick = { viewModel.downloadAll(overMetered = !wifiOnly) },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -226,7 +233,7 @@ private fun LocalAiRow(
     val title = stringResource(R.string.omnix_offline_local_ai)
     val subtitle = when {
         state is LocalModelState.Downloading ->
-            stringResource(R.string.omnix_offline_state_downloading, state.progressPercent)
+            downloadingText(state.progressPercent, state.waiting)
         state is LocalModelState.InsufficientMemory -> stringResource(R.string.omnix_ai_model_low_memory)
         state is LocalModelState.DownloadFailed -> stringResource(R.string.omnix_offline_state_failed, state.reason)
         installed -> stringResource(R.string.omnix_offline_state_installed)
@@ -247,6 +254,12 @@ private fun LocalAiRow(
     )
 }
 
+@Composable
+private fun downloadingText(percent: Int, waiting: Boolean): String = stringResource(
+    if (waiting) R.string.omnix_offline_state_waiting else R.string.omnix_offline_state_downloading,
+    percent
+)
+
 private fun speechMb(): Int =
     listOf(OfflineSpeechModels.TK_VOICE, OfflineSpeechModels.RU_VOICE, OfflineSpeechModels.TK_ASR)
         .filter { it.isPublished }.sumOf { it.approxSizeMb }
@@ -264,7 +277,7 @@ private fun ModelRow(
     val subtitle = when (current) {
         OfflineModelState.ComingSoon -> stringResource(R.string.omnix_offline_state_soon)
         OfflineModelState.NotInstalled -> stringResource(R.string.omnix_offline_state_not_installed, model.approxSizeMb)
-        is OfflineModelState.Downloading -> stringResource(R.string.omnix_offline_state_downloading, current.progressPercent)
+        is OfflineModelState.Downloading -> downloadingText(current.progressPercent, current.waiting)
         OfflineModelState.Installing -> stringResource(R.string.omnix_offline_state_installing)
         OfflineModelState.Installed -> stringResource(R.string.omnix_offline_state_installed)
         is OfflineModelState.Failed -> stringResource(R.string.omnix_offline_state_failed, current.reason)
@@ -274,18 +287,18 @@ private fun ModelRow(
         subtitle = subtitle,
         inset = true,
         trailing = {
-            when (current) {
-                OfflineModelState.NotInstalled, is OfflineModelState.Failed ->
+            when {
+                current == OfflineModelState.NotInstalled || current is OfflineModelState.Failed ||
+                    (current is OfflineModelState.Downloading && current.waiting) ->
                     OmnixTextButton(
                         text = stringResource(R.string.omnix_offline_action_download),
                         onClick = { viewModel.download(model, overMetered) }
                     )
-                OfflineModelState.Installed ->
+                current == OfflineModelState.Installed ->
                     OmnixTextButton(
                         text = stringResource(R.string.omnix_offline_action_remove),
                         onClick = { onRemoveRequest(PendingRemove(title) { viewModel.remove(model) }) }
                     )
-                else -> Unit
             }
         }
     )
