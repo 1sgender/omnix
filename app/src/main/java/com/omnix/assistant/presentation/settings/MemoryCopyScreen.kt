@@ -6,7 +6,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
@@ -23,6 +25,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,6 +35,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.memory.copy.MemoryCopies
 import com.omnix.assistant.agent.memory.copy.MemoryCopyState
+import com.omnix.assistant.agent.memory.v2.MemoryBackupCodec
+import com.omnix.assistant.agent.memory.v2.MemoryBackupException
 import com.omnix.assistant.presentation.components.OmnixCloseLineIcon
 import com.omnix.assistant.presentation.components.OmnixCloudLineIcon
 import com.omnix.assistant.presentation.components.OmnixEditLineIcon
@@ -41,6 +47,7 @@ import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixRefreshLineIcon
 import com.omnix.assistant.presentation.components.OmnixSecondaryButton
+import com.omnix.assistant.presentation.components.OmnixSheet
 import com.omnix.assistant.presentation.components.OmnixShieldLineIcon
 import com.omnix.assistant.presentation.components.OmnixStatusCard
 import com.omnix.assistant.presentation.components.OmnixTone
@@ -308,4 +315,58 @@ private fun textOf(message: CopyMessage): String = when (message) {
         is BackupMessage.Imported -> stringResource(R.string.omnix_copy_restored, result.added, result.messages)
         else -> backupMessage(result)
     }
+}
+
+/** Пароль файла: при создании копии его просят дважды, при открытии — один раз и видимым. */
+@Composable
+private fun PasswordSheet(title: String, body: String, repeat: Boolean, onDismiss: () -> Unit, onPassword: (CharArray) -> Unit) {
+    var first by remember { mutableStateOf("") }
+    var second by remember { mutableStateOf("") }
+    val tooShort = first.length < MemoryBackupCodec.MIN_PASSWORD
+    val mismatch = repeat && second.isNotEmpty() && first != second
+    OmnixSheet(onDismiss = onDismiss, title = title, message = body) {
+        OmnixTextFieldRow(
+            title = stringResource(R.string.omnix_mem2_password),
+            value = first,
+            onValueChange = { first = it },
+            // Код копии длинный: набирая его вслепую, легко ошибиться.
+            visualTransformation = if (repeat) PasswordVisualTransformation() else VisualTransformation.None
+        )
+        if (repeat) {
+            OmnixTextFieldRow(
+                title = stringResource(R.string.omnix_mem2_password_repeat),
+                value = second,
+                onValueChange = { second = it },
+                isError = mismatch,
+                errorText = stringResource(R.string.omnix_mem2_password_mismatch),
+                visualTransformation = PasswordVisualTransformation()
+            )
+        }
+        Spacer(Modifier.height(OmnixTheme.spacing.sm))
+        OmnixPrimaryButton(
+            text = stringResource(R.string.omnix_mem2_continue),
+            onClick = {
+                onPassword(first.toCharArray())
+                first = ""
+                second = ""
+            },
+            enabled = !tooShort && (!repeat || first == second),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+private fun backupMessage(msg: BackupMessage): String = when (msg) {
+    is BackupMessage.Imported -> stringResource(R.string.omnix_mem2_import_done, msg.added, msg.skipped)
+    is BackupMessage.Failed -> stringResource(
+        when (msg.kind) {
+            MemoryBackupException.Kind.WRONG_PASSWORD -> R.string.omnix_mem2_error_password
+            MemoryBackupException.Kind.CORRUPTED -> R.string.omnix_mem2_error_corrupted
+            MemoryBackupException.Kind.UNSUPPORTED_VERSION -> R.string.omnix_mem2_error_version
+            MemoryBackupException.Kind.TOO_LARGE -> R.string.omnix_mem2_error_large
+            MemoryBackupException.Kind.WEAK_PASSWORD -> R.string.omnix_mem2_error_weak
+            null -> R.string.omnix_mem2_error_io
+        }
+    )
 }

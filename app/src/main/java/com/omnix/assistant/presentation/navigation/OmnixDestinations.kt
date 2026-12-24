@@ -32,8 +32,7 @@ sealed class OmnixDestination(val route: String) {
 
     /**
      * Secondary: automation rules — list, toggle, delete, briefing now
-     * (gap report 2026-09-26). Reached from the Voice settings chevron;
-     * belongs to the Me subtree.
+     * (gap report 2026-09-26). A row of Me.
      */
     data object Automations : OmnixDestination("omnix/automations")
 
@@ -46,7 +45,7 @@ sealed class OmnixDestination(val route: String) {
     /** Secondary: what OMNIX keeps and where it goes (§42, §52). */
     data object Privacy : OmnixDestination("omnix/privacy")
 
-    /** Secondary: when OMNIX asks before calling or writing (from Privacy). */
+    /** Secondary: when OMNIX asks before calling or writing. A row of Me, next to permissions. */
     data object Confirmations : OmnixDestination("omnix/confirmations")
 
     /** Settings sub-pages, addressed by a human concept (§42). */

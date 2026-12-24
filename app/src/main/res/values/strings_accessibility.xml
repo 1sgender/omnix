@@ -18,6 +18,6 @@
     <string name="omnix_a11y_state_enabled">OMNIX opens apps by voice, even with the screen off.</string>
     <string name="omnix_a11y_state_restricted">Android is most likely blocking it because the app is not from a store. Do step 1, then step 2.</string>
     <string name="omnix_a11y_state_disabled">Turn it on in step 2.</string>
-    <string name="omnix_a11y_hint_blocked_launch">You can turn on the optional OMNIX accessibility service (Me → Accessibility service): then apps open even with the screen off. Without it the notification stays as the fallback.</string>
+    <string name="omnix_a11y_hint_blocked_launch">You can turn on the optional OMNIX accessibility service (“Me” → “Permissions” → “Accessibility service”): then apps open even with the screen off. Without it the notification stays as the fallback.</string>
     <string name="omnix_a11y_notification_action">Turn on the service</string>
 </resources>

@@ -46,6 +46,8 @@ class NavTabMappingTest {
         assertEquals(OmnixDestination.Me, tabForRoute(OmnixDestination.Automations.route))
         assertEquals(OmnixDestination.Me, tabForRoute("omnix/settings/voice"))
         assertEquals(OmnixDestination.Me, tabForRoute("omnix/settings/appearance"))
+        assertEquals(OmnixDestination.Me, tabForRoute("omnix/settings/messages"))
+        assertEquals(OmnixDestination.Me, tabForRoute("omnix/settings/permissions"))
     }
 
     @Test

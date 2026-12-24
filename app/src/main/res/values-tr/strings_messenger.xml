@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Messengers by voice: notification access and reading new messages aloud. -->
 <resources>
-    <string name="omnix_messages_title">Mesajlar</string>
+    <string name="omnix_messages_title">Mesajlar ve e-posta</string>
     <string name="omnix_messages_access">Bildirim erişimi</string>
     <string name="omnix_messages_access_body">OMNIX Telegram, WhatsApp, imo ve Gmail mesajlarını okur ve sesle yanıtlar. Metin telefonda kalır.</string>
     <string name="omnix_messages_access_on">Açık</string>

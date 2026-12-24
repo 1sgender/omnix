@@ -1,14 +1,10 @@
 package com.omnix.assistant.presentation.settings
 
-import android.content.Context
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.omnix.assistant.agent.memory.copy.MemoryCopies
 import com.omnix.assistant.agent.memory.dao.ProcedureDao
 import com.omnix.assistant.agent.memory.v2.FactCategory
 import com.omnix.assistant.agent.memory.v2.FactStatus
-import com.omnix.assistant.agent.memory.v2.MemoryBackupException
 import com.omnix.assistant.agent.memory.v2.MemoryFact
 import com.omnix.assistant.agent.memory.v2.MemoryStore
 import com.omnix.assistant.agent.memory.v2.OmniMemory2
@@ -21,10 +17,7 @@ import com.omnix.assistant.agent.memory.v2.recall.HiddenRequest
 import com.omnix.assistant.agent.memory.v2.store.Memory2Runtime
 import com.omnix.assistant.agent.memory.v2.store.MemorySettingsStore
 import com.omnix.assistant.agent.memory.v2.store.MemoryState
-import com.omnix.assistant.core.privacy.DataEraser
-import com.omnix.assistant.core.privacy.DeletionKind
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,58 +40,43 @@ data class MemoryFactUi(
 /** Подробности записи: история значений и связанные факты. */
 data class MemoryDetailUi(val fact: MemoryFactUi, val history: List<MemoryFactUi>, val related: List<MemoryFactUi>)
 
-/** Итог операции с копией — экран показывает его строкой. */
-sealed interface BackupMessage {
-    data class Saved(val facts: Int) : BackupMessage
-    data class Imported(val added: Int, val skipped: Int, val messages: Int = 0) : BackupMessage
-    data class Failed(val kind: MemoryBackupException.Kind?) : BackupMessage
-}
-
 data class MemoryUiState(
     val state: MemoryState = MemoryState.Ready,
     val enabled: Boolean = true,
-    val cloudPersonal: Boolean = true,
     val activeCount: Int = 0,
     val historyCount: Int = 0,
     val categories: Map<FactCategory, Int> = emptyMap(),
     val lastUpdatedAt: Long = 0L,
     val approxBytes: Long = 0L,
-    val lastBackupAt: Long = 0L,
     val facts: List<MemoryFactUi> = emptyList(),
     val query: String = "",
     val filter: FactCategory? = null,
     val showHistory: Boolean = false,
     val detail: MemoryDetailUi? = null,
     val semantic: EmbeddingModelState = EmbeddingModelState.NotInstalled,
-    val busy: Boolean = false,
-    val message: BackupMessage? = null,
     val procedures: List<ProcedureEntryUi> = emptyList(),
     /** Что человек попросил не вспоминать: запись цела, её можно вернуть. */
     val hidden: List<HiddenRequest> = emptyList()
 )
 
 /**
- * «Память» (Memory 2.0): обзор, просмотр с поиском и фильтрами, история
- * изменений и связи, управление (включить, облако, смысловой поиск, очистить),
- * экспорт и импорт зашифрованной копии через Storage Access Framework.
+ * «Память» (Memory 2.0): обзор, просмотр с поиском и фильтрами, история изменений и связи,
+ * «Помнить обо мне» и смысловой поиск.
  */
 @HiltViewModel
 class MemoryViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
     private val runtime: Memory2Runtime,
     private val settings: MemorySettingsStore,
     private val models: EmbeddingModelManager,
     private val procedureDao: ProcedureDao,
-    private val eraser: DataEraser,
-    private val hiddenMemory: HiddenMemory,
-    private val copies: MemoryCopies
+    private val hiddenMemory: HiddenMemory
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(MemoryUiState())
     val ui: StateFlow<MemoryUiState> = _ui.asStateFlow()
 
     init {
-        viewModelScope.launch { settings.state.collect { p -> _ui.update { it.copy(enabled = p.enabled, cloudPersonal = p.cloudPersonal) } } }
+        viewModelScope.launch { settings.state.collect { p -> _ui.update { it.copy(enabled = p.enabled) } } }
         viewModelScope.launch { runtime.state.collect { s -> _ui.update { it.copy(state = s) } } }
         viewModelScope.launch(Dispatchers.IO) { hiddenMemory.load().spans.collect { _ui.update { it.copy(hidden = hiddenMemory.requests()) } } }
         viewModelScope.launch { models.state.collect { s -> _ui.update { it.copy(semantic = s) } } }
@@ -122,7 +100,6 @@ class MemoryViewModel @Inject constructor(
                     categories = active.groupingBy { it.category }.eachCount(),
                     lastUpdatedAt = all.maxOfOrNull { it.updatedAt } ?: 0L,
                     approxBytes = all.sumOf { (it.text.length + it.obj.length) * 2L + ROW_OVERHEAD },
-                    lastBackupAt = settings.lastBackupAt,
                     facts = filtered(all, s.query, s.filter, s.showHistory)
                 )
             }
@@ -168,7 +145,6 @@ class MemoryViewModel @Inject constructor(
     }
 
     fun setEnabled(enabled: Boolean) = settings.setEnabled(enabled)
-    fun setCloudPersonal(allowed: Boolean) = settings.setCloudPersonal(allowed)
 
     fun openDetail(id: Long) {
         viewModelScope.launch {
@@ -207,43 +183,11 @@ class MemoryViewModel @Inject constructor(
         viewModelScope.launch { procedureDao.deleteProcedure(trigger) }
     }
 
-    /** Полная очистка: новые и старые таблицы, ключ шифрования пересоздаётся. */
-    fun wipeAll() {
-        viewModelScope.launch {
-            eraser.erase(DeletionKind.MEMORY)
-            refresh()
-        }
-    }
-
     fun downloadModel(anyNetwork: Boolean) = models.download(anyNetwork)
 
     fun deleteModel() {
         viewModelScope.launch { models.delete() }
     }
-
-    fun export(uri: Uri, password: CharArray) = withFile {
-        try {
-            val out = context.contentResolver.openOutputStream(uri, "wt") ?: return@withFile BackupMessage.Failed(null)
-            val facts = out.use { copies.export(it, password) } ?: return@withFile BackupMessage.Failed(null)
-            settings.lastBackupAt = System.currentTimeMillis()
-            BackupMessage.Saved(facts)
-        } finally {
-            password.fill(' ')
-        }
-    }
-
-    fun import(uri: Uri, password: CharArray) = withFile { copies.restoreFrom(context, uri, password.concatToString()) }
-
-    private fun withFile(action: suspend () -> BackupMessage) {
-        _ui.update { it.copy(busy = true, message = null) }
-        viewModelScope.launch {
-            val message = withContext(Dispatchers.IO) { orFailed(action) }
-            _ui.update { it.copy(busy = false, message = message) }
-            refresh()
-        }
-    }
-
-    fun clearMessage() = _ui.update { it.copy(message = null) }
 
     private fun MemoryFact.toUi() = MemoryFactUi(id, text, category, status, sensitivity == Sensitivity.SENSITIVE, updatedAt)
 

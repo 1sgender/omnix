@@ -35,14 +35,10 @@ class MemorySettingsStore @Inject constructor(@ApplicationContext context: Conte
     fun setEnabled(enabled: Boolean) = write(current().copy(enabled = enabled))
     fun setCloudPersonal(allowed: Boolean) = write(current().copy(cloudPersonal = allowed))
 
-    /** Отметки о переносе старой памяти и о последней резервной копии. */
+    /** Старая память уже перенесена. */
     var legacyMigrated: Boolean
         get() = prefs.getBoolean(KEY_LEGACY, false)
         set(value) { prefs.edit().putBoolean(KEY_LEGACY, value).apply() }
-
-    var lastBackupAt: Long
-        get() = prefs.getLong(KEY_BACKUP_AT, 0L)
-        set(value) { prefs.edit().putLong(KEY_BACKUP_AT, value).apply() }
 
     private fun read() = MemoryPreferences(
         enabled = prefs.getBoolean(KEY_ENABLED, true),
@@ -59,7 +55,6 @@ class MemorySettingsStore @Inject constructor(@ApplicationContext context: Conte
         const val KEY_ENABLED = "enabled"
         const val KEY_CLOUD = "cloud_personal"
         const val KEY_LEGACY = "legacy_migrated_v1"
-        const val KEY_BACKUP_AT = "last_backup_at"
     }
 }
 

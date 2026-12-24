@@ -229,6 +229,9 @@ val OmnixCopyLineIcon: ImageVector = omnixLineIcon(
     "M5 16V5a1 1 0 0 1 1-1h10"
 )
 
+/** Поверх других приложений: один слой над другим. */
+val OmnixLayersLineIcon: ImageVector = omnixLineIcon("Layers", "M12 3.5l9 5-9 5-9-5z", "M3 13.5l9 5 9-5")
+
 /** Скопировано: галочка. */
 val OmnixCheckLineIcon: ImageVector = omnixLineIcon("Check", 2.2f, "M5 12l5 5 9-10")
 

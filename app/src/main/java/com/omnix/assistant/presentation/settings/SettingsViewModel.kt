@@ -5,9 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.omnix.assistant.agent.automation.dao.AutomationDao
 import com.omnix.assistant.agent.automation.entity.AutomationEntity
-import com.omnix.assistant.agent.localai.LocalModelManager
-import com.omnix.assistant.agent.localai.LocalModelState
-import com.omnix.assistant.agent.localai.downloader.ModelDownloadPolicy
 import com.omnix.assistant.core.license.LicenseInfo
 import com.omnix.assistant.core.license.LicenseManager
 import com.omnix.assistant.core.security.AccessTokenPolicy
@@ -19,11 +16,9 @@ import com.omnix.assistant.voice.wakeword.clearNearMiss
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -44,8 +39,6 @@ data class SettingsUiState(
     val nearMissCapture: Boolean = false,
     /** Мастер-выключатель wake-word «Omni» (план пересборки фронта, блок 7). */
     val wakeWordEnabled: Boolean = false,
-    /** Перевод звучит в наушниках (design v2, экран «Наушники»). */
-    val translatorToHeadphones: Boolean = true,
     val automations: List<AutomationEntity> = emptyList(),
     val licenseInfo: LicenseInfo? = null,
     val isSavedSuccess: Boolean = false
@@ -58,19 +51,12 @@ class SettingsViewModel @Inject constructor(
     private val securityManager: SecurityManager,
     private val automationDao: AutomationDao,
     private val licenseManager: LicenseManager,
-    private val localModelManager: LocalModelManager,
     private val settingsDataStore: SettingsDataStore,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState(licenseInfo = licenseManager.getLicenseInfo()))
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
-
-    /** Состояние локальной модели — для строки статуса и прогресса в AI-разделе. */
-    val localModelState: StateFlow<LocalModelState> = localModelManager.stateFlow
-
-    val localModelConsent: StateFlow<String> = settingsDataStore.localModelConsentFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, ModelDownloadPolicy.CONSENT_UNASKED)
 
     init {
         loadSettings()
@@ -120,11 +106,6 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsDataStore.wakeWordEnabledFlow.collectLatest { enabled ->
                 _uiState.update { it.copy(wakeWordEnabled = enabled) }
-            }
-        }
-        viewModelScope.launch {
-            settingsDataStore.translatorToHeadphonesFlow.collectLatest { enabled ->
-                _uiState.update { it.copy(translatorToHeadphones = enabled) }
             }
         }
     }
@@ -177,7 +158,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun onSystemPromptChanged(prompt: String) {
-        // Новая правка «Характера» снова делает «Сохранить» активной.
+        // Новая правка стиля снова делает «Сохранить» активной.
         _uiState.update { it.copy(systemPrompt = prompt, isSavedSuccess = false) }
     }
 
@@ -234,46 +215,16 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** «Перевод в наушники»: тот же ключ читает переводчик. */
-    fun onTranslatorToHeadphonesChanged(enabled: Boolean) {
-        _uiState.update { it.copy(translatorToHeadphones = enabled) }
-        viewModelScope.launch {
-            settingsDataStore.setTranslatorToHeadphones(enabled)
-        }
-    }
-
     /** Удаление всех near-miss записей (privacy-выход). Возвращает число файлов. */
     fun clearNearMissCaptures(): Int {
         return context.filesDir.clearNearMiss()
     }
 
-    /**
-     * Запуск загрузки локальной модели из настроек. Явное действие
-     * пользователя — фиксирует согласие и ставит файл в очередь.
-     */
-    fun downloadLocalModel(overMetered: Boolean) {
+    /** «Стиль ответов»: свой путь, потому что [saveAllSettings] отказывает при неверном токене. */
+    fun saveSystemPrompt() {
         viewModelScope.launch {
-            settingsDataStore.setLocalModelConsent(
-                if (overMetered) ModelDownloadPolicy.CONSENT_ANY_NETWORK
-                else ModelDownloadPolicy.CONSENT_WIFI_ONLY
-            )
-            localModelManager.ensureModel()
-        }
-    }
-
-    fun cancelLocalModelDownload() {
-        localModelManager.cancelDownload()
-    }
-
-    /**
-     * Удаление файла модели и немедленная повторная загрузка с прежним
-     * сетевым согласием. Единственный путь вылечить повреждённый файл:
-     * retry мимо удаления упирается в тот же битый файл.
-     */
-    fun deleteAndRedownloadLocalModel() {
-        viewModelScope.launch {
-            localModelManager.deleteModel()
-            localModelManager.ensureModel()
+            saveSettingsUseCase.saveSystemPrompt(_uiState.value.systemPrompt)
+            _uiState.update { it.copy(isSavedSuccess = true) }
         }
     }
 

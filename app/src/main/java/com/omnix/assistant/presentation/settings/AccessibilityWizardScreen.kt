@@ -2,7 +2,6 @@ package com.omnix.assistant.presentation.settings
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,7 +36,7 @@ import com.omnix.assistant.presentation.components.OmnixStep
 import com.omnix.assistant.presentation.components.OmnixTone
 import com.omnix.assistant.presentation.design.OmnixTheme
 
-/** Маршрут мастера: «Я → Специальные возможности». */
+/** Маршрут мастера: «Я → Разрешения → Специальные возможности». */
 const val SECTION_ACCESSIBILITY_WIZARD = "accessibility"
 
 /**
@@ -131,13 +130,6 @@ private fun oemHint(oem: Oem): Int = when (oem) {
     Oem.PIXEL -> R.string.omnix_a11y_hint_pixel
     Oem.XIAOMI -> R.string.omnix_a11y_hint_xiaomi
     Oem.OTHER -> R.string.omnix_a11y_hint_other
-}
-
-private fun openAppDetails(context: Context) {
-    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-        .setData(Uri.fromParts("package", context.packageName, null))
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    runCatching { context.startActivity(intent) }
 }
 
 private fun openAccessibilitySettings(context: Context) {

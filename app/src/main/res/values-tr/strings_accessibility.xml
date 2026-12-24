@@ -18,6 +18,6 @@
     <string name="omnix_a11y_state_enabled">OMNIX, ekran kapalıyken bile uygulamaları sesle açar.</string>
     <string name="omnix_a11y_state_restricted">Uygulama mağazadan olmadığı için büyük olasılıkla Android engelliyor. Önce 1. adımı, sonra 2. adımı yapın.</string>
     <string name="omnix_a11y_state_disabled">2. adımda açın.</string>
-    <string name="omnix_a11y_hint_blocked_launch">İsteğe bağlı OMNIX erişilebilirlik hizmetini açabilirsiniz (Ben → Erişilebilirlik hizmeti): o zaman uygulamalar ekran kapalıyken de açılır. Olmadan bildirim yedek yol olarak kalır.</string>
+    <string name="omnix_a11y_hint_blocked_launch">İsteğe bağlı OMNIX erişilebilirlik hizmetini açabilirsiniz (“Ben” → “İzinler” → “Erişilebilirlik hizmeti”): o zaman uygulamalar ekran kapalıyken de açılır. Olmadan bildirim yedek yol olarak kalır.</string>
     <string name="omnix_a11y_notification_action">Hizmeti aç</string>
 </resources>

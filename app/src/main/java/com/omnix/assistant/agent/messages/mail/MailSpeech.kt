@@ -14,7 +14,7 @@ object MailSpeech {
     const val MANY_TEXT_CHARS = 140
 
     const val NOT_CONNECTED_HINT =
-        "Чтобы я читал весь почтовый ящик, подключите почту: Настройки → Голос → Почта."
+        "Чтобы я читал весь почтовый ящик, подключите почту: «Я» → «Сообщения и почта»."
 
     fun noNew(sender: String?, important: Boolean): String = when {
         !sender.isNullOrBlank() -> "Новых писем от «$sender» нет."
@@ -27,7 +27,7 @@ object MailSpeech {
 
     fun failed(kind: MailException.Kind): String = when (kind) {
         MailException.Kind.AUTH ->
-            "Почта не приняла пароль приложения. Создайте новый пароль приложения и подключите почту заново: Настройки → Голос → Почта."
+            "Почта не приняла пароль приложения. Создайте новый пароль приложения и подключите почту заново: «Я» → «Сообщения и почта»."
         MailException.Kind.NETWORK -> "Почтовый сервер не отвечает. Проверьте интернет или включите VPN."
         MailException.Kind.PROTOCOL -> "Почтовый сервер ответил ошибкой. Попробуйте позже."
     }

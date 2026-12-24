@@ -4,10 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,16 +25,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.omnix.assistant.R
 import com.omnix.assistant.presentation.components.OmnixChevronLineIcon
@@ -61,91 +57,57 @@ data class MeRow(
 )
 
 /**
- * "Me" — design v2 canvas, artboard Me.
- *
- * The account card (initial, name, licence state, plan), two grouped lists
- * and the version at the bottom. Values are real: the connected headset's
- * name, the number of automations, the local model's state, the current
- * appearance. The version opens "About"; a long press on it opens
- * Diagnostics, where crash reports are exported.
+ * «Я»: карточка человека (имя, лицензия, тариф) и группы строк. Значения настоящие: число
+ * протоколов, выбранный вид и язык, версия.
  */
 @Composable
 fun MeScreen(
     userName: String,
     licenseActive: Boolean,
     plan: String,
-    versionName: String,
     groups: List<MeGroup>,
     modifier: Modifier = Modifier,
-    onOpen: (OmnixDestination) -> Unit = {},
-    onVersionTap: () -> Unit = {},
-    onVersionLongPress: () -> Unit = {}
+    onOpen: (OmnixDestination) -> Unit = {}
 ) {
     val colors = OmnixTheme.colors
-    // The version sits at the bottom of the screen when the lists are short
-    // and after them when they scroll: a min-height column spread apart.
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        Column(
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 20.dp, end = 20.dp, bottom = 24.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.omnix_me_title),
+            style = TextStyle(fontFamily = OmnixSans, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, lineHeight = 36.sp),
+            color = colors.textPrimary,
+            modifier = Modifier.padding(top = 24.dp)
+        )
+        AccountCard(
+            userName = userName,
+            licenseActive = licenseActive,
+            planId = plan,
             modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .heightIn(min = maxHeight)
-                .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+                .padding(top = 20.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .clickable(role = Role.Button) { onOpen(OmnixDestination.SettingsSection(SECTION_PROFILE)) }
+        )
+        Column(
+            modifier = Modifier.padding(top = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column {
-                Text(
-                    text = stringResource(R.string.omnix_me_title),
-                    style = TextStyle(fontFamily = OmnixSans, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, lineHeight = 36.sp),
-                    color = colors.textPrimary,
-                    modifier = Modifier.padding(top = 24.dp)
-                )
-                AccountCard(
-                    userName = userName,
-                    licenseActive = licenseActive,
-                    planId = plan,
-                    modifier = Modifier
-                        .padding(top = 20.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .clickable(role = Role.Button) { onOpen(OmnixDestination.SettingsSection(SECTION_PROFILE)) }
-                )
-                Column(
-                    modifier = Modifier.padding(top = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    groups.forEach { group ->
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = group.title.uppercase(Locale.getDefault()),
-                                style = OmnixMonoLabelStyle,
-                                color = colors.textTertiary,
-                                modifier = Modifier.padding(start = 4.dp)
-                            )
-                            RowGroup(rows = group.rows, onOpen = onOpen)
-                        }
-                    }
+            groups.forEach { group ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = group.title.uppercase(Locale.getDefault()),
+                        style = OmnixMonoLabelStyle,
+                        color = colors.textTertiary,
+                        modifier = Modifier
+                            .padding(start = 4.dp)
+                            .semantics { heading() }
+                    )
+                    RowGroup(rows = group.rows, onOpen = onOpen)
                 }
             }
-
-            Text(
-                text = stringResource(R.string.omnix_me_version, versionName),
-                style = OmnixMonoLabelStyle.copy(letterSpacing = 0.04.em),
-                color = colors.textTertiary,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(top = 24.dp, bottom = 12.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    // Tap: About. Long press: Diagnostics, where crash reports
-                    // are exported (no visible row, as on the canvas).
-                    .pointerInput(onVersionTap, onVersionLongPress) {
-                        detectTapGestures(
-                            onTap = { onVersionTap() },
-                            onLongPress = { onVersionLongPress() }
-                        )
-                    }
-                    .semantics { role = Role.Button }
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            )
         }
     }
 }
@@ -282,7 +244,7 @@ private fun RowGroup(rows: List<MeRow>, onOpen: (OmnixDestination) -> Unit) {
 }
 
 const val SECTION_VOICE = "voice"
-const val SECTION_AI = "ai"
+const val SECTION_ANSWER_STYLE = "answer_style"
 const val SECTION_LANGUAGE = "language"
 const val SECTION_APPEARANCE = "appearance"
 const val SECTION_ABOUT = "about"

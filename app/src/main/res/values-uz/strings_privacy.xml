@@ -8,7 +8,7 @@
     <string name="omnix_privacy_card_local">Lokal: telefondan hech narsa chiqmaydi, qurilmadagi model javob beradi.</string>
     <string name="omnix_privacy_card_flash">Flash: so‘rov matni va oxirgi xabarlar OMNIX serveriga, undan AI yetkazuvchisiga (Google, Groq yoki OpenRouter) ketadi.</string>
     <string name="omnix_privacy_card_pro">Pro: xuddi shunday, lekin yetkazuvchi Anthropic (Claude). So‘rov bilan birga biriktirilgan rasmlar va fayllar ham ketadi. OMNIX alohida so‘ramaydi.</string>
-    <string name="omnix_privacy_card_memory">Xotira: savol bilan birga mos ma’lumotlar va oldingi suhbatlardan parchalar ketadi. Biror narsani unutishni so‘rasangiz, suhbatlarning shunga oid qatorlari ham ketadi. Shaxsiy ma’lumotlar yuborilishini «Xotira» bo‘limida o‘chirish mumkin.</string>
+    <string name="omnix_privacy_card_memory">Xotira: savol bilan birga mos ma’lumotlar va oldingi suhbatlardan parchalar ketadi. Biror narsani unutishni so‘rasangiz, suhbatlarning shunga oid qatorlari ham ketadi. Shaxsiy ma’lumotlar yuborilishini shu ekranda pastda o‘chirish mumkin.</string>
     <string name="omnix_privacy_card_speech">Nutq: turkman tilidagi va tarjimon jumlalari tanish uchun qisqa audio sifatida serverga va Groq ga yuboriladi.</string>
 
     <!-- Удаление памяти и истории: с разрешения администратора. -->

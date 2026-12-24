@@ -28,7 +28,6 @@ import com.omnix.assistant.agent.translator.TranslationLanguages
 import com.omnix.assistant.core.locale.AppLanguage
 import com.omnix.assistant.voice.live.LiveAudioCapture
 import com.omnix.assistant.voice.live.LiveMicMode
-import com.omnix.assistant.voice.live.LiveMicSettings
 import com.omnix.assistant.voice.live.PcmPipeFeeder
 import com.omnix.assistant.voice.conversation.TranslatorScreenRequest
 import com.omnix.assistant.voice.bargein.BargeInListener
@@ -813,7 +812,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
         wakeWordEngine.stop()
         stopLiveCapture()
         liveHeardSomething = false
-        val requested = liveMicOverride ?: LiveMicSettings.get(context)
+        val requested = liveMicOverride ?: LiveMicMode.DEFAULT
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             val earbud = requested == LiveMicMode.EARBUD && bluetoothAudioRouter.isHeadsetConnected()
             if (earbud) bluetoothAudioRouter.routeAudioToEarbud() else bluetoothAudioRouter.routeAudioToSpeaker()

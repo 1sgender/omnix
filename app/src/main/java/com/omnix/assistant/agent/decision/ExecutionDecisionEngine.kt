@@ -99,7 +99,7 @@ class ExecutionDecisionEngine @Inject constructor(
     // Voice Latency: сегменты пайплайна (Router→AI→Tool) с разрезом
     // LOCAL/CLOUD; P50/P95/P99 — в snapshot(). Дефолт — только для тестов.
     private val latency: VoiceLatencyMetrics = VoiceLatencyMetrics(),
-    // Выбор ИИ-модели пользователем (Я → ИИ-модель). Читается на каждый
+    // Выбор ИИ-модели пользователем (список моделей в чате). Читается на каждый
     // запрос, поэтому смена выбора действует сразу и для чата, и для голоса.
     // Дефолт «Авто» — прежнее поведение (тесты, сборка без DI).
     private val modelChoice: AiModelChoiceSource = AiModelChoiceSource.fixed(),

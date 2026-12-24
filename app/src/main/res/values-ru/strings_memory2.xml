@@ -6,7 +6,6 @@
     <string name="omnix_mem2_size">На телефоне: %1$s</string>
     <string name="omnix_mem2_state_migrating">Переношу прежнюю память…</string>
     <string name="omnix_mem2_state_unavailable">Память закрыта: телефон не открыл ключ шифрования. Восстановите её из копии или очистите.</string>
-    <string name="omnix_mem2_controls">Управление</string>
     <string name="omnix_mem2_enabled">Помнить обо мне</string>
     <string name="omnix_mem2_enabled_body">OMNIX запоминает факты из разговоров — голосом и в чате.</string>
     <string name="omnix_mem2_cloud">Личное для облачных ответов</string>
@@ -17,19 +16,12 @@
     <string name="omnix_mem2_semantic_delete">Удалить модель поиска по смыслу?</string>
     <string name="omnix_mem2_semantic_delete_body">Она занимает 135 МБ. Память останется, но искаться будет только по словам. Чтобы включить снова, модель придётся скачать заново.</string>
     <string name="omnix_mem2_semantic_retry">Повторить</string>
-    <string name="omnix_mem2_export">Сохранить копию памяти</string>
-    <string name="omnix_mem2_export_body">Зашифрованный файл с вашим паролем — чтобы перенести память на новый телефон.</string>
-    <string name="omnix_mem2_import">Загрузить копию памяти</string>
-    <string name="omnix_mem2_import_body">Из файла памяти OMNIX. Текущая память сохраняется, повторы пропускаются.</string>
     <string name="omnix_mem2_last_backup">Последняя копия: %1$s</string>
-    <string name="omnix_mem2_never">ещё не было</string>
     <string name="omnix_mem2_password_title">Пароль копии</string>
-    <string name="omnix_mem2_password_body">Не короче 8 символов. Без него файл не открыть: OMNIX его не хранит.</string>
     <string name="omnix_mem2_password">Пароль</string>
     <string name="omnix_mem2_password_repeat">Повторите пароль</string>
     <string name="omnix_mem2_password_mismatch">Пароли не совпадают</string>
     <string name="omnix_mem2_continue">Продолжить</string>
-    <string name="omnix_mem2_backup_done">Сохранено записей: %1$d</string>
     <string name="omnix_mem2_import_done">Добавлено: %1$d · уже было: %2$d</string>
     <string name="omnix_mem2_error_password">Неверный пароль или файл изменён</string>
     <string name="omnix_mem2_error_corrupted">Файл повреждён или это не копия памяти OMNIX</string>

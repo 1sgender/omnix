@@ -3,8 +3,6 @@ package com.omnix.assistant.presentation.settings
 import android.content.Context
 import com.omnix.assistant.agent.automation.dao.AutomationDao
 import com.omnix.assistant.agent.automation.entity.AutomationEntity
-import com.omnix.assistant.agent.localai.LocalModelManager
-import com.omnix.assistant.agent.localai.LocalModelState
 import com.omnix.assistant.core.license.ActivationResult
 import com.omnix.assistant.core.license.LicenseInfo
 import com.omnix.assistant.core.license.LicenseManager
@@ -14,7 +12,6 @@ import com.omnix.assistant.domain.repository.SettingsRepository
 import com.omnix.assistant.domain.usecases.GetSettingsUseCase
 import com.omnix.assistant.domain.usecases.SaveSettingsUseCase
 import com.omnix.assistant.testing.MainDispatcherRule
-import io.mockk.Ordering
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -161,57 +158,35 @@ class SettingsViewModelTest {
         }
 
     @Test
-    fun `delete and re-download removes the file then re-enqueues`() =
+    fun `answer style is saved even while the token field is invalid`() =
         runTest(mainDispatcher.dispatcher) {
-            val manager = mockk<LocalModelManager> {
-                every { stateFlow } returns MutableStateFlow(LocalModelState.NotInitialized)
-                coEvery { deleteModel() } returns
-                    LocalModelState.NotInstalled("/data/model.task")
-                coEvery { ensureModel() } returns
-                    LocalModelState.Downloading(0, 0L, 546660344L)
-            }
-            val viewModel = viewModel(
-                FakeSettingsRepository(),
-                FakeSecurityManager(VALID_TOKEN),
-                mockDao(),
-                FakeLicenseManager(LicenseInfo(true, planId = "pro")),
-                manager
-            )
+            val repository = FakeSettingsRepository()
+            val viewModel = viewModel(repository, FakeSecurityManager(), mockDao(), FakeLicenseManager())
+            advanceUntilIdle()
+            viewModel.onAccessTokenChanged("invalid token with whitespace")
+            viewModel.onSystemPromptChanged("short answers")
 
-            viewModel.deleteAndRedownloadLocalModel()
+            viewModel.saveSystemPrompt()
             advanceUntilIdle()
 
-            // Порядок важен: сначала файл удалён, только потом новая загрузка.
-            coVerify(ordering = Ordering.ORDERED) {
-                manager.deleteModel()
-                manager.ensureModel()
-            }
+            assertEquals(listOf<Pair<String, Any>>("system" to "short answers"), repository.writes)
+            assertTrue(viewModel.uiState.value.isSavedSuccess)
         }
 
     private fun viewModel(
         repository: FakeSettingsRepository,
         security: FakeSecurityManager,
         dao: AutomationDao,
-        license: FakeLicenseManager,
-        localModelManager: LocalModelManager = mockk {
-            every { stateFlow } returns MutableStateFlow(LocalModelState.NotInitialized)
-            coEvery { ensureModel() } returns LocalModelState.NotInitialized
-        }
+        license: FakeLicenseManager
     ) = SettingsViewModel(
         GetSettingsUseCase(repository),
         SaveSettingsUseCase(repository),
         security,
         dao,
         license,
-        localModelManager,
         mockk {
-            every { localModelConsentFlow } returns flowOf("unasked")
-            every { localModelDownloadIdFlow } returns flowOf(-1L)
             every { nearMissCaptureFlow } returns flowOf(false)
             every { wakeWordEnabledFlow } returns flowOf(true)
-            every { translatorToHeadphonesFlow } returns flowOf(true)
-            coEvery { setLocalModelConsent(any()) } returns Unit
-            coEvery { setLocalModelDownloadId(any()) } returns Unit
             coEvery { setNearMissCapture(any()) } returns Unit
             coEvery { setWakeWordEnabled(any()) } returns Unit
         },

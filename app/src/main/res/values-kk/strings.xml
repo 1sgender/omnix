@@ -57,5 +57,5 @@
     <string name="cloud_consent_declined">Түсінікті — осы құрылғыда жауап беремін.</string>
     <string name="cloud_consent_timeout">Уақыт бітті — осы құрылғыда жауап беремін.</string>
     <string name="wakeword_engine_unavailable">Дауыспен белсендіру қолжетімсіз</string>
-    <string name="oflayn_model_ne_skachana">Офлайн модель жүктелмеген: Баптаулар → Жасанды интеллект → Құрылғыдағы модель. Жүктелгеннен кейін көмекші интернетсіз жауап береді.</string>
+    <string name="oflayn_model_ne_skachana">Офлайн модель жүктелмеген: «Мен» → «Офлайн режим». Жүктелгеннен кейін OMNIX интернетсіз де жауап береді.</string>
 </resources>

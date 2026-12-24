@@ -145,13 +145,6 @@
     <string name="omnix_devices_title">Headphones</string>
     <string name="omnix_devices_clip_name">Headphones</string>
     <string name="omnix_devices_battery">Battery</string>
-    <string name="omnix_devices_translate_title">Translation to headphones</string>
-    <string name="omnix_devices_translate_sub">The other person sounds in your language</string>
-    <string name="omnix_devices_live_mic_title">Microphone in live translation</string>
-    <string name="omnix_devices_live_mic_sub">Both is best: your voice and the translation in your ear are filtered out.</string>
-    <string name="omnix_devices_live_mic_phone">Phone</string>
-    <string name="omnix_devices_live_mic_earbud">Earbud</string>
-    <string name="omnix_devices_live_mic_both">Both</string>
     <string name="omnix_devices_find">Connect headphones</string>
     <string name="omnix_devices_disconnect">Bluetooth settings</string>
 
@@ -252,7 +245,7 @@
     <string name="omnix_settings_title">Settings</string>
     <string name="omnix_me_title">Me</string>
     <string name="omnix_me_section_features">Features</string>
-    <string name="omnix_me_section_settings">Settings</string>
+    <string name="omnix_me_section_settings">App</string>
     <string name="omnix_me_row_language">Language</string>
     <string name="omnix_me_license_active">License active</string>
     <string name="omnix_me_no_name">Your profile</string>
@@ -270,7 +263,6 @@
     <string name="omnix_voice_listening_body">OMNIX waits for “Omni” even when the app is closed.</string>
     <string name="omnix_voice_sensitivity">Wake sensitivity</string>
     <string name="omnix_voice_background">Background</string>
-    <string name="omnix_voice_background_body">Allow OMNIX to keep working when the screen is off.</string>
     <string name="omnix_voice_background_action">Allow</string>
     <string name="omnix_voice_background_allowed">Allowed</string>
     <string name="omnix_voice_automations">Protocols</string>
@@ -278,21 +270,15 @@
 
     <string name="omnix_privacy_title">Privacy</string>
     <string name="omnix_privacy_microphone">Microphone</string>
-    <string name="omnix_privacy_allowed">Allowed</string>
-    <string name="omnix_privacy_not_allowed">Not allowed</string>
-    <string name="omnix_privacy_voice_history">Voice history</string>
-    <string name="omnix_privacy_stored_on_device">Stored on this phone</string>
-    <string name="omnix_privacy_not_stored">Not stored</string>
     <string name="omnix_privacy_cloud_controlled">Sent right away, without asking. To keep everything on the phone, choose “Local” in the model list in the chat</string>
     <string name="omnix_privacy_permissions">Permissions</string>
     <string name="omnix_privacy_delete_history">Delete voice history</string>
     <string name="omnix_privacy_confirmations">Confirmations</string>
-    <string name="omnix_privacy_confirmations_body">Calls, messages, trusted contacts</string>
     <string name="omnix_confirmations_title">Confirmations</string>
     <string name="omnix_confirmations_intro">When OMNIX asks you before calling or writing.</string>
     <string name="omnix_offline_includes">What’s included</string>
 
-    <string name="omnix_ai_title">AI model</string>
+    <string name="omnix_ai_title">Answer style</string>
     <string name="omnix_ai_model_auto">Auto</string>
     <string name="omnix_ai_model_on_device">Local</string>
     <string name="omnix_ai_model_cloud">Flash</string>
@@ -312,10 +298,10 @@
     <string name="omnix_admin_wake_legacy">«Omni» — trained model only</string>
     <string name="omnix_ai_model_checking">Checking…</string>
     <string name="omnix_ai_model_downloading">Downloading: %1$d%%</string>
-    <string name="omnix_ai_model_not_downloaded">Not downloaded — the button is below</string>
+    <string name="omnix_ai_model_not_downloaded">Not downloaded: “Me” → “Offline mode”</string>
     <string name="omnix_ai_model_low_memory">Not enough phone memory</string>
     <string name="omnix_ai_model_broken">Does not load</string>
-    <string name="omnix_ai_model_error_not_installed">The model is not on the phone yet. Download it below, then choose it again. The previous choice stays.</string>
+    <string name="omnix_ai_model_error_not_installed">The model is not on the phone yet. Download it in “Me” → “Offline mode”, then choose it again. The previous choice stays.</string>
     <string name="omnix_ai_model_error_downloading">The model is still downloading. Choose it when the download ends.</string>
     <string name="omnix_ai_model_error_memory">The phone does not have enough memory for this model. The previous choice stays.</string>
     <string name="omnix_ai_model_error_load">The model did not load (%1$s). The previous choice stays.</string>
@@ -323,14 +309,8 @@
     <string name="omnix_ai_personality">How OMNIX answers</string>
     <string name="omnix_ai_personality_body">Set the tone and instructions OMNIX follows.</string>
 
-    <string name="omnix_local_model_title">On-device model</string>
-    <string name="omnix_local_model_not_installed">Not downloaded · %1$s</string>
-    <string name="omnix_local_model_not_installed_body">Answers without internet when the cloud is unreachable. Cloud answers while it downloads.</string>
     <string name="omnix_local_model_download_now">Download now</string>
     <string name="omnix_local_model_download_wifi">Download over Wi-Fi</string>
-    <string name="omnix_local_model_downloading">Downloading… %1$d%%</string>
-    <string name="omnix_local_model_downloaded">Downloaded, loads on first request</string>
-    <string name="omnix_local_model_loading">Loading into memory…</string>
     <string name="omnix_local_model_loading_screen">Loading local model…</string>
     <string name="omnix_launch_checking">Checking the licence…</string>
     <string name="omnix_launch_unreachable_title">No connection to the OMNIX server</string>
@@ -357,12 +337,7 @@
     <string name="omnix_setup_done">Done</string>
     <string name="omnix_setup_skip">Skip</string>
     <string name="omnix_setup_connect_headphones">Connect headphones</string>
-    <string name="omnix_local_model_ready">Ready for offline answers</string>
-    <string name="omnix_local_model_failed">Did not start: %1$s</string>
-    <string name="omnix_local_model_low_memory">Not enough free RAM (%1$d MB needed) — answering from the cloud</string>
-    <string name="omnix_local_model_download_failed">Download failed: %1$s</string>
     <string name="omnix_local_model_cancel">Cancel download</string>
-    <string name="omnix_local_model_delete_redownload">Delete and re-download</string>
     <string name="omnix_local_fallback_notice">Offline model unavailable (%1$s). Answering from the cloud.</string>
     <string name="omnix_local_model_later">Later</string>
 
@@ -379,22 +354,13 @@
     <string name="omnix_appearance_night_body">Lower brightness and contrast in the dark.</string>
 
     <string name="omnix_about_title">About</string>
-    <string name="omnix_about_access">OMNIX Access</string>
-    <string name="omnix_about_access_active">Active</string>
-    <string name="omnix_about_access_expired">Expired</string>
-    <string name="omnix_about_access_not_configured">Not set up</string>
-    <string name="omnix_about_renewal">Renewal</string>
-    <string name="omnix_about_device_code">Device code</string>
 
-    <string name="omnix_advanced_title">Advanced</string>
-    <string name="omnix_advanced_body">Diagnostics and developer options. Not part of everyday OMNIX use.</string>
+    <string name="omnix_advanced_title">For the administrator</string>
+    <string name="omnix_advanced_body">Checks and service settings. Other people do not see this page.</string>
     <string name="omnix_advanced_access_token">Access token</string>
     <string name="omnix_advanced_access_token_body">Issued on activation. AI provider keys are never stored on this phone.</string>
     <string name="omnix_advanced_show_hide">Show or hide</string>
     <string name="omnix_advanced_token_invalid">The token must be 32–256 characters with no spaces.</string>
-    <string name="omnix_advanced_accessibility">Screen reading and tapping</string>
-    <string name="omnix_advanced_accessibility_body">Lets OMNIX read your screen and tap for you.</string>
-    <string name="omnix_advanced_accessibility_action">Open Android settings</string>
     <string name="omnix_advanced_nearmiss_title">Record near-misses of «Omni»</string>
     <string name="omnix_advanced_nearmiss_body">Saves 2.5 seconds of sound when «Omni» is almost recognized: the model learns from it. Stored only on this phone, up to 40 MB. On by default; turn it off if you don\'t want it.</string>
     <string name="omnix_advanced_nearmiss_clear">Delete recordings</string>
@@ -551,22 +517,6 @@
     <string name="omnix_memory_section_habits">Routines</string>
     <string name="omnix_voice_wake_word">Answer to “Omni”</string>
     <string name="omnix_voice_wake_word_body">Turn off if you call OMNIX only with the earbud button.</string>
-    <string name="omnix_devices_on_this_phone">On this phone</string>
-    <string name="omnix_capability_bluetooth">Bluetooth</string>
-    <string name="omnix_capability_wifi">Wi-Fi</string>
-    <string name="omnix_capability_brightness">Brightness</string>
-    <string name="omnix_capability_screenshot">Screenshot</string>
-    <string name="omnix_capability_apps">Apps</string>
-    <string name="omnix_capability_sms">SMS</string>
-    <string name="omnix_capability_call">Calls</string>
-    <string name="omnix_capability_media">Media</string>
-    <string name="omnix_capability_accessibility">Accessibility</string>
-    <string name="omnix_capability_location">Location</string>
-    <string name="omnix_capability_other">Other</string>
-    <string name="omnix_capability_status_available">Available</string>
-    <string name="omnix_capability_status_permission">Needs permission</string>
-    <string name="omnix_capability_status_user_action">Turn on in system settings</string>
-    <string name="omnix_capability_status_unsupported">Not available</string>
     <string name="omnix_diagnostics_dev_metrics">Metrics (dev)</string>
     <string name="omnix_metrics_local_execution">Local execution</string>
     <string name="omnix_metrics_cloud_execution">Cloud execution</string>

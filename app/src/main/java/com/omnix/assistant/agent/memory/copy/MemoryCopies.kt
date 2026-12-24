@@ -12,7 +12,6 @@ import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import java.io.OutputStream
 import java.security.MessageDigest
 
 /** Что показать на экране «Копия памяти» и на главной. */
@@ -134,13 +133,6 @@ class MemoryCopies(
             write()
         }
         refresh()
-    }
-
-    /** Копия в файл, который человек выбрал сам, со своим паролем. */
-    suspend fun export(out: OutputStream, password: CharArray): Int? {
-        val payload = source.content() ?: return null
-        MemoryBackupCodec.write(payload, password, out, iterations)
-        return payload.facts.size
     }
 
     /**
