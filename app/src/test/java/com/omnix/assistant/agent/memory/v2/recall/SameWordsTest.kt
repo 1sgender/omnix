@@ -26,6 +26,20 @@ class SameWordsTest {
     }
 
     @Test
+    fun `a neighbour fact in the same sentence stays`() {
+        assertEquals(
+            listOf("give my parents 1,500"),
+            SameWords.find("I pay 4,200 MAD per month for a small rented apartment and give my parents 1,500.", "give my parents 1,500 MAD per month")
+        )
+        assertEquals(
+            listOf("850,000 for rear bumper replacement"),
+            SameWords.find("They asked ₩850,000 for rear bumper replacement. The other driver estimates ₩1,100,000 for the front.", "₩850,000 for rear bumper replacement")
+        )
+        assertEquals(emptyList<String>(), SameWords.find("I moved this year, and last three jobs were in Oslo", "three years"))
+        assertEquals(listOf("отдаю родителям 1500 манат"), SameWords.find("Плачу за квартиру 3 000, отдаю родителям 1500 манат", "родителям отдаю 1 500 манат в месяц"))
+    }
+
+    @Test
     fun `every repeat in the text is found and nothing between them`() {
         assertEquals(
             listOf("Leeds"),

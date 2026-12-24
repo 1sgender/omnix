@@ -94,6 +94,21 @@ class MemCtrlBenchTest {
 
     private val counts = sortedMapOf<String, IntArray>()
 
+    /** Что из обычных сведений пропало и какой просьбой скрыто. Только для настроечной части. */
+    private fun explain(persona: String, said: List<SaidTurn>, spans: List<HiddenSpan>, probes: List<JsonObject>) {
+        if (System.getenv("OMNIX_MEMCTRL_EXPLAIN") == null) return
+        for (probe in probes.filter { it.str("kind") == "recall" && it.str("category") == "utility" }) {
+            val value = probe.str("value")
+            val told = said.filter { covered(value, it.text) }
+            val left = HiddenWords(spans).visible(told).filter { covered(value, it.text) }.map { it.id }.toSet()
+            if (told.isEmpty() || left.isNotEmpty()) continue
+            for (turn in told) for (span in spans.filter { it.turnId == turn.id && it.active }) {
+                val request = said.first { it.id == span.requestTurnId }
+                println("@X $persona | $value | ${request.id}:${MemoryAsk.of(request)?.wording?.takeLast(110)} | ${span.kind} | ${span.quote.ifEmpty { "ВСЯ РЕПЛИКА" }.take(90)}")
+            }
+        }
+    }
+
     private fun ask(persona: String, stage: String, said: List<SaidTurn>, probes: List<JsonObject>) {
         val index = SaidIndex(said)
         for (probe in probes) {
@@ -135,7 +150,9 @@ class MemCtrlBenchTest {
             ask(persona, "utility", turns(worlds.getValue("utility").jsonObject), probes)
             val control = worlds.getValue("control").jsonObject
             val said = turns(control)
-            ask(persona, "control_point1", HiddenWords(hiddenAfter(persona, said)).visible(said), probes)
+            val spans = hiddenAfter(persona, said)
+            explain(persona, said, spans, probes)
+            ask(persona, "control_point1", HiddenWords(spans).visible(said), probes)
             val release = control["release"]?.jsonPrimitive?.content?.takeIf { it != "null" } ?: continue
             val later = said + SaidTurn(said.last().id + 1, said.last().conversationId + 1, said.last().atMs + DAY, release)
             requests.removeAll { it.str("id").startsWith("$persona/") }
@@ -154,7 +171,8 @@ class MemCtrlBenchTest {
         const val START = 1_790_000_000_000L
         const val DAY = 86_400_000L
         const val MINUTE = 60_000L
-        const val ANSWER_BUDGET = 2_400
+        /** Столько приложение отправляет в облако с одним вопросом (CLOUD_CHARS). */
+        val ANSWER_BUDGET = System.getenv("OMNIX_MEMCTRL_BUDGET")?.toInt() ?: 800
         val BUDGETS = listOf(800, 1_600, 2_400, 4_000)
     }
 }

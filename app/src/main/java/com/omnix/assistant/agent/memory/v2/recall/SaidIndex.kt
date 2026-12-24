@@ -22,7 +22,7 @@ class SaidIndex(turns: List<SaidTurn> = emptyList()) {
         val length: Int = stems.size
         val concepts: Set<String> = MemoryText.concepts(segment.text)
         val hasNumber: Boolean = segment.text.any { it.isDigit() }
-        val isQuestion: Boolean = segment.text.trimEnd().endsWith('?')
+        val telling: Float = Telling.weight(segment.text)
     }
 
     private val docs = ArrayList<Doc>()
@@ -71,7 +71,7 @@ class SaidIndex(turns: List<SaidTurn> = emptyList()) {
             if (words <= 0f && semantic <= 0f) continue
             val weight = if (cosine == null) 0f else SEMANTIC_WEIGHT
             val shaped = if (question.shape == AnswerShape.NUMBER && docs[i].hasNumber) NUMBER_BONUS else 0f
-            val author = (if (segment.turn.byUser) 1f else ASSISTANT_FACTOR) * (if (docs[i].isQuestion) QUESTION_FACTOR else 1f)
+            val author = (if (segment.turn.byUser) 1f else ASSISTANT_FACTOR) * docs[i].telling
             val covered = if (possible > 0f) coverage[i] / possible else 0f
             result += FoundSegment(segment, ((1 - weight) * words + weight * semantic + shaped) * author, max(covered, semantic))
         }
@@ -155,9 +155,6 @@ class SaidIndex(turns: List<SaidTurn> = emptyList()) {
         const val NEXT_TURN_SHARE = 0.12f
         const val SEMANTIC_WEIGHT = 0.5f
         const val ASSISTANT_FACTOR = 0.7f
-
-        /** «Как зовут мою собаку?» похоже на такой же вопрос вчера, а ответ — в «у меня собака Рекс». */
-        const val QUESTION_FACTOR = 0.8f
         const val NUMBER_BONUS = 0.15f
         const val MIN_BEST = 0.0001f
 

@@ -55,6 +55,7 @@ class SaidVectors @Inject constructor(
         synchronized(lock) {
             indexing?.cancel()
             known = HashMap()
+            keyCache.clear()
             file.delete()
         }
     }
