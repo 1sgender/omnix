@@ -250,6 +250,15 @@ android {
         disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "OldTargetApi")
     }
 
+    // Язык выбирают в самом приложении (на Android 10–12 иначе нельзя), поэтому
+    // все шесть языков обязаны быть на телефоне: магазин по умолчанию отдаёт
+    // только язык системы, и выбранный остался бы без перевода.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     // Встроенные офлайн-модели (assets/bundled-models/*.zip) уже сжаты: второй раз не сжимаем.
     androidResources {
         noCompress += "zip"
