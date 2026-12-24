@@ -83,6 +83,7 @@ services:
       # Groq retires models regularly; override when the default 404s.
       GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
       GROQ_COMMAND_MODEL: ${GROQ_COMMAND_MODEL:-openai/gpt-oss-20b}
+      GROQ_MEMORY_MODEL: ${GROQ_MEMORY_MODEL:-qwen/qwen3.8-27b}
       # Speech recognition for the two-earbud translator (/v1/stt/transcribe).
       GROQ_STT_MODEL: ${GROQ_STT_MODEL:-whisper-large-v3}
       # Бесплатный Groq упирается в часовой лимит аудио: тогда распознаёт Gemini,

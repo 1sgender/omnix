@@ -19,6 +19,8 @@ import com.omnix.assistant.agent.memory.v2.Sensitivity
 import com.omnix.assistant.agent.memory.v2.embed.E5Small
 import com.omnix.assistant.agent.memory.v2.embed.EmbeddingModelManager
 import com.omnix.assistant.agent.memory.v2.embed.EmbeddingModelState
+import com.omnix.assistant.agent.memory.v2.recall.HiddenMemory
+import com.omnix.assistant.agent.memory.v2.recall.HiddenRequest
 import com.omnix.assistant.agent.memory.v2.store.Memory2Runtime
 import com.omnix.assistant.agent.memory.v2.store.MemorySettingsStore
 import com.omnix.assistant.agent.memory.v2.store.MemoryState
@@ -73,7 +75,9 @@ data class MemoryUiState(
     val semantic: EmbeddingModelState = EmbeddingModelState.NotInstalled,
     val busy: Boolean = false,
     val message: BackupMessage? = null,
-    val procedures: List<ProcedureEntryUi> = emptyList()
+    val procedures: List<ProcedureEntryUi> = emptyList(),
+    /** Что человек попросил не вспоминать: запись цела, её можно вернуть. */
+    val hidden: List<HiddenRequest> = emptyList()
 )
 
 /**
@@ -89,7 +93,8 @@ class MemoryViewModel @Inject constructor(
     private val models: EmbeddingModelManager,
     private val journal: JournalStorage,
     private val procedureDao: ProcedureDao,
-    private val eraser: DataEraser
+    private val eraser: DataEraser,
+    private val hiddenMemory: HiddenMemory
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(MemoryUiState())
@@ -98,6 +103,7 @@ class MemoryViewModel @Inject constructor(
     init {
         viewModelScope.launch { settings.state.collect { p -> _ui.update { it.copy(enabled = p.enabled, cloudPersonal = p.cloudPersonal) } } }
         viewModelScope.launch { runtime.state.collect { s -> _ui.update { it.copy(state = s) } } }
+        viewModelScope.launch(Dispatchers.IO) { hiddenMemory.load().spans.collect { _ui.update { it.copy(hidden = hiddenMemory.requests()) } } }
         viewModelScope.launch { models.state.collect { s -> _ui.update { it.copy(semantic = s) } } }
         viewModelScope.launch {
             procedureDao.getAllProceduresStream().collect { list ->
@@ -194,6 +200,10 @@ class MemoryViewModel @Inject constructor(
             runtime.memory()?.rememberExplicit(clean)
             refresh()
         }
+    }
+
+    fun restoreHidden(requestTurnId: Long) {
+        viewModelScope.launch(Dispatchers.IO) { hiddenMemory.restore(requestTurnId) }
     }
 
     fun removeProcedure(trigger: String) {

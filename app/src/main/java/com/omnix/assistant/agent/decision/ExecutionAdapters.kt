@@ -2,6 +2,7 @@ package com.omnix.assistant.agent.decision
 
 import android.util.Log
 import com.omnix.assistant.agent.engine.AgentCognitiveLoop
+import com.omnix.assistant.agent.memory.manager.MemoryLimit
 import com.omnix.assistant.agent.planner.CognitivePlanner
 import com.omnix.assistant.agent.planner.ExecutionPlan
 import com.omnix.assistant.agent.registry.ToolRegistry
@@ -59,8 +60,16 @@ class RepositoryCloudAiExecutor @Inject constructor(
         const val FOLLOW_UP_CONTEXT_MESSAGES = 2
         const val FOLLOW_UP_CONTEXT_CHARS = 300
 
-        /** Предел сервера для systemContext (ValidationConfig.maxTextLength) с запасом. */
+        /** Обычный запрос: больше символов — дороже и медленнее. */
         const val MAX_SYSTEM_CONTEXT_CHARS = 7_800
+
+        /**
+         * Память сверх [USUAL_MEMORY_CHARS] занимает своё место, а не место команд: иначе с большой памятью
+         * список инструментов выпадал в каждой второй просьбе (24.12). Сумма — меньше предела сервера
+         * (ValidationConfig.maxSystemContextLength).
+         */
+        const val USUAL_MEMORY_CHARS = 800
+        const val EXTRA_MEMORY_CHARS = 800
         const val SEPARATORS_CHARS = 8
         const val MIN_TOOLS_BUDGET = 2_500
         val CHECK_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm, EEEE", Locale.forLanguageTag("ru"))
@@ -107,14 +116,14 @@ class RepositoryCloudAiExecutor @Inject constructor(
             append("\n\n")
             append(baseSystemPrompt)
         }
-        // MEMORY: только retrieval-релевантные воспоминания (≤800 симв.,
+        // MEMORY: только retrieval-релевантные воспоминания (≤1600 симв.,
         // уже прошедшие privacy-классификацию вместе с запросом). Никакой
         // выгрузки всей памяти в промпт.
         val memoryBlock = request.memoryContext.trim()
-        // Сервер не примет systemContext длиннее 8000 символов: инструменты получают остаток.
-        // Список инструментов не выпадает никогда (17.12): иначе на опечатку модель отвечает текстом
-        // вместо действия. Не хватает места — укорачивается память (она идёт последней).
-        val toolsBudget = (MAX_SYSTEM_CONTEXT_CHARS - head.length - memoryBlock.length - SEPARATORS_CHARS)
+        val limit = MAX_SYSTEM_CONTEXT_CHARS + (memoryBlock.length - USUAL_MEMORY_CHARS).coerceIn(0, EXTRA_MEMORY_CHARS)
+        // Инструменты получают остаток. Список инструментов не выпадает никогда (17.12): иначе на
+        // опечатку модель отвечает текстом вместо действия. Не хватает места — укорачивается память.
+        val toolsBudget = (limit - head.length - memoryBlock.length - SEPARATORS_CHARS)
             .coerceAtLeast(MIN_TOOLS_BUDGET)
         val targetedToolsPrompt = toolRegistry.buildTargetedSystemPrompt(discoveryQuery(request), toolsBudget)
 
@@ -124,11 +133,13 @@ class RepositoryCloudAiExecutor @Inject constructor(
                 append("\n\n")
                 append(targetedToolsPrompt)
             }
-            if (memoryBlock.isNotBlank()) {
+            // Строки памяти не обрываются посередине: половина сведения хуже, чем ничего.
+            val memory = MemoryLimit((limit - length - 2).coerceAtLeast(0)).facts(memoryBlock, asked = false)
+            if (memory.isNotBlank()) {
                 append("\n\n")
-                append(memoryBlock)
+                append(memory)
             }
-        }.take(MAX_SYSTEM_CONTEXT_CHARS)
+        }.take(limit)
 
         Log.d(TAG, "cloud request → OMNIX API | source=${request.source} | privacy=${request.effectivePrivacyLevel}")
 

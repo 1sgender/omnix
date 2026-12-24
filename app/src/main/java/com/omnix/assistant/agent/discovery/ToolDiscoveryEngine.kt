@@ -268,7 +268,7 @@ class ToolDiscoveryEngine @Inject constructor(
                 break
             }
         }
-        if (sb.length + footer.length > maxChars) return ""
+        // Не влезли даже одни названия — список всё равно остаётся: место уступает память.
         sb.append(footer)
         return sb.toString()
     }

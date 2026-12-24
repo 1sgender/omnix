@@ -10,7 +10,7 @@
     <string name="omnix_mem2_enabled">Beni hatırla</string>
     <string name="omnix_mem2_enabled_body">OMNIX konuşmalardan bilgileri hatırlar — sesle ve sohbette.</string>
     <string name="omnix_mem2_cloud">Bulut yanıtları için kişisel bilgiler</string>
-    <string name="omnix_mem2_cloud_body">Yalnızca yanıt için gereken. Sağlık, para ve belgeler her zaman telefonda kalır.</string>
+    <string name="omnix_mem2_cloud_body">Yalnızca yanıt için gereken: bilgiler ve geçmiş konuşmalar. Sağlık, para ve belgeler telefonda kalır; OMNIX bunları anahtar kelimelerle tanır ve bazılarını kaçırabilir.</string>
     <string name="omnix_mem2_semantic">Anlama göre arama</string>
     <string name="omnix_mem2_semantic_body">Telefondaki 135 MB model anıları yalnızca kelimelerle değil, anlamla da bulur. Wi-Fi ile indirilir.</string>
     <string name="omnix_mem2_semantic_download">İndir</string>
@@ -65,4 +65,19 @@
     <string name="omnix_mem2_cat_possession">Eşyalar</string>
     <string name="omnix_mem2_cat_instruction">İstekler</string>
     <string name="omnix_mem2_cat_note">Notlar</string>
+
+    <!-- Прошлые разговоры и просьбы «забудь», «не запоминай», «пока не используй» -->
+    <string name="omnix_memory_quote">%1$s tarihinde şöyle dediniz: “%2$s”</string>
+    <string name="omnix_memory_forgotten">Tamam, bunu artık hatırlatmıyor ve kullanmıyorum. Kayıt telefonda duruyor: Ben, Bellek bölümünden geri alabilirsiniz.</string>
+    <string name="omnix_memory_not_kept">Tamam, bunu aklımda tutmuyorum ve sonra sözünü etmeyeceğim.</string>
+    <string name="omnix_memory_on_hold">Tamam, bunu şimdilik kullanmıyorum. “Yeniden kullanabilirsin” derseniz geri alırım.</string>
+    <string name="omnix_memory_released">Tamam, yeniden kullanıyorum.</string>
+    <string name="omnix_memory_nothing_found">Bunu ne bellekte ne de geçmiş konuşmalarda buldum. Daha açık söylerseniz sözünü etmeyi bırakırım.</string>
+    <string name="omnix_memory_nothing_on_hold">Şu anda bekletilen bir şey yok.</string>
+    <string name="omnix_memory_section_hidden">İsteğiniz üzerine gizlenenler</string>
+    <string name="omnix_memory_hidden_body">OMNIX bunları kullanmaz ve sözünü etmez. Hiçbir şey silinmedi: geri alabilirsiniz.</string>
+    <string name="omnix_memory_hidden_forget">Unutmasını istediniz</string>
+    <string name="omnix_memory_hidden_not_kept">Hatırlamamasını istediniz</string>
+    <string name="omnix_memory_hidden_hold">Bekletiliyor</string>
+    <string name="omnix_memory_restore">Geri al</string>
 </resources>

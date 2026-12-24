@@ -176,7 +176,9 @@ data class ConcurrencyConfig(
 
 data class ValidationConfig(
     val maxTextLength: Int = 8_000,
-    val maxBodyBytes: Long = 32 * 1024,
+    /** Подсказка от телефона: инструменты и до 1600 символов памяти человека. */
+    val maxSystemContextLength: Int = maxTextLength + 1_000,
+    val maxBodyBytes: Long = 40 * 1024,
     /** Распознавание речи: фраза до ~30 с WAV в base64 (≈1,3 МБ). */
     val maxSttBodyBytes: Long = 2L * 1024 * 1024,
     /** Запрос с картинками: тело до 4 МБ (картинка ≤1,5 МБ в base64 +33%). */
@@ -199,6 +201,7 @@ data class ValidationConfig(
 ) {
     init {
         require(maxTextLength > 0) { "maxTextLength must be positive" }
+        require(maxSystemContextLength >= maxTextLength) { "maxSystemContextLength must not be below maxTextLength" }
         require(maxSttBodyBytes in 1..(10L * 1024 * 1024)) {
             "maxSttBodyBytes must be in 1..10 MiB"
         }
@@ -267,7 +270,13 @@ data class AiGenerationConfig(
     val commandSystemPrompt: String = DEFAULT_COMMAND_SYSTEM_PROMPT,
     val commandMaxTokens: Int = 400,
     /** Модель Groq для проверки команд; null — основная. */
-    val commandGroqModel: String? = DEFAULT_COMMAND_GROQ_MODEL
+    val commandGroqModel: String? = DEFAULT_COMMAND_GROQ_MODEL,
+    /** Просьба к памяти (source = MEMORY): что именно человек просит не вспоминать. */
+    val memorySystemPrompt: String = MEMORY_REQUEST_INSTRUCTION,
+    /** Больше 1000 выходных токенов в минуту бесплатный Groq этой модели не даёт. */
+    val memoryMaxTokens: Int = 900,
+    /** Модель Groq для просьб к памяти; null — основная. */
+    val memoryGroqModel: String? = DEFAULT_MEMORY_GROQ_MODEL
 ) {
     init {
         require(maxTokens > 0) { "maxTokens must be positive" }
@@ -281,6 +290,8 @@ data class AiGenerationConfig(
         require(translateMaxTokens > 0) { "translateMaxTokens must be positive" }
         require(commandSystemPrompt.isNotBlank()) { "commandSystemPrompt must not be blank" }
         require(commandMaxTokens > 0) { "commandMaxTokens must be positive" }
+        require(memorySystemPrompt.isNotBlank()) { "memorySystemPrompt must not be blank" }
+        require(memoryMaxTokens > 0) { "memoryMaxTokens must be positive" }
         require(translateTemperature.isFinite() && translateTemperature in 0.0..2.0) {
             "translateTemperature must be finite and in 0.0..2.0"
         }
@@ -296,6 +307,9 @@ data class AiGenerationConfig(
 
         /** Отвечает за 0,4 с, 25 из 29 проверочных фраз (24.12); лимит отдельный от gpt-oss-120b. */
         const val DEFAULT_COMMAND_GROQ_MODEL = "openai/gpt-oss-20b"
+
+        /** На 107 проверочных просьбах пропустила меньше забытого, чем Flash-Lite (24.12). */
+        const val DEFAULT_MEMORY_GROQ_MODEL = "qwen/qwen3.8-27b"
 
         /** Что предложил телефон и схема инструмента приходят от клиента в systemContext. */
         const val DEFAULT_COMMAND_SYSTEM_PROMPT =
@@ -676,7 +690,7 @@ data class ServerConfig(
                 ),
                 validation = ValidationConfig(
                     maxTextLength = int("MAX_TEXT_LENGTH", 8_000),
-                    maxBodyBytes = long("MAX_BODY_BYTES", 32 * 1024),
+                    maxBodyBytes = long("MAX_BODY_BYTES", 40 * 1024),
                     maxImageBodyBytes = long("MAX_IMAGE_BODY_BYTES", 4L * 1024 * 1024),
                     maxDocumentBodyBytes = long("MAX_DOCUMENT_BODY_BYTES", 10L * 1024 * 1024)
                 ),
@@ -691,6 +705,8 @@ data class ServerConfig(
                     freeTierGeminiModel = (str("GEMINI_FREE_MODEL") ?: DEFAULT_FREE_TIER_GEMINI_MODEL)
                         .takeIf { it.isNotBlank() && it != "-" },
                     commandGroqModel = (str("GROQ_COMMAND_MODEL") ?: AiGenerationConfig.DEFAULT_COMMAND_GROQ_MODEL)
+                        .takeIf { it.isNotBlank() && it != "-" },
+                    memoryGroqModel = (str("GROQ_MEMORY_MODEL") ?: AiGenerationConfig.DEFAULT_MEMORY_GROQ_MODEL)
                         .takeIf { it.isNotBlank() && it != "-" }
                 ),
                 deployment = deployment,

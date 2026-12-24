@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.omnix.assistant.data.local.entity.ConversationSummaryRow
+import com.omnix.assistant.data.local.entity.HistoryMark
 import com.omnix.assistant.data.local.entity.MessageEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -43,6 +44,26 @@ interface MessageDao {
             "FROM messages m GROUP BY m.conversation_id ORDER BY lastMessageAt DESC"
     )
     fun getConversationSummaries(): Flow<List<ConversationSummaryRow>>
+
+    /** Последние [limit] реплик человека и ответов OMNIX из всех разговоров, по порядку — для памяти. */
+    @Query(
+        "SELECT * FROM (SELECT * FROM messages WHERE role IN ('user', 'assistant') " +
+            "ORDER BY timestamp DESC, id DESC LIMIT :limit) ORDER BY timestamp ASC, id ASC"
+    )
+    suspend fun getSaid(limit: Int): List<MessageEntity>
+
+    @Query("SELECT * FROM messages WHERE id > :id AND role IN ('user', 'assistant') ORDER BY id ASC")
+    suspend fun getSaidAfter(id: Long): List<MessageEntity>
+
+    @Query("SELECT COUNT(*) FROM messages WHERE id > :id")
+    suspend fun countAfter(id: Long): Int
+
+    /** Меняется, когда сообщение добавили или удалили. */
+    @Query("SELECT COUNT(*) AS total, IFNULL(MAX(id), 0) AS lastId FROM messages")
+    suspend fun getHistoryMark(): HistoryMark
+
+    @Query("SELECT id FROM messages WHERE id IN (:ids)")
+    suspend fun getExistingIds(ids: List<Long>): List<Long>
 
     @Query("SELECT * FROM messages ORDER BY timestamp DESC LIMIT 1")
     suspend fun getLastMessage(): MessageEntity?

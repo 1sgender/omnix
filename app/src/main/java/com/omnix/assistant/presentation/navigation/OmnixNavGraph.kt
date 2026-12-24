@@ -381,6 +381,7 @@ fun OmnixNavGraph(
                     onImport = memoryViewModel::import,
                     onWipe = memoryViewModel::wipeAll,
                     onRemoveProcedure = memoryViewModel::removeProcedure,
+                    onRestoreHidden = memoryViewModel::restoreHidden,
                     onMessageShown = memoryViewModel::clearMessage
                 )
             }

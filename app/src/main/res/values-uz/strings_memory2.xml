@@ -10,7 +10,7 @@
     <string name="omnix_mem2_enabled">Men haqimda eslab qol</string>
     <string name="omnix_mem2_enabled_body">OMNIX suhbatlardagi ma’lumotlarni eslab qoladi — ovozda ham, chatda ham.</string>
     <string name="omnix_mem2_cloud">Bulut javoblari uchun shaxsiy ma’lumot</string>
-    <string name="omnix_mem2_cloud_body">Faqat javob uchun keraklisi. Sog‘liq, pul va hujjatlar doim telefonda qoladi.</string>
+    <string name="omnix_mem2_cloud_body">Faqat javob uchun keraklisi: ma’lumotlar va oldingi suhbatlar. Sog‘liq, pul va hujjatlar telefonda qoladi; OMNIX ularni kalit so‘zlardan taniydi va ba’zisini o‘tkazib yuborishi mumkin.</string>
     <string name="omnix_mem2_semantic">Ma’no bo‘yicha qidirish</string>
     <string name="omnix_mem2_semantic_body">Telefondagi 135 MB model xotiralarni faqat so‘z bo‘yicha emas, ma’no bo‘yicha ham topadi. Wi-Fi orqali yuklanadi.</string>
     <string name="omnix_mem2_semantic_download">Yuklash</string>
@@ -65,4 +65,19 @@
     <string name="omnix_mem2_cat_possession">Narsalar</string>
     <string name="omnix_mem2_cat_instruction">Iltimoslar</string>
     <string name="omnix_mem2_cat_note">Qaydlar</string>
+
+    <!-- Прошлые разговоры и просьбы «забудь», «не запоминай», «пока не используй» -->
+    <string name="omnix_memory_quote">%1$s siz shunday dedingiz: “%2$s”</string>
+    <string name="omnix_memory_forgotten">Xo‘p, buni endi eslamayman va ishlatmayman. Yozuv telefonda qoldi: uni “Men”, “Xotira” bo‘limida qaytarish mumkin.</string>
+    <string name="omnix_memory_not_kept">Xo‘p, buni eslab qolmayman va keyin tilga olmayman.</string>
+    <string name="omnix_memory_on_hold">Xo‘p, hozircha buni ishlatmayman. “Yana ishlatsang bo‘ladi” desangiz, qaytaraman.</string>
+    <string name="omnix_memory_released">Xo‘p, yana ishlataman.</string>
+    <string name="omnix_memory_nothing_found">Buni xotirada ham, oldingi suhbatlarda ham topmadim. Aniqroq aytsangiz, uni tilga olmayman.</string>
+    <string name="omnix_memory_nothing_on_hold">Hozir kechiktirilgan narsa yo‘q.</string>
+    <string name="omnix_memory_section_hidden">Iltimosingiz bilan yashirilgan</string>
+    <string name="omnix_memory_hidden_body">OMNIX buni ishlatmaydi va tilga olmaydi. Hech narsa o‘chirilmagan: qaytarish mumkin.</string>
+    <string name="omnix_memory_hidden_forget">Unutishni so‘ragansiz</string>
+    <string name="omnix_memory_hidden_not_kept">Eslab qolmaslikni so‘ragansiz</string>
+    <string name="omnix_memory_hidden_hold">Kechiktirilgan</string>
+    <string name="omnix_memory_restore">Qaytarish</string>
 </resources>

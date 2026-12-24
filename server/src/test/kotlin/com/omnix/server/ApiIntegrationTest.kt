@@ -494,6 +494,16 @@ class ApiIntegrationTest {
         assertEquals(0, h.providers[0].calls.get())
     }
 
+    /** Телефон присылает инструменты и память: до 9000 символов сервер принимает, больше — нет. */
+    @Test
+    fun `system context has its own limit`() = runBlocking {
+        fun body(chars: Int) =
+            """{"text":"привет","source":"CHAT","privacyLevel":"NORMAL","systemContext":"${"а".repeat(chars)}"}"""
+
+        assertEquals(200, harness().handler.handle(post(body(8_600))).status)
+        assertEquals(413, harness().handler.handle(post(body(9_001))).status)
+    }
+
     /** Слишком большое тело → 413. */
     @Test
     fun `oversized body is rejected`() = runBlocking {
@@ -646,6 +656,26 @@ class ApiIntegrationTest {
         assertEquals(200, h.handler.handle(post(body)).status)
         assertEquals(1, gemini.calls.get())
         assertEquals(AiGenerationConfig().freeTierGeminiModel, gemini.lastRequest!!.modelOverride)
+    }
+
+    /** «Забудь мой адрес»: своя инструкция, Flash-Lite и никогда не Claude. */
+    @Test
+    fun `memory request goes to its own groq model and never to pro`() = runBlocking {
+        val groq = FakeAiProvider.ok(ProviderId.GROQ, "groq")
+        val gemini = FakeAiProvider.ok(ProviderId.GEMINI, "{\"kind\":\"forget\"}")
+        val claude = FakeAiProvider.ok(ProviderId.ANTHROPIC, "claude")
+        val h = harness(providers = listOf(claude, groq, gemini))
+        val body = """{"text":"1: я живу на Парахате\\n\\nRequest: забудь мой адрес","source":"MEMORY",""" +
+            """"privacyLevel":"NORMAL","requiresWeb":false,"tier":"pro"}"""
+
+        assertEquals(200, h.handler.handle(post(body)).status)
+        assertEquals(0, claude.calls.get())
+        assertEquals(0, gemini.calls.get())
+        val sent = groq.lastRequest!!
+        assertEquals(AiGenerationConfig.DEFAULT_MEMORY_GROQ_MODEL, sent.smallGroqModel)
+        assertTrue(sent.systemPrompt.startsWith("You maintain the memory of a personal assistant"))
+        assertEquals(AiGenerationConfig().memoryMaxTokens, sent.maxTokens)
+        assertEquals(0.0, sent.temperature, 1e-9)
     }
 
     /** PDF без текста (скан) уходит только модели, которая читает документы. */

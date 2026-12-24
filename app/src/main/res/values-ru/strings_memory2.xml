@@ -10,7 +10,7 @@
     <string name="omnix_mem2_enabled">Помнить обо мне</string>
     <string name="omnix_mem2_enabled_body">OMNIX запоминает факты из разговоров — голосом и в чате.</string>
     <string name="omnix_mem2_cloud">Личное для облачных ответов</string>
-    <string name="omnix_mem2_cloud_body">Только то, что нужно для ответа. Здоровье, деньги и документы всегда остаются на телефоне.</string>
+    <string name="omnix_mem2_cloud_body">Только то, что нужно для ответа: факты и прошлые разговоры. Здоровье, деньги и документы остаются на телефоне; OMNIX узнаёт их по ключевым словам и может что-то пропустить.</string>
     <string name="omnix_mem2_semantic">Поиск по смыслу</string>
     <string name="omnix_mem2_semantic_body">Модель 135 МБ на телефоне находит воспоминания по смыслу, а не только по словам. Загрузка по Wi-Fi.</string>
     <string name="omnix_mem2_semantic_download">Скачать</string>
@@ -65,4 +65,19 @@
     <string name="omnix_mem2_cat_possession">Вещи</string>
     <string name="omnix_mem2_cat_instruction">Просьбы</string>
     <string name="omnix_mem2_cat_note">Заметки</string>
+
+    <!-- Прошлые разговоры и просьбы «забудь», «не запоминай», «пока не используй» -->
+    <string name="omnix_memory_quote">%1$s вы сказали: «%2$s»</string>
+    <string name="omnix_memory_forgotten">Хорошо, больше не вспоминаю это и не использую. Запись осталась на телефоне: вернуть её можно в разделе «Я», «Память».</string>
+    <string name="omnix_memory_not_kept">Хорошо, это я не запоминаю и потом не упомяну.</string>
+    <string name="omnix_memory_on_hold">Хорошо, пока не использую это. Скажите «можешь снова использовать», и я верну.</string>
+    <string name="omnix_memory_released">Хорошо, снова использую.</string>
+    <string name="omnix_memory_nothing_found">Не нашёл такого ни в памяти, ни в прошлых разговорах. Скажите точнее, и я перестану это упоминать.</string>
+    <string name="omnix_memory_nothing_on_hold">Сейчас ничего не отложено.</string>
+    <string name="omnix_memory_section_hidden">Скрыто по вашей просьбе</string>
+    <string name="omnix_memory_hidden_body">OMNIX это не использует и не упоминает. Ничего не удалено: можно вернуть.</string>
+    <string name="omnix_memory_hidden_forget">Просили забыть</string>
+    <string name="omnix_memory_hidden_not_kept">Просили не запоминать</string>
+    <string name="omnix_memory_hidden_hold">Отложено</string>
+    <string name="omnix_memory_restore">Вернуть</string>
 </resources>

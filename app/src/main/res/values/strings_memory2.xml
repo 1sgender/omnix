@@ -11,7 +11,7 @@
     <string name="omnix_mem2_enabled">Remember about me</string>
     <string name="omnix_mem2_enabled_body">OMNIX remembers facts from your conversations, by voice and in chat.</string>
     <string name="omnix_mem2_cloud">Personal facts for cloud answers</string>
-    <string name="omnix_mem2_cloud_body">Only what the question needs. Health, money and documents always stay on the phone.</string>
+    <string name="omnix_mem2_cloud_body">Only what the question needs, saved facts and past conversations. Health, money and documents stay on the phone; they are recognised by keywords, so something may be missed.</string>
     <string name="omnix_mem2_semantic">Search by meaning</string>
     <string name="omnix_mem2_semantic_body">A 135 MB model on the phone finds memories by meaning, not only by words. Wi-Fi download.</string>
     <string name="omnix_mem2_semantic_download">Download</string>
@@ -66,4 +66,19 @@
     <string name="omnix_mem2_cat_possession">Things</string>
     <string name="omnix_mem2_cat_instruction">Requests</string>
     <string name="omnix_mem2_cat_note">Notes</string>
+
+    <!-- Прошлые разговоры и просьбы «забудь», «не запоминай», «пока не используй» -->
+    <string name="omnix_memory_quote">On %1$s you said: “%2$s”</string>
+    <string name="omnix_memory_forgotten">OK, I won’t bring this up or use it any more. The record stays on your phone: you can restore it in Me, Memory.</string>
+    <string name="omnix_memory_not_kept">OK, I won’t remember this or bring it up later.</string>
+    <string name="omnix_memory_on_hold">OK, I won’t use this for now. Say “you can use it again” and I’ll bring it back.</string>
+    <string name="omnix_memory_released">OK, I’m using it again.</string>
+    <string name="omnix_memory_nothing_found">I found nothing like that in memory or in past chats. Say it more precisely and I’ll stop bringing it up.</string>
+    <string name="omnix_memory_nothing_on_hold">Nothing is on hold right now.</string>
+    <string name="omnix_memory_section_hidden">Hidden at your request</string>
+    <string name="omnix_memory_hidden_body">OMNIX doesn’t use or mention this. Nothing is deleted: you can bring it back.</string>
+    <string name="omnix_memory_hidden_forget">Asked to forget</string>
+    <string name="omnix_memory_hidden_not_kept">Asked not to remember</string>
+    <string name="omnix_memory_hidden_hold">On hold</string>
+    <string name="omnix_memory_restore">Bring back</string>
 </resources>

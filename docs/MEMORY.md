@@ -43,7 +43,7 @@ SendPromptUseCase:
   resolvedPrompt ──► memoryManager.buildPromptMemoryContext(query)
                          │  top-3 по гибридному скору; пусто = пусто (не заглушка)
                          ▼
-  ExecutionRequest.memoryContext (≤800 символов)
+  ExecutionRequest.memoryContext (≤1600 символов: факты до 800 + цитаты прошлых разговоров)
                          │
         ┌────────────────┴─────────────────┐
         ▼ CLOUD                            ▼ LOCAL

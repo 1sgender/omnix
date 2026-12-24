@@ -10,7 +10,7 @@
     <string name="omnix_mem2_enabled">Men hakda ýatda sakla</string>
     <string name="omnix_mem2_enabled_body">OMNIX gürrüňlerden maglumatlary ýatda saklaýar — ses bilen we çatda.</string>
     <string name="omnix_mem2_cloud">Bulut jogaplary üçin şahsy maglumat</string>
-    <string name="omnix_mem2_cloud_body">Diňe jogap üçin gerek zat. Saglyk, pul we resminamalar hemişe telefonda galýar.</string>
+    <string name="omnix_mem2_cloud_body">Diňe jogap üçin gerek zat: maglumatlar we öňki gürrüňler. Saglyk, pul we resminamalar telefonda galýar; OMNIX olary açar sözlerden tanaýar we käbirini sypdyryp biler.</string>
     <string name="omnix_mem2_semantic">Many boýunça gözleg</string>
     <string name="omnix_mem2_semantic_body">Telefondaky 135 MB model ýady diňe sözler boýunça däl, many boýunça hem tapýar. Wi-Fi arkaly ýüklenýär.</string>
     <string name="omnix_mem2_semantic_download">Ýükle</string>
@@ -65,4 +65,19 @@
     <string name="omnix_mem2_cat_possession">Zatlar</string>
     <string name="omnix_mem2_cat_instruction">Haýyşlar</string>
     <string name="omnix_mem2_cat_note">Bellikler</string>
+
+    <!-- Прошлые разговоры и просьбы «забудь», «не запоминай», «пока не используй» -->
+    <string name="omnix_memory_quote">%1$s siz şeýle diýdiňiz: «%2$s»</string>
+    <string name="omnix_memory_forgotten">Bolýar, muny mundan beýläk ýatlamaýaryn we ulanmaýaryn. Ýazgy telefonda galdy: ony «Men», «Ýat» bölüminde yzyna gaýtaryp bilersiňiz.</string>
+    <string name="omnix_memory_not_kept">Bolýar, muny ýatda saklamaýaryn we soň agzamaýaryn.</string>
+    <string name="omnix_memory_on_hold">Bolýar, häzirlikçe muny ulanmaýaryn. «Ýene ulanyp bilersiň» diýseňiz, gaýtararyn.</string>
+    <string name="omnix_memory_released">Bolýar, ýene ulanýaryn.</string>
+    <string name="omnix_memory_nothing_found">Muny ýatda-da, öňki gürrüňlerde-de tapmadym. Has takyk aýtsaňyz, ony agzamagy bes ederin.</string>
+    <string name="omnix_memory_nothing_on_hold">Häzir gaýra goýlan zat ýok.</string>
+    <string name="omnix_memory_section_hidden">Haýyşyňyz boýunça gizlenen</string>
+    <string name="omnix_memory_hidden_body">OMNIX muny ulanmaýar we agzamaýar. Hiç zat pozulmady: yzyna gaýtaryp bolýar.</string>
+    <string name="omnix_memory_hidden_forget">Unutmagy haýyş etdiňiz</string>
+    <string name="omnix_memory_hidden_not_kept">Ýatda saklamazlygy haýyş etdiňiz</string>
+    <string name="omnix_memory_hidden_hold">Gaýra goýlan</string>
+    <string name="omnix_memory_restore">Gaýtarmak</string>
 </resources>

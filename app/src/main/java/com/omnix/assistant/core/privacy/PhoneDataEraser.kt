@@ -2,6 +2,8 @@ package com.omnix.assistant.core.privacy
 
 import com.omnix.assistant.agent.journal.JournalStorage
 import com.omnix.assistant.agent.memory.dao.ProcedureDao
+import com.omnix.assistant.agent.memory.v2.embed.SaidVectors
+import com.omnix.assistant.agent.memory.v2.recall.HiddenMemory
 import com.omnix.assistant.agent.memory.v2.store.Memory2Runtime
 import com.omnix.assistant.data.files.ChatDocumentStore
 import com.omnix.assistant.data.files.ChatImageStore
@@ -21,7 +23,9 @@ class PhoneDataEraser @Inject constructor(
     private val journal: JournalStorage,
     private val clearChatHistory: ClearChatHistoryUseCase,
     private val images: ChatImageStore,
-    private val documents: ChatDocumentStore
+    private val documents: ChatDocumentStore,
+    private val hidden: HiddenMemory,
+    private val vectors: SaidVectors
 ) : DataEraser {
     override suspend fun erase(kind: DeletionKind) {
         withContext(Dispatchers.IO) { eraseNow(kind) }
@@ -39,6 +43,8 @@ class PhoneDataEraser @Inject constructor(
                 // Вместе с историей — сжатые фото и документы из чата.
                 images.deleteAll()
                 documents.deleteAll()
+                hidden.forgetTalks()
+                vectors.clear()
             }
         }
     }

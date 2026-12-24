@@ -67,6 +67,9 @@ private data class OaiMessage(
     @SerialName("content") val content: String
 )
 
+@Serializable
+private data class OaiResponseFormat(@SerialName("type") val type: String)
+
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 private data class OaiRequest(
@@ -75,7 +78,8 @@ private data class OaiRequest(
     @SerialName("temperature") val temperature: Double,
     @SerialName("max_tokens") val maxTokens: Int,
     /** Только для моделей с рассуждением (gpt-oss на Groq); пустое поле не отправляется. */
-    @EncodeDefault(EncodeDefault.Mode.NEVER) @SerialName("reasoning_effort") val reasoningEffort: String? = null
+    @EncodeDefault(EncodeDefault.Mode.NEVER) @SerialName("reasoning_effort") val reasoningEffort: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) @SerialName("response_format") val responseFormat: OaiResponseFormat? = null
 )
 
 @Serializable
@@ -122,10 +126,12 @@ private data class GemContent(
 @Serializable
 private data class GemSystemInstruction(@SerialName("parts") val parts: List<GemPart>)
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 private data class GemGenerationConfig(
     @SerialName("temperature") val temperature: Double,
-    @SerialName("maxOutputTokens") val maxOutputTokens: Int
+    @SerialName("maxOutputTokens") val maxOutputTokens: Int,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) @SerialName("responseMimeType") val responseMimeType: String? = null
 )
 
 /**
@@ -368,7 +374,8 @@ abstract class BaseHttpProvider(
                 messages = buildOpenAiMessages(request),
                 temperature = request.temperature,
                 maxTokens = request.maxTokens,
-                reasoningEffort = reasoningEffort
+                reasoningEffort = reasoningEffort,
+                responseFormat = OaiResponseFormat("json_object").takeIf { request.jsonAnswer }
             )
         )
 
@@ -418,9 +425,15 @@ class GroqProvider(
         "Content-Type" to "application/json"
     )
 
-    // Глубину рассуждения понимают только модели с reasoning (gpt-oss): другим полю не место.
+    // Глубину рассуждения понимают только модели с reasoning; qwen рассуждение можно лишь выключить,
+    // иначе оно съедает весь ответ. Другим моделям полю не место.
     override fun buildBody(request: ProviderRequest) = modelFor(request).let { model ->
-        buildOpenAiCompatibleBody(request, model, request.reasoningEffort?.takeIf { model.contains("gpt-oss") })
+        val effort = when {
+            model.contains("gpt-oss") -> request.reasoningEffort
+            model.contains("qwen3") -> "none"
+            else -> null
+        }
+        buildOpenAiCompatibleBody(request, model, effort)
     }
 
     override fun parseSuccess(body: String) = parseOpenAiCompatible(body, config.model)
@@ -546,7 +559,8 @@ class GeminiProvider(
                 ),
                 generationConfig = GemGenerationConfig(
                     temperature = request.temperature,
-                    maxOutputTokens = request.maxTokens
+                    maxOutputTokens = request.maxTokens,
+                    responseMimeType = "application/json".takeIf { request.jsonAnswer }
                 ),
                 tools = tools
             )

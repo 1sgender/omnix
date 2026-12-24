@@ -1,6 +1,6 @@
 # OMNIX Privacy Policy
 
-Version 1.1. Effective date: 24 December 2026. The Russian text is the primary version; this is a faithful translation.
+Version 1.2. Effective date: 24 December 2026. The Russian text is the primary version; this is a faithful translation.
 
 OMNIX is a voice AI assistant for OMNIX earbuds: an Android app plus our server. This document describes what data is actually processed, why, who receives it and how long it is kept. It is written from the product code; if the code differs from what is said here, that is a defect, and you can report it at {{CONTACT_EMAIL}}.
 
@@ -21,8 +21,11 @@ When a request goes to the cloud, the following is sent to our server:
 - the text of your request;
 - a few of the latest turns of the conversation (so the answer keeps context);
 - photos and files you attached to the message: a photo is reduced on the phone, and the contents of a file are sent. Our server passes them to the model provider and does not store them;
-- a system instruction for the model, descriptions of available tools and, when relevant, up to 800 characters of matching assistant memory entries (for example your name or preferences, if you saved them);
+- a system instruction for the model, descriptions of available tools and, when relevant, up to 1600 characters from the assistant memory that match the question: entries (for example your name or preferences) and excerpts from your past conversations with the assistant;
+- if you ask to forget something or not to use it for now ("forget my address"): the text of that request and up to 7000 characters of lines from past conversations related to it, so that the model can find which words to hide. Our server does not store these lines;
 - technical fields: source (voice or chat), the request privacy level, the selected tier (Flash or Pro), a request identifier.
+
+Entries and conversation lines in which the phone recognised health, money, documents, passwords or card numbers by keywords are not sent from memory to the cloud. This check is incomplete: it can miss something said in other words. You can turn off sending personal memory in the app's "Memory" section; in "Local" mode nothing is sent from memory.
 
 Text read from other apps' screens (screen reading through the accessibility service) is not saved to chat history and is not added to cloud requests; banking, payment, password-manager and one-time-code apps are not read at all.
 
@@ -98,7 +101,7 @@ We do not sell data and do not pass it to advertising networks. The product code
 - The "Local" mode model and offline speech recognition models.
 - Screen content read by the accessibility service and the contacts list you granted access to: they are used on the phone to carry out commands.
 
-Android cloud backup of the app is disabled: history and keys do not enter backups and are not transferred to other devices automatically. You can ask to delete memory or history in the app's "Privacy" section: the administrator sees only the type of request, not its contents, and once it is approved the data is erased on the phone. Uninstalling the app erases all local data at once.
+Android cloud backup of the app is disabled: history and keys do not enter backups and are not transferred to other devices automatically. When you say "forget …", the assistant stops recalling and using those words, but they remain in the history on the phone: this is hiding, not deletion, and you can undo it in the "Memory" section. You can ask to delete memory or history in the app's "Privacy" section: the administrator sees only the type of request, not its contents, and once it is approved the data is erased on the phone. Uninstalling the app erases all local data at once.
 
 ## 5. How to control what goes to the cloud
 

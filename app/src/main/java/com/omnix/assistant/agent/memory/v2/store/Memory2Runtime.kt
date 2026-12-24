@@ -6,10 +6,14 @@ import com.omnix.assistant.agent.memory.dao.FactDao
 import com.omnix.assistant.agent.memory.dao.MemoryDao
 import com.omnix.assistant.agent.memory.dao.PreferenceDao
 import com.omnix.assistant.agent.memory.v2.EmbeddingSearch
+import com.omnix.assistant.agent.memory.v2.FactStatus
 import com.omnix.assistant.agent.memory.v2.LocalFactExtractor
 import com.omnix.assistant.agent.memory.v2.MemoryFact
 import com.omnix.assistant.agent.memory.v2.MemoryPreferences
+import com.omnix.assistant.agent.memory.v2.MemoryStore
 import com.omnix.assistant.agent.memory.v2.OmniMemory2
+import com.omnix.assistant.agent.memory.v2.recall.HiddenMemory
+import com.omnix.assistant.agent.memory.v2.recall.SaidTurn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -79,7 +83,8 @@ class Memory2Runtime @Inject constructor(
     private val factDao: FactDao,
     private val preferenceDao: PreferenceDao,
     private val embeddings: EmbeddingSearchProvider,
-    private val localExtractor: LocalFactExtractorProvider
+    private val localExtractor: LocalFactExtractorProvider,
+    private val hidden: HiddenMemory
 ) {
     private val mutex = Mutex()
     @Volatile private var instance: OmniMemory2? = null
@@ -99,7 +104,9 @@ class Memory2Runtime @Inject constructor(
                     preferences = { settings.current() },
                     embeddings = embeddings.get(),
                     localExtractor = localExtractor.get(),
-                    onChanged = { embeddings.scheduleIndexing(store) }
+                    onChanged = { embeddings.scheduleIndexing(store) },
+                    hiddenFacts = hidden::facts,
+                    onTold = hidden::retoldFacts
                 )
                 embeddings.scheduleIndexing(store)
                 migrateLegacyOnce(store, memory)
@@ -155,7 +162,14 @@ class Memory2Runtime @Inject constructor(
         factDao.getAllFacts().forEach { factDao.deleteFact(it.factKey) }
         preferenceDao.getAllPreferences().forEach { preferenceDao.deletePreference(it.prefKey) }
         settings.legacyMigrated = true
+        hidden.forgetFacts()
     }
+
+    /** Действующие записи памяти как реплики с отрицательным номером: их тоже закрывает «забудь …». */
+    suspend fun factsAsTurns(): List<SaidTurn> = memory()?.store?.find(null, null, MemoryStore.ALL_STATUSES - FactStatus.DELETED)
+        ?.filter { it.text.isNotBlank() }
+        ?.map { SaidTurn(-it.id, 0, it.updatedAt, it.text) }
+        .orEmpty()
 
     private companion object {
         const val TAG = "OmnixMemory2"

@@ -97,6 +97,7 @@ internal fun PrivacyCloudCard(modifier: Modifier = Modifier) {
             R.string.omnix_privacy_card_local,
             R.string.omnix_privacy_card_flash,
             R.string.omnix_privacy_card_pro,
+            R.string.omnix_privacy_card_memory,
             R.string.omnix_privacy_card_speech
         )) {
             Text(

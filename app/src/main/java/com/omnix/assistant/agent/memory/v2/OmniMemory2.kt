@@ -27,13 +27,18 @@ class OmniMemory2(
     weights: RankingWeights = RankingWeights(),
     private val nowMs: () -> Long = System::currentTimeMillis,
     /** Память изменилась — например, пересчитать векторы смыслового поиска. */
-    private val onChanged: () -> Unit = {}
+    private val onChanged: () -> Unit = {},
+    /** Записи, которые человек попросил не вспоминать: в поиск и в контекст они не попадают. */
+    hiddenFacts: () -> Set<Long>? = { emptySet() },
+    /** Человек снова сам рассказал об этих фактах. */
+    private val onTold: (Set<Long>) -> Unit = {}
 ) {
+    private val visible = VisibleMemoryStore(store, hiddenFacts)
     val graph = MemoryGraph(store, nowMs)
     val temporal = TemporalMemoryEngine(store, graph, nowMs)
     val extraction = MemoryExtractionEngine(localExtractor, nowMs)
-    val search = HybridSearchEngine(store, embeddings, weights, nowMs)
-    val retriever = MemoryRetriever(store, search, graph, preferences, nowMs)
+    val search = HybridSearchEngine(visible, embeddings, weights, nowMs)
+    val retriever = MemoryRetriever(visible, search, MemoryGraph(visible, nowMs), preferences, nowMs)
     val feedback = MemoryFeedbackEngine(store, temporal, extraction, graph, nowMs)
 
     /**
@@ -56,8 +61,19 @@ class OmniMemory2(
             is ExtractionResult.Facts -> TurnOutcome(changes = temporal.apply(extracted.candidates), level = extracted.level)
             ExtractionResult.Nothing -> TurnOutcome()
         }
-        if (outcome.changes.isNotEmpty()) onChanged()
+        if (outcome.changes.isNotEmpty()) {
+            onTold(outcome.changes.mapNotNullTo(HashSet()) { factOf(it)?.id })
+            onChanged()
+        }
         return outcome
+    }
+
+    private fun factOf(change: MemoryChange): MemoryFact? = when (change) {
+        is MemoryChange.Added -> change.fact
+        is MemoryChange.Updated -> change.fact
+        is MemoryChange.Confirmed -> change.fact
+        is MemoryChange.Disputed -> change.fact
+        is MemoryChange.Closed -> null
     }
 
     /** «Запомни …» с экрана «Память» или из инструмента: сохраняется даже без распознанного шаблона. */
