@@ -99,9 +99,21 @@ class FastCommandRouterFalsePositiveTest {
         assertEquals(FastRouteResult.ForwardToLlm, router.route(note))
     }
 
+    /** 24.12: «не надо фонарик включать» включало фонарик. */
+    @Test
+    fun `asking not to do something is not a command`() {
+        listOf(
+            "не надо фонарик включать", "не включай фонарик", "не нужно громкость прибавлять", "не делай громче",
+            "не ставь музыку на паузу", "не открывай телеграм", "не стоит сейчас включать музыку",
+            "don't turn on the flashlight", "do not play music"
+        ).forEach { phrase -> assertEquals(phrase, null, toolOf(phrase)) }
+    }
+
     @Test
     fun `real commands still work`() {
         mapOf(
+            "мне не надо громко сделай тише" to "device.volume",
+            "включи режим не беспокоить" to "device.dnd",
             "сделай громче" to "device.volume",
             "сделай тише" to "device.volume",
             "выключи звук" to "device.volume",
