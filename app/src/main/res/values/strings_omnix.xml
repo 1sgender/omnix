@@ -372,7 +372,6 @@
     <string name="omnix_language_title">Language</string>
     <string name="omnix_language_system">As on the phone</string>
     <string name="omnix_language_hint">OMNIX shows, hears and speaks the chosen language. For Turkmen, the voice and speech recognition download to the phone by themselves over Wi-Fi.</string>
-    <string name="omnix_language_old_android">Choosing a language inside the app needs Android 13 or newer. OMNIX follows the phone’s language.</string>
 
 
     <string name="omnix_appearance_title">Appearance</string>

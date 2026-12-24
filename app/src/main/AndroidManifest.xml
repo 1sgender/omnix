@@ -157,6 +157,14 @@
             </intent-filter>
         </activity>
 
+        <!-- Перезапуск после смены языка на Android 10–12: свой процесс, чтобы пережить закрытие основного. -->
+        <activity
+            android:name=".presentation.RestartActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":restart"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- Background Voice Service for Ear Mode -->
         <!-- Плеер Hiňlen внутри OMNIX: уведомление с управлением. -->
         <service

@@ -314,7 +314,6 @@
     <string name="omnix_language_title">Тіл</string>
     <string name="omnix_language_system">Телефондағыдай</string>
     <string name="omnix_language_hint">OMNIX таңдалған тілде көрсетеді, тыңдайды және сөйлейді. Түрікмен тілі үшін дауыс пен сөйлеуді тану телефонға Wi-Fi арқылы өздігінен жүктеледі.</string>
-    <string name="omnix_language_old_android">Қолданба ішінде тіл таңдау үшін Android 13 немесе жаңасы қажет. OMNIX телефон тілінде сөйлейді.</string>
     <string name="omnix_appearance_title">Көрініс</string>
     <string name="omnix_appearance_system">Жүйелік</string>
     <string name="omnix_appearance_light">Ашық</string>

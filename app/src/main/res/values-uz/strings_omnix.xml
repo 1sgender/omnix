@@ -314,7 +314,6 @@
     <string name="omnix_language_title">Til</string>
     <string name="omnix_language_system">Telefondagi kabi</string>
     <string name="omnix_language_hint">OMNIX tanlangan tilda koʻrsatadi, tinglaydi va gapiradi. Turkman tili uchun ovoz va nutqni tanish telefonga Wi-Fi orqali oʻzi yuklab olinadi.</string>
-    <string name="omnix_language_old_android">Ilova ichida til tanlash Android 13 yoki yangisini talab qiladi. OMNIX telefon tilida gapiradi.</string>
     <string name="omnix_appearance_title">Koʻrinish</string>
     <string name="omnix_appearance_system">Tizim</string>
     <string name="omnix_appearance_light">Yorugʻ</string>

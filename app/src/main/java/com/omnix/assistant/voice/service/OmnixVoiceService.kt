@@ -26,6 +26,7 @@ import androidx.core.app.NotificationCompat
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.memory.WorkingMemory
 import com.omnix.assistant.core.crash.CrashCapture
+import com.omnix.assistant.core.locale.OwnAppLocale
 import com.omnix.assistant.core.notification.OmnixNotificationStyle.omnix
 import com.omnix.assistant.presentation.MainActivity
 import com.omnix.assistant.voice.orchestrator.OrchestratorMode
@@ -46,6 +47,10 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class OmnixVoiceService : Service() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(OwnAppLocale.wrap(newBase))
+    }
 
     @Inject
     lateinit var orchestrator: VoiceInteractionOrchestrator
