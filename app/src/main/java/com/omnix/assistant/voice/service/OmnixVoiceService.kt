@@ -31,6 +31,7 @@ import com.omnix.assistant.core.locale.OwnAppLocale
 import com.omnix.assistant.core.notification.OmnixNotificationStyle.omnix
 import com.omnix.assistant.data.preferences.SettingsDataStore
 import com.omnix.assistant.presentation.MainActivity
+import com.omnix.assistant.voice.audio.BluetoothAudioRouter
 import com.omnix.assistant.voice.orchestrator.OrchestratorMode
 import com.omnix.assistant.voice.orchestrator.VoiceInteractionOrchestrator
 import com.omnix.assistant.voice.wakeword.WakeListening
@@ -67,6 +68,9 @@ class OmnixVoiceService : Service() {
     @Inject
     lateinit var settings: SettingsDataStore
 
+    @Inject
+    lateinit var bluetoothAudioRouter: BluetoothAudioRouter
+
     private val systemEventReceiver = SystemEventReceiver()
     private val receiverRegistered = AtomicBoolean(false)
 
@@ -79,6 +83,7 @@ class OmnixVoiceService : Service() {
     )
 
     /** Защита от петли «служба поднимается и роняет приложение» (см. VoiceStartGuard). */
+    private var headsetLock: PowerManager.WakeLock? = null
     private val startGuard by lazy { VoiceStartGuard(File(filesDir, "voice/start_marker")) }
 
     private var wakeLock: PowerManager.WakeLock? = null
@@ -107,6 +112,9 @@ class OmnixVoiceService : Service() {
         /** Блокировка сна короткая и продлевается, пока нужна: зависшая служба не посадит батарею. */
         private const val WAKELOCK_TIMEOUT_MS = 30 * 60 * 1000L
         private const val WAKELOCK_RENEW_MS = 20 * 60 * 1000L
+
+        /** Столько оркестратор перепроверяет подключённые наушники. */
+        private const val HEADSET_SETTLE_MS = 2 * 60 * 1000L
 
         const val ACTION_START = "com.omnix.action.START_SERVICE"
         const val ACTION_STOP = "com.omnix.action.STOP_SERVICE"
@@ -442,6 +450,13 @@ class OmnixVoiceService : Service() {
         // Продление не копит захваты: один release отпускает всё.
         lock.setReferenceCounted(false)
         wakeLock = lock
+        // Наушники подключили при погашенном экране: пара узнаётся не сразу, телефон ждёт её не засыпая.
+        val settling = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "OMNIX:HeadsetCheck")
+        settling.setReferenceCounted(false)
+        headsetLock = settling
+        serviceScope.launch {
+            bluetoothAudioRouter.isHeadsetPlugged.collect { if (it) settling.acquire(HEADSET_SETTLE_MS) }
+        }
         serviceScope.launch {
             combine(orchestrator.currentMode, settings.wakeWordEnabledFlow) { mode, enabled ->
                 mode.needsCpu(wakeListening(enabled, AdminModelStore.isAdmin(this@OmnixVoiceService)) != WakeListening.OFF)
@@ -461,13 +476,12 @@ class OmnixVoiceService : Service() {
 
     private fun releaseWakeLock() {
         try {
-            if (wakeLock?.isHeld == true) {
-                wakeLock?.release()
-            }
+            listOfNotNull(wakeLock, headsetLock).filter { it.isHeld }.forEach { it.release() }
         } catch (e: Exception) {
             Log.e(TAG, "releaseWakeLock: не удалось освободить wake lock", e)
         }
         wakeLock = null
+        headsetLock = null
     }
 
     private fun createNotificationChannel() {

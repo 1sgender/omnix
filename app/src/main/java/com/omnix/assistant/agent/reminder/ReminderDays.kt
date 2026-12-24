@@ -171,9 +171,10 @@ internal object ReminderDays {
         inDays.first(q, consumed)?.let { it.range to daysOf(it) }
 
     private fun daysOf(match: MatchResult): Int {
-        val (amount1, days1, amount2, days2, amount3, days3) = match.destructured
-        val amount = (amount1 + amount2 + amount3).toIntOrNull() ?: 1
-        return if ((days1 + days2 + days3).isNotEmpty()) amount else amount * DAYS_IN_WEEK
+        // Три порядка слов, в каждом пара «сколько» и «дней»; пусто во второй группе — это недели.
+        val (amounts, days) = match.groupValues.drop(1).chunked(2).map { it[0] to it[1] }.unzip()
+        val amount = amounts.joinToString("").toIntOrNull() ?: 1
+        return if (days.any { it.isNotEmpty() }) amount else amount * DAYS_IN_WEEK
     }
 
     private fun afterDays(days: Int): (LocalDateTime, LocalTime) -> LocalDateTime? =

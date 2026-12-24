@@ -1,6 +1,5 @@
 package com.omnix.assistant.agent.pipeline
 
-import com.omnix.assistant.agent.decision.DecisionReason
 import com.omnix.assistant.agent.decision.ExecutionDecisionEngine
 import com.omnix.assistant.agent.decision.ExecutionRequest
 import com.omnix.assistant.agent.decision.ExecutionResult
@@ -113,7 +112,7 @@ class AgentPipeline @Inject constructor(
                 )
 
             is ExecutionResult.Error ->
-                Resource.Error(ExecutionFailure(result.reason), result.message)
+                Resource.Error(ExecutionFailure(result.reason.name), result.message)
         }
 }
 
@@ -121,4 +120,4 @@ class AgentPipeline @Inject constructor(
  * Ошибка выполнения без stack trace внутренних компонентов: наружу уходит
  * только код причины решения (пункт 11 ТЗ — не раскрывать детали пользователю).
  */
-class ExecutionFailure(val reason: DecisionReason) : Exception("Execution failed: ${reason.name}")
+class ExecutionFailure(reason: String) : Exception("Execution failed: $reason")
