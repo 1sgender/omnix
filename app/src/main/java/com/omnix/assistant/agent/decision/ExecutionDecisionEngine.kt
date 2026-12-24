@@ -452,7 +452,7 @@ class ExecutionDecisionEngine @Inject constructor(
             commandGate.onSilence()
             CommandVerdict.NoAnswer
         }
-        Log.i(TAG, "command check | verdict=${verdict.javaClass.simpleName} | tool=${guess.call?.toolId} | ms=${latency.nowMs() - startedAt}")
+        Log.i(TAG, "command check | verdict=${verdict.label} | tool=${guess.call?.toolId} | ms=${latency.nowMs() - startedAt}")
         return verdict
     }
 

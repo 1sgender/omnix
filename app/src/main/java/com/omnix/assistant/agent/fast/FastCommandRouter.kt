@@ -51,6 +51,8 @@ class FastCommandRouter @Inject constructor() {
         // Длинный текст или несколько строк — не команда, а сообщение (владелец 13.12 вставил
         // заметку о себе — «плей» внутри «дисплей» включило плеер). Такое решает ИИ.
         if (rawQuery.contains('\n') || q.split(Regex("\\s+")).size > MAX_COMMAND_WORDS) return FastRouteResult.ForwardToLlm
+        // «Не надо фонарик включать» включало фонарик (24.12): просьба НЕ делать — не команда.
+        if (NEGATED_COMMAND.containsMatchIn(q)) return FastRouteResult.ForwardToLlm
 
         // 0. Смена модели ИИ голосом («переключись на Pro», «ответь умнее»).
         //    Раньше остальных правил: «модель» ниже — это вопрос о телефоне.
@@ -373,8 +375,9 @@ class FastCommandRouter @Inject constructor() {
             }
             val percentMatch = Regex("""(\d+)\s*(%|процент)""").find(q)
                 ?: VOLUME_NUMBER.find(q)?.takeUnless { VOLUME_STEP_WORD.containsMatchIn(q) }
-            if (percentMatch != null) {
-                val percent = percentMatch.groupValues[1].toIntOrNull() ?: 50
+            val namedPercent = VOLUME_NAMED.firstOrNull { (word, _) -> word.containsMatchIn(q) }?.second
+            if (percentMatch != null || namedPercent != null) {
+                val percent = percentMatch?.groupValues?.get(1)?.toIntOrNull() ?: namedPercent ?: 50
                 return FastRouteResult.HandledLocally(
                     toolCall = ToolCall(
                         toolId = "device.volume",
@@ -390,9 +393,10 @@ class FastCommandRouter @Inject constructor() {
             val action = when {
                 q.contains("максимум") || q.contains("на всю") || q.contains("на полную") -> "max"
                 q.contains("без звука") || q.contains("выключи звук") || q.contains("заглуши") || MUTE_WORD.containsMatchIn(q) -> "mute"
-                q.contains("тише") || q.contains("убавь") || q.contains("потише") || q.contains("уменьши") -> "down"
-                q.contains("громче") || q.contains("прибавь") || q.contains("погромче") || q.contains("увеличь") -> "up"
-                else -> "up"
+                VOLUME_DOWN_WORD.containsMatchIn(q) -> "down"
+                VOLUME_UP_WORD.containsMatchIn(q) -> "up"
+                // 24.12: «громкость ноль» прибавляла звук — всё непонятое считалось просьбой «громче».
+                else -> return FastRouteResult.ForwardToLlm
             }
 
             val voice = when (action) {
@@ -921,6 +925,17 @@ private val SPLIT_VERBS: List<Pair<Regex, String>> = listOf(
 private const val MAX_COMMAND_WORDS = 18
 
 /**
+ * Просьба не делать: «не включай фонарик», «не надо громкость прибавлять», «don't turn on the light».
+ * После «не надо» нужен глагол: «мне не надо громко, сделай тише» — обычная команда.
+ */
+private val NEGATED_COMMAND = Regex(
+    "(?<!\\p{L})не\\s+(?:(?:включай|выключай|открывай|закрывай|запускай|звони|набирай|пиши|отправляй|ставь|делай|" +
+        "прибавляй|убавляй|увеличивай|уменьшай|переключай|напоминай|буди|создавай)(?:те|ся|тесь)?(?!\\p{L})|" +
+        "(?:надо|нужно|стоит)\\s+(?:\\S+\\s+){0,3}?\\S+(?:ть|ти|чь)(?:ся)?(?!\\p{L}))|" +
+        "(?<!\\p{L})(?:don['’]?t|do\\s+not)\\s+(?:turn|open|play|set|call|send|start|make|switch)(?!\\p{L})"
+)
+
+/**
  * Вопрос о знании или просьба написать текст в начале фразы. Такие фразы
  * не выполняются на телефоне, даже если в них есть «скриншот» или «громкость».
  */
@@ -966,6 +981,16 @@ private val VOLUME_ASK = Regex(
 )
 /** «громкость 30», «звук на 40»: без слова «процентов» раньше просто делало громче. */
 private val VOLUME_NUMBER = Regex("(?:громкост\\p{L}*|звук)\\s+(?:\\p{L}+\\s+){0,2}(\\d{1,3})$")
+/** «громкость ноль», «звук на половину», «громкость на минимум» (минимум — ещё слышно). */
+private val VOLUME_NAMED = listOf(
+    Regex("(?<!\\p{L})(?:ноль|нол[яею]|нул[яею]|нулев\\p{L}+)(?!\\p{L})") to 0,
+    Regex("(?<!\\p{L})(?:на|до) минимум\\p{L}*") to 10,
+    Regex("(?<!\\p{L})(?:на|до) (?:половин|середин)\\p{L}*|(?<!\\p{L})наполовину(?!\\p{L})") to 50
+)
+private val VOLUME_DOWN_WORD = Regex("тише|убав|сбав|уменьш|сниз|пониз|(?<!\\p{L})(?:ниже|пониже)(?!\\p{L})")
+private val VOLUME_UP_WORD = Regex(
+    "громче|прибав|добав|увелич|подними|повысь|(?<!\\p{L})(?:выше|повыше|верни|включи)(?!\\p{L})"
+)
 private val VOLUME_STEP_WORD = Regex("прибав|добав|убав|увелич|уменьш|громче|тише")
 private val MUTE_WORD = Regex("(?<!\\p{L})(?:мут|замуть|без звука)(?!\\p{L})")
 private val SOUND_VERB = Regex(

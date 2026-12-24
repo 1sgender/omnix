@@ -60,12 +60,25 @@ data class CommandGuess(
 }
 
 sealed interface CommandVerdict {
-    data object Confirmed : CommandVerdict
-    data class Corrected(val call: ToolCall) : CommandVerdict
-    data object NotACommand : CommandVerdict
+    /** Для журнала: имя класса в сборке для телефона сокращается до одной буквы. */
+    val label: String
+
+    data object Confirmed : CommandVerdict {
+        override val label = "confirmed"
+    }
+
+    data class Corrected(val call: ToolCall) : CommandVerdict {
+        override val label get() = "corrected"
+    }
+
+    data object NotACommand : CommandVerdict {
+        override val label = "not-a-command"
+    }
 
     /** ИИ не ответил или ответил непонятно: команда выполняется по правилам, как раньше. */
-    data object NoAnswer : CommandVerdict
+    data object NoAnswer : CommandVerdict {
+        override val label = "no-answer"
+    }
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true; isLenient = true }

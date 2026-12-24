@@ -91,6 +91,15 @@ class FastCommandRouterFalsePositiveTest {
             .forEach { phrase -> assertEquals(phrase, mapOf("action" to "set", "percent" to "30"), volume(phrase)) }
         assertEquals(mapOf("action" to "up"), volume("прибавь громкость на 10"))
         assertEquals(mapOf("action" to "down"), volume("сделай тише"))
+        // 24.12, Alcatel без ответа ИИ: «громкость ноль» сделала громче.
+        listOf("громкость ноль", "громкость на ноль", "сделай громкость до нуля")
+            .forEach { phrase -> assertEquals(phrase, mapOf("action" to "set", "percent" to "0"), volume(phrase)) }
+        listOf("сделай звук на половину", "громкость наполовину")
+            .forEach { phrase -> assertEquals(phrase, mapOf("action" to "set", "percent" to "50"), volume(phrase)) }
+        assertEquals(mapOf("action" to "set", "percent" to "10"), volume("громкость на минимум"))
+        assertEquals(mapOf("action" to "up"), volume("громкость повыше"))
+        assertEquals(mapOf("action" to "down"), volume("громкость пониже"))
+        assertEquals(FastRouteResult.ForwardToLlm, router.route("сделай громкость нормальной"))
     }
 
     @Test
@@ -99,9 +108,21 @@ class FastCommandRouterFalsePositiveTest {
         assertEquals(FastRouteResult.ForwardToLlm, router.route(note))
     }
 
+    /** 24.12: «не надо фонарик включать» включало фонарик. */
+    @Test
+    fun `asking not to do something is not a command`() {
+        listOf(
+            "не надо фонарик включать", "не включай фонарик", "не нужно громкость прибавлять", "не делай громче",
+            "не ставь музыку на паузу", "не открывай телеграм", "не стоит сейчас включать музыку",
+            "don't turn on the flashlight", "do not play music"
+        ).forEach { phrase -> assertEquals(phrase, null, toolOf(phrase)) }
+    }
+
     @Test
     fun `real commands still work`() {
         mapOf(
+            "мне не надо громко сделай тише" to "device.volume",
+            "включи режим не беспокоить" to "device.dnd",
             "сделай громче" to "device.volume",
             "сделай тише" to "device.volume",
             "выключи звук" to "device.volume",
