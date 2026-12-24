@@ -33,6 +33,9 @@ import javax.inject.Singleton
 interface NotificationAccess {
     fun isGranted(): Boolean
     fun openSettings(): Boolean
+
+    /** Стоит ли мессенджер на телефоне. */
+    fun isInstalled(app: MessengerApp): Boolean = true
 }
 
 @Singleton
@@ -41,6 +44,8 @@ class AndroidNotificationAccess @Inject constructor(
 ) : NotificationAccess {
     override fun isGranted(): Boolean = OmnixNotificationListener.isEnabled(context)
     override fun openSettings(): Boolean = OmnixNotificationListener.openSettings(context)
+    override fun isInstalled(app: MessengerApp): Boolean =
+        app.packages.any { runCatching { context.packageManager.getPackageInfo(it, 0) }.isSuccess }
 }
 
 internal object MessengerToolText {
@@ -55,6 +60,19 @@ internal object MessengerToolText {
         "Чтобы читать все SMS, разрешите OMNIX доступ к SMS в окне на экране. Текст SMS остаётся на телефоне."
     const val CHAT_CLOSED =
         "Ответить через уведомление уже нельзя — чат открыли на телефоне. Откройте мессенджер."
+
+    private val CHATS = setOf(MessengerApp.WHATSAPP, MessengerApp.IMO, MessengerApp.INSTAGRAM, MessengerApp.VIBER, MessengerApp.TELEGRAM)
+
+    /** «Напиши в ватсап…», а его нет: доступ к уведомлениям тут не поможет (Alcatel, 24.12). */
+    fun notInstalled(app: MessengerApp?, access: NotificationAccess): ToolExecutionResult? =
+        if (app == null || app !in CHATS || access.isInstalled(app)) null
+        else ToolExecutionResult.failure("${app.label} не установлен на этом телефоне", "APP_NOT_INSTALLED")
+
+    /** Кому ответить, не нашлось; для названного мессенджера — почему нельзя написать первым. */
+    fun noTarget(app: MessengerApp?): String =
+        if (app == null || app !in CHATS || app == MessengerApp.TELEGRAM) NO_TARGET
+        else "В ${app.label} я могу только ответить на новое сообщение, написать первым не умею. " +
+            "Такого сообщения сейчас нет. Могу отправить SMS или написать в Telegram."
 
     fun accessNeeded(access: NotificationAccess): ToolExecutionResult = ToolExecutionResult.userActionRequired(
         summary = if (access.openSettings()) ACCESS_NEEDED else ACCESS_NEEDED_NO_SCREEN,
@@ -307,6 +325,8 @@ class MessengerReplyTool @Inject constructor(
     }
 
     override suspend fun execute(arguments: JsonObject): ToolExecutionResult {
+        val app = MessengerToolText.app(arguments)
+        MessengerToolText.notInstalled(app, access)?.let { return it }
         if (!access.isGranted()) return MessengerToolText.accessNeeded(access)
         val message = MessageArgs.message(arguments)
         if (message.isEmpty()) return ToolExecutionResult.failure("Не понял, что ответить", "MISSING_MESSAGE")
@@ -315,7 +335,7 @@ class MessengerReplyTool @Inject constructor(
         }
 
         val target = resolveTarget(arguments)
-            ?: return ToolExecutionResult.failure(MessengerToolText.NO_TARGET, "NO_REPLY_TARGET")
+            ?: return ToolExecutionResult.failure(MessengerToolText.noTarget(app), "NO_REPLY_TARGET")
         val channel = store.channelFor(target)
             ?: return ToolExecutionResult.failure(MessengerToolText.CHAT_CLOSED, "REPLY_CHANNEL_GONE")
         if (!channel.send(message)) {

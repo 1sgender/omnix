@@ -26,6 +26,17 @@ class FastCommandRouterReminderTest {
     }
 
     @Test
+    fun `everyday words for day and time reach the reminder tool`() {
+        assertEquals(ReminderTool.TOOL_ID, toolIdOf("напомни мне вечером позвонить отцу"))
+        assertEquals(ReminderTool.TOOL_ID, toolIdOf("напоминай каждый день в девять пить витамины"))
+        assertEquals(ReminderTool.TOOL_ID, toolIdOf("напомни в понедельник в 10 сходить в банк"))
+        assertEquals(
+            "напомни 25 декабря в 10 купить торт",
+            argsOf("напомни двадцать пятого декабря в десять купить торт")["phrase"]?.jsonPrimitive?.content
+        )
+    }
+
+    @Test
     fun `other languages reach the reminder tool too`() {
         assertEquals(ReminderTool.TOOL_ID, toolIdOf("remind me in 20 minutes to call mom"))
         assertEquals(ReminderTool.TOOL_ID, toolIdOf("yarın saat 10'da anneyi aramayı hatırlat"))

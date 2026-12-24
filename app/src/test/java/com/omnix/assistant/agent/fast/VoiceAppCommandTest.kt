@@ -38,7 +38,7 @@ class VoiceAppCommandTest {
 
     @Test
     fun `search request is not a plain app launch`() {
-        assertEquals(null, routedApp("открой ютуб и найди котиков"))
+        assertEquals(null, routedApp("открой телеграм и найди котиков"))
     }
 
     @Test

@@ -10,6 +10,8 @@
     <string name="omnix_reminder_snooze">Snooze 10 min</string>
     <string name="omnix_reminder_status_cancelled">Cancelled</string>
     <string name="omnix_reminder_set">Reminder set for %1$s: %2$s</string>
+    <string name="omnix_reminder_daily_phrase">Reminder: %1$s</string>
+    <string name="omnix_reminder_warn_once">I can\'t repeat by weekday yet, so this is set once</string>
     <string name="omnix_reminder_warn_inexact">exact time is not guaranteed: allow exact alarms in settings</string>
     <string name="omnix_reminder_warn_notifications">notifications are off, the reminder will only sound</string>
     <string name="omnix_reminder_warn_fullscreen">the screen will not wake: allow full-screen notifications in settings</string>

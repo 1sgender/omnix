@@ -10,6 +10,8 @@
     <string name="omnix_reminder_snooze">Отложить на 10 мин</string>
     <string name="omnix_reminder_status_cancelled">Отменено</string>
     <string name="omnix_reminder_set">Напомню %1$s: %2$s</string>
+    <string name="omnix_reminder_daily_phrase">Напоминаю: %1$s</string>
+    <string name="omnix_reminder_warn_once">повторять по дням недели я пока не умею, поставил один раз</string>
     <string name="omnix_reminder_warn_inexact">точное время не гарантируется: разрешите точные будильники в настройках</string>
     <string name="omnix_reminder_warn_notifications">уведомления выключены, напоминание только прозвучит</string>
     <string name="omnix_reminder_warn_fullscreen">экран не включится сам: разрешите полноэкранные уведомления в настройках</string>

@@ -100,10 +100,10 @@ class CognitivePlannerTest {
     
     @Test
     fun `open app and search scenario builds UI chain with verify step`() {
-        val plan = planner.planForGoal("открой YouTube и найди UFC")
+        val plan = planner.planForGoal("открой Telegram и найди UFC")
 
         assertNotNull(plan)
-        assertEquals("Открыть youtube и найти «ufc»", plan!!.goal)
+        assertEquals("Открыть telegram и найти «ufc»", plan!!.goal)
         assertEquals(4, plan.steps.size)
 
         assertEquals("device.open_app", plan.steps[0].toolCall.toolId)

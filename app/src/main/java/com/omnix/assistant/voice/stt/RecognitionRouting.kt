@@ -33,9 +33,15 @@ object RecognitionRouting {
      */
     fun effectiveLanguage(appHint: String, detected: String?): String {
         val d = detected?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return appHint
-        if (appHint == "tk" && d in TURKMEN_LOOKALIKES) return "tk"
-        if (appHint == "ru" && d in RUSSIAN_LOOKALIKES) return "ru"
+        if (isLookalike(appHint, d)) return appHint
         return if (d in SUPPORTED) d else appHint
+    }
+
+    /** Маленькая модель путает [language] с [detected]: на деле это, скорее всего, [language]. */
+    fun isLookalike(language: String, detected: String): Boolean = when (language) {
+        "tk" -> detected in TURKMEN_LOOKALIKES
+        "ru" -> detected in RUSSIAN_LOOKALIKES
+        else -> false
     }
 
     /**

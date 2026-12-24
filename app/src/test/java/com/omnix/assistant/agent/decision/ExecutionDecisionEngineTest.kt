@@ -588,7 +588,7 @@ class ExecutionDecisionEngineTest {
         val result = engine.execute(request("расскажи анекдот про программистов"))
 
         assertTrue(result is ExecutionResult.Error)
-        assertEquals(DecisionReason.CLOUD_FAILED, (result as ExecutionResult.Error).reason)
+        assertEquals(DecisionReason.CLOUD_UNREACHABLE, (result as ExecutionResult.Error).reason)
         assertEquals(0, cloud.calls)
     }
 
@@ -1104,6 +1104,33 @@ class ExecutionDecisionEngineTest {
     private fun storeWithMom(): IncomingMessageStore = IncomingMessageStore().apply {
         listening = true
         onPosted("k1", MessengerApp.TELEGRAM, null, listOf(ParsedMessage("Мама", "Ты где?", 0L)), ReplyChannel { true })
+    }
+
+    /** Alcatel, 24.12: «включи фонарик и поставь громкость на 0» → только «Фонарик включён». */
+    @Test
+    fun `both commands of one phrase run and are named in the answer`() = runBlocking {
+        val light = RecordingTool("device.flashlight")
+        val volume = RecordingTool("device.volume")
+        val cloud = FakeCloudAi()
+        val engine = buildEngine(tools = setOf(light, volume), cloudAi = cloud)
+
+        val result = engine.execute(request("Включи фонарик и поставь громкость на 0"))
+
+        assertEquals("Готово. Готово.", (result as ExecutionResult.Success).text)
+        assertEquals(1, light.received.size)
+        assertEquals(1, volume.received.size)
+        assertEquals(0, cloud.calls)
+    }
+
+    @Test
+    fun `a failed second command does not hide the first`() = runBlocking {
+        val light = RecordingTool("device.flashlight")
+        val engine = buildEngine(tools = setOf(light), cloudAi = FakeCloudAi(available = false))
+
+        val result = engine.execute(request("включи фонарик и расскажи анекдот"))
+
+        val text = (result as ExecutionResult.Success).text
+        assertTrue(text, text.startsWith("Готово. ") && text.length > "Готово. ".length)
     }
 
     @Test

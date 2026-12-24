@@ -6,6 +6,7 @@ import com.omnix.assistant.agent.core.OmniTool
 import com.omnix.assistant.agent.core.ToolCategory
 import com.omnix.assistant.agent.memory.manager.OmniMemoryManager
 import com.omnix.assistant.agent.memory.model.MemoryType
+import com.omnix.assistant.agent.memory.v2.MemoryExtractionEngine
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.model.ToolRisk
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -58,10 +59,11 @@ class RememberFactTool @Inject constructor(
             return ToolExecutionResult.failure("Не понял, что запомнить. Скажите это одной фразой.", "MISSING_PARAMS")
         }
         val keyed = key.isNotEmpty() && value.isNotEmpty()
+        val told = fact.takeIf { ' ' in it } ?: said(fact.ifEmpty { value }) ?: fact.ifEmpty { value }
 
         memoryManager.remember(
             type = MemoryType.FACT,
-            content = fact.ifEmpty { if (keyed) "$key: $value" else value },
+            content = if (keyed && told == value) "$key: $value" else told,
             key = key.takeIf { keyed },
             value = value.takeIf { keyed },
             importance = 0.9f
@@ -70,7 +72,21 @@ class RememberFactTool @Inject constructor(
         // Отката нет намеренно: сбой следующего шага плана не повод стирать то, что просили запомнить.
         // Ключ («user.favorite_color») — служебный, человеку его не показываем.
         return ToolExecutionResult.success(
-            context.getString(R.string.omnix_memory_remembered, fact.ifEmpty { value }.trimEnd('.'))
+            context.getString(R.string.omnix_memory_remembered, told.trimEnd('.'))
         )
+    }
+
+    /**
+     * ИИ прислал одно слово («Мурад») вместо фразы: понятнее и вернее слова самого человека —
+     * «моего брата зовут Мурад, он живёт в Мары» (аудит 24.12).
+     */
+    private fun said(word: String): String? {
+        val message = memoryManager.workingMemory.getLastMessage()?.trim().orEmpty()
+        if (word.isEmpty() || message.length > MAX_SAID || '?' in message || !message.contains(word, ignoreCase = true)) return null
+        return MemoryExtractionEngine.rememberTarget(message) ?: message
+    }
+
+    private companion object {
+        const val MAX_SAID = 200
     }
 }

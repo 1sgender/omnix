@@ -9,8 +9,7 @@ package com.omnix.assistant.agent.fast
  *    по нему видно вопрос.
  *  - Числа словами в просьбах о времени: «разбуди в семь» → «разбуди в 7»,
  *    «таймер на двадцать пять минут» → «таймер на 25 минут».
- *  - «напомни завтра утром …» без часа → «завтра в 9 утра»: напоминание без времени
- *    иначе уходило в облако, где его не ставили.
+ *  - Даты словами: «двадцать пятого декабря» → «25 декабря».
  *
  * Регистр сохраняется: текст SMS и ответа в чат берётся из этой же строки.
  */
@@ -23,12 +22,20 @@ object CommandText {
         t = LEADING_PARTICLE.replace(t, "").trim()
         t = t.trimEnd('.', '!', '…', ' ')
         if (TIME_CONTEXT.containsMatchIn(t)) {
-            t = numbersToDigits(t)
-            if (REMIND.containsMatchIn(t) && !t.any { it.isDigit() }) {
-                PART_OF_DAY.forEach { (word, time) -> t = t.replace(Regex("(?<!\\p{L})$word(?!\\p{L})", RegexOption.IGNORE_CASE), time) }
-            }
+            t = numbersToDigits(datesToDigits(t))
         }
         return t
+    }
+
+    private fun datesToDigits(text: String): String = DATE_WORDS.replace(text) { m ->
+        val ten = m.groupValues[1].lowercase()
+        val day = DAY_ORDINALS.indexOf(m.groupValues[2].lowercase().replace('ё', 'е')) + 1
+        val number = when (ten) {
+            "двадцать" -> day + 20
+            "тридцать" -> day + 30
+            else -> day.takeIf { it > 0 } ?: if (m.groupValues[2].startsWith("д", ignoreCase = true)) 20 else 30
+        }
+        "$number${m.groupValues[3]}"
     }
 
     private fun numbersToDigits(text: String): String {
@@ -51,10 +58,9 @@ object CommandText {
     )
 
     private val TIME_CONTEXT = Regex(
-        "(?<!\\p{L})(?:будильник\\p{L}*|разбуди\\p{L}*|таймер\\p{L}*|засеки|напомни\\p{L}*)",
+        "(?<!\\p{L})(?:будильник\\p{L}*|разбуди\\p{L}*|таймер\\p{L}*|засеки|напомни\\p{L}*|напоминай\\p{L}*)",
         RegexOption.IGNORE_CASE
     )
-    private val REMIND = Regex("(?<!\\p{L})напомни", RegexOption.IGNORE_CASE)
 
     private val UNITS = mapOf(
         "один" to 1, "одну" to 1, "одна" to 1, "два" to 2, "две" to 2, "три" to 3, "четыре" to 4,
@@ -75,10 +81,16 @@ object CommandText {
         RegexOption.IGNORE_CASE
     )
 
-    private val PART_OF_DAY = listOf(
-        "утром" to "в 9 утра",
-        "днём" to "в 13:00",
-        "днем" to "в 13:00",
-        "вечером" to "в 19:00"
+    private val DAY_ORDINALS = listOf(
+        "первого", "второго", "третьего", "четвертого", "пятого", "шестого", "седьмого", "восьмого", "девятого",
+        "десятого", "одиннадцатого", "двенадцатого", "тринадцатого", "четырнадцатого", "пятнадцатого",
+        "шестнадцатого", "семнадцатого", "восемнадцатого", "девятнадцатого"
+    )
+
+    /** «двадцать пятого декабря», «первого числа»: порядковое только рядом с месяцем или словом «числа». */
+    private val DATE_WORDS = Regex(
+        "(?<!\\p{L})(?:(двадцать|тридцать)\\s+)?(${DAY_ORDINALS.joinToString("|").replace("четверт", "четв[её]рт")}|двадцатого|тридцатого)" +
+            "(\\s+(?:числа|января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря))(?!\\p{L})",
+        RegexOption.IGNORE_CASE
     )
 }

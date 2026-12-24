@@ -10,6 +10,8 @@
     <string name="omnix_reminder_snooze">10 min yza süýşür</string>
     <string name="omnix_reminder_status_cancelled">Ýatyryldy</string>
     <string name="omnix_reminder_set">Ýatlaryn %1$s: %2$s</string>
+    <string name="omnix_reminder_daily_phrase">Ýatladýaryn: %1$s</string>
+    <string name="omnix_reminder_warn_once">hepde günleri boýunça gaýtalap bilemok, bir gezek goýdum</string>
     <string name="omnix_reminder_warn_inexact">takyk wagt kepillendirilmeýär: sazlamalarda takyk duýduryşlara rugsat beriň</string>
     <string name="omnix_reminder_warn_notifications">bildirişler öçürilen, ýatlatma diňe ses bilen bolar</string>
     <string name="omnix_reminder_warn_fullscreen">ekran özi ýanmaz: sazlamalarda tutuş ekran bildirişlerine rugsat beriň</string>

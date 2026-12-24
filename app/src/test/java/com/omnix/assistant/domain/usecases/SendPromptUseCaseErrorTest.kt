@@ -4,6 +4,7 @@ import android.content.Context
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.decision.AiTier
 import com.omnix.assistant.agent.decision.AiTierPreference
+import com.omnix.assistant.agent.decision.DecisionReason
 import com.omnix.assistant.agent.decision.ExecutionRequest
 import com.omnix.assistant.agent.decision.ExecutionType
 import com.omnix.assistant.agent.decision.PrivacyLevel
@@ -11,7 +12,9 @@ import com.omnix.assistant.agent.decision.RequestSource
 import com.omnix.assistant.agent.localai.LocalModelManager
 import com.omnix.assistant.agent.localai.LocalModelState
 import com.omnix.assistant.agent.memory.manager.OmniMemoryManager
+import com.omnix.assistant.agent.memory.v2.OfflineAnswer
 import com.omnix.assistant.agent.pipeline.AgentPipeline
+import com.omnix.assistant.agent.pipeline.ExecutionFailure
 import com.omnix.assistant.core.license.AiQuotaBucket
 import com.omnix.assistant.core.license.AiTierLedger
 import com.omnix.assistant.core.license.QuotaExceeded
@@ -133,6 +136,51 @@ class SendPromptUseCaseErrorTest {
         val errors = storedErrors()
         assertEquals(1, errors.size)
         assertEquals("pipeline exploded", errors.first().text)
+    }
+
+    // ------------------------------------------------ облако недоступно, а ответ в памяти
+
+    private fun answers() = inserted.filter { it.role == MessageRole.ASSISTANT }.map { it.text }
+
+    private suspend fun unreachable(prompt: String, reason: DecisionReason = DecisionReason.CLOUD_UNREACHABLE) {
+        coEvery { pipeline.process(any<ExecutionRequest>()) } returns
+            Resource.Error(ExecutionFailure(reason), "нет соединения с сервером")
+        useCase(prompt, RequestSource.CHAT, PrivacyLevel.NORMAL, false)
+    }
+
+    @Test
+    fun `without the cloud memory answers instead of an error`() = runTest {
+        every { context.getString(R.string.omnix_memory_offline, any()) } answers { "ПАМЯТЬ ${(args[1] as Array<*>).first()}" }
+        coEvery { memoryManager.answerOffline("у кого ключи от дачи?") } returns
+            OfflineAnswer.Known(listOf("Ключи от дачи у Мурата", "Мурат живёт в Мары"), past = false)
+
+        unreachable("у кого ключи от дачи?")
+
+        assertEquals(listOf("ПАМЯТЬ Ключи от дачи у Мурата; Мурат живёт в Мары"), answers())
+        assertTrue(storedErrors().isEmpty())
+    }
+
+    @Test
+    fun `remember works without the cloud`() = runTest {
+        every { context.getString(R.string.omnix_memory_remembered, any()) } answers { "ЗАПОМНИЛ ${(args[1] as Array<*>).first()}" }
+        coEvery { memoryManager.answerOffline(any()) } returns OfflineAnswer.Remembered("ключи у Мурата")
+
+        unreachable("запомни, что ключи у Мурата")
+
+        assertEquals(listOf("ЗАПОМНИЛ ключи у Мурата"), answers())
+    }
+
+    @Test
+    fun `a refusal of the server and an action are still errors`() = runTest {
+        coEvery { memoryManager.answerOffline(any()) } returns OfflineAnswer.Known(listOf("лишнее"), past = false)
+
+        unreachable("у кого ключи от дачи?", DecisionReason.CLOUD_FAILED)
+        assertEquals(1, storedErrors().size)
+
+        coEvery { memoryManager.answerOffline(any()) } returns null
+        unreachable("какая столица Франции?")
+        assertEquals(2, storedErrors().size)
+        assertTrue(answers().isEmpty())
     }
 
     // ------------------------------------------------ лимиты и уровень Pro

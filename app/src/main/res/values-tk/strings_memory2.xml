@@ -57,6 +57,8 @@
     <string name="omnix_mem2_cat_note">Bellikler</string>
 
     <!-- Прошлые разговоры и просьбы «забудь», «не запоминай», «пока не используй» -->
+    <string name="omnix_memory_offline">Bulut jogap bermeýär, ýadymdakyny aýdýaryn: %1$s.</string>
+    <string name="omnix_memory_offline_past">Bulut jogap bermeýär. Ýadymda bolşy ýaly, öň şeýle bolupdy: %1$s.</string>
     <string name="omnix_memory_quote">%1$s siz şeýle diýdiňiz: «%2$s»</string>
     <string name="omnix_memory_forgotten">Bolýar, muny mundan beýläk ýatlamaýaryn we ulanmaýaryn. Ýazgy telefonda galdy: ony «Men», «Ýat» bölüminde yzyna gaýtaryp bilersiňiz.</string>
     <string name="omnix_memory_not_kept">Bolýar, muny ýatda saklamaýaryn we soň agzamaýaryn.</string>

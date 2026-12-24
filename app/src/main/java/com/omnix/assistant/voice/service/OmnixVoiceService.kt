@@ -25,12 +25,16 @@ import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.memory.WorkingMemory
+import com.omnix.assistant.core.admin.AdminModelStore
 import com.omnix.assistant.core.crash.CrashCapture
 import com.omnix.assistant.core.locale.OwnAppLocale
 import com.omnix.assistant.core.notification.OmnixNotificationStyle.omnix
+import com.omnix.assistant.data.preferences.SettingsDataStore
 import com.omnix.assistant.presentation.MainActivity
 import com.omnix.assistant.voice.orchestrator.OrchestratorMode
 import com.omnix.assistant.voice.orchestrator.VoiceInteractionOrchestrator
+import com.omnix.assistant.voice.wakeword.WakeListening
+import com.omnix.assistant.voice.wakeword.wakeListening
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +43,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.Executors
@@ -57,6 +63,9 @@ class OmnixVoiceService : Service() {
 
     @Inject
     lateinit var workingMemory: WorkingMemory
+
+    @Inject
+    lateinit var settings: SettingsDataStore
 
     private val systemEventReceiver = SystemEventReceiver()
     private val receiverRegistered = AtomicBoolean(false)
@@ -94,7 +103,10 @@ class OmnixVoiceService : Service() {
         const val NOTIFICATION_ID = 1001
 
         private const val TAG = "OmnixVoiceService"
-        private const val WAKELOCK_TIMEOUT_MS = 8 * 60 * 60 * 1000L
+
+        /** Блокировка сна короткая и продлевается, пока нужна: зависшая служба не посадит батарею. */
+        private const val WAKELOCK_TIMEOUT_MS = 30 * 60 * 1000L
+        private const val WAKELOCK_RENEW_MS = 20 * 60 * 1000L
 
         const val ACTION_START = "com.omnix.action.START_SERVICE"
         const val ACTION_STOP = "com.omnix.action.STOP_SERVICE"
@@ -197,7 +209,7 @@ class OmnixVoiceService : Service() {
             return
         }
         AssistantRearmReceiver.dismiss(this)
-        acquireWakeLock()
+        holdWakeLockWhileNeeded()
         registerTelephonyListener()
         registerSystemReceivers()
         initWorkingMemoryDefaults()
@@ -424,14 +436,26 @@ class OmnixVoiceService : Service() {
         }
     }
 
-    @SuppressLint("WakelockTimeout")
-    private fun acquireWakeLock() {
-        val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
-        wakeLock = powerManager?.newWakeLock(
-            PowerManager.PARTIAL_WAKE_LOCK,
-            "OMNIX:BackgroundVoiceWakeLock"
-        )?.apply {
-            acquire(WAKELOCK_TIMEOUT_MS)
+    private fun holdWakeLockWhileNeeded() {
+        val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+        val lock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "OMNIX:BackgroundVoiceWakeLock")
+        // Продление не копит захваты: один release отпускает всё.
+        lock.setReferenceCounted(false)
+        wakeLock = lock
+        serviceScope.launch {
+            combine(orchestrator.currentMode, settings.wakeWordEnabledFlow) { mode, enabled ->
+                mode.needsCpu(wakeListening(enabled, AdminModelStore.isAdmin(this@OmnixVoiceService)) != WakeListening.OFF)
+            }.distinctUntilChanged().collectLatest { needed ->
+                Log.i(TAG, "keep the phone awake: $needed")
+                if (!needed) {
+                    if (lock.isHeld) lock.release()
+                    return@collectLatest
+                }
+                while (true) {
+                    lock.acquire(WAKELOCK_TIMEOUT_MS)
+                    delay(WAKELOCK_RENEW_MS)
+                }
+            }
         }
     }
 

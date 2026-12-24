@@ -10,6 +10,8 @@
     <string name="omnix_reminder_snooze">10 минутқа кейінге қалдыру</string>
     <string name="omnix_reminder_status_cancelled">Бас тартылды</string>
     <string name="omnix_reminder_set">%1$s еске саламын: %2$s</string>
+    <string name="omnix_reminder_daily_phrase">Еске саламын: %1$s</string>
+    <string name="omnix_reminder_warn_once">апта күндері бойынша қайталай алмаймын, бір рет қойдым</string>
     <string name="omnix_reminder_warn_inexact">нақты уақыт кепілдендірілмейді: баптауларда нақты оятқыштарға рұқсат беріңіз</string>
     <string name="omnix_reminder_warn_notifications">хабарландырулар өшірулі, еске салу тек дыбыспен шығады</string>
     <string name="omnix_reminder_warn_fullscreen">экран өзі қосылмайды: баптауларда толық экран хабарландыруларына рұқсат беріңіз</string>

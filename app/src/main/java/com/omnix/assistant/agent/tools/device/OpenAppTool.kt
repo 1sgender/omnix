@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import com.omnix.assistant.agent.apps.AppResolution
 import com.omnix.assistant.agent.apps.AppResolver
+import com.omnix.assistant.agent.apps.AppSearch
 import com.omnix.assistant.agent.capability.DangerLevel
 import com.omnix.assistant.agent.capability.DeviceCapability
 import com.omnix.assistant.agent.capability.OmniCapability
@@ -44,7 +45,8 @@ class OpenAppTool @Inject constructor(
     private val executor = launcher.executor
 
     override val toolId: String = "device.open_app"
-    override val description: String = "Открывает установленное приложение на телефоне по названию (Telegram, YouTube, WhatsApp, Камера, Chrome, Карты, Настройки)"
+    override val description: String = "Открывает установленное приложение на телефоне по названию (Telegram, YouTube, WhatsApp, Камера, Chrome, Карты, Настройки); " +
+        "в YouTube и Chrome сразу ищет то, что назвал пользователь (search)"
     override val category: ToolCategory = ToolCategory.DEVICE
     override val riskLevel: ToolRisk = ToolRisk.LOW
     override val isOffline: Boolean = true
@@ -64,6 +66,10 @@ class OpenAppTool @Inject constructor(
                 put("type", "string")
                 put("description", "Название приложения так, как его назвал пользователь: telegram, ютуб, whatsapp, камера, карты, настройки")
             }
+            putJsonObject("search") {
+                put("type", "string")
+                put("description", "Что найти внутри приложения. Только для YouTube и Chrome; не просили искать — не указывай")
+            }
         }
         put("required", buildJsonArray { add("app_name") })
     }
@@ -74,8 +80,10 @@ class OpenAppTool @Inject constructor(
             return ToolExecutionResult.failure("Не указано название приложения", "MISSING_PARAM")
         }
 
+        val search = arguments["search"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+
         return when (val resolution = appResolver.resolve(rawName)) {
-            is AppResolution.Resolved -> launch(resolution, rawName)
+            is AppResolution.Resolved -> launch(resolution, rawName, search)
 
             is AppResolution.NotInstalled -> ToolExecutionResult.failure(
                 summary = "Приложение «$rawName» не установлено на устройстве",
@@ -113,7 +121,7 @@ class OpenAppTool @Inject constructor(
         }
     }
 
-    private suspend fun launch(resolution: AppResolution.Resolved, rawName: String): ToolExecutionResult {
+    private suspend fun launch(resolution: AppResolution.Resolved, rawName: String, search: String?): ToolExecutionResult {
         // Системные экраны (настройки, камера) открываются через action, а не launch intent.
         appResolver.systemActions[resolution.packageName]?.let { action ->
             val intent = Intent(action).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
@@ -136,7 +144,9 @@ class OpenAppTool @Inject constructor(
             }
         }
 
-        val launchIntent = context.packageManager.getLaunchIntentForPackage(resolution.packageName)
+        val link = search?.let { AppSearch.link(resolution.packageName, it) }
+        val launchIntent = link?.let { Intent(Intent.ACTION_VIEW, Uri.parse(it)).setPackage(resolution.packageName) }
+            ?: context.packageManager.getLaunchIntentForPackage(resolution.packageName)
             ?: return ToolExecutionResult.failure(
                 summary = "У приложения «${resolution.label}» нет экрана запуска",
                 error = "NO_LAUNCH_INTENT"
@@ -145,7 +155,11 @@ class OpenAppTool @Inject constructor(
         launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return when (executor.launch(launchIntent, resolution.label)) {
             BackgroundLaunchExecutor.Result.Started -> ToolExecutionResult.success(
-                summary = "Открываю ${resolution.label}",
+                summary = when {
+                    search == null -> "Открываю ${resolution.label}"
+                    link != null -> "Ищу «$search» в ${resolution.label}"
+                    else -> "Открываю ${resolution.label}. Искать внутри него я не умею"
+                },
                 data = buildJsonObject {
                     put("package", resolution.packageName)
                     put("label", resolution.label)

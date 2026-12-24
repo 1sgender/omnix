@@ -1,5 +1,6 @@
 package com.omnix.assistant.agent.fast
 
+import com.omnix.assistant.agent.apps.AppSearch
 import com.omnix.assistant.agent.media.MediaIntent
 import com.omnix.assistant.agent.media.MediaIntentParser
 import com.omnix.assistant.agent.media.MusicRequestParser
@@ -67,6 +68,20 @@ class FastCommandRouter @Inject constructor() {
                     arguments = buildJsonObject { put("choice", argument) }
                 ),
                 immediateVoiceResponse = reply
+            )
+        }
+
+        // 0.1 «Открой ютуб и найди котиков», «найди на ютубе котиков».
+        AppSearch.parse(q)?.let { search ->
+            return FastRouteResult.HandledLocally(
+                toolCall = ToolCall(
+                    toolId = "device.open_app",
+                    arguments = buildJsonObject {
+                        put("app_name", search.app)
+                        put("search", search.query)
+                    }
+                ),
+                immediateVoiceResponse = "Ищу."
             )
         }
 

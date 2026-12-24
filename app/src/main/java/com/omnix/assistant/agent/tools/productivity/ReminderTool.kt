@@ -11,7 +11,9 @@ import com.omnix.assistant.agent.model.ToolRisk
 import com.omnix.assistant.agent.reminder.ReminderAccess
 import com.omnix.assistant.agent.reminder.ReminderLabels
 import com.omnix.assistant.agent.reminder.ReminderManager
+import com.omnix.assistant.agent.reminder.ReminderRepeat
 import com.omnix.assistant.agent.reminder.ReminderStatus
+import com.omnix.assistant.agent.reminder.ReminderTimeFormat
 import com.omnix.assistant.agent.reminder.ReminderTimeParser
 import com.omnix.assistant.core.permission.PermissionPrompts
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -25,6 +27,7 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 
 /**
@@ -34,18 +37,23 @@ import javax.inject.Singleton
  *
  * Фаза [execute] разбирает время и ставит будильник, [verify] читает
  * запись обратно: «поставил» говорится только если она на месте и ждёт.
+ *
+ * «Каждый день в 9 …» — это протокол по времени: он уже умеет повторяться, виден в «Протоколах»
+ * и там же выключается. Раньше такая просьба молча ставилась один раз (аудит 24.12).
  */
 @Singleton
 class ReminderTool @Inject constructor(
     @ApplicationContext private val context: Context,
     private val manager: ReminderManager,
-    private val access: ReminderAccess
+    private val access: ReminderAccess,
+    private val protocols: Provider<CreateAutomationTool>
 ) : OmniTool {
 
     override val toolId: String = TOOL_ID
     override val description: String =
         "Ставит напоминание на время и сообщает о нём уведомлением и голосом: " +
-            "«напомни в 18:00 позвонить маме», «через 20 минут напомни…», «завтра в 10 напомни…»"
+            "«напомни в 18:00 позвонить маме», «через 20 минут…», «в понедельник в 10…», «25 декабря вечером…», " +
+            "«каждый день в 9…». День и время передавай так, как сказал пользователь"
     override val category: ToolCategory = ToolCategory.PRODUCTIVITY
     override val riskLevel: ToolRisk = ToolRisk.LOW
     override val isOffline: Boolean = true
@@ -66,7 +74,7 @@ class ReminderTool @Inject constructor(
             }
             putJsonObject("time") {
                 put("type", "string")
-                put("description", "Когда напомнить: «18:00», «через 20 минут», «завтра в 10:00»")
+                put("description", "Когда напомнить: «18:00», «через 20 минут», «в понедельник в 10:00», «2026-12-25 10:00», «каждый день в 9:00»")
             }
         }
         put("required", buildJsonArray { })
@@ -88,13 +96,26 @@ class ReminderTool @Inject constructor(
                 context.getString(R.string.omnix_reminder_no_text),
                 "MISSING_PARAM"
             )
-            is ReminderTimeParser.Result.Ok -> schedule(parsed, now)
+            is ReminderTimeParser.Result.Ok ->
+                if (parsed.repeat == ReminderRepeat.DAILY) everyDay(parsed) else schedule(parsed, now)
         }
     }
+
+    private suspend fun everyDay(parsed: ReminderTimeParser.Result.Ok): ToolExecutionResult =
+        protocols.get().execute(
+            buildJsonObject {
+                put("name", parsed.text)
+                put("trigger_type", "TIME_SCHEDULE")
+                put("trigger_param", ReminderTimeFormat.clock(parsed.triggerAt))
+                put("tool_action", "voice.say")
+                put("voice_announcement", context.getString(R.string.omnix_reminder_daily_phrase, parsed.text))
+            }
+        )
 
     private suspend fun schedule(parsed: ReminderTimeParser.Result.Ok, now: Long): ToolExecutionResult {
         val created = manager.create(parsed.text, parsed.triggerAt)
         val warnings = mutableListOf<String>()
+        if (parsed.repeat == ReminderRepeat.WEEKLY) warnings += context.getString(R.string.omnix_reminder_warn_once)
         if (!created.exact) {
             // Точные будильники не разрешены: напоминание может опоздать.
             access.openExactAlarmSettingsOnce()
@@ -123,6 +144,8 @@ class ReminderTool @Inject constructor(
     }
 
     override suspend fun verify(arguments: JsonObject, draft: ToolExecutionResult): ToolExecutionResult {
+        // Ежедневное хранится протоколом: номера напоминания у него нет.
+        if (draft.data?.containsKey("trigger") == true) return draft
         val id = (draft.data?.get("id") as? JsonPrimitive)?.longOrNull
             ?: return ToolExecutionResult.failure(
                 "Не удалось подтвердить напоминание: нет номера записи",

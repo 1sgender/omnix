@@ -16,7 +16,9 @@ import org.junit.Test
 
 class RememberFactToolTest {
 
-    private val memory = mockk<OmniMemoryManager>(relaxed = true)
+    private val memory = mockk<OmniMemoryManager>(relaxed = true) {
+        every { workingMemory.getLastMessage() } returns null
+    }
     private val context = mockk<Context> {
         every { getString(R.string.omnix_memory_remembered, any()) } answers {
             "Запомнил: «${(args[1] as Array<*>).first()}»."
@@ -75,6 +77,25 @@ class RememberFactToolTest {
                 confidence = any()
             )
         }
+    }
+
+    /** Alcatel, 24.12: «моего брата зовут Мурад, он живёт в Мары» → «Запомнил: «Мурад»». */
+    @Test
+    fun `one word from the ai becomes the person's own sentence`() = runTest {
+        every { memory.workingMemory.getLastMessage() } returns "моего брата зовут Мурад, он живёт в Мары"
+
+        val result = tool.execute(buildJsonObject { put("key", "brother.name"); put("value", "Мурад") })
+
+        assertEquals("Запомнил: «моего брата зовут Мурад, он живёт в Мары».", result.summary)
+    }
+
+    @Test
+    fun `a phrase with a question is not stored as a fact`() = runTest {
+        every { memory.workingMemory.getLastMessage() } returns "я Мурад, какая завтра погода?"
+
+        val result = tool.execute(buildJsonObject { put("key", "user.name"); put("value", "Мурад") })
+
+        assertEquals("Запомнил: «Мурад».", result.summary)
     }
 
     @Test

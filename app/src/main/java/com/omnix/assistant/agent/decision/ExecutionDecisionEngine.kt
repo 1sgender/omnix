@@ -4,7 +4,9 @@ import android.util.Log
 import com.omnix.assistant.agent.executor.ToolExecutor
 import com.omnix.assistant.agent.fast.CommandFuzzy
 import com.omnix.assistant.agent.fast.CommandText
+import com.omnix.assistant.agent.fast.CompoundCommand
 import com.omnix.assistant.agent.fast.FastCommandRouter
+import com.omnix.assistant.agent.fast.FastRouteResult
 import com.omnix.assistant.agent.fast.MEMORY_IS_NOT_DELETED
 import com.omnix.assistant.agent.fast.SmsDialogManager
 import com.omnix.assistant.agent.journal.JournalStorage
@@ -212,7 +214,7 @@ class ExecutionDecisionEngine @Inject constructor(
         }
 
         return try {
-            decide(request)
+            decideCompound(request) ?: decide(request)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -225,6 +227,44 @@ class ExecutionDecisionEngine @Inject constructor(
                 reason = DecisionReason.UNEXPECTED_ERROR
             )
         }
+    }
+
+    /** «Включи фонарик и поставь громкость на 0»: команды идут по очереди, ответ один на всех. */
+    private suspend fun decideCompound(request: ExecutionRequest): ExecutionResult? {
+        val text = CommandText.normalize(request.text)
+        if (PcCommand.isAboutPc(text) || PcCommand.parse(text) != null) return null
+        val parts = CompoundCommand.split(text) { part ->
+            (fastCommandRouter.route(part) as? FastRouteResult.HandledLocally)?.toolCall?.toolId
+        }
+        if (parts.size < 2) return null
+        Log.i(TAG, "compound command | parts=${parts.size}")
+        val said = mutableListOf<String>()
+        val done = mutableListOf<ExecutionResult.Success>()
+        var failed: ExecutionResult.Error? = null
+        for (part in parts) {
+            when (val result = decide(request.copy(text = part))) {
+                is ExecutionResult.Success -> {
+                    said += withFinalStop(result.text)
+                    done += result
+                }
+                is ExecutionResult.Error -> {
+                    said += withFinalStop(result.message)
+                    failed = result
+                }
+                // Вопрос человеку: сделанное до него названо, остальное — после ответа.
+                is ExecutionResult.ClarificationRequired ->
+                    return result.copy(promptMessage = (said + result.promptMessage).joinToString(" "))
+                is ExecutionResult.ConfirmationRequired ->
+                    return result.copy(promptMessage = (said + result.promptMessage).joinToString(" "))
+            }
+        }
+        val answer = said.joinToString(" ")
+        val last = done.lastOrNull() ?: return failed?.copy(message = answer)
+        return last.copy(
+            text = answer,
+            containsScreenContent = done.any { it.containsScreenContent },
+            metadata = done.fold(emptyMap()) { all, one -> all + one.metadata }
+        )
     }
 
     /** Минимальные команды без объекта нельзя безопасно «додумывать». */
@@ -978,7 +1018,7 @@ class ExecutionDecisionEngine @Inject constructor(
             Log.i(TAG, "route=BLOCKED reason=${if (blocked == null) "OFFLINE" else "NO_OMNIX_PAIR"}")
             return ExecutionResult.Error(
                 message = blocked ?: cloudNeededMessage(request) ?: offlineMessage,
-                reason = DecisionReason.CLOUD_FAILED
+                reason = if (blocked == null) DecisionReason.CLOUD_UNREACHABLE else DecisionReason.CLOUD_FAILED
             )
         }
 
@@ -1103,12 +1143,14 @@ class ExecutionDecisionEngine @Inject constructor(
             }
 
             is Resource.Error -> {
-                Log.w(TAG, "route=CLOUD_AI outcome=FAILED reason=${DecisionReason.CLOUD_FAILED}")
-                val needed = if (NetworkErrorMessages.isUnreachable(cloudResult.exception)) cloudNeededMessage(request) else null
+                val unreachable = NetworkErrorMessages.isUnreachable(cloudResult.exception)
+                val failure = if (unreachable) DecisionReason.CLOUD_UNREACHABLE else DecisionReason.CLOUD_FAILED
+                Log.w(TAG, "route=CLOUD_AI outcome=FAILED reason=$failure")
+                val needed = if (unreachable) cloudNeededMessage(request) else null
                 ExecutionResult.Error(
                     message = needed ?: cloudResult.message
                         ?: "Не удалось связаться с сервером AI. Проверьте ключ в настройках.",
-                    reason = DecisionReason.CLOUD_FAILED
+                    reason = failure
                 )
             }
 

@@ -317,6 +317,9 @@ class MemoryExtractionEngine(
             re("^(?:yatda sakla|yadyňda sakla|yadynda sakla)[,:\\s]+(.+)$")
         )
 
+        /** Что запомнить, если фраза целиком — «запомни …»; иначе null. */
+        fun rememberTarget(text: String): String? = explicitBody(text)?.trimEnd('.', '!', ' ')?.takeIf { it.isNotBlank() }
+
         /** Что стереть, если фраза целиком — приказ забыть; иначе null. */
         fun forgetTarget(text: String): String? = match(FORGET, text)
 

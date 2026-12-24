@@ -10,6 +10,8 @@
     <string name="omnix_reminder_snooze">10 daqiqaga kechiktirish</string>
     <string name="omnix_reminder_status_cancelled">Bekor qilindi</string>
     <string name="omnix_reminder_set">%1$s eslataman: %2$s</string>
+    <string name="omnix_reminder_daily_phrase">Eslataman: %1$s</string>
+    <string name="omnix_reminder_warn_once">hafta kunlari boʻyicha takrorlay olmayman, bir marta qoʻydim</string>
     <string name="omnix_reminder_warn_inexact">aniq vaqt kafolatlanmaydi: sozlamalarda aniq signallarga ruxsat bering</string>
     <string name="omnix_reminder_warn_notifications">bildirishnomalar oʻchirilgan, eslatma faqat ovoz bilan chiqadi</string>
     <string name="omnix_reminder_warn_fullscreen">ekran oʻzi yonmaydi: sozlamalarda toʻliq ekran bildirishnomalariga ruxsat bering</string>

@@ -57,6 +57,8 @@
     <string name="omnix_mem2_cat_note">Заметки</string>
 
     <!-- Прошлые разговоры и просьбы «забудь», «не запоминай», «пока не используй» -->
+    <string name="omnix_memory_offline">Облако не отвечает, говорю по памяти: %1$s.</string>
+    <string name="omnix_memory_offline_past">Облако не отвечает. По памяти, раньше было так: %1$s.</string>
     <string name="omnix_memory_quote">%1$s вы сказали: «%2$s»</string>
     <string name="omnix_memory_forgotten">Хорошо, больше не вспоминаю это и не использую. Запись осталась на телефоне: вернуть её можно в разделе «Я», «Память».</string>
     <string name="omnix_memory_not_kept">Хорошо, это я не запоминаю и потом не упомяну.</string>

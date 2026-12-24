@@ -330,13 +330,20 @@ class FastCommandRouterTest {
     }
 
     // ===========================================
-    // Open app + search (multi-step UI chain)
+    // Open app + search (direct link, or a multi-step UI chain)
     // ===========================================
 
     @Test
     fun `open app with search query is forwarded to planner instead of single open`() {
-        val result = router.route("открой youtube и найди ufc")
+        val result = router.route("открой telegram и найди ufc")
         assertTrue(result is FastRouteResult.ForwardToLlm)
+    }
+
+    @Test
+    fun `youtube search is one step with the query`() {
+        val call = (router.route("Открой YouTube и найди UFC") as FastRouteResult.HandledLocally).toolCall!!
+        assertEquals("device.open_app", call.toolId)
+        assertEquals("""{"app_name":"youtube","search":"ufc"}""", call.arguments.toString())
     }
 
     @Test

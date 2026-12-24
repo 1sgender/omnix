@@ -3,13 +3,17 @@ package com.omnix.assistant.domain.usecases
 import android.content.Context
 import android.util.Log
 import com.omnix.assistant.R
+import com.omnix.assistant.agent.decision.DecisionReason
 import com.omnix.assistant.agent.localai.LocalModelManager
 import com.omnix.assistant.agent.localai.LocalModelState
+import com.omnix.assistant.agent.localai.LocalReplyGuard
 import com.omnix.assistant.agent.memory.manager.OmniMemoryManager
 import com.omnix.assistant.agent.memory.manager.TalkMemory
+import com.omnix.assistant.agent.memory.v2.OfflineAnswer
 import com.omnix.assistant.agent.memory.v2.recall.HandledRequest
 import com.omnix.assistant.agent.memory.v2.recall.HiddenWords
 import com.omnix.assistant.agent.memory.v2.recall.RequestKind
+import com.omnix.assistant.agent.pipeline.ExecutionFailure
 import com.omnix.assistant.agent.reminder.ReminderMessage
 import com.omnix.assistant.agent.decision.AiTierPreference
 import com.omnix.assistant.agent.decision.ExecutionRequest
@@ -278,6 +282,8 @@ class SendPromptUseCase @Inject constructor(
                 saveErrorMessage(text, conversationId)
                 return result.copy(message = text)
             }
+            // Облако недоступно, а ответ записан на телефоне: он и звучит вместо ошибки связи.
+            offlineMemoryText(result.exception, resolvedPrompt)?.let { return answerOnPhone(it, requestId, conversationId) }
             // Авария сохраняется СОБСТВЕННОЙ ролью (mock 2026-09-26), чтобы чат
             // отрисовал её ошибочным пузырём, а не обычным ответом OMNIX.
             saveErrorMessage(errorTextFor(result.message, result.exception), conversationId)
@@ -307,6 +313,21 @@ class SendPromptUseCase @Inject constructor(
         RequestKind.RELEASE -> "Просьба снова использовать отложенное уже выполнена телефоном."
         RequestKind.FORGET, RequestKind.HOLD ->
             "Просьба не вспоминать это уже выполнена телефоном: подтверди одной фразой и не говори «удалено» — запись остаётся на телефоне."
+    }
+
+    /** «Запомни …» и вопрос о записанном без облака; null — память тут не поможет. */
+    private suspend fun offlineMemoryText(exception: Throwable, prompt: String): String? {
+        val reason = (exception as? ExecutionFailure)?.reason
+        if (reason != DecisionReason.CLOUD_UNREACHABLE && reason != DecisionReason.LOCAL_AI_UNCERTAIN) return null
+        if (LocalReplyGuard.isActionRequest(prompt)) return null
+        return when (val answer = memoryManager.answerOffline(prompt)) {
+            is OfflineAnswer.Remembered -> context.getString(R.string.omnix_memory_remembered, answer.text)
+            is OfflineAnswer.Known -> context.getString(
+                if (answer.past) R.string.omnix_memory_offline_past else R.string.omnix_memory_offline,
+                answer.facts.joinToString("; ")
+            )
+            null -> null
+        }
     }
 
     private fun quoteDate(atMs: Long): String = DateFormat.getDateInstance(DateFormat.LONG).format(Date(atMs))

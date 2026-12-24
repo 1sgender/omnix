@@ -10,6 +10,8 @@
     <string name="omnix_reminder_snooze">10 dk ertele</string>
     <string name="omnix_reminder_status_cancelled">İptal edildi</string>
     <string name="omnix_reminder_set">%1$s hatırlatacağım: %2$s</string>
+    <string name="omnix_reminder_daily_phrase">Hatırlatıyorum: %1$s</string>
+    <string name="omnix_reminder_warn_once">haftanın günlerine göre tekrarlayamıyorum, bir kez kurdum</string>
     <string name="omnix_reminder_warn_inexact">tam zaman garanti edilmez: ayarlarda tam alarmlara izin verin</string>
     <string name="omnix_reminder_warn_notifications">bildirimler kapalı, hatırlatma yalnızca sesle çalacak</string>
     <string name="omnix_reminder_warn_fullscreen">ekran kendiliğinden açılmaz: ayarlarda tam ekran bildirimlere izin verin</string>

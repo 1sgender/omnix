@@ -28,8 +28,9 @@ class HinlenClient internal constructor(
         OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
-            // Весь запрос целиком: поиск + подготовка потока должны уложиться в бюджет media-инструмента.
-            .callTimeout(8, TimeUnit.SECONDS)
+            // Через VPN сервис отвечает за 6–9 с (замер 24.12): с пределом 8 с музыка была «недоступна».
+            // Три запроса подряд всё ещё укладываются в бюджет media-инструмента (50 с).
+            .callTimeout(15, TimeUnit.SECONDS)
             .build(),
         HinlenProtocol.BASE_URL
     )

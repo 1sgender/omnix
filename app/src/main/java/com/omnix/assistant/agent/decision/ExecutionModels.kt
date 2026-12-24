@@ -258,6 +258,9 @@ enum class DecisionReason {
     CLOUD_BLOCKED_BY_PRIVACY,
     EXTERNAL_TOOL_BLOCKED_BY_PRIVACY,
     CLOUD_FAILED,
+
+    /** Связи с облаком нет вовсе: на то, что телефон знает сам, он отвечает без него. */
+    CLOUD_UNREACHABLE,
     CLOUD_PLAN_DETECTED,
 
     /** AGENT-CORE: ровно один tool_call из ответа модели — Tool, не Agent. */

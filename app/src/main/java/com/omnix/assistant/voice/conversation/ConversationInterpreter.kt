@@ -10,6 +10,7 @@ import android.media.MediaRecorder
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.omnix.assistant.R
 import com.omnix.assistant.agent.translator.InterpreterContext
 import com.omnix.assistant.agent.translator.LiveInterpretCommand
 import com.omnix.assistant.agent.translator.LiveTranslatorEngine
@@ -17,7 +18,11 @@ import com.omnix.assistant.agent.translator.TranslationResult
 import com.omnix.assistant.core.result.Resource
 import com.omnix.assistant.data.remote.OmnixApiClient
 import com.omnix.assistant.voice.audio.BluetoothAudioRouter
+import com.omnix.assistant.voice.offline.LocalSpeechRecognizer
 import com.omnix.assistant.voice.offline.OfflineSpeechModelStore
+import com.omnix.assistant.voice.offline.OfflineSpeechModels
+import com.omnix.assistant.voice.stt.RecognitionRouting
+import com.omnix.assistant.voice.stt.SpokenLanguageDetector
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -91,8 +96,8 @@ enum class ConversationProblem { MICROPHONE, PERMISSION, RECOGNITION }
 /**
  * Переводчик «один наушник» (17.12; раньше — по наушнику на каждого, но без прошивки
  * наушников раздельный звук работал плохо). Наушник у владельца. Микрофон телефона
- * слушает обоих, сервер распознаёт фразу и называет язык, OMNIX понимает, кто говорит,
- * и переводит только собеседника — владельцу в наушник. Речь владельца не переводится
+ * слушает обоих, сервер распознаёт фразу и называет язык (туркменскую — только сам телефон,
+ * см. [PhraseRoute]), OMNIX понимает, кто говорит, и переводит только собеседника — владельцу в наушник. Речь владельца не переводится
  * (двусторонний режим выключен 17.12 до прошивки наушников).
  *
  * Микрофон слушает и пока звучит перевод: собеседник не ждёт, пока OMNIX договорит, и раньше
@@ -104,7 +109,9 @@ class ConversationInterpreter @Inject constructor(
     private val api: OmnixApiClient,
     private val translator: LiveTranslatorEngine,
     private val audioRouter: BluetoothAudioRouter,
-    private val speechModels: OfflineSpeechModelStore
+    private val speechModels: OfflineSpeechModelStore,
+    private val localSpeech: LocalSpeechRecognizer,
+    private val languageDetector: SpokenLanguageDetector
 ) {
     private val _state = MutableStateFlow(
         TranslatorLanguagePrefs.load(context).let { saved ->
@@ -285,11 +292,12 @@ class ConversationInterpreter @Inject constructor(
     /** Перевод звучит прямо сейчас (динамик или наушник): бип распознавателя не должен его глушить. */
     @Volatile private var translationPlaying = false
 
-    /** Распознавание на сервере: свой микрофон режет речь на фразы и шлёт звук. */
+    /** Свой микрофон режет речь на фразы; распознаёт их сервер, туркменские — телефон. */
     private fun startServerCapture() {
         val scope = runScope ?: return
         val out = inputs ?: return
         _state.update { it.copy(streaming = false, partial = null) }
+        prewarmPhone(scope)
         captureJob = scope.launch(Dispatchers.IO) { capture(out) }
     }
 
@@ -558,28 +566,81 @@ class ConversationInterpreter @Inject constructor(
         }
     }
 
+    /** Распознанная фраза и её язык (null — неизвестен). */
+    private class Phrase(val text: String, val language: String?)
+
+    /** Модели на телефоне грузятся заранее, чтобы первая фраза их не ждала. */
+    private fun prewarmPhone(scope: CoroutineScope) {
+        val theirs = resolver.theirs
+        if (!PhraseRoute.needsLanguage(resolver.mine, theirs)) return
+        scope.launch(Dispatchers.Default) {
+            runCatching { languageDetector.prewarm() }
+            if (theirs == RecognitionRouting.LANG_ON_DEVICE_ONLY) runCatching { localSpeech.prewarm(theirs) }
+        }
+    }
+
+    /** Чей это язык и где распознавать; язык по звуку нужен только разговору с туркменским. */
+    private fun routeOf(utterance: ShortArray): PhraseRoute {
+        val mine = resolver.mine
+        val theirs = resolver.theirs
+        if (!PhraseRoute.needsLanguage(mine, theirs)) return PhraseRoute.SERVER
+        return PhraseRoute.of(mine, theirs, languageDetector.detect(utterance, SAMPLE_RATE))
+    }
+
+    private suspend fun hearOnServer(utterance: ShortArray): Phrase? {
+        val wav = PcmWav.encode(utterance, SAMPLE_RATE)
+        var stt = api.transcribe(wav)
+        val hint = (stt as? Resource.Success)?.let { resolver.retryHint(it.data.language) }
+        if (hint != null) {
+            val again = api.transcribe(wav, languageHint = hint)
+            if (again is Resource.Success && again.data.text.isNotBlank()) stt = again
+        }
+        if (stt !is Resource.Success) {
+            _state.update {
+                it.copy(problem = ConversationProblem.RECOGNITION, problemDetail = (stt as? Resource.Error)?.message)
+            }
+            return null
+        }
+        return Phrase(stt.data.text, stt.data.language)
+    }
+
+    private suspend fun hearTurkmen(utterance: ShortArray): Phrase? {
+        val language = RecognitionRouting.LANG_ON_DEVICE_ONLY
+        if (!localSpeech.isReady(language)) {
+            speechModels.download(OfflineSpeechModels.TK_ASR, overMetered = null)
+            _state.update {
+                it.copy(problem = ConversationProblem.RECOGNITION, problemDetail = context.getString(R.string.tk_model_downloading))
+            }
+            return null
+        }
+        return localSpeech.transcribe(utterance, language)?.let { Phrase(it, language) }
+    }
+
+    /** «Стоп» на моём языке — всегда короткая фраза; длинную мою речь распознавать незачем. */
+    private suspend fun stopIfAsked(utterance: ShortArray): Boolean {
+        val mine = resolver.mine
+        if (utterance.size > SAMPLE_RATE * STOP_PHRASE_SECONDS || !localSpeech.isReady(mine)) return false
+        if (!LiveInterpretCommand.isStop(localSpeech.transcribe(utterance, mine).orEmpty())) return false
+        stop()
+        return true
+    }
+
     /** Распознаёт и переводит фразу; null — фраза не собеседника, пустая или не распозналась. */
     private suspend fun recognize(utterance: ShortArray): Heard? {
         val now = busy.incrementAndGet()
         _state.update { it.copy(working = now > 0) }
         try {
-            val wav = PcmWav.encode(utterance, SAMPLE_RATE)
-            var stt = api.transcribe(wav)
-            val hint = (stt as? Resource.Success)?.let { resolver.retryHint(it.data.language) }
-            if (hint != null) {
-                val again = api.transcribe(wav, languageHint = hint)
-                if (again is Resource.Success && again.data.text.isNotBlank()) stt = again
-            }
-            if (stt !is Resource.Success) {
-                _state.update {
-                    it.copy(problem = ConversationProblem.RECOGNITION, problemDetail = (stt as? Resource.Error)?.message)
-                }
-                return null
-            }
-            val text = stt.data.text.trim()
+            val route = routeOf(utterance)
+            if (route != PhraseRoute.SERVER && stopIfAsked(utterance)) return null
+            val phrase = when (route) {
+                PhraseRoute.MINE -> null
+                PhraseRoute.TURKMEN_ON_PHONE -> hearTurkmen(utterance)
+                PhraseRoute.SERVER -> hearOnServer(utterance)
+            } ?: return null
+            val text = phrase.text.trim()
             if (text.length < 2) return null
             // «Стоп», «хватит», «bes» на своём языке выключают переводчик голосом.
-            val language = stt.data.language
+            val language = phrase.language
             if (LiveInterpretCommand.isStop(text) && (language == null || language == resolver.mine)) {
                 stop()
                 return null
@@ -651,6 +712,8 @@ class ConversationInterpreter @Inject constructor(
         const val ECHO_TAIL_MS = 400L
         /** Сколько ждём сервер, прежде чем взять перевод, сделанный на телефоне. */
         const val SERVER_BUDGET_MS = 1_500L
+        /** Длиннее «стоп» и «хватит» не бывают. */
+        const val STOP_PHRASE_SECONDS = 2
         const val PACK_POLLS = 60
         const val PACK_POLL_MS = 3_000L
         /** Пауза между своим захватом микрофона и распознавателем телефона. */

@@ -12,6 +12,7 @@ import com.omnix.assistant.agent.memory.semantic.SemanticTextMatcher
 import com.omnix.assistant.agent.memory.v2.FactCategory
 import com.omnix.assistant.agent.memory.v2.FactSource
 import com.omnix.assistant.agent.memory.v2.MemoryFact
+import com.omnix.assistant.agent.memory.v2.OfflineAnswer
 import com.omnix.assistant.agent.memory.v2.OmniMemory2
 import com.omnix.assistant.agent.memory.v2.SearchQuery
 import com.omnix.assistant.agent.memory.v2.MemoryStore
@@ -246,6 +247,11 @@ class OmniMemoryManager @Inject constructor(
                 confidence = extracted.confidence
             )
         }
+    }
+
+    /** Что память может ответить сама, когда облако недоступно; null — ей сказать нечего. */
+    suspend fun answerOffline(text: String): OfflineAnswer? = withContext(Dispatchers.IO) {
+        v2()?.let { memory -> guarded(null) { memory.answerOffline(text) } }
     }
 
     /**

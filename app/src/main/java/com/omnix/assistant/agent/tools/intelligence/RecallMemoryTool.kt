@@ -32,7 +32,9 @@ class RecallMemoryTool @Inject constructor(
     }
 
     override suspend fun execute(arguments: JsonObject): ToolExecutionResult {
+        // ИИ иногда зовёт поиск без запроса — тогда ищем по самой фразе человека (аудит 24.12).
         val query = arguments["query"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            .ifEmpty { memoryManager.workingMemory.getLastMessage().orEmpty() }
         val memories = memoryManager.recall(query, limit = 4)
 
         if (memories.isEmpty()) {

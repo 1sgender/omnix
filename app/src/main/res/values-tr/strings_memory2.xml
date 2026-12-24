@@ -57,6 +57,8 @@
     <string name="omnix_mem2_cat_note">Notlar</string>
 
     <!-- Прошлые разговоры и просьбы «забудь», «не запоминай», «пока не используй» -->
+    <string name="omnix_memory_offline">Bulut yanıt vermiyor, aklımdakini söylüyorum: %1$s.</string>
+    <string name="omnix_memory_offline_past">Bulut yanıt vermiyor. Aklımda kaldığına göre önceden şöyleydi: %1$s.</string>
     <string name="omnix_memory_quote">%1$s tarihinde şöyle dediniz: “%2$s”</string>
     <string name="omnix_memory_forgotten">Tamam, bunu artık hatırlatmıyor ve kullanmıyorum. Kayıt telefonda duruyor: Ben, Bellek bölümünden geri alabilirsiniz.</string>
     <string name="omnix_memory_not_kept">Tamam, bunu aklımda tutmuyorum ve sonra sözünü etmeyeceğim.</string>
