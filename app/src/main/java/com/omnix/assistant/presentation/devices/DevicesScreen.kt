@@ -31,9 +31,9 @@ import com.omnix.assistant.presentation.components.OmnixAppearanceLineIcon
 import com.omnix.assistant.presentation.components.OmnixBluetoothLineIcon
 import com.omnix.assistant.presentation.components.OmnixCallLineIcon
 import com.omnix.assistant.presentation.components.OmnixChatBubbleLineIcon
-import com.omnix.assistant.presentation.components.OmnixGlobeLineIcon
 import com.omnix.assistant.presentation.components.OmnixHeadphonesLineIcon
 import com.omnix.assistant.presentation.components.OmnixInfoLineIcon
+import com.omnix.assistant.presentation.components.OmnixLocationLineIcon
 import com.omnix.assistant.presentation.components.OmnixMicLineIcon
 import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
 import com.omnix.assistant.presentation.components.OmnixPlayLineIcon
@@ -42,6 +42,7 @@ import com.omnix.assistant.presentation.components.OmnixProgressBar
 import com.omnix.assistant.presentation.components.OmnixSecondaryButton
 import com.omnix.assistant.presentation.components.OmnixSegments
 import com.omnix.assistant.presentation.components.OmnixSparkLineIcon
+import com.omnix.assistant.presentation.components.OmnixWifiLineIcon
 import com.omnix.assistant.presentation.components.clipLabel
 import com.omnix.assistant.presentation.components.omnixCard
 import com.omnix.assistant.presentation.design.OmnixTheme
@@ -83,6 +84,8 @@ fun DevicesScreen(
     onFind: () -> Unit = {},
     onOpenSystemBluetooth: () -> Unit = {},
     onRequestPermissions: (List<String>) -> Unit = {},
+    /** Мастер включения службы специальных возможностей. */
+    onOpenAccessibility: () -> Unit = {},
     onBack: (() -> Unit)? = null,
     /** «Мои наушники» (пары OMNIX аккаунта); в превью/тестах пусто. */
     pairsSection: @Composable () -> Unit = {}
@@ -112,13 +115,13 @@ fun DevicesScreen(
 
         // Только то, что ждёт действия: «Доступно» человеку ничего не говорит
         // (замечание владельца 2026-10-21), а серое «нельзя» — тем более.
-        val needAction = capabilities.filter { capabilityDot(it.status) == CapabilityDotToken.ATTENTION }
+        val needAction = capabilitiesToFix(capabilities)
         if (needAction.isNotEmpty()) {
             OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_devices_on_this_phone))
             OmnixSettingsGroup {
                 needAction.forEachIndexed { index, group ->
                     if (index > 0) OmnixGroupDivider(afterIcon = true)
-                    CapabilityGroupRow(group = group, onRequestPermissions = onRequestPermissions)
+                    CapabilityGroupRow(group, onRequestPermissions, onOpenAccessibility)
                 }
             }
         }
@@ -233,10 +236,12 @@ private fun LiveMicChoice(
 @Composable
 private fun CapabilityGroupRow(
     group: CapabilityGroupUi,
-    onRequestPermissions: (List<String>) -> Unit
+    onRequestPermissions: (List<String>) -> Unit,
+    onOpenAccessibility: () -> Unit
 ) {
     val status = group.status
     val permission = status as? CapabilityStatus.PermissionRequired
+    val service = capabilityGroupToken(group.capability.id) == CapabilityGroupToken.ACCESSIBILITY
     OmnixSettingRow(
         title = capabilityGroupTitle(group.capability.id),
         subtitle = when (status) {
@@ -244,14 +249,24 @@ private fun CapabilityGroupRow(
             else -> capabilityStatusText(capabilityStatusLabel(status))
         },
         icon = capabilityIcon(group.capability.id),
-        action = permission?.let { stringResource(R.string.omnix_reminders_allow) },
-        onClick = permission?.let { needed -> { onRequestPermissions(needed.permissions) } }
+        action = when {
+            permission != null -> stringResource(R.string.omnix_reminders_allow)
+            service -> stringResource(R.string.omnix_messages_access_off)
+            else -> null
+        },
+        onClick = when {
+            permission != null -> {
+                { onRequestPermissions(permission.permissions) }
+            }
+            service -> onOpenAccessibility
+            else -> null
+        }
     )
 }
 
 private fun capabilityIcon(id: String): ImageVector = when (capabilityGroupToken(id)) {
     CapabilityGroupToken.BLUETOOTH -> OmnixBluetoothLineIcon
-    CapabilityGroupToken.WIFI -> OmnixGlobeLineIcon
+    CapabilityGroupToken.WIFI -> OmnixWifiLineIcon
     CapabilityGroupToken.BRIGHTNESS -> OmnixAppearanceLineIcon
     CapabilityGroupToken.SCREENSHOT -> OmnixOnDeviceLineIcon
     CapabilityGroupToken.APPS -> OmnixSparkLineIcon
@@ -259,7 +274,7 @@ private fun capabilityIcon(id: String): ImageVector = when (capabilityGroupToken
     CapabilityGroupToken.CALL -> OmnixCallLineIcon
     CapabilityGroupToken.MEDIA -> OmnixPlayLineIcon
     CapabilityGroupToken.ACCESSIBILITY -> OmnixAccessibilityLineIcon
-    CapabilityGroupToken.LOCATION -> OmnixGlobeLineIcon
+    CapabilityGroupToken.LOCATION -> OmnixLocationLineIcon
     CapabilityGroupToken.OTHER -> OmnixInfoLineIcon
 }
 

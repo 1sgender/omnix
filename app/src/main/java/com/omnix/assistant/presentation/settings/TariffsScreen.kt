@@ -132,6 +132,11 @@ private fun PlanComparison(plans: List<TariffPlan>, currentRank: Int) {
             style = OmnixTheme.typography.headline,
             color = colors.textPrimary
         )
+        Text(
+            text = stringResource(R.string.pay_compare_note),
+            style = OmnixTheme.typography.caption,
+            color = colors.textSecondary
+        )
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Spacer(Modifier.weight(1.3f))
             plans.forEach { plan ->
@@ -149,7 +154,7 @@ private fun PlanComparison(plans: List<TariffPlan>, currentRank: Int) {
                         text = if (plan.isFree) {
                             stringResource(R.string.pay_price_free)
                         } else {
-                            stringResource(R.string.pay_price_month, formatPrice(plan.priceMinor, plan.currency))
+                            formatPrice(plan.priceMinor, plan.currency)
                         },
                         style = OmnixTheme.typography.caption2,
                         color = colors.textSecondary,

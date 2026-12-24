@@ -283,7 +283,7 @@
     <string name="omnix_privacy_voice_history">Voice history</string>
     <string name="omnix_privacy_stored_on_device">Stored on this phone</string>
     <string name="omnix_privacy_not_stored">Not stored</string>
-    <string name="omnix_privacy_cloud_controlled">Sent right away, without asking. To keep everything on the phone, choose “Local” in “AI model”</string>
+    <string name="omnix_privacy_cloud_controlled">Sent right away, without asking. To keep everything on the phone, choose “Local” in the model list in the chat</string>
     <string name="omnix_privacy_permissions">Permissions</string>
     <string name="omnix_privacy_delete_history">Delete voice history</string>
     <string name="omnix_privacy_confirmations">Confirmations</string>
@@ -395,8 +395,8 @@
     <string name="omnix_advanced_accessibility">Screen reading and tapping</string>
     <string name="omnix_advanced_accessibility_body">Lets OMNIX read your screen and tap for you.</string>
     <string name="omnix_advanced_accessibility_action">Open Android settings</string>
-    <string name="omnix_advanced_nearmiss_title">Record near-misses (model v0.2)</string>
-    <string name="omnix_advanced_nearmiss_body">On by default in this build: saves a 2.5-second audio tail whenever \"Omni\" is almost recognized — training data for the v0.2 model. Stored only on this device (max 40 MB), no personal data. Turn off to opt out; \"Delete recordings\" removes everything.</string>
+    <string name="omnix_advanced_nearmiss_title">Record near-misses of «Omni»</string>
+    <string name="omnix_advanced_nearmiss_body">Saves 2.5 seconds of sound when «Omni» is almost recognized: the model learns from it. Stored only on this phone, up to 40 MB. On by default; turn it off if you don\'t want it.</string>
     <string name="omnix_advanced_nearmiss_clear">Delete recordings</string>
     <string name="omnix_advanced_save">Save</string>
     <string name="omnix_advanced_saved">Saved</string>
@@ -596,7 +596,7 @@
     <string name="omnix_privacy_where_device_body">Memory, chat history, protocols, voice</string>
     <string name="omnix_privacy_where_cloud">In the cloud</string>
     <string name="omnix_privacy_where_cloud_body">The text of a request, the latest chat messages, attached photos and files, matching facts from memory. Turkmen and interpreter phrases also go as short audio for recognition</string>
-    <string name="omnix_protocols_subtitle">Omni does it on its own — by time, place or event</string>
+    <string name="omnix_protocols_subtitle">OMNIX does it on its own — by time, place or event</string>
     <string name="omnix_protocols_new_label">New protocol</string>
     <string name="omnix_protocols_yours_label">Your protocols</string>
     <string name="omnix_protocols_active_count">Active: %d</string>
@@ -607,8 +607,8 @@
     <string name="omnix_wake_training_hint">Teach OMNIX to recognise your voice. It also learns by itself: a command right after «Omni» means it was you; silence means a false wake.</string>
     <string name="omnix_wake_training_filter_on">Personal filter is on: «me» samples — %1$d, «not me» — %2$d.</string>
     <string name="omnix_wake_training_filter_off">«Me» samples: %1$d. Still needed for the personal filter: %2$d.</string>
-    <string name="omnix_wake_training_record">Record «Omni» (%1$d / %2$d)</string>
-    <string name="omnix_wake_training_recording">Say «Omni»… (%1$d / %2$d)</string>
+    <string name="omnix_wake_training_record">Record «Omni»</string>
+    <string name="omnix_wake_training_recording">Say «Omni»…</string>
     <string name="omnix_wake_training_accepted">Saved. Say it again differently: quieter, louder, from further away.</string>
     <string name="omnix_wake_training_rejected">Didn\'t hear «Omni». Say it again a little louder.</string>
     <string name="omnix_wake_training_background_header">Background check</string>
@@ -626,7 +626,7 @@
     <string name="omnix_offline_ru_voice_credit">Russian voice: trained on the SOVA Dataset (Virtual Assistant, LLC, sova.ai), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ . Changes: one speaker selected, audio normalised, Piper (VITS) model fine-tuned.</string>
     <string name="omnix_offline_tk_asr">Turkmen speech recognition</string>
     <string name="omnix_offline_ru_asr">Russian speech recognition</string>
-    <string name="omnix_offline_ru_asr_hq">Russian, improved</string>
+    <string name="omnix_offline_ru_asr_hq">Improved Russian speech recognition</string>
     <string name="omnix_offline_state_soon">Coming soon</string>
     <string name="omnix_offline_state_installed">Installed</string>
     <string name="omnix_offline_state_not_installed">Not downloaded · %1$d MB</string>

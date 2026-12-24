@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.os.LocaleList
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -234,64 +235,70 @@ class ScreenTourTest {
         Shot("31_chat_menu") { ChatMenu(MessageRole.ASSISTANT) },
         Shot("32_chat_menu_mine_light", light = true) { ChatMenu(MessageRole.USER) },
         Shot("33_reminder_card") {
-            ReminderCard(
-                reminder = ReminderEntity(id = 1, text = "Позвонить в аптеку", triggerAt = now + HOUR_MS),
-                onEdit = { _, _ -> },
-                onCancel = {},
-                modifier = Modifier.systemBarsPadding().padding(16.dp)
-            )
+            // В ленте чата высота карточки по содержимому, а не во весь экран.
+            Column(Modifier.systemBarsPadding().padding(16.dp)) {
+                ReminderCard(
+                    reminder = ReminderEntity(id = 1, text = "Позвонить в аптеку", triggerAt = now + HOUR_MS),
+                    onEdit = { _, _ -> },
+                    onCancel = {}
+                )
+            }
         },
         Shot("34_mail") { MailConnectDialog(MailUiState(), onConnect = { _, _, _ -> }, onDisconnect = {}, onDismiss = {}) },
         Shot("35_permission") { PermissionSettingsDialog(accessLabel = "Микрофон", onOpenSettings = {}, onDismiss = {}) },
-        Shot("36_offline_pack") { OfflinePackDialog(totalSizeMb = 640, onDownloadAny = {}, onDownloadWifi = {}, onLater = {}) }
+        Shot("36_offline_pack") { OfflinePackDialog(totalSizeMb = 886, onDownloadAny = {}, onDownloadWifi = {}, onLater = {}) }
     )
 
     @Composable
-    private fun Profile() = ProfileScreen(
-        userName = "Мерген",
-        license = ProfileLicense.ACTIVE,
-        expiryText = "24 января 2027 г.",
-        deviceName = "Samsung Galaxy",
-        onSaveName = {},
-        modifier = Modifier.systemBarsPadding(),
-        onBack = {},
-        planState = MePlanState(
-            planId = "plus",
-            meters = listOf(
-                PlanMeter(PlanMeterKind.FLASH, limit = 100, left = 64),
-                PlanMeter(PlanMeterKind.SEARCH, limit = 30, left = 30),
-                PlanMeter(PlanMeterKind.TRANSLATION, limit = 200, left = 12),
-                PlanMeter(PlanMeterKind.EAR, limit = 60, left = null)
+    private fun Profile() {
+        ProfileScreen(
+            userName = "Мерген",
+            license = ProfileLicense.ACTIVE,
+            expiryText = "24 января 2027 г.",
+            deviceName = "Samsung Galaxy",
+            onSaveName = {},
+            modifier = Modifier.systemBarsPadding(),
+            onBack = {},
+            planState = MePlanState(
+                planId = "pro",
+                meters = listOf(
+                    PlanMeter(PlanMeterKind.FLASH, limit = 100, left = 64),
+                    PlanMeter(PlanMeterKind.SEARCH, limit = 30, left = 30),
+                    PlanMeter(PlanMeterKind.TRANSLATION, limit = 200, left = 12),
+                    PlanMeter(PlanMeterKind.EAR, limit = 60, left = null)
+                )
             )
         )
-    )
+    }
 
     @Composable
-    private fun Tariffs() = TariffsScreen(
-        state = TariffsUiState(
-            loading = false,
-            currentPlanId = "free",
-            catalog = TariffsCatalog(
-                plans = listOf(
-                    TariffPlan("free", "Free", 0, "TMT", 30),
-                    TariffPlan(
-                        "plus", "Plus", 5_000, "TMT", 30,
-                        PlanEntitlements(dailyBaseAi = 100, dailyWebSearch = 30, maxAutomations = 20, screenReading = true)
+    private fun Tariffs() {
+        TariffsScreen(
+            state = TariffsUiState(
+                loading = false,
+                currentPlanId = "free",
+                catalog = TariffsCatalog(
+                    plans = listOf(
+                        TariffPlan("free", "OMNIX Free", 0, "TMT", 30),
+                        TariffPlan(
+                            "pro", "OMNIX Pro", 5_000, "TMT", 30,
+                            PlanEntitlements(dailyBaseAi = 100, dailyWebSearch = 30, maxAutomations = 20, screenReading = true)
+                        ),
+                        TariffPlan(
+                            "max", "OMNIX Max", 49_900, "TMT", 30,
+                            PlanEntitlements(dailyBaseAi = 300, dailyWebSearch = 100, maxAutomations = 50, screenReading = true, uiControl = true)
+                        )
                     ),
-                    TariffPlan(
-                        "pro", "Pro", 15_000, "TMT", 30,
-                        PlanEntitlements(dailyBaseAi = 300, dailyWebSearch = 100, maxAutomations = 50, screenReading = true, uiControl = true)
-                    )
-                ),
-                contacts = listOf(PaymentContact("PHONE", "+993 00 000000", "Касса")),
-                orders = listOf(ManualOrder("1", "A-1042", "plus", ManualOrderStatus.PENDING, 5_000, "TMT", "2026-12-31T12:00:00Z"))
-            )
-        ),
-        onRequest = {},
-        onRefresh = {},
-        modifier = Modifier.systemBarsPadding(),
-        onBack = {}
-    )
+                    contacts = listOf(PaymentContact("PHONE", "+993 00 000000", "Касса")),
+                    orders = listOf(ManualOrder("1", "A-1042", "pro", ManualOrderStatus.PENDING, 5_000, "TMT", "2026-12-31T12:00:00Z"))
+                )
+            ),
+            onRequest = {},
+            onRefresh = {},
+            modifier = Modifier.systemBarsPadding(),
+            onBack = {}
+        )
+    }
 
     private fun memory() = MemoryUiState(
         activeCount = 4,
@@ -311,8 +318,9 @@ class ScreenTourTest {
         MemoryFactUi(id, text, category, FactStatus.ACTIVE, phoneOnly, now - id * HOUR_MS)
 
     @Composable
-    private fun Copy(state: MemoryCopyState) =
+    private fun Copy(state: MemoryCopyState) {
         MemoryCopyScreen(state = state, screen = CopyScreenState(), modifier = Modifier.systemBarsPadding(), onBack = {})
+    }
 
     @Composable
     private fun Devices(clip: ClipState) {
@@ -337,13 +345,15 @@ class ScreenTourTest {
     }
 
     @Composable
-    private fun Translator(state: ConversationState) = TranslatorScreen(
-        state = state,
-        isOnline = true,
-        outputToPhone = false,
-        languages = TranslationLanguages.SUPPORTED,
-        modifier = Modifier.systemBarsPadding()
-    )
+    private fun Translator(state: ConversationState) {
+        TranslatorScreen(
+            state = state,
+            isOnline = true,
+            outputToPhone = false,
+            languages = TranslationLanguages.SUPPORTED,
+            modifier = Modifier.systemBarsPadding()
+        )
+    }
 
     private fun talk() = ConversationState(
         running = true,
@@ -357,14 +367,18 @@ class ScreenTourTest {
     )
 
     @Composable
-    private fun Gate(state: EarbudsGateUiState) = EarbudsGateScreen(state = state, onBind = {}, onOperatorContinue = {})
+    private fun Gate(state: EarbudsGateUiState) {
+        EarbudsGateScreen(state = state, onBind = {}, onOperatorContinue = {})
+    }
 
     @Composable
-    private fun ChatMenu(role: MessageRole) = ChatMessageMenu(
-        message = Message(id = 1, role = role, text = "Завтра в Ашхабаде ясно, днём до +9. Подробнее: https://example.com", timestamp = now),
-        callbacks = ChatMessageCallbacks(onEdit = {}, onSendAgain = null, onDelete = {}),
-        onDismiss = {}
-    )
+    private fun ChatMenu(role: MessageRole) {
+        ChatMessageMenu(
+            message = Message(id = 1, role = role, text = "Завтра в Ашхабаде ясно, днём до +9. Подробнее: https://example.com", timestamp = now),
+            callbacks = ChatMessageCallbacks(onEdit = {}, onSendAgain = null, onDelete = {}),
+            onDismiss = {}
+        )
+    }
 
     private companion object {
         const val START_MS = 6_000L

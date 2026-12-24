@@ -47,4 +47,17 @@
     <string name="omnix_wake_training_progress">Жазылды: %1$d / %2$d</string>
     <string name="omnix_me_section_voice">Құлаққап және дауыс</string>
     <string name="omnix_me_section_data">Жад және құпиялылық</string>
+    <string name="pay_compare_note">Күніне қанша қолжетімді</string>
+    <string name="omnix_diagnostics_details">Техникалық деректер</string>
+    <string name="omnix_diag_hint_wake">«Дауыс» бөлімінде тыңдауды қосып, «Омни» деңіз</string>
+    <string name="omnix_diag_hint_mic">Микрофонға рұқсат беріп, оны басқа қолданба пайдаланбай тұрғанын тексеріңіз</string>
+    <string name="omnix_diag_hint_stt">Телефонда сөзді тану қызметі жоқ</string>
+    <string name="omnix_diag_hint_local_ai">Телефондағы модель дайын емес. «Жасанды интеллект моделі» бөлімін ашыңыз</string>
+    <string name="omnix_diag_hint_cloud_ai">Сервер жауап бермейді немесе белсенді лицензия жоқ</string>
+    <string name="omnix_diag_hint_bluetooth">Bluetooth қосыңыз</string>
+    <string name="omnix_diag_hint_clip">OMNIX құлаққабы қосылмаған</string>
+    <string name="omnix_diag_hint_permissions">Бәріне рұқсат берілмеген: микрофон, хабарландырулар немесе Bluetooth</string>
+    <string name="omnix_diag_hint_tts">Дауыс әлі дайын емес. Тексеруді қайталаңыз</string>
+    <string name="omnix_diag_hint_network">Интернет жоқ</string>
+    <string name="omnix_diag_hint_battery">Заряд аз</string>
 </resources>

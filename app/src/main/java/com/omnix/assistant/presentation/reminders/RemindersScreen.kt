@@ -206,7 +206,7 @@ fun RemindersScreen(
             onSelect = { selectedEpochDay = it.toEpochDay() },
             onToday = { selectedEpochDay = LocalDate.now(zone).toEpochDay() }
         )
-                DayList(
+        DayList(
             date = selected,
             items = dayItems,
             loading = reminders == null,
@@ -455,7 +455,7 @@ private fun AccessWarning(state: ReminderAccessState, onFix: () -> Unit) {
     OmnixStatusCard(
         icon = OmnixBellLineIcon,
         title = stringResource(R.string.omnix_reminders_access_title),
-        body = lines.joinToString("\n") { line -> line.replaceFirstChar { it.uppercase() } },
+        body = lines.joinToString("\n") { line -> line.replaceFirstChar { it.uppercase() } + "." },
         tone = OmnixTone.PROBLEM
     ) {
         OmnixPrimaryButton(

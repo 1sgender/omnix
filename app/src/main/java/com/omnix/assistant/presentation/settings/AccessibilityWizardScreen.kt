@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -81,6 +82,7 @@ internal fun AccessibilityWizardScreen(
             ),
             tone = if (enabled) OmnixTone.READY else OmnixTone.WAITING
         )
+        Spacer(Modifier.height(OmnixTheme.spacing.sm))
         OmnixHint(stringResource(R.string.omnix_a11y_why))
         OmnixHint(stringResource(R.string.omnix_a11y_optional))
 
@@ -118,7 +120,7 @@ internal fun AccessibilityWizardScreen(
 @Composable
 private fun StepButton(text: String, current: Boolean, onClick: () -> Unit) {
     if (current) {
-        OmnixPrimaryButton(text = text, onClick = onClick, modifier = Modifier.padding(top = OmnixTheme.spacing.xs))
+        OmnixPrimaryButton(text = text, onClick = onClick, modifier = Modifier.fillMaxWidth().padding(top = OmnixTheme.spacing.xs))
     } else {
         OmnixPill(text = text, onClick = onClick)
     }

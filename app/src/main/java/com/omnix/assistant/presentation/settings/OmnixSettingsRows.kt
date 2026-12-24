@@ -109,11 +109,12 @@ fun OmnixSettingRow(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
-    val spacing = OmnixTheme.spacing
     val colors = OmnixTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val stackValue = value != null && value.length > 18
+    // Длинная кнопка сжимала название в узкий столбик: ей место под текстом.
+    val stackAction = action != null && action.length > MAX_SIDE_ACTION
     val rowBackground by animateColorAsState(
         targetValue = if (pressed && enabled) colors.surfaceElevated else Color.Transparent,
         animationSpec = tween(120),
@@ -175,6 +176,9 @@ fun OmnixSettingRow(
                     color = colors.textSecondary
                 )
             }
+            if (stackAction && action != null) {
+                OmnixPillLabel(action, Modifier.padding(top = OmnixTheme.spacing.xs), enabled = enabled)
+            }
         }
         if (!stackValue && value != null) {
             Text(
@@ -185,7 +189,7 @@ fun OmnixSettingRow(
                 modifier = Modifier.widthIn(max = 150.dp)
             )
         }
-        action?.let { OmnixPillLabel(it, enabled = enabled) }
+        action?.takeUnless { stackAction }?.let { OmnixPillLabel(it, enabled = enabled) }
         trailing?.let {
             it()
         }
@@ -536,6 +540,9 @@ fun OmnixGroupDivider(modifier: Modifier = Modifier, afterIcon: Boolean = false)
             .background(OmnixTheme.colors.border)
     )
 }
+
+/** Сколько букв помещается в кнопку справа от названия. */
+private const val MAX_SIDE_ACTION = 14
 
 private val ROW_GUTTER = 14.dp
 private val ROW_PADDING = 10.dp

@@ -47,4 +47,17 @@
     <string name="omnix_wake_training_progress">Yozildi: %1$d / %2$d</string>
     <string name="omnix_me_section_voice">Quloqchin va ovoz</string>
     <string name="omnix_me_section_data">Xotira va maxfiylik</string>
+    <string name="pay_compare_note">Bir kunda qancha mumkin</string>
+    <string name="omnix_diagnostics_details">Texnik maʼlumotlar</string>
+    <string name="omnix_diag_hint_wake">«Ovoz» bo‘limida tinglashni yoqing va «Omni» deng</string>
+    <string name="omnix_diag_hint_mic">Mikrofonga ruxsat bering va uni boshqa ilova band qilmaganini tekshiring</string>
+    <string name="omnix_diag_hint_stt">Telefonda nutqni tanish xizmati yo‘q</string>
+    <string name="omnix_diag_hint_local_ai">Telefondagi model tayyor emas. «Sunʼiy intellekt modeli» bo‘limini oching</string>
+    <string name="omnix_diag_hint_cloud_ai">Server javob bermayapti yoki faol litsenziya yo‘q</string>
+    <string name="omnix_diag_hint_bluetooth">Bluetooth’ni yoqing</string>
+    <string name="omnix_diag_hint_clip">OMNIX quloqchinlari ulanmagan</string>
+    <string name="omnix_diag_hint_permissions">Hammasiga ruxsat berilmagan: mikrofon, bildirishnomalar yoki Bluetooth</string>
+    <string name="omnix_diag_hint_tts">Ovoz hali tayyor emas. Tekshiruvni takrorlang</string>
+    <string name="omnix_diag_hint_network">Internet yo‘q</string>
+    <string name="omnix_diag_hint_battery">Quvvat kam</string>
 </resources>

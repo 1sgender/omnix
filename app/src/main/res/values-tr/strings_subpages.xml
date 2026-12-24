@@ -47,4 +47,17 @@
     <string name="omnix_wake_training_progress">Kaydedildi: %1$d / %2$d</string>
     <string name="omnix_me_section_voice">Kulaklık ve ses</string>
     <string name="omnix_me_section_data">Hafıza ve gizlilik</string>
+    <string name="pay_compare_note">Günlük kullanım hakkı</string>
+    <string name="omnix_diagnostics_details">Teknik bilgiler</string>
+    <string name="omnix_diag_hint_wake">“Ses” bölümünde dinlemeyi açın ve «Omni» deyin</string>
+    <string name="omnix_diag_hint_mic">Mikrofona izin verin ve başka bir uygulamanın kullanmadığını kontrol edin</string>
+    <string name="omnix_diag_hint_stt">Telefonda konuşma tanıma hizmeti yok</string>
+    <string name="omnix_diag_hint_local_ai">Telefondaki model hazır değil. “Yapay zekâ modeli” bölümünü açın</string>
+    <string name="omnix_diag_hint_cloud_ai">Sunucu yanıt vermiyor veya etkin lisans yok</string>
+    <string name="omnix_diag_hint_bluetooth">Bluetooth’u açın</string>
+    <string name="omnix_diag_hint_clip">OMNIX kulaklık bağlı değil</string>
+    <string name="omnix_diag_hint_permissions">Bazı izinler eksik: mikrofon, bildirimler veya Bluetooth</string>
+    <string name="omnix_diag_hint_tts">Ses henüz hazır değil. Denetimi yineleyin</string>
+    <string name="omnix_diag_hint_network">İnternet yok</string>
+    <string name="omnix_diag_hint_battery">Pil az</string>
 </resources>

@@ -89,10 +89,9 @@ val OmnixBoltLineIcon: ImageVector = omnixLineIcon(
 /** The on-device chip in the Home status pill. */
 val OmnixOnDeviceLineIcon: ImageVector = omnixLineIcon(
     "OnDevice",
-    "M12 3v3",
-    // rect x=6 y=6 w=12 h=15 rx=2
-    "M8 6h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2z",
-    "M10 11h4"
+    // rect x=6.5 y=2.5 w=11 h=19 rx=2.5
+    "M9 2.5h6a2.5 2.5 0 0 1 2.5 2.5v14a2.5 2.5 0 0 1-2.5 2.5h-6a2.5 2.5 0 0 1-2.5-2.5v-14a2.5 2.5 0 0 1 2.5-2.5z",
+    "M10.5 18.5h3"
 )
 
 /** Ноутбук: экран и подставка. */
@@ -263,11 +262,40 @@ val OmnixAppearanceLineIcon: ImageVector = omnixLineIcon(
 )
 
 /** Язык: буква «A» и знак перевода. */
-val OmnixGlobeLineIcon: ImageVector = omnixLineIcon(
-    "Globe",
+val OmnixLanguageLineIcon: ImageVector = omnixLineIcon(
+    "Language",
     "M3 18l4.5-11L12 18", "M4.6 14.2h5.8",
     "M14 9h7", "M17.5 7v2",
     "M15 9c.7 3 2.5 5.5 5.5 7", "M20 9c-.6 3-2.4 5.5-5.5 7"
+)
+
+/** Сеть, сайт: глобус с меридианами. */
+val OmnixGlobeLineIcon: ImageVector = omnixLineIcon(
+    "Globe",
+    // circle cx=12 cy=12 r=9
+    "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0",
+    "M3 12h18",
+    "M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9", "M12 3c-2.6 2.6-3.8 5.6-3.8 9s1.2 6.4 3.8 9"
+)
+
+/** Wi-Fi: три дуги и точка. */
+val OmnixWifiLineIcon: ImageVector = omnixLineIcon(
+    "Wifi",
+    "M2.5 9.5a13.5 13.5 0 0 1 19 0", "M5.8 13a8.8 8.8 0 0 1 12.4 0", "M9 16.3a4.3 4.3 0 0 1 6 0", "M12 19.5v.01"
+)
+
+/** Место: метка на карте. */
+val OmnixLocationLineIcon: ImageVector = omnixLineIcon(
+    "Location",
+    "M12 21.5c4.5-4.6 7-8.2 7-11.5a7 7 0 1 0-14 0c0 3.3 2.5 6.9 7 11.5z",
+    "M9.5 10a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0"
+)
+
+/** Показать скрытое: глаз. */
+val OmnixEyeLineIcon: ImageVector = omnixLineIcon(
+    "Eye",
+    "M2.5 12c2.4-4.4 5.6-6.5 9.5-6.5s7.1 2.1 9.5 6.5c-2.4 4.4-5.6 6.5-9.5 6.5s-7.1-2.1-9.5-6.5z",
+    "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"
 )
 
 /** Уведомления: колокольчик. */

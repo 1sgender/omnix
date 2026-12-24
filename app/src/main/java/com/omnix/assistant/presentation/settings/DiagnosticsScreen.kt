@@ -20,8 +20,11 @@ import com.omnix.assistant.presentation.components.OmnixAccessibilityLineIcon
 import com.omnix.assistant.presentation.components.OmnixBatteryLineIcon
 import com.omnix.assistant.presentation.components.OmnixBluetoothLineIcon
 import com.omnix.assistant.presentation.components.OmnixCloudLineIcon
+import com.omnix.assistant.presentation.components.OmnixDetails
 import com.omnix.assistant.presentation.components.OmnixGlobeLineIcon
 import com.omnix.assistant.presentation.components.OmnixHeadphonesLineIcon
+import com.omnix.assistant.presentation.components.OmnixHint
+import com.omnix.assistant.presentation.components.OmnixInfoLineIcon
 import com.omnix.assistant.presentation.components.OmnixKeyLineIcon
 import com.omnix.assistant.presentation.components.OmnixLockLineIcon
 import com.omnix.assistant.presentation.components.OmnixMicLineIcon
@@ -91,6 +94,13 @@ fun DiagnosticsScreen(
             rows.forEachIndexed { index, result ->
                 if (index > 0) OmnixGroupDivider(afterIcon = true)
                 DiagnosticRow(result = result)
+            }
+        }
+        val details = rows.filter { it.detail.isNotEmpty() }
+        if (details.isNotEmpty()) {
+            Spacer(Modifier.height(spacing.md))
+            OmnixDetails(title = stringResource(R.string.omnix_diagnostics_details), icon = OmnixInfoLineIcon) {
+                details.forEach { OmnixHint(stringResource(titleFor(it.id)) + ": " + it.detail) }
             }
         }
 
@@ -166,9 +176,10 @@ fun DiagnosticsScreen(
 private fun DiagnosticRow(result: DiagnosticResult) {
     val colors = OmnixTheme.colors
     val bad = result.status == DiagnosticStatus.FAIL
+    val problem = bad || result.status == DiagnosticStatus.WARNING
     OmnixSettingRow(
         title = stringResource(titleFor(result.id)),
-        subtitle = result.detail.ifEmpty { null },
+        subtitle = if (problem) stringResource(hintFor(result.id)) else null,
         icon = iconFor(result.id),
         trailing = {
             Text(
@@ -192,6 +203,23 @@ private fun statusText(status: DiagnosticStatus): Int = when (status) {
     DiagnosticStatus.NA -> R.string.omnix_diag_status_na
     DiagnosticStatus.RUNNING -> R.string.omnix_diag_status_running
     DiagnosticStatus.PENDING -> R.string.omnix_diag_status_pending
+}
+
+/** Что не так и что сделать — простыми словами; технические данные лежат в «Технических данных» и в отчёте. */
+private fun hintFor(id: DiagnosticCheckId): Int = when (id) {
+    DiagnosticCheckId.WAKE_WORD -> R.string.omnix_diag_hint_wake
+    DiagnosticCheckId.MIC -> R.string.omnix_diag_hint_mic
+    DiagnosticCheckId.STT -> R.string.omnix_diag_hint_stt
+    DiagnosticCheckId.LOCAL_AI -> R.string.omnix_diag_hint_local_ai
+    DiagnosticCheckId.CLOUD_AI -> R.string.omnix_diag_hint_cloud_ai
+    DiagnosticCheckId.BLUETOOTH -> R.string.omnix_diag_hint_bluetooth
+    DiagnosticCheckId.CLIP -> R.string.omnix_diag_hint_clip
+    DiagnosticCheckId.ACCESSIBILITY -> R.string.cap_reason_accessibility_off
+    DiagnosticCheckId.PERMISSIONS -> R.string.omnix_diag_hint_permissions
+    DiagnosticCheckId.TTS -> R.string.omnix_diag_hint_tts
+    DiagnosticCheckId.LICENSE -> R.string.omnix_me_license_inactive
+    DiagnosticCheckId.NETWORK -> R.string.omnix_diag_hint_network
+    DiagnosticCheckId.BATTERY -> R.string.omnix_diag_hint_battery
 }
 
 private fun iconFor(id: DiagnosticCheckId): ImageVector = when (id) {

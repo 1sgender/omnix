@@ -46,11 +46,10 @@
     <string name="plan_meter_flash">Flash javoblari</string>
     <string name="plan_meter_search">Qidiruv</string>
     <string name="plan_meter_translation">Tarjima</string>
-    <string name="plan_meter_ear">Quloq, daq</string>
+    <string name="plan_meter_ear">Brifing, daq</string>
     <string name="plan_meter_per_day">kuniga %1$d</string>
     <string name="plan_meter_left">%2$d dan %1$d</string>
     <string name="pay_compare_title">Tariflarni solishtirish</string>
-    <string name="pay_price_month">oyiga %1$s</string>
     <string name="pay_subscribe">%1$s tarifini rasmiylashtirish</string>
     <string name="pay_renew">%1$s tarifini uzaytirish</string>
 </resources>

@@ -228,7 +228,7 @@
     <string name="omnix_privacy_voice_history">Ses geçmişi</string>
     <string name="omnix_privacy_stored_on_device">Bu telefonda saklanır</string>
     <string name="omnix_privacy_not_stored">Saklanmaz</string>
-    <string name="omnix_privacy_cloud_controlled">Sorulmadan hemen gönderilir. Her şey telefonda kalsın derseniz “Yapay zekâ modeli” bölümünde “Yerel” seçin</string>
+    <string name="omnix_privacy_cloud_controlled">Sorulmadan hemen gönderilir. Her şey telefonda kalsın derseniz sohbetteki model listesinde “Yerel” seçin</string>
     <string name="omnix_privacy_permissions">İzinler</string>
     <string name="omnix_privacy_delete_history">Ses geçmişini sil</string>
     <string name="omnix_privacy_confirmations">Onaylar</string>
@@ -333,8 +333,8 @@
     <string name="omnix_advanced_accessibility">Ekranı okuma ve dokunma</string>
     <string name="omnix_advanced_accessibility_body">OMNIX’in ekranınızı okumasına ve sizin yerinize dokunmasına izin verir.</string>
     <string name="omnix_advanced_accessibility_action">Android ayarlarını aç</string>
-    <string name="omnix_advanced_nearmiss_title">Yakın kaçırmaları kaydet (model v0.2)</string>
-    <string name="omnix_advanced_nearmiss_body">Bu sürümde varsayılan olarak açık: \"Omni\" neredeyse tanındığında 2,5 saniyelik bir ses kaydı saklanır — v0.2 modeli için eğitim verisi. Yalnızca bu cihazda saklanır (en fazla 40 MB), kişisel veri yok. Katılmamak için kapatın; \"Kayıtları sil\" her şeyi kaldırır.</string>
+    <string name="omnix_advanced_nearmiss_title">Neredeyse tanınan «Omni»yi kaydet</string>
+    <string name="omnix_advanced_nearmiss_body">«Omni» neredeyse tanındığında 2,5 saniyelik sesi saklar: model bundan öğrenir. Yalnızca bu telefonda, en fazla 40 MB. Varsayılan olarak açıktır, kapatabilirsiniz.</string>
     <string name="omnix_advanced_nearmiss_clear">Kayıtları sil</string>
     <string name="omnix_advanced_save">Kaydet</string>
     <string name="omnix_advanced_saved">Kaydedildi</string>
@@ -518,7 +518,7 @@
     <string name="omnix_privacy_where_device_body">Bellek, sohbet geçmişi, protokoller, ses</string>
     <string name="omnix_privacy_where_cloud">Bulutta</string>
     <string name="omnix_privacy_where_cloud_body">İsteğin metni, sohbetin son mesajları, eklenen fotoğraf ve dosyalar, bellekten ilgili bilgiler. Türkmence konuşma ve çevirmen, tanıma için kısa ses parçaları da gönderir</string>
-    <string name="omnix_protocols_subtitle">Omni bunu kendisi yapar — zamana, yere veya olaya göre</string>
+    <string name="omnix_protocols_subtitle">OMNIX bunu kendisi yapar — zamana, yere veya olaya göre</string>
     <string name="omnix_protocols_new_label">Yeni protokol</string>
     <string name="omnix_protocols_yours_label">Protokolleriniz</string>
     <string name="omnix_protocols_active_count">Etkin: %d</string>
@@ -529,8 +529,8 @@
     <string name="omnix_wake_training_hint">OMNIX\'e sesinizi tanımayı öğretin. Kendi kendine de öğrenir: «Omni»den hemen sonra komut gelirse sizsiniz, sessizlik olursa yanlış uyanmadır.</string>
     <string name="omnix_wake_training_filter_on">Kişisel filtre açık: «ben» örnekleri — %1$d, «ben değil» — %2$d.</string>
     <string name="omnix_wake_training_filter_off">«Ben» örnekleri: %1$d. %2$d tane daha ve kişisel filtre açılır.</string>
-    <string name="omnix_wake_training_record">«Omni» kaydet (%1$d / %2$d)</string>
-    <string name="omnix_wake_training_recording">«Omni» deyin… (%1$d / %2$d)</string>
+    <string name="omnix_wake_training_record">«Omni» kaydet</string>
+    <string name="omnix_wake_training_recording">«Omni» deyin…</string>
     <string name="omnix_wake_training_accepted">Kaydedildi. Bir de farklı söyleyin: daha sessiz, daha yüksek, uzaktan.</string>
     <string name="omnix_wake_training_rejected">«Omni»yi duymadım. Biraz daha yüksek sesle tekrar söyleyin.</string>
     <string name="omnix_wake_training_background_header">Arka plan kontrolü</string>
@@ -548,7 +548,7 @@
     <string name="omnix_offline_ru_voice_credit">Russian voice: trained on the SOVA Dataset (Virtual Assistant, LLC, sova.ai), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ . Changes: one speaker selected, audio normalised, Piper (VITS) model fine-tuned.</string>
     <string name="omnix_offline_tk_asr">Türkmence konuşma tanıma</string>
     <string name="omnix_offline_ru_asr">Rusça konuşma tanıma</string>
-    <string name="omnix_offline_ru_asr_hq">Rusça, geliştirilmiş</string>
+    <string name="omnix_offline_ru_asr_hq">Geliştirilmiş Rusça konuşma tanıma</string>
     <string name="omnix_offline_state_soon">Yakında</string>
     <string name="omnix_offline_state_installed">Yüklendi</string>
     <string name="omnix_offline_state_not_installed">İndirilmedi · %1$d MB</string>

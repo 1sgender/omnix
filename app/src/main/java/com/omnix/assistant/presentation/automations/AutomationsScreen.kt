@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -43,16 +45,18 @@ import com.omnix.assistant.presentation.components.OmnixBatteryLineIcon
 import com.omnix.assistant.presentation.components.OmnixBoltLineIcon
 import com.omnix.assistant.presentation.components.OmnixClockLineIcon
 import com.omnix.assistant.presentation.components.OmnixDetails
-import com.omnix.assistant.presentation.components.OmnixGlobeLineIcon
 import com.omnix.assistant.presentation.components.OmnixHeadphonesLineIcon
 import com.omnix.assistant.presentation.components.OmnixHint
+import com.omnix.assistant.presentation.components.OmnixIconButton
 import com.omnix.assistant.presentation.components.OmnixInfoLineIcon
 import com.omnix.assistant.presentation.components.OmnixPill
 import com.omnix.assistant.presentation.components.OmnixPlayLineIcon
 import com.omnix.assistant.presentation.components.OmnixPlusLineIcon
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixSheet
+import com.omnix.assistant.presentation.components.OmnixTrashLineIcon
 import com.omnix.assistant.presentation.components.OmnixVoiceLineIcon
+import com.omnix.assistant.presentation.components.OmnixWifiLineIcon
 import com.omnix.assistant.presentation.components.omnixCard
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.settings.OmnixChoiceRow
@@ -275,9 +279,16 @@ private fun AutomationCard(
         ) {
             ActionChips(actionLabels(rule))
             Text(text = triggerStats(rule), style = OmnixTheme.typography.caption, color = colors.textTertiary)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 OmnixPill(text = stringResource(R.string.omnix_automations_test), onClick = onTest)
-                OmnixPill(text = stringResource(R.string.omnix_automations_delete_confirm), onClick = onDelete, danger = true)
+                Spacer(Modifier.weight(1f))
+                // Удаление спрашивает подтверждение, поэтому здесь спокойный значок, а не красная кнопка на каждой карточке.
+                OmnixIconButton(
+                    onClick = onDelete,
+                    contentDescription = stringResource(R.string.omnix_automations_delete_confirm) + ": " + name
+                ) {
+                    Icon(OmnixTrashLineIcon, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
+                }
             }
         }
     }
@@ -287,7 +298,7 @@ private fun triggerIcon(trigger: AutomationTriggerLabel): ImageVector = when (tr
     AutomationTriggerLabel.TIME_SCHEDULE -> OmnixClockLineIcon
     AutomationTriggerLabel.HEADPHONES_CONNECTED, AutomationTriggerLabel.HEADPHONES_DISCONNECTED -> OmnixHeadphonesLineIcon
     AutomationTriggerLabel.BATTERY_LOW -> OmnixBatteryLineIcon
-    AutomationTriggerLabel.WIFI_CONNECTED -> OmnixGlobeLineIcon
+    AutomationTriggerLabel.WIFI_CONNECTED -> OmnixWifiLineIcon
     AutomationTriggerLabel.VOICE_MACRO -> OmnixVoiceLineIcon
     AutomationTriggerLabel.UNKNOWN -> OmnixBoltLineIcon
 }
@@ -376,7 +387,8 @@ private fun actionLabels(rule: AutomationUiModel): List<String> {
     for (action in rule.actions) {
         parts.add(actionLabel(action.label, action.param))
     }
-    return parts
+    // Две громкости подряд (звонок и музыка) для человека — одно действие.
+    return parts.distinct()
 }
 
 @Composable

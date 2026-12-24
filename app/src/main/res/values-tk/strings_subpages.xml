@@ -47,4 +47,17 @@
     <string name="omnix_wake_training_progress">Ýazyldy: %1$d / %2$d</string>
     <string name="omnix_me_section_voice">Gulaklyklar we ses</string>
     <string name="omnix_me_section_data">Ýat we gizlinlik</string>
+    <string name="pay_compare_note">Bir günde näçe elýeterli</string>
+    <string name="omnix_diagnostics_details">Tehniki maglumatlar</string>
+    <string name="omnix_diag_hint_wake">«Dawuş» bölüminde diňlemegi açyň we «Omni» diýiň</string>
+    <string name="omnix_diag_hint_mic">Mikrofona rugsat beriň we ony başga programma ulanmaýandygyny barlaň</string>
+    <string name="omnix_diag_hint_stt">Telefonda sözi tanaýan hyzmat ýok</string>
+    <string name="omnix_diag_hint_local_ai">Telefondaky model taýýar däl. «EA modeli» bölümini açyň</string>
+    <string name="omnix_diag_hint_cloud_ai">Serwer jogap bermeýär ýa-da işjeň ygtyýarnama ýok</string>
+    <string name="omnix_diag_hint_bluetooth">Bluetooth-y açyň</string>
+    <string name="omnix_diag_hint_clip">OMNIX gulaklyklary birikdirilmedik</string>
+    <string name="omnix_diag_hint_permissions">Ähli zada rugsat berilmedik: mikrofon, bildirişler ýa-da Bluetooth</string>
+    <string name="omnix_diag_hint_tts">Ses entek taýýar däl. Barlagy gaýtalaň</string>
+    <string name="omnix_diag_hint_network">Internet ýok</string>
+    <string name="omnix_diag_hint_battery">Zarýad az</string>
 </resources>

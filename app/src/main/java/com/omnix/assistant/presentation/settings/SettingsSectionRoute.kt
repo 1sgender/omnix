@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -48,8 +49,10 @@ import com.omnix.assistant.R
 import com.omnix.assistant.agent.messages.OmnixNotificationListener
 import com.omnix.assistant.core.battery.BatteryOptimizationHelper
 import com.omnix.assistant.presentation.components.OmnixAccessibilityLineIcon
+import com.omnix.assistant.presentation.components.OmnixEyeLineIcon
 import com.omnix.assistant.presentation.components.OmnixHairline
 import com.omnix.assistant.presentation.components.OmnixHint
+import com.omnix.assistant.presentation.components.OmnixIconButton
 import com.omnix.assistant.presentation.components.OmnixMicLineIcon
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixScreenHeader
@@ -416,7 +419,15 @@ private fun AiSettingsScreen(
     onBack: (() -> Unit)? = null
 ) {
     SectionScaffold(stringResource(R.string.omnix_ai_title), modifier, onBack) {
-        // Модель выбирается в чате, поэтому первым стоит то, что меняют здесь: тон ответов.
+        OmnixSettingsSectionHeader(stringResource(R.string.omnix_local_model_title))
+        LocalModelSettingsBlock(
+            state = modelState,
+            onDownloadAny = onDownloadAny,
+            onDownloadWifi = onDownloadWifi,
+            onCancelDownload = onCancelDownload,
+            onDeleteAndRedownload = onDeleteAndRedownload
+        )
+        Spacer(Modifier.height(OmnixTheme.spacing.md))
         // The cloud provider stays server-managed: no provider names, no
         // temperature, no keys on the device.
         OmnixSettingsGroup {
@@ -434,15 +445,7 @@ private fun AiSettingsScreen(
             }
         }
 
-        OmnixSettingsSectionHeader(stringResource(R.string.omnix_local_model_title))
-        LocalModelSettingsBlock(
-            state = modelState,
-            onDownloadAny = onDownloadAny,
-            onDownloadWifi = onDownloadWifi,
-            onCancelDownload = onCancelDownload,
-            onDeleteAndRedownload = onDeleteAndRedownload
-        )
-        Spacer(Modifier.height(OmnixTheme.spacing.xl))
+        Spacer(Modifier.height(OmnixTheme.spacing.md))
         modelChoice()
     }
 }
@@ -506,10 +509,17 @@ private fun AdvancedSettingsScreen(
                         VisualTransformation.None
                     },
                     trailing = {
-                        OmnixTextButton(
-                            text = stringResource(R.string.omnix_advanced_show_hide),
-                            onClick = onToggleVisibility
-                        )
+                        OmnixIconButton(
+                            onClick = onToggleVisibility,
+                            contentDescription = stringResource(R.string.omnix_advanced_show_hide)
+                        ) {
+                            Icon(
+                                OmnixEyeLineIcon,
+                                contentDescription = null,
+                                tint = if (tokenHidden) OmnixTheme.colors.textSecondary else OmnixTheme.colors.textPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 )
                 SaveRow(saved = saved, onSave = onSave)
@@ -541,7 +551,7 @@ private fun AdvancedSettingsScreen(
                     icon = OmnixMicLineIcon
                 )
                 if (nearMissCapture) {
-                    OmnixGroupDivider()
+                    OmnixGroupDivider(afterIcon = true)
                     OmnixSettingRow(
                         title = stringResource(R.string.omnix_advanced_nearmiss_clear),
                         icon = OmnixTrashLineIcon,

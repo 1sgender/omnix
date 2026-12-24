@@ -112,7 +112,7 @@ fun TranslatorScreen(
         OmnixScreenHeader(
             title = stringResource(R.string.omnix_translator_title),
             onBack = onBack,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = OmnixTheme.spacing.sm)
         ) { ConnectionBadge(isOnline) }
 
         Row(
@@ -174,7 +174,12 @@ fun TranslatorScreen(
             modifier = Modifier.padding(start = 20.dp, top = 12.dp, end = 20.dp)
         )
 
-        Controls(running = state.running, onToggle = onToggle, onEnd = onEnd)
+        Controls(
+            running = state.running,
+            canEnd = state.running || state.lines.isNotEmpty(),
+            onToggle = onToggle,
+            onEnd = onEnd
+        )
     }
 }
 
@@ -421,7 +426,7 @@ private fun LineEntry(line: ConversationLine, languages: List<SupportedLanguage>
 }
 
 @Composable
-private fun Controls(running: Boolean, onToggle: () -> Unit, onEnd: () -> Unit) {
+private fun Controls(running: Boolean, canEnd: Boolean, onToggle: () -> Unit, onEnd: () -> Unit) {
     val colors = OmnixTheme.colors
     Row(
         modifier = Modifier
@@ -443,18 +448,23 @@ private fun Controls(running: Boolean, onToggle: () -> Unit, onEnd: () -> Unit) 
             border = if (running) colors.border else null,
             onClick = onToggle
         )
-        RoundButton(
-            icon = OmnixCloseLineIcon,
-            label = stringResource(R.string.omnix_translator_end),
-            width = SIDE_BUTTON_WIDTH,
-            topPadding = 16.dp,
-            size = 52.dp,
-            iconSize = 18.dp,
-            background = colors.surface,
-            iconTint = colors.textPrimary,
-            border = colors.border,
-            onClick = onEnd
-        )
+        // Завершать нечего — место остаётся пустым, главная кнопка не сдвигается.
+        if (canEnd) {
+            RoundButton(
+                icon = OmnixCloseLineIcon,
+                label = stringResource(R.string.omnix_translator_end),
+                width = SIDE_BUTTON_WIDTH,
+                topPadding = 16.dp,
+                size = 52.dp,
+                iconSize = 18.dp,
+                background = colors.surface,
+                iconTint = colors.textPrimary,
+                border = colors.border,
+                onClick = onEnd
+            )
+        } else {
+            Box(Modifier.width(SIDE_BUTTON_WIDTH))
+        }
     }
 }
 

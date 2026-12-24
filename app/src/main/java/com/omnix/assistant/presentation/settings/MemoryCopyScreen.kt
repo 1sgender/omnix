@@ -293,7 +293,7 @@ private fun CopyCodeCard(
 
 @Composable
 private fun dateOf(at: Long): String =
-    if (at > 0) DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(at)) else stringResource(R.string.omnix_mem2_never)
+    if (at > 0) DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(at)) else stringResource(R.string.omnix_copy_state_none)
 
 @Composable
 private fun textOf(message: CopyMessage): String = when (message) {

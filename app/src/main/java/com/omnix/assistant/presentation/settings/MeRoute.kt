@@ -16,9 +16,9 @@ import com.omnix.assistant.presentation.components.OmnixAppearanceLineIcon
 import com.omnix.assistant.presentation.components.OmnixBoltLineIcon
 import com.omnix.assistant.presentation.components.OmnixComputerLineIcon
 import com.omnix.assistant.presentation.components.OmnixFolderLineIcon
-import com.omnix.assistant.presentation.components.OmnixGlobeLineIcon
 import com.omnix.assistant.presentation.components.OmnixHeadphonesLineIcon
 import com.omnix.assistant.presentation.components.OmnixKeyLineIcon
+import com.omnix.assistant.presentation.components.OmnixLanguageLineIcon
 import com.omnix.assistant.presentation.components.OmnixMemoryLineIcon
 import com.omnix.assistant.presentation.components.OmnixMicLineIcon
 import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
@@ -142,7 +142,7 @@ fun MeRoute(
                     sectionRow(OmnixSparkLineIcon, R.string.omnix_ai_title, SECTION_AI),
                     sectionRow(OmnixAppearanceLineIcon, R.string.omnix_settings_appearance, SECTION_APPEARANCE, appearanceValue),
                     sectionRow(
-                        OmnixGlobeLineIcon,
+                        OmnixLanguageLineIcon,
                         R.string.omnix_me_row_language,
                         SECTION_LANGUAGE,
                         com.omnix.assistant.core.locale.AppLanguage.current().nativeName

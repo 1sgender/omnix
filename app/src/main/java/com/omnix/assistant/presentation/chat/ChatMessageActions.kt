@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,6 +56,7 @@ import com.omnix.assistant.presentation.components.OmnixCloseLineIcon
 import com.omnix.assistant.presentation.components.OmnixCopyLineIcon
 import com.omnix.assistant.presentation.components.OmnixEditLineIcon
 import com.omnix.assistant.presentation.components.OmnixGlobeLineIcon
+import com.omnix.assistant.presentation.components.OmnixHairline
 import com.omnix.assistant.presentation.components.OmnixRefreshLineIcon
 import com.omnix.assistant.presentation.components.OmnixSelectTextLineIcon
 import com.omnix.assistant.presentation.components.OmnixShareLineIcon
@@ -63,7 +65,6 @@ import com.omnix.assistant.presentation.components.OmnixSheetAction
 import com.omnix.assistant.presentation.components.OmnixTrashLineIcon
 import com.omnix.assistant.presentation.design.OmnixSans
 import com.omnix.assistant.presentation.design.OmnixTheme
-import com.omnix.assistant.presentation.settings.OmnixGroupDivider
 import com.omnix.assistant.presentation.state.ConfirmationRequest
 
 /** Что можно сделать с сообщением: действия, которых нет, — null. */
@@ -151,7 +152,7 @@ internal fun ChatMessageMenu(message: Message, callbacks: ChatMessageCallbacks, 
                 shareText(context, text)
             })
         }
-        OmnixGroupDivider()
+        Box(Modifier.fillMaxWidth().height(OmnixHairline).background(OmnixTheme.colors.border))
         OmnixSheetAction(
             stringResource(R.string.omnix_chat_message_delete),
             danger = true,

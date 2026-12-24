@@ -28,7 +28,6 @@ import com.omnix.assistant.presentation.components.ConfirmationSheet
 import com.omnix.assistant.presentation.components.OmnixCheckLineIcon
 import com.omnix.assistant.presentation.components.OmnixDetails
 import com.omnix.assistant.presentation.components.OmnixDownloadLineIcon
-import com.omnix.assistant.presentation.components.OmnixGlobeLineIcon
 import com.omnix.assistant.presentation.components.OmnixHint
 import com.omnix.assistant.presentation.components.OmnixIconButton
 import com.omnix.assistant.presentation.components.OmnixInfoLineIcon
@@ -41,6 +40,7 @@ import com.omnix.assistant.presentation.components.OmnixStatusCard
 import com.omnix.assistant.presentation.components.OmnixTone
 import com.omnix.assistant.presentation.components.OmnixTrashLineIcon
 import com.omnix.assistant.presentation.components.OmnixVoiceLineIcon
+import com.omnix.assistant.presentation.components.OmnixWifiLineIcon
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.state.ConfirmationRequest
 import com.omnix.assistant.voice.offline.OfflineModelState
@@ -82,6 +82,10 @@ class OfflineSpeechViewModel @Inject constructor(
 
     fun downloadAll(overMetered: Boolean) {
         viewModelScope.launch { pack.downloadAll(overMetered) }
+    }
+
+    fun downloadLocal(overMetered: Boolean) {
+        viewModelScope.launch { pack.downloadLocal(overMetered) }
     }
 
     /** [overMetered] = false — только по Wi-Fi, как у кнопки «Скачать всё». */
@@ -163,7 +167,7 @@ internal fun OfflineSpeechScreen(
             OmnixSettingsGroup {
                 OmnixToggleRow(
                     title = stringResource(R.string.omnix_offline_download_wifi),
-                    icon = OmnixGlobeLineIcon,
+                    icon = OmnixWifiLineIcon,
                     checked = wifiOnly,
                     onCheckedChange = { wifiOnly = it }
                 )
@@ -171,7 +175,7 @@ internal fun OfflineSpeechScreen(
         }
         OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_offline_includes))
         OmnixSettingsGroup {
-            LocalAiRow(localState, localInstalled, viewModel, onRemoveRequest)
+            LocalAiRow(localState, localInstalled, viewModel, !wifiOnly, onRemoveRequest)
             listOf(
                 Triple(R.string.omnix_offline_tk_voice, OfflineSpeechModels.TK_VOICE, OmnixVoiceLineIcon),
                 Triple(R.string.omnix_offline_ru_voice, OfflineSpeechModels.RU_VOICE, OmnixVoiceLineIcon),
@@ -230,6 +234,7 @@ private fun LocalAiRow(
     state: LocalModelState,
     installed: Boolean,
     viewModel: OfflineSpeechViewModel,
+    overMetered: Boolean,
     onRemoveRequest: (PendingRemove) -> Unit
 ) {
     val title = stringResource(R.string.omnix_offline_local_ai)
@@ -242,11 +247,17 @@ private fun LocalAiRow(
         else -> stringResource(R.string.omnix_offline_state_not_installed, viewModel.totalSizeMb - speechMb())
     }
     val downloading = state as? LocalModelState.Downloading
+    val canDownload = !installed && state !is LocalModelState.InsufficientMemory && downloading?.waiting != false
     PartRow(
         title = title,
         subtitle = subtitle,
         icon = OmnixOnDeviceLineIcon,
         percent = downloading?.progressPercent,
+        onDownload = if (canDownload) {
+            { viewModel.downloadLocal(overMetered) }
+        } else {
+            null
+        },
         onRemove = if (installed && downloading == null) {
             { onRemoveRequest(PendingRemove(title) { viewModel.removeLocal() }) }
         } else {

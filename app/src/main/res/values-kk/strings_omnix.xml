@@ -228,7 +228,7 @@
     <string name="omnix_privacy_voice_history">Дауыс тарихы</string>
     <string name="omnix_privacy_stored_on_device">Осы телефонда сақталады</string>
     <string name="omnix_privacy_not_stored">Сақталмайды</string>
-    <string name="omnix_privacy_cloud_controlled">Сұрамай, бірден жіберіледі. Бәрі телефонда қалсын десеңіз, «Жасанды интеллект моделі» бөлімінде «Жергілікті» таңдаңыз</string>
+    <string name="omnix_privacy_cloud_controlled">Сұрамай, бірден жіберіледі. Бәрі телефонда қалсын десеңіз, чаттағы модельдер тізімінен «Жергілікті» таңдаңыз</string>
     <string name="omnix_privacy_permissions">Рұқсаттар</string>
     <string name="omnix_privacy_delete_history">Дауыс тарихын жою</string>
     <string name="omnix_privacy_confirmations">Растаулар</string>
@@ -333,8 +333,8 @@
     <string name="omnix_advanced_accessibility">Экранды оқу және басу</string>
     <string name="omnix_advanced_accessibility_body">OMNIX-ке экраныңызды оқуға және сіз үшін басуға мүмкіндік береді.</string>
     <string name="omnix_advanced_accessibility_action">Android баптауларын ашу</string>
-    <string name="omnix_advanced_nearmiss_title">Сәл танылмағандарды жазу (модель v0.2)</string>
-    <string name="omnix_advanced_nearmiss_body">Бұл нұсқада әдепкі бойынша қосулы: \"Омни\" сәл танылмай қалғанда 2,5 секундтық аудио сақталады — v0.2 моделін оқытуға арналған деректер. Тек осы құрылғыда сақталады (ең көбі 40 МБ), жеке деректер жоқ. Бас тарту үшін өшіріңіз; \"Жазбаларды жою\" бәрін жояды.</string>
+    <string name="omnix_advanced_nearmiss_title">Сәл танылмаған «Омни» сөзін жазу</string>
+    <string name="omnix_advanced_nearmiss_body">«Омни» сәл танылмай қалғанда 2,5 секунд дыбысты сақтайды: модель содан үйренеді. Тек осы телефонда, 40 МБ дейін. Әдепкіде қосулы, өшіруге болады.</string>
     <string name="omnix_advanced_nearmiss_clear">Жазбаларды жою</string>
     <string name="omnix_advanced_save">Сақтау</string>
     <string name="omnix_advanced_saved">Сақталды</string>
@@ -518,7 +518,7 @@
     <string name="omnix_privacy_where_device_body">Жад, чат тарихы, протоколдар, дауыс</string>
     <string name="omnix_privacy_where_cloud">Бұлтта</string>
     <string name="omnix_privacy_where_cloud_body">Сұрау мәтіні, чаттың соңғы хабарлары, тіркелген фото мен файлдар, жадтан сәйкес деректер. Түрікмен сөзі мен аудармашы танылу үшін қысқа аудионы да жібереді</string>
-    <string name="omnix_protocols_subtitle">Omni мұны өзі жасайды — уақытқа, орынға немесе оқиғаға қарай</string>
+    <string name="omnix_protocols_subtitle">OMNIX мұны өзі жасайды — уақытқа, орынға немесе оқиғаға қарай</string>
     <string name="omnix_protocols_new_label">Жаңа протокол</string>
     <string name="omnix_protocols_yours_label">Сіздің протоколдарыңыз</string>
     <string name="omnix_protocols_active_count">Белсенді: %d</string>
@@ -529,8 +529,8 @@
     <string name="omnix_wake_training_hint">OMNIX-ті дәл сіздің дауысыңызды тануға үйретіңіз. Ол өзі де үйренеді: «Омни»-ден кейін бірден бұйрық келсе — бұл сіз, үнсіздік болса — жалған ояну.</string>
     <string name="omnix_wake_training_filter_on">Жеке сүзгі қосулы: «мен» үлгілері — %1$d, «мен емес» — %2$d.</string>
     <string name="omnix_wake_training_filter_off">«Мен» үлгілері: %1$d. Тағы %2$d — және жеке сүзгі қосылады.</string>
-    <string name="omnix_wake_training_record">«Омни» жазу (%1$d / %2$d)</string>
-    <string name="omnix_wake_training_recording">«Омни» деңіз… (%1$d / %2$d)</string>
+    <string name="omnix_wake_training_record">«Омни» жазу</string>
+    <string name="omnix_wake_training_recording">«Омни» деңіз…</string>
     <string name="omnix_wake_training_accepted">Жазылды. Тағы басқаша айтыңыз: ақырын, қатты, алыстан.</string>
     <string name="omnix_wake_training_rejected">«Омни»-ді естімедім. Сәл қаттырақ қайта айтыңыз.</string>
     <string name="omnix_wake_training_background_header">Фондық тексеру</string>
@@ -548,7 +548,7 @@
     <string name="omnix_offline_ru_voice_credit">Russian voice: trained on the SOVA Dataset (Virtual Assistant, LLC, sova.ai), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ . Changes: one speaker selected, audio normalised, Piper (VITS) model fine-tuned.</string>
     <string name="omnix_offline_tk_asr">Түрікмен сөзін тану</string>
     <string name="omnix_offline_ru_asr">Орыс сөзін тану</string>
-    <string name="omnix_offline_ru_asr_hq">Орыс тілі, жақсартылған</string>
+    <string name="omnix_offline_ru_asr_hq">Орыс сөзін дәлірек тану</string>
     <string name="omnix_offline_state_soon">Жақында</string>
     <string name="omnix_offline_state_installed">Орнатылды</string>
     <string name="omnix_offline_state_not_installed">Жүктелмеген · %1$d МБ</string>

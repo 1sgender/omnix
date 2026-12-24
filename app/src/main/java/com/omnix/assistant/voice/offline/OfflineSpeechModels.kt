@@ -37,7 +37,9 @@ data class OfflineSpeechModel(
 
     private companion object {
         const val SHA256_HEX_LENGTH = 64
-        const val MB = 1024L * 1024L
+
+        /** Как показывает размеры сам Android: иначе одна модель на двух экранах весит по-разному. */
+        const val MB = 1_000_000L
     }
 }
 

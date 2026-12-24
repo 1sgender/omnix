@@ -48,4 +48,17 @@
     <string name="omnix_wake_training_progress">Recorded: %1$d of %2$d</string>
     <string name="omnix_me_section_voice">Earbuds and voice</string>
     <string name="omnix_me_section_data">Memory and privacy</string>
+    <string name="pay_compare_note">How much you get per day</string>
+    <string name="omnix_diagnostics_details">Technical details</string>
+    <string name="omnix_diag_hint_wake">Turn on listening in “Voice” and say «Omni»</string>
+    <string name="omnix_diag_hint_mic">Allow the microphone and check that no other app is using it</string>
+    <string name="omnix_diag_hint_stt">This phone has no speech recognition service</string>
+    <string name="omnix_diag_hint_local_ai">The model on the phone is not ready. See “AI model”</string>
+    <string name="omnix_diag_hint_cloud_ai">The server does not answer or there is no active license</string>
+    <string name="omnix_diag_hint_bluetooth">Turn on Bluetooth</string>
+    <string name="omnix_diag_hint_clip">OMNIX earbuds are not connected</string>
+    <string name="omnix_diag_hint_permissions">Not everything is allowed: microphone, notifications or Bluetooth</string>
+    <string name="omnix_diag_hint_tts">The voice is not ready yet. Run the check again</string>
+    <string name="omnix_diag_hint_network">No internet</string>
+    <string name="omnix_diag_hint_battery">Low battery</string>
 </resources>

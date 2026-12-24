@@ -295,6 +295,11 @@ private fun SavedMemory(
             onAdd = onAdd
         )
     }
+    if (state.activeCount == 0 && state.facts.isEmpty() && state.query.isBlank() && state.filter == null) {
+        Spacer(Modifier.height(spacing.md))
+        OmnixStatusCard(icon = OmnixMemoryLineIcon, title = stringResource(R.string.omnix_privacy_memories_empty))
+        return
+    }
     OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_memory_section_saved))
     SearchField(value = state.query, hint = stringResource(R.string.omnix_mem2_search_hint), onChange = onQuery)
     if (state.categories.isNotEmpty()) {

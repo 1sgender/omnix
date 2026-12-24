@@ -228,7 +228,7 @@
     <string name="omnix_privacy_voice_history">Ovoz tarixi</string>
     <string name="omnix_privacy_stored_on_device">Shu telefonda saqlanadi</string>
     <string name="omnix_privacy_not_stored">Saqlanmaydi</string>
-    <string name="omnix_privacy_cloud_controlled">So‘ramasdan darhol yuboriladi. Hammasi telefonda qolishi uchun «Sunʼiy intellekt modeli» bo‘limida «Lokal»ni tanlang</string>
+    <string name="omnix_privacy_cloud_controlled">So‘ramasdan darhol yuboriladi. Hammasi telefonda qolishi uchun chatdagi modellar ro‘yxatida «Lokal»ni tanlang</string>
     <string name="omnix_privacy_permissions">Ruxsatlar</string>
     <string name="omnix_privacy_delete_history">Ovoz tarixini oʻchirish</string>
     <string name="omnix_privacy_confirmations">Tasdiqlashlar</string>
@@ -333,8 +333,8 @@
     <string name="omnix_advanced_accessibility">Ekranni oʻqish va bosish</string>
     <string name="omnix_advanced_accessibility_body">OMNIX’ga ekraningizni oʻqish va siz uchun bosishga imkon beradi.</string>
     <string name="omnix_advanced_accessibility_action">Android sozlamalarini ochish</string>
-    <string name="omnix_advanced_nearmiss_title">Deyarli tanilganlarni yozib olish (model v0.2)</string>
-    <string name="omnix_advanced_nearmiss_body">Bu versiyada sukut boʻyicha yoqilgan: \"Omni\" deyarli tanilganda 2,5 soniyalik audio saqlanadi — v0.2 modeli uchun oʻqitish maʼlumoti. Faqat shu qurilmada saqlanadi (maksimum 40 MB), shaxsiy maʼlumot yoʻq. Rad etish uchun oʻchiring; \"Yozuvlarni oʻchirish\" hammasini oʻchiradi.</string>
+    <string name="omnix_advanced_nearmiss_title">Deyarli tanilgan «Omni»ni yozish</string>
+    <string name="omnix_advanced_nearmiss_body">«Omni» deyarli tanilganda 2,5 soniyalik ovozni saqlaydi: model shundan o‘rganadi. Faqat shu telefonda, 40 MB gacha. Sukut bo‘yicha yoqilgan, o‘chirib qo‘yish mumkin.</string>
     <string name="omnix_advanced_nearmiss_clear">Yozuvlarni oʻchirish</string>
     <string name="omnix_advanced_save">Saqlash</string>
     <string name="omnix_advanced_saved">Saqlandi</string>
@@ -518,7 +518,7 @@
     <string name="omnix_privacy_where_device_body">Xotira, chatlar tarixi, protokollar, ovoz</string>
     <string name="omnix_privacy_where_cloud">Bulutda</string>
     <string name="omnix_privacy_where_cloud_body">So‘rov matni, chatning oxirgi xabarlari, biriktirilgan rasm va fayllar, xotiradan mos ma’lumotlar. Turkman tilidagi nutq va tarjimon tanish uchun qisqa audio ham yuboradi</string>
-    <string name="omnix_protocols_subtitle">Omni buni o‘zi bajaradi — vaqt, joy yoki voqeaga ko‘ra</string>
+    <string name="omnix_protocols_subtitle">OMNIX buni o‘zi bajaradi — vaqt, joy yoki voqeaga ko‘ra</string>
     <string name="omnix_protocols_new_label">Yangi protokol</string>
     <string name="omnix_protocols_yours_label">Sizning protokollaringiz</string>
     <string name="omnix_protocols_active_count">Faol: %d</string>
@@ -529,8 +529,8 @@
     <string name="omnix_wake_training_hint">OMNIX\'ga aynan sizning ovozingizni tanishni o‘rgating. U o‘zi ham o‘rganadi: «Omni»dan keyin darhol buyruq kelsa — bu siz edingiz, jimlik bo‘lsa — noto‘g‘ri uyg‘onish.</string>
     <string name="omnix_wake_training_filter_on">Shaxsiy filtr yoqilgan: «men» namunalari — %1$d, «men emas» — %2$d.</string>
     <string name="omnix_wake_training_filter_off">«Men» namunalari: %1$d. Yana %2$d ta — va shaxsiy filtr yoqiladi.</string>
-    <string name="omnix_wake_training_record">«Omni» yozish (%1$d / %2$d)</string>
-    <string name="omnix_wake_training_recording">«Omni» deng… (%1$d / %2$d)</string>
+    <string name="omnix_wake_training_record">«Omni» yozish</string>
+    <string name="omnix_wake_training_recording">«Omni» deng…</string>
     <string name="omnix_wake_training_accepted">Yozildi. Yana boshqacha ayting: sekinroq, balandroq, uzoqdan.</string>
     <string name="omnix_wake_training_rejected">«Omni»ni eshitmadim. Biroz balandroq qaytadan ayting.</string>
     <string name="omnix_wake_training_background_header">Fon tekshiruvi</string>
@@ -548,7 +548,7 @@
     <string name="omnix_offline_ru_voice_credit">Russian voice: trained on the SOVA Dataset (Virtual Assistant, LLC, sova.ai), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ . Changes: one speaker selected, audio normalised, Piper (VITS) model fine-tuned.</string>
     <string name="omnix_offline_tk_asr">Turkman nutqini aniqlash</string>
     <string name="omnix_offline_ru_asr">Rus nutqini aniqlash</string>
-    <string name="omnix_offline_ru_asr_hq">Rus tili, yaxshilangan</string>
+    <string name="omnix_offline_ru_asr_hq">Rus nutqini aniqroq tanish</string>
     <string name="omnix_offline_state_soon">Tez orada</string>
     <string name="omnix_offline_state_installed">Oʻrnatildi</string>
     <string name="omnix_offline_state_not_installed">Yuklanmagan · %1$d MB</string>

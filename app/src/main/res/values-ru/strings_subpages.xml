@@ -47,4 +47,17 @@
     <string name="omnix_wake_training_progress">Записано: %1$d из %2$d</string>
     <string name="omnix_me_section_voice">Наушники и голос</string>
     <string name="omnix_me_section_data">Память и приватность</string>
+    <string name="pay_compare_note">Сколько доступно в день</string>
+    <string name="omnix_diagnostics_details">Технические данные</string>
+    <string name="omnix_diag_hint_wake">Включите прослушивание в разделе «Голос» и скажите «Омни»</string>
+    <string name="omnix_diag_hint_mic">Разрешите доступ к микрофону и проверьте, не занят ли он другим приложением</string>
+    <string name="omnix_diag_hint_stt">На телефоне нет службы распознавания речи</string>
+    <string name="omnix_diag_hint_local_ai">Модель на телефоне не готова. Откройте раздел «ИИ-модель»</string>
+    <string name="omnix_diag_hint_cloud_ai">Сервер не отвечает или нет активной лицензии</string>
+    <string name="omnix_diag_hint_bluetooth">Включите Bluetooth</string>
+    <string name="omnix_diag_hint_clip">Наушники OMNIX не подключены</string>
+    <string name="omnix_diag_hint_permissions">Разрешено не всё: микрофон, уведомления или Bluetooth</string>
+    <string name="omnix_diag_hint_tts">Голос ещё не готов. Повторите проверку</string>
+    <string name="omnix_diag_hint_network">Нет интернета</string>
+    <string name="omnix_diag_hint_battery">Мало заряда</string>
 </resources>

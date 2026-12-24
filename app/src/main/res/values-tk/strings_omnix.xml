@@ -282,7 +282,7 @@
     <string name="omnix_privacy_voice_history">Dawuş taryhy</string>
     <string name="omnix_privacy_stored_on_device">Bu telefonda saklanýar</string>
     <string name="omnix_privacy_not_stored">Saklanmaýar</string>
-    <string name="omnix_privacy_cloud_controlled">Soralman, derrew iberilýär. Hemmesi telefonda galsyn diýseňiz, «EA modeli» bölüminde «Lokal» saýlaň</string>
+    <string name="omnix_privacy_cloud_controlled">Soralman, derrew iberilýär. Hemmesi telefonda galsyn diýseňiz, çatdaky modelleriň sanawynda «Lokal» saýlaň</string>
     <string name="omnix_privacy_permissions">Rugsatlar</string>
     <string name="omnix_privacy_delete_history">Dawuş taryhyny poz</string>
     <string name="omnix_privacy_confirmations">Tassyklamalar</string>
@@ -394,8 +394,8 @@
     <string name="omnix_advanced_accessibility">Ekrany okamak we basmak</string>
     <string name="omnix_advanced_accessibility_body">OMNIX-e ekraňyzy okap we sizin üçin basyp bermäge mümkinçilik berýär.</string>
     <string name="omnix_advanced_accessibility_action">Android sazlamalaryny aç</string>
-    <string name="omnix_advanced_nearmiss_title">Near-miss ýazmak (model v0.2)</string>
-    <string name="omnix_advanced_nearmiss_body">Bu gurulmada öňünden açyk: «Omni» tanalmazdan öňki 2,5 sekundyň sesini ýazýar — v0.2 modelini öwretmek üçin maglumatlar. Diňe şu enjimde (iň köp 40 MB), şahyý maglumatlarsyz. Gatyşmak islemeýänler — öçük edip bilýärler; «Ýazgylary sil» ähli ýazgylary ýok edýär.</string>
+    <string name="omnix_advanced_nearmiss_title">Tas tanalan «Omni» sözüni ýazmak</string>
+    <string name="omnix_advanced_nearmiss_body">«Omni» tas tanalanda 2,5 sekunt sesi saklaýar: model şondan öwrenýär. Diňe şu telefonda saklanýar, 40 MB çenli. Öňünden açyk, islän wagtyňyz öçürip bilersiňiz.</string>
     <string name="omnix_advanced_nearmiss_clear">Ýazgylary sil</string>
     <string name="omnix_advanced_save">Sakla</string>
     <string name="omnix_advanced_saved">Saklandy</string>
@@ -594,7 +594,7 @@
     <string name="omnix_privacy_where_device_body">Ýat, söhbet taryhy, protokollar, ses</string>
     <string name="omnix_privacy_where_cloud">Bulutda</string>
     <string name="omnix_privacy_where_cloud_body">Soragyň teksti, söhbetiň soňky habarlary, goşulan suratlar we faýllar, ýatdan degişli maglumatlar. Türkmen sözleri we terjimeçi gysga ses bölekleri hökmünde tanamak üçin hem iberilýär</string>
-    <string name="omnix_protocols_subtitle">Omni muny özi edýär — wagta, ýere ýa-da waka görä</string>
+    <string name="omnix_protocols_subtitle">OMNIX muny özi edýär — wagta, ýere ýa-da waka görä</string>
     <string name="omnix_protocols_new_label">Täze protokol</string>
     <string name="omnix_protocols_yours_label">Siziň protokollaryňyz</string>
     <string name="omnix_protocols_active_count">Işjeň: %d</string>
@@ -605,8 +605,8 @@
     <string name="omnix_wake_training_hint">OMNIX-e siziň sesiňizi tanamagy öwrediň. Ol özbaşdak hem öwrenýär: «Omni»-den soň derrew buýruk gelse — bu sizdiňiz, dymyşlyk bolsa — ýalňyş işledi.</string>
     <string name="omnix_wake_training_filter_on">Şahsy süzgüç açyk: «men» mysallary — %1$d, «men däl» — %2$d.</string>
     <string name="omnix_wake_training_filter_off">«Men» mysallary: %1$d. Ýene %2$d — we şahsy süzgüç açylar.</string>
-    <string name="omnix_wake_training_record">«Omni» ýazdyrmak (%1$d / %2$d)</string>
-    <string name="omnix_wake_training_recording">«Omni» diýiň… (%1$d / %2$d)</string>
+    <string name="omnix_wake_training_record">«Omni» ýazdyrmak</string>
+    <string name="omnix_wake_training_recording">«Omni» diýiň…</string>
     <string name="omnix_wake_training_accepted">Ýazyldy. Ýene başgaça aýdyň: pesräk, gaty, uzakdan.</string>
     <string name="omnix_wake_training_rejected">«Omni»-ni eşitmedim. Ýene azajyk gatyrak aýdyň.</string>
     <string name="omnix_wake_training_background_header">Fon barlagy</string>
@@ -624,7 +624,7 @@
     <string name="omnix_offline_ru_voice_credit">Russian voice: trained on the SOVA Dataset (Virtual Assistant, LLC, sova.ai), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ . Changes: one speaker selected, audio normalised, Piper (VITS) model fine-tuned.</string>
     <string name="omnix_offline_tk_asr">Türkmen sözüni tanamak</string>
     <string name="omnix_offline_ru_asr">Rus sözüni tanamak</string>
-    <string name="omnix_offline_ru_asr_hq">Rus dili, kämilleşdirilen</string>
+    <string name="omnix_offline_ru_asr_hq">Rus sözüni has takyk tanamak</string>
     <string name="omnix_offline_state_soon">Basym</string>
     <string name="omnix_offline_state_installed">Guruldy</string>
     <string name="omnix_offline_state_not_installed">Ýüklenmedi · %1$d MB</string>
