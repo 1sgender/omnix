@@ -7,7 +7,8 @@
     <string name="omnix_privacy_card_title">What goes to the cloud</string>
     <string name="omnix_privacy_card_local">Local: nothing leaves the phone, the model on the device answers.</string>
     <string name="omnix_privacy_card_flash">Flash: the text of the request and the latest messages go to the OMNIX server and then to an AI provider (Google, Groq or OpenRouter).</string>
-    <string name="omnix_privacy_card_pro">Pro: the same, but the provider is Anthropic (Claude). Attached photos and files and matching facts from memory go with the request. OMNIX does not ask separately.</string>
+    <string name="omnix_privacy_card_pro">Pro: the same, but the provider is Anthropic (Claude). Attached photos and files go with the request. OMNIX does not ask separately.</string>
+    <string name="omnix_privacy_card_memory">Memory: matching facts and excerpts from past conversations go with a question. If you ask OMNIX to forget something, the related lines of those conversations go too. The Memory screen has a switch for personal data.</string>
     <string name="omnix_privacy_card_speech">Speech: Turkmen and interpreter phrases are sent as short audio to the server and to Groq for recognition.</string>
 
     <!-- Удаление памяти и истории: с разрешения администратора. -->

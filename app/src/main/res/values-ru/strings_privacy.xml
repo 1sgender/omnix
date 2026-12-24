@@ -7,7 +7,8 @@
     <string name="omnix_privacy_card_title">Что уходит в облако</string>
     <string name="omnix_privacy_card_local">Локально: ничего не покидает телефон, отвечает модель на устройстве.</string>
     <string name="omnix_privacy_card_flash">Flash: текст запроса и последние сообщения уходят на сервер OMNIX, а оттуда к поставщику ИИ (Google, Groq или OpenRouter).</string>
-    <string name="omnix_privacy_card_pro">Pro: то же, но поставщик Anthropic (Claude). Вместе с запросом уходят приложенные фото, файлы и подходящие факты из памяти. Отдельно OMNIX не спрашивает.</string>
+    <string name="omnix_privacy_card_pro">Pro: то же, но поставщик Anthropic (Claude). Вместе с запросом уходят приложенные фото и файлы. Отдельно OMNIX не спрашивает.</string>
+    <string name="omnix_privacy_card_memory">Память: с вопросом уходят подходящие факты и выдержки из прошлых разговоров. Если вы просите что-то забыть, уходят и связанные с этим строки разговоров. Отправку личного можно выключить в разделе «Память».</string>
     <string name="omnix_privacy_card_speech">Речь: туркменские фразы и фразы переводчика отправляются как короткое аудио на сервер и в Groq для распознавания.</string>
 
     <!-- Удаление памяти и истории: с разрешения администратора. -->

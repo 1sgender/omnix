@@ -10,7 +10,7 @@
     <string name="omnix_mem2_enabled">Beni hatırla</string>
     <string name="omnix_mem2_enabled_body">OMNIX konuşmalardan bilgileri hatırlar — sesle ve sohbette.</string>
     <string name="omnix_mem2_cloud">Bulut yanıtları için kişisel bilgiler</string>
-    <string name="omnix_mem2_cloud_body">Yalnızca yanıt için gereken. Sağlık, para ve belgeler her zaman telefonda kalır.</string>
+    <string name="omnix_mem2_cloud_body">Yalnızca yanıt için gereken: bilgiler ve geçmiş konuşmalar. Sağlık, para ve belgeler telefonda kalır; OMNIX bunları anahtar kelimelerle tanır ve bazılarını kaçırabilir.</string>
     <string name="omnix_mem2_semantic">Anlama göre arama</string>
     <string name="omnix_mem2_semantic_body">Telefondaki 135 MB model anıları yalnızca kelimelerle değil, anlamla da bulur. Wi-Fi ile indirilir.</string>
     <string name="omnix_mem2_semantic_download">İndir</string>

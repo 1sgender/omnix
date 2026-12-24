@@ -10,7 +10,7 @@
     <string name="omnix_mem2_enabled">Помнить обо мне</string>
     <string name="omnix_mem2_enabled_body">OMNIX запоминает факты из разговоров — голосом и в чате.</string>
     <string name="omnix_mem2_cloud">Личное для облачных ответов</string>
-    <string name="omnix_mem2_cloud_body">Только то, что нужно для ответа. Здоровье, деньги и документы всегда остаются на телефоне.</string>
+    <string name="omnix_mem2_cloud_body">Только то, что нужно для ответа: факты и прошлые разговоры. Здоровье, деньги и документы остаются на телефоне; OMNIX узнаёт их по ключевым словам и может что-то пропустить.</string>
     <string name="omnix_mem2_semantic">Поиск по смыслу</string>
     <string name="omnix_mem2_semantic_body">Модель 135 МБ на телефоне находит воспоминания по смыслу, а не только по словам. Загрузка по Wi-Fi.</string>
     <string name="omnix_mem2_semantic_download">Скачать</string>

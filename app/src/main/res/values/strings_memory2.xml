@@ -11,7 +11,7 @@
     <string name="omnix_mem2_enabled">Remember about me</string>
     <string name="omnix_mem2_enabled_body">OMNIX remembers facts from your conversations, by voice and in chat.</string>
     <string name="omnix_mem2_cloud">Personal facts for cloud answers</string>
-    <string name="omnix_mem2_cloud_body">Only what the question needs. Health, money and documents always stay on the phone.</string>
+    <string name="omnix_mem2_cloud_body">Only what the question needs, saved facts and past conversations. Health, money and documents stay on the phone; they are recognised by keywords, so something may be missed.</string>
     <string name="omnix_mem2_semantic">Search by meaning</string>
     <string name="omnix_mem2_semantic_body">A 135 MB model on the phone finds memories by meaning, not only by words. Wi-Fi download.</string>
     <string name="omnix_mem2_semantic_download">Download</string>

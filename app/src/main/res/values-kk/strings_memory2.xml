@@ -10,7 +10,7 @@
     <string name="omnix_mem2_enabled">Мен туралы есте сақта</string>
     <string name="omnix_mem2_enabled_body">OMNIX әңгімелерден деректерді есте сақтайды — дауыспен де, чатта да.</string>
     <string name="omnix_mem2_cloud">Бұлттағы жауаптарға жеке деректер</string>
-    <string name="omnix_mem2_cloud_body">Тек жауапқа қажеттісі ғана. Денсаулық, ақша және құжаттар әрқашан телефонда қалады.</string>
+    <string name="omnix_mem2_cloud_body">Тек жауапқа қажеттісі ғана: деректер мен өткен әңгімелер. Денсаулық, ақша және құжаттар телефонда қалады; OMNIX оларды кілт сөздерден таниды және кейбірін өткізіп алуы мүмкін.</string>
     <string name="omnix_mem2_semantic">Мағына бойынша іздеу</string>
     <string name="omnix_mem2_semantic_body">Телефондағы 135 МБ модель естеліктерді сөз бойынша ғана емес, мағына бойынша табады. Wi-Fi арқылы жүктеледі.</string>
     <string name="omnix_mem2_semantic_download">Жүктеу</string>

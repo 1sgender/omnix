@@ -10,7 +10,7 @@
     <string name="omnix_mem2_enabled">Men hakda ýatda sakla</string>
     <string name="omnix_mem2_enabled_body">OMNIX gürrüňlerden maglumatlary ýatda saklaýar — ses bilen we çatda.</string>
     <string name="omnix_mem2_cloud">Bulut jogaplary üçin şahsy maglumat</string>
-    <string name="omnix_mem2_cloud_body">Diňe jogap üçin gerek zat. Saglyk, pul we resminamalar hemişe telefonda galýar.</string>
+    <string name="omnix_mem2_cloud_body">Diňe jogap üçin gerek zat: maglumatlar we öňki gürrüňler. Saglyk, pul we resminamalar telefonda galýar; OMNIX olary açar sözlerden tanaýar we käbirini sypdyryp biler.</string>
     <string name="omnix_mem2_semantic">Many boýunça gözleg</string>
     <string name="omnix_mem2_semantic_body">Telefondaky 135 MB model ýady diňe sözler boýunça däl, many boýunça hem tapýar. Wi-Fi arkaly ýüklenýär.</string>
     <string name="omnix_mem2_semantic_download">Ýükle</string>
