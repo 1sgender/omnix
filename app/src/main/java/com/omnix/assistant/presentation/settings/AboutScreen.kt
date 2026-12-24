@@ -3,7 +3,9 @@ package com.omnix.assistant.presentation.settings
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,32 +15,24 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.omnix.assistant.R
-import com.omnix.assistant.presentation.components.OmnixCardLineIcon
 import com.omnix.assistant.presentation.components.OmnixCloudLineIcon
-import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
-import com.omnix.assistant.presentation.components.OmnixPersonLineIcon
+import com.omnix.assistant.presentation.components.OmnixDetails
+import com.omnix.assistant.presentation.components.OmnixHint
+import com.omnix.assistant.presentation.components.OmnixInfoLineIcon
+import com.omnix.assistant.presentation.components.OmnixTuneLineIcon
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.firstrun.OmnixRingMark
 
 /**
- * About (§42).
- *
- * Account and access status in human terms. "OMNIX Access" is the product
- * word for what the codebase calls a licence; the user is never shown the
- * word "licence key", a token, or an expiry timestamp in epoch millis.
- *
- * The access row opens the profile (status and plan), the renewal row opens
- * «Тарифы», where a paid plan is renewed through a manual order.
+ * «О программе»: версия, диагностика и те, кому OMNIX обязан моделями и прогнозом. Имя, доступ и
+ * тариф — в карточке человека наверху «Я», здесь они не повторяются.
  */
 @Composable
 fun AboutScreen(
-    accessState: AccessDisplayState,
     versionName: String,
-    deviceCode: String?,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
-    onManageAccount: (() -> Unit)? = null,
-    onRenew: (() -> Unit)? = null,
+    onOpenDiagnostics: () -> Unit = {},
     onVersionLongPress: () -> Unit = {}
 ) {
     SectionScaffold(stringResource(R.string.omnix_about_title), modifier, onBack) {
@@ -59,37 +53,12 @@ fun AboutScreen(
         }
         OmnixSettingsGroup {
             OmnixSettingRow(
-                title = stringResource(R.string.omnix_about_access),
-                value = stringResource(
-                    when (accessState) {
-                        AccessDisplayState.Active -> R.string.omnix_about_access_active
-                        AccessDisplayState.Expired -> R.string.omnix_about_access_expired
-                        AccessDisplayState.NotConfigured -> R.string.omnix_about_access_not_configured
-                    }
-                ),
-                icon = OmnixPersonLineIcon,
-                chevron = onManageAccount != null,
-                onClick = onManageAccount
+                title = stringResource(R.string.omnix_diagnostics_title),
+                subtitle = stringResource(R.string.omnix_about_diagnostics_body),
+                icon = OmnixTuneLineIcon,
+                chevron = true,
+                onClick = onOpenDiagnostics
             )
-            // Продление работает через «Тарифы» (ручная заявка); раньше строка
-            // говорила «Пока недоступно» и уводила тех, кто искал продление.
-            if (onRenew != null) {
-                OmnixGroupDivider(afterIcon = true)
-                OmnixSettingRow(
-                    title = stringResource(R.string.omnix_about_renewal),
-                    icon = OmnixCardLineIcon,
-                    chevron = true,
-                    onClick = onRenew
-                )
-            }
-            deviceCode?.let { code ->
-                OmnixGroupDivider(afterIcon = true)
-                OmnixSettingRow(
-                    title = stringResource(R.string.omnix_about_device_code),
-                    value = code,
-                    icon = OmnixOnDeviceLineIcon
-                )
-            }
             // MET Norway (CC BY 4.0) требует указать источник прогноза.
             OmnixGroupDivider(afterIcon = true)
             OmnixSettingRow(
@@ -98,8 +67,10 @@ fun AboutScreen(
                 icon = OmnixCloudLineIcon
             )
         }
+        Spacer(Modifier.height(OmnixTheme.spacing.md))
+        OmnixDetails(title = stringResource(R.string.omnix_offline_credits), icon = OmnixInfoLineIcon) {
+            OmnixHint(stringResource(R.string.omnix_offline_ru_voice_credit))
+            OmnixHint(stringResource(R.string.omnix_offline_tk_asr_credit))
+        }
     }
 }
-
-/** Access status, already reduced to what the UI needs to say. */
-enum class AccessDisplayState { Active, Expired, NotConfigured }

@@ -57,5 +57,5 @@
     <string name="cloud_consent_declined">Anlaşıldı — bu cihazda yanıtlıyorum.</string>
     <string name="cloud_consent_timeout">Süre doldu — bu cihazda yanıtlıyorum.</string>
     <string name="wakeword_engine_unavailable">Sesle etkinleştirme kullanılamıyor</string>
-    <string name="oflayn_model_ne_skachana">Çevrimdışı model indirilmedi: Ayarlar → Yapay zekâ → Cihazdaki model. İndirildikten sonra asistan internetsiz yanıt verir.</string>
+    <string name="oflayn_model_ne_skachana">Çevrimdışı model indirilmedi: “Ben” → “Çevrimdışı mod”. İndirildikten sonra OMNIX internetsiz de yanıt verir.</string>
 </resources>

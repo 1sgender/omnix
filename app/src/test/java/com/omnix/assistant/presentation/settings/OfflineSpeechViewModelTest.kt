@@ -4,18 +4,29 @@ import com.omnix.assistant.agent.localai.LocalModelManager
 import com.omnix.assistant.voice.offline.OfflinePack
 import com.omnix.assistant.voice.offline.OfflineSpeechModelStore
 import com.omnix.assistant.voice.offline.OfflineSpeechModels
+import com.omnix.assistant.testing.MainDispatcherRule
+import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Rule
 import org.junit.Test
 
 /** «Скачать» в строке модели слушается «Только по Wi-Fi», как «Скачать всё». */
+@OptIn(ExperimentalCoroutinesApi::class)
 class OfflineSpeechViewModelTest {
+    @get:Rule
+    val mainDispatcher = MainDispatcherRule()
 
+    private val pack = mockk<OfflinePack>(relaxed = true)
+    private val localModel = mockk<LocalModelManager>(relaxed = true)
     private val store = mockk<OfflineSpeechModelStore>(relaxed = true)
     private val viewModel = OfflineSpeechViewModel(
         store = store,
-        pack = mockk<OfflinePack>(relaxed = true),
-        localModel = mockk<LocalModelManager>(relaxed = true)
+        pack = pack,
+        localModel = localModel
     )
 
     @Test
@@ -30,5 +41,24 @@ class OfflineSpeechViewModelTest {
         viewModel.download(OfflineSpeechModels.RU_ASR, overMetered = true)
 
         verify { store.download(OfflineSpeechModels.RU_ASR, true) }
+    }
+
+    @Test
+    fun `broken model is deleted before it is downloaded again`() = runTest(mainDispatcher.dispatcher) {
+        viewModel.redownloadLocal(overMetered = false)
+        advanceUntilIdle()
+
+        // Иначе загрузка нашла бы на месте тот же битый файл.
+        coVerifyOrder {
+            localModel.deleteModel()
+            pack.downloadLocal(false)
+        }
+    }
+
+    @Test
+    fun `answer model download can be cancelled`() {
+        viewModel.cancelLocal()
+
+        verify { localModel.cancelDownload() }
     }
 }

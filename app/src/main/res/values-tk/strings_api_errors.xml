@@ -30,7 +30,7 @@
     <string name="api_err_cancelled">Haýyş ýatyryldy.</string>
     <string name="api_err_offline">Internet ýok. Ýerli buýruklar (fonar, ses, batareýa, programmalar, ýat) internetsiz işleýär.</string>
     <string name="api_err_privacy_blocked">Haýyşda şahsy maglumatlar bar ýa-da ol gizlinlik barlagyndan geçmedi. Daşky hyzmata iberilmedi.</string>
-    <string name="api_err_on_device_declined">Telefondaky model bu haýyşa jogap berip bilmeýär. «Men» → «AI modeli» bölüminde «Awto» ýa-da «Bulut» saýlaň.</string>
+    <string name="api_err_on_device_declined">Telefondaky model bu haýyşa jogap berip bilmeýär. Çatdaky modelleriň sanawynda «Awto» saýlaň.</string>
     <string name="api_err_on_device_unavailable">Telefondaky model häzir elýeterli däl</string>
     <string name="api_err_empty_request">Haýyş boş bolup bilmez.</string>
     <string name="api_err_local_calm_reply">Gödek sözsiz gürleşeliň. Size näme kömek edip bilerin?</string>

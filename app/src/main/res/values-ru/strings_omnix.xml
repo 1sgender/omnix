@@ -143,13 +143,6 @@
     <string name="omnix_devices_title">Наушники</string>
     <string name="omnix_devices_clip_name">Наушники</string>
     <string name="omnix_devices_battery">Заряд</string>
-    <string name="omnix_devices_translate_title">Перевод в наушники</string>
-    <string name="omnix_devices_translate_sub">Собеседник звучит на вашем языке</string>
-    <string name="omnix_devices_live_mic_title">Микрофон в синхронном переводе</string>
-    <string name="omnix_devices_live_mic_sub">«Оба» — лучше всего: ваш голос и перевод в ухе отсекаются.</string>
-    <string name="omnix_devices_live_mic_phone">Телефон</string>
-    <string name="omnix_devices_live_mic_earbud">Наушник</string>
-    <string name="omnix_devices_live_mic_both">Оба</string>
     <string name="omnix_devices_find">Подключить наушники</string>
     <string name="omnix_devices_disconnect">Настройки Bluetooth</string>
 
@@ -250,7 +243,7 @@
     <string name="omnix_settings_title">Настройки</string>
     <string name="omnix_me_title">Я</string>
     <string name="omnix_me_section_features">Возможности</string>
-    <string name="omnix_me_section_settings">Настройки</string>
+    <string name="omnix_me_section_settings">Приложение</string>
     <string name="omnix_me_row_language">Язык</string>
     <string name="omnix_me_license_active">Лицензия активна</string>
     <string name="omnix_me_no_name">Ваш профиль</string>
@@ -268,7 +261,6 @@
     <string name="omnix_voice_listening_body">OMNIX ждёт «Омни», даже когда приложение закрыто.</string>
     <string name="omnix_voice_sensitivity">Чувствительность</string>
     <string name="omnix_voice_background">Работа в фоне</string>
-    <string name="omnix_voice_background_body">Разрешите OMNIX работать при выключенном экране.</string>
     <string name="omnix_voice_background_action">Разрешить</string>
     <string name="omnix_voice_background_allowed">Разрешено</string>
     <string name="omnix_voice_automations">Протоколы</string>
@@ -276,31 +268,25 @@
 
     <string name="omnix_privacy_title">Конфиденциальность</string>
     <string name="omnix_privacy_microphone">Микрофон</string>
-    <string name="omnix_privacy_allowed">Разрешён</string>
-    <string name="omnix_privacy_not_allowed">Не разрешён</string>
-    <string name="omnix_privacy_voice_history">История запросов</string>
-    <string name="omnix_privacy_stored_on_device">Хранится на телефоне</string>
-    <string name="omnix_privacy_not_stored">Не хранится</string>
     <string name="omnix_privacy_cloud_controlled">Отправляется сразу, без вопроса. Чтобы всё оставалось на телефоне, выберите «Локально» в списке моделей в чате</string>
     <string name="omnix_privacy_permissions">Разрешения</string>
     <string name="omnix_privacy_delete_history">Удалить историю запросов</string>
     <string name="omnix_privacy_confirmations">Подтверждения</string>
-    <string name="omnix_privacy_confirmations_body">Звонки, сообщения, доверенные контакты</string>
     <string name="omnix_confirmations_title">Подтверждения</string>
     <string name="omnix_confirmations_intro">Когда OMNIX спрашивает вас, прежде чем позвонить или написать.</string>
     <string name="omnix_offline_includes">Что входит</string>
 
-    <string name="omnix_ai_title">ИИ-модель</string>
+    <string name="omnix_ai_title">Стиль ответов</string>
     <string name="omnix_ai_model_auto">Авто</string>
     <string name="omnix_ai_model_on_device">Локально</string>
     <string name="omnix_ai_model_cloud">Flash</string>
-    <string name="omnix_admin_models_title">Тест моделей (админ)</string>
+    <string name="omnix_admin_models_title">Тест моделей</string>
     <string name="omnix_admin_models_body">Видно только вам. Выбранная модель отвечает на все запросы, под ответом подписано, кто ответил.</string>
     <string name="omnix_admin_models_default">Как у всех</string>
     <string name="omnix_admin_models_restart">Модель на телефоне сменится после перезапуска приложения. Если её ещё нет на телефоне, скачайте её на этом экране.</string>
     <string name="omnix_admin_answer_phone">Телефон · %1$s</string>
     <string name="omnix_admin_answer_cloud">Облако</string>
-    <string name="omnix_admin_wake_title">Тест фразы вызова (админ)</string>
+    <string name="omnix_admin_wake_title">Тест фразы вызова</string>
     <string name="omnix_admin_wake_body">Сравните на своём телефоне. Сменится при следующем запуске прослушивания.</string>
     <string name="omnix_admin_wake_all">«Омни», «Омникс», «Окей, Омни» — движок фраз (запасной)</string>
     <string name="omnix_admin_wake_okay_omni">«Окей, Омни» — новый движок</string>
@@ -310,10 +296,10 @@
     <string name="omnix_admin_wake_legacy">«Омни» — только обученная модель</string>
     <string name="omnix_ai_model_checking">Проверяю…</string>
     <string name="omnix_ai_model_downloading">Скачивается: %1$d%%</string>
-    <string name="omnix_ai_model_not_downloaded">Не скачана — кнопка ниже</string>
+    <string name="omnix_ai_model_not_downloaded">Не скачана: «Я» → «Офлайн-режим»</string>
     <string name="omnix_ai_model_low_memory">Не хватает памяти телефона</string>
     <string name="omnix_ai_model_broken">Не загружается</string>
-    <string name="omnix_ai_model_error_not_installed">Модели ещё нет на телефоне. Скачайте её ниже и выберите снова. Остаётся прежний выбор.</string>
+    <string name="omnix_ai_model_error_not_installed">Модели ещё нет на телефоне. Скачайте её в «Я» → «Офлайн-режим» и выберите снова. Остаётся прежний выбор.</string>
     <string name="omnix_ai_model_error_downloading">Модель ещё скачивается. Выберите её, когда загрузка закончится.</string>
     <string name="omnix_ai_model_error_memory">Телефону не хватает памяти для этой модели. Остаётся прежний выбор.</string>
     <string name="omnix_ai_model_error_load">Модель не загрузилась (%1$s). Остаётся прежний выбор.</string>
@@ -321,14 +307,8 @@
     <string name="omnix_ai_personality">Как OMNIX отвечает</string>
     <string name="omnix_ai_personality_body">Задайте тон и указания, которым следует OMNIX.</string>
 
-    <string name="omnix_local_model_title">Локальная модель</string>
-    <string name="omnix_local_model_not_installed">Не скачана · %1$s</string>
-    <string name="omnix_local_model_not_installed_body">Отвечает без интернета, когда облако недоступно. Пока качается — отвечаю через облако.</string>
     <string name="omnix_local_model_download_now">Скачать сейчас</string>
     <string name="omnix_local_model_download_wifi">Скачать по Wi-Fi</string>
-    <string name="omnix_local_model_downloading">Загружается… %1$d%%</string>
-    <string name="omnix_local_model_downloaded">Скачана, включится при первом запросе</string>
-    <string name="omnix_local_model_loading">Загружается в память…</string>
     <string name="omnix_local_model_loading_screen">Локальная модель загружается в память…</string>
     <string name="omnix_launch_checking">Проверяю лицензию…</string>
     <string name="omnix_launch_unreachable_title">Нет связи с сервером OMNIX</string>
@@ -355,12 +335,7 @@
     <string name="omnix_setup_done">Готово</string>
     <string name="omnix_setup_skip">Пропустить</string>
     <string name="omnix_setup_connect_headphones">Подключить наушники</string>
-    <string name="omnix_local_model_ready">Готова к офлайн-ответам</string>
-    <string name="omnix_local_model_failed">Не запустилась: %1$s</string>
-    <string name="omnix_local_model_low_memory">Не хватает свободной RAM (нужно %1$d МБ) — отвечаю из облака</string>
-    <string name="omnix_local_model_download_failed">Загрузка не удалась: %1$s</string>
     <string name="omnix_local_model_cancel">Отменить загрузку</string>
-    <string name="omnix_local_model_delete_redownload">Удалить и скачать заново</string>
     <string name="omnix_local_fallback_notice">Офлайн-модель недоступна (%1$s). Отвечаю из облака.</string>
     <string name="omnix_local_model_later">Позже</string>
 
@@ -377,22 +352,13 @@
     <string name="omnix_appearance_night_body">Меньше яркости и контраста в темноте.</string>
 
     <string name="omnix_about_title">О программе</string>
-    <string name="omnix_about_access">Доступ OMNIX</string>
-    <string name="omnix_about_access_active">Активен</string>
-    <string name="omnix_about_access_expired">Истёк</string>
-    <string name="omnix_about_access_not_configured">Не настроен</string>
-    <string name="omnix_about_renewal">Продление</string>
-    <string name="omnix_about_device_code">Код устройства</string>
 
-    <string name="omnix_advanced_title">Для разработчика</string>
-    <string name="omnix_advanced_body">Диагностика и служебные параметры — обычному использованию не нужны.</string>
+    <string name="omnix_advanced_title">Для администратора</string>
+    <string name="omnix_advanced_body">Проверки и служебные настройки. Остальные эту страницу не видят.</string>
     <string name="omnix_advanced_access_token">Токен доступа</string>
     <string name="omnix_advanced_access_token_body">Выдаётся при активации. Ключи AI-провайдеров на телефоне не хранятся.</string>
     <string name="omnix_advanced_show_hide">Показать или скрыть</string>
     <string name="omnix_advanced_token_invalid">Токен должен содержать от 32 до 256 символов без пробелов.</string>
-    <string name="omnix_advanced_accessibility">Чтение экрана и нажатия</string>
-    <string name="omnix_advanced_accessibility_body">Позволяет OMNIX читать экран и нажимать за вас.</string>
-    <string name="omnix_advanced_accessibility_action">Открыть настройки Android</string>
     <string name="omnix_advanced_nearmiss_title">Записывать почти распознанное «Омни»</string>
     <string name="omnix_advanced_nearmiss_body">Сохраняет 2,5 секунды звука, когда «Омни» почти распознано: на этом учится модель. Хранится только на этом телефоне, до 40 МБ. Включено по умолчанию, можно выключить.</string>
     <string name="omnix_advanced_nearmiss_clear">Удалить записи</string>
@@ -550,22 +516,6 @@
     <string name="omnix_memory_section_habits">Сценарии</string>
     <string name="omnix_voice_wake_word">Откликаться на «Омни»</string>
     <string name="omnix_voice_wake_word_body">Выключите, если зовёте OMNIX только кнопкой на наушнике.</string>
-    <string name="omnix_devices_on_this_phone">На этом телефоне</string>
-    <string name="omnix_capability_bluetooth">Bluetooth</string>
-    <string name="omnix_capability_wifi">Wi-Fi</string>
-    <string name="omnix_capability_brightness">Яркость</string>
-    <string name="omnix_capability_screenshot">Скриншот</string>
-    <string name="omnix_capability_apps">Приложения</string>
-    <string name="omnix_capability_sms">SMS</string>
-    <string name="omnix_capability_call">Звонки</string>
-    <string name="omnix_capability_media">Медиа</string>
-    <string name="omnix_capability_accessibility">Специальные возможности</string>
-    <string name="omnix_capability_location">Геолокация</string>
-    <string name="omnix_capability_other">Прочее</string>
-    <string name="omnix_capability_status_available">Доступно</string>
-    <string name="omnix_capability_status_permission">Нужно разрешение</string>
-    <string name="omnix_capability_status_user_action">Включите в системных настройках</string>
-    <string name="omnix_capability_status_unsupported">Недоступно</string>
     <string name="omnix_diagnostics_dev_metrics">Метрики (dev)</string>
     <string name="omnix_metrics_local_execution">Локальное выполнение</string>
     <string name="omnix_metrics_cloud_execution">Облачное выполнение</string>

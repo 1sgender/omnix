@@ -6,7 +6,6 @@
     <string name="omnix_mem2_size">Telefonda: %1$s</string>
     <string name="omnix_mem2_state_migrating">Öňki ýady geçirýärin…</string>
     <string name="omnix_mem2_state_unavailable">Ýat ýapyk: telefon şifrleme açaryny açmady. Nusgadan dikeldiň ýa-da arassalaň.</string>
-    <string name="omnix_mem2_controls">Dolandyryş</string>
     <string name="omnix_mem2_enabled">Men hakda ýatda sakla</string>
     <string name="omnix_mem2_enabled_body">OMNIX gürrüňlerden maglumatlary ýatda saklaýar — ses bilen we çatda.</string>
     <string name="omnix_mem2_cloud">Bulut jogaplary üçin şahsy maglumat</string>
@@ -17,19 +16,12 @@
     <string name="omnix_mem2_semantic_delete">Many boýunça gözleg modelini pozmalymy?</string>
     <string name="omnix_mem2_semantic_delete_body">Ol 135 MB ýer tutýar. Ýatlamalar galar, ýöne diňe sözler boýunça tapylar. Täzeden açmak üçin modeli gaýtadan ýüklemeli bolar.</string>
     <string name="omnix_mem2_semantic_retry">Gaýtala</string>
-    <string name="omnix_mem2_export">Ýadyň nusgasyny sakla</string>
-    <string name="omnix_mem2_export_body">Paroluňyz bilen şifrlenen faýl — ýady täze telefona geçirmek üçin.</string>
-    <string name="omnix_mem2_import">Ýadyň nusgasyny ýükle</string>
-    <string name="omnix_mem2_import_body">OMNIX ýat faýlyndan. Häzirki ýat saklanýar, gaýtalanýanlar geçirilmeýär.</string>
     <string name="omnix_mem2_last_backup">Soňky nusga: %1$s</string>
-    <string name="omnix_mem2_never">entek ýok</string>
     <string name="omnix_mem2_password_title">Nusganyň paroly</string>
-    <string name="omnix_mem2_password_body">Azyndan 8 nyşan. Onsuz faýly açyp bolmaz: OMNIX ony saklamaýar.</string>
     <string name="omnix_mem2_password">Parol</string>
     <string name="omnix_mem2_password_repeat">Paroly gaýtalaň</string>
     <string name="omnix_mem2_password_mismatch">Parollar gabat gelmeýär</string>
     <string name="omnix_mem2_continue">Dowam et</string>
-    <string name="omnix_mem2_backup_done">Saklanan ýazgylar: %1$d</string>
     <string name="omnix_mem2_import_done">Goşuldy: %1$d · eýýäm bardy: %2$d</string>
     <string name="omnix_mem2_error_password">Parol nädogry ýa-da faýl üýtgedilen</string>
     <string name="omnix_mem2_error_corrupted">Faýl zaýalanan ýa-da OMNIX ýat nusgasy däl</string>

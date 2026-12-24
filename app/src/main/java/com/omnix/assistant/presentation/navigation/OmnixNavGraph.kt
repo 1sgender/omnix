@@ -1,7 +1,6 @@
 package com.omnix.assistant.presentation.navigation
 
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -14,18 +13,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -49,28 +39,19 @@ import com.omnix.assistant.presentation.reminders.RemindersScreen
 import com.omnix.assistant.presentation.components.ConfirmationSheet
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.devices.DevicesScreen
-import com.omnix.assistant.presentation.devices.DevicesCapabilitiesViewModel
 import com.omnix.assistant.presentation.home.HomeRoute
 import com.omnix.assistant.presentation.settings.AiModelViewModel
-import com.omnix.assistant.presentation.settings.SettingsViewModel
 import com.omnix.assistant.presentation.settings.MeRoute
 import com.omnix.assistant.presentation.settings.MemoryScreen
 import com.omnix.assistant.presentation.settings.ConfirmationsScreen
 import com.omnix.assistant.presentation.settings.PrivacyPolicyViewModel
 import com.omnix.assistant.presentation.settings.PrivacyScreen
-import com.omnix.assistant.presentation.settings.SECTION_ABOUT
-import com.omnix.assistant.presentation.settings.SECTION_ADVANCED
-import com.omnix.assistant.presentation.settings.SECTION_AI
-import com.omnix.assistant.presentation.settings.SECTION_APPEARANCE
-import com.omnix.assistant.presentation.settings.SECTION_LANGUAGE
-import com.omnix.assistant.presentation.settings.SECTION_VOICE
 import com.omnix.assistant.agent.tools.accessibility.AccessibilityWizardRequest
 import com.omnix.assistant.presentation.settings.SECTION_ACCESSIBILITY_WIZARD
 import com.omnix.assistant.presentation.settings.SettingsSectionRoute
 import com.omnix.assistant.presentation.state.OmnixViewModel
 import com.omnix.assistant.presentation.state.listeningToggleOn
 import com.omnix.assistant.voice.audio.Haptics
-import com.omnix.assistant.presentation.state.SystemStateType
 import com.omnix.assistant.presentation.translator.TranslatorRoute
 
 /**
@@ -94,7 +75,6 @@ fun OmnixNavGraph(
     val exitMs = OmnixTheme.motion.screenExitMs
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-
 
     // Уведомление о заблокированном запуске приложения просит открыть мастер службы.
     // «Омни, переводчик» открывает экран переводчика; запускает его сам экран.
@@ -255,54 +235,14 @@ fun OmnixNavGraph(
             }
 
             composable(OmnixDestination.Devices.route) {
-                // «На этом телефоне» (план пересборки фронта 2026-09-26):
-                // тот же DeviceCapabilityRegistry, которым планирует агент.
-                // Снимок пересчитывается на ON_RESUME — вернувшись из
-                // системного диалога разрешений, пользователь видит новые
-                // статусы без перезапуска экрана.
-                val capabilitiesViewModel: DevicesCapabilitiesViewModel = hiltViewModel()
-                val capabilities by capabilitiesViewModel.snapshot
-                    .collectAsStateWithLifecycle()
-                val lifecycleOwner = LocalLifecycleOwner.current
-                DisposableEffect(lifecycleOwner) {
-                    val observer = LifecycleEventObserver { _, event ->
-                        if (event == Lifecycle.Event.ON_RESUME) {
-                            capabilitiesViewModel.refresh()
-                        }
-                    }
-                    lifecycleOwner.lifecycle.addObserver(observer)
-                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-                }
-                val permissionLauncher = rememberLauncherForActivityResult(
-                    ActivityResultContracts.RequestMultiplePermissions()
-                ) { _ -> capabilitiesViewModel.refresh() }
-                val headphoneSettings: SettingsViewModel = hiltViewModel()
-                val headphoneState by headphoneSettings.uiState.collectAsStateWithLifecycle()
                 val devicesContext = LocalContext.current
-                var liveMic by remember {
-                    mutableStateOf(com.omnix.assistant.voice.live.LiveMicSettings.get(devicesContext))
-                }
                 DevicesScreen(
                     clip = uiState.clip,
-                    translatorToHeadphones = headphoneState.translatorToHeadphones,
-                    liveMicMode = liveMic,
-                    onLiveMicModeChange = {
-                        liveMic = it
-                        com.omnix.assistant.voice.live.LiveMicSettings.set(devicesContext, it)
-                    },
-                    capabilities = capabilities,
-                    onTranslatorToHeadphonesChange = headphoneSettings::onTranslatorToHeadphonesChanged,
                     onFind = omnixViewModel::refreshHeadphones,
                     onOpenSystemBluetooth = {
                         devicesContext.startActivity(
                             Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
-                    },
-                    onRequestPermissions = { permissions ->
-                        permissionLauncher.launch(permissions.toTypedArray())
-                    },
-                    onOpenAccessibility = {
-                        navController.navigate(OmnixDestination.SettingsSection(SECTION_ACCESSIBILITY_WIZARD).route)
                     },
                     onBack = navController::popBackStack,
                     pairsSection = { com.omnix.assistant.presentation.devices.MyEarbudsSection() }
@@ -310,33 +250,12 @@ fun OmnixNavGraph(
             }
 
             composable(OmnixDestination.Privacy.route) {
-                // Privacy states facts, but its two actions must be real:
-                // "manage permissions" opens this app's system page, and
-                // deletion goes through the administrator (owner, 2026-12-23).
-                // Working controls (rebuild plan 2026-09-26): policies,
-                // trusted contacts and the screen-reading boundary write
-                // through immediately — no batch save.
-                val context = LocalContext.current
+                // Удаление идёт через администратора (решение владельца 23.12).
                 val deletionViewModel: com.omnix.assistant.presentation.settings.PrivacyDeletionViewModel = hiltViewModel()
                 val deletion by deletionViewModel.ui.collectAsStateWithLifecycle()
                 PrivacyScreen(
-                    microphoneAllowed =
-                        uiState.systemState != SystemStateType.MICROPHONE_DENIED,
-                    historyStored = true,
                     onBack = navController::popBackStack,
-                    onOpenConfirmations = {
-                        navController.navigateSingleTop(OmnixDestination.Confirmations)
-                    },
                     memory = { com.omnix.assistant.presentation.settings.PrivacyMemorySection() },
-                    onManagePermissions = {
-                        context.startActivity(
-                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                                .setData(
-                                    Uri.fromParts("package", context.packageName, null)
-                                )
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    },
                     deletion = deletion,
                     onDelete = deletionViewModel::delete,
                     onCancelDelete = deletionViewModel::cancel
@@ -364,7 +283,6 @@ fun OmnixNavGraph(
                     LaunchedEffect(Unit) { navController.popBackStack() }
                     return@composable
                 }
-                // OMNIX Memory 2.0: обзор, просмотр, история и связи, управление, копия памяти.
                 val memoryViewModel: com.omnix.assistant.presentation.settings.MemoryViewModel = hiltViewModel()
                 val memoryState by memoryViewModel.ui.collectAsStateWithLifecycle()
                 MemoryScreen(
@@ -378,15 +296,10 @@ fun OmnixNavGraph(
                     onCloseDetail = memoryViewModel::closeDetail,
                     onDelete = memoryViewModel::delete,
                     onEnabled = memoryViewModel::setEnabled,
-                    onCloudPersonal = memoryViewModel::setCloudPersonal,
                     onDownloadModel = { memoryViewModel.downloadModel(anyNetwork = false) },
                     onDeleteModel = memoryViewModel::deleteModel,
-                    onExport = memoryViewModel::export,
-                    onImport = memoryViewModel::import,
-                    onWipe = memoryViewModel::wipeAll,
                     onRemoveProcedure = memoryViewModel::removeProcedure,
-                    onRestoreHidden = memoryViewModel::restoreHidden,
-                    onMessageShown = memoryViewModel::clearMessage
+                    onRestoreHidden = memoryViewModel::restoreHidden
                 )
             }
 
@@ -420,9 +333,6 @@ fun OmnixNavGraph(
                 SettingsSectionRoute(
                     section = section,
                     onBack = navController::popBackStack,
-                    onOpenAutomations = {
-                        navController.navigateSingleTop(OmnixDestination.Automations)
-                    },
                     // Раздел из раздела («Профиль» → «Тарифы») — обычный переход в стек: у всех
                     // разделов один маршрут, и launchSingleTop заменял бы «Профиль», а «Назад»
                     // уводил сразу на «Я» (аудит 13.12).
@@ -477,13 +387,3 @@ private fun NavHostController.navigateSingleTop(destination: OmnixDestination) {
         launchSingleTop = true
     }
 }
-
-/** Section keys, re-exported so callers do not import the settings package. */
-internal val settingsSections = listOf(
-    SECTION_VOICE,
-    SECTION_AI,
-    SECTION_LANGUAGE,
-    SECTION_APPEARANCE,
-    SECTION_ABOUT,
-    SECTION_ADVANCED
-)

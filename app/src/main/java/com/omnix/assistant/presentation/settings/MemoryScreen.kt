@@ -1,12 +1,8 @@
 package com.omnix.assistant.presentation.settings
 
-import android.net.Uri
 import android.text.format.Formatter
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,21 +31,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.memory.v2.FactCategory
 import com.omnix.assistant.agent.memory.v2.FactStatus
-import com.omnix.assistant.agent.memory.v2.MemoryBackupCodec
-import com.omnix.assistant.agent.memory.v2.MemoryBackupException
 import com.omnix.assistant.agent.memory.v2.embed.EmbeddingModelState
 import com.omnix.assistant.agent.memory.v2.recall.HiddenRequest
 import com.omnix.assistant.agent.memory.v2.recall.RequestKind
@@ -59,19 +48,14 @@ import com.omnix.assistant.presentation.components.ConfirmationSheet
 import com.omnix.assistant.presentation.components.OmnixBoltLineIcon
 import com.omnix.assistant.presentation.components.OmnixClockLineIcon
 import com.omnix.assistant.presentation.components.OmnixCloseLineIcon
-import com.omnix.assistant.presentation.components.OmnixCloudLineIcon
-import com.omnix.assistant.presentation.components.OmnixDownloadLineIcon
 import com.omnix.assistant.presentation.components.OmnixHairline
 import com.omnix.assistant.presentation.components.OmnixHint
 import com.omnix.assistant.presentation.components.OmnixIconButton
 import com.omnix.assistant.presentation.components.OmnixLockLineIcon
 import com.omnix.assistant.presentation.components.OmnixMemoryLineIcon
 import com.omnix.assistant.presentation.components.OmnixPill
-import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixProgressBar
 import com.omnix.assistant.presentation.components.OmnixSearchLineIcon
-import com.omnix.assistant.presentation.components.OmnixSegments
-import com.omnix.assistant.presentation.components.OmnixShareLineIcon
 import com.omnix.assistant.presentation.components.OmnixSheet
 import com.omnix.assistant.presentation.components.OmnixSheetAction
 import com.omnix.assistant.presentation.components.OmnixStatusCard
@@ -82,17 +66,13 @@ import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.state.ConfirmationRequest
 import java.text.DateFormat
 import java.util.Date
-import kotlinx.coroutines.launch
 
 /**
- * «Память» (OMNIX Memory 2.0). Пользователь видит, что OMNIX о нём запомнил,
- * и управляет этим:
+ * «Память» (OMNIX Memory 2.0), только для админа: помнить ли, искать ли по смыслу, что уже
+ * запомнено, с поиском, прежними значениями и связями, и что скрыто по просьбе.
  *
- * - обзор: сколько записей, по категориям, когда обновлялось, объём;
- * - управление: помнить ли, личное в облако, смысловой поиск, копия, очистка;
- * - просмотр: поиск, фильтр по категориям, прежние значения, история и связи записи.
- *
- * Каждая кнопка делает настоящее действие; декоративных элементов нет.
+ * Личное для облачных ответов и полное удаление — в «Конфиденциальности», копия — в «Копии
+ * памяти»: у каждого действия одно место.
  */
 @Composable
 fun MemoryScreen(
@@ -107,37 +87,15 @@ fun MemoryScreen(
     onCloseDetail: () -> Unit = {},
     onDelete: (Long) -> Unit = {},
     onEnabled: (Boolean) -> Unit = {},
-    onCloudPersonal: (Boolean) -> Unit = {},
     onDownloadModel: () -> Unit = {},
     onDeleteModel: () -> Unit = {},
-    onExport: (Uri, CharArray) -> Unit = { _, _ -> },
-    onImport: (Uri, CharArray) -> Unit = { _, _ -> },
-    onWipe: () -> Unit = {},
     onRemoveProcedure: (String) -> Unit = {},
-    onRestoreHidden: (Long) -> Unit = {},
-    onMessageShown: () -> Unit = {}
+    onRestoreHidden: (Long) -> Unit = {}
 ) {
     val spacing = OmnixTheme.spacing
-    var tab by rememberSaveable { mutableStateOf(MemoryTab.SAVED) }
     var confirmDelete by remember { mutableStateOf<MemoryFactUi?>(null) }
-    var confirmWipe by remember { mutableStateOf(false) }
     var confirmModelDelete by remember { mutableStateOf(false) }
     var removeProcedure by remember { mutableStateOf<ProcedureEntryUi?>(null) }
-    var passwordFor by remember { mutableStateOf<PasswordPurpose?>(null) }
-    var pendingPassword by remember { mutableStateOf<CharArray?>(null) }
-    var pendingImport by remember { mutableStateOf<Uri?>(null) }
-
-    val createFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        val pwd = pendingPassword
-        pendingPassword = null
-        if (uri != null && pwd != null) onExport(uri, pwd)
-    }
-    val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            pendingImport = uri
-            passwordFor = PasswordPurpose.IMPORT
-        }
-    }
 
     SectionScaffold(
         stringResource(R.string.omnix_me_row_memory),
@@ -153,38 +111,28 @@ fun MemoryScreen(
             )
             Spacer(Modifier.height(spacing.md))
         }
-        OmnixSegments(
-            options = listOf(
-                MemoryTab.SAVED to stringResource(R.string.omnix_memory_tab_saved),
-                MemoryTab.CONTROLS to stringResource(R.string.omnix_mem2_controls)
-            ),
-            selected = tab,
-            onSelect = { tab = it }
-        )
-        Spacer(Modifier.height(spacing.md))
-        when (tab) {
-            MemoryTab.SAVED -> SavedMemory(
-                state = state,
-                onAdd = onAdd,
-                onQuery = onQuery,
-                onFilter = onFilter,
-                onShowHistory = onShowHistory,
-                onOpen = onOpen,
-                onRestoreHidden = onRestoreHidden,
-                onRemoveProcedure = { removeProcedure = it }
+        OmnixSettingsGroup {
+            OmnixToggleRow(
+                title = stringResource(R.string.omnix_mem2_enabled),
+                subtitle = stringResource(R.string.omnix_mem2_enabled_body),
+                icon = OmnixMemoryLineIcon,
+                checked = state.enabled,
+                onCheckedChange = onEnabled
             )
-            MemoryTab.CONTROLS -> MemoryControls(
-                state = state,
-                onEnabled = onEnabled,
-                onCloudPersonal = onCloudPersonal,
-                onDownloadModel = onDownloadModel,
-                onRemoveModel = { confirmModelDelete = true },
-                onExport = { passwordFor = PasswordPurpose.EXPORT },
-                onImport = { openFile.launch(arrayOf("*/*")) },
-                onWipe = { confirmWipe = true },
-                onMessageShown = onMessageShown
-            )
+            OmnixGroupDivider(afterIcon = true)
+            SemanticSearchRow(state.semantic, onDownload = onDownloadModel, onRemove = { confirmModelDelete = true })
         }
+        Spacer(Modifier.height(spacing.md))
+        SavedMemory(
+            state = state,
+            onAdd = onAdd,
+            onQuery = onQuery,
+            onFilter = onFilter,
+            onShowHistory = onShowHistory,
+            onOpen = onOpen,
+            onRestoreHidden = onRestoreHidden,
+            onRemoveProcedure = { removeProcedure = it }
+        )
     }
 
     state.detail?.let { detail ->
@@ -212,55 +160,13 @@ fun MemoryScreen(
             onCancel = { confirmModelDelete = false }
         )
     }
-    if (confirmWipe) {
-        ConfirmationSheet(
-            request = ConfirmationRequest(
-                title = stringResource(R.string.omnix_mem2_delete_all),
-                detail = stringResource(R.string.omnix_mem2_delete_all_body),
-                confirmLabel = stringResource(R.string.omnix_privacy_forget),
-                cancelLabel = stringResource(R.string.omnix_cancel),
-                voiceEnabled = false
-            ),
-            onConfirm = {
-                confirmWipe = false
-                onWipe()
-            },
-            onCancel = { confirmWipe = false }
-        )
-    }
     removeProcedure?.let { procedure ->
         ForgetSheet(procedure.trigger, stringResource(R.string.omnix_privacy_remove), onConfirm = {
             onRemoveProcedure(procedure.trigger)
             removeProcedure = null
         }, onCancel = { removeProcedure = null })
     }
-    passwordFor?.let { purpose ->
-        PasswordSheet(
-            title = stringResource(R.string.omnix_mem2_password_title),
-            body = stringResource(if (purpose == PasswordPurpose.EXPORT) R.string.omnix_mem2_password_body else R.string.omnix_copy_enter_body),
-            repeat = purpose == PasswordPurpose.EXPORT,
-            onDismiss = {
-                passwordFor = null
-                pendingImport = null
-            },
-            onPassword = { pwd ->
-                passwordFor = null
-                when (purpose) {
-                    PasswordPurpose.EXPORT -> {
-                        pendingPassword = pwd
-                        createFile.launch("omnix-memory-${java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(Date())}.omnixmem")
-                    }
-                    PasswordPurpose.IMPORT -> pendingImport?.let { onImport(it, pwd) }.also { pendingImport = null }
-                }
-            }
-        )
-    }
 }
-
-private enum class PasswordPurpose { EXPORT, IMPORT }
-
-/** Две вкладки экрана: то, что OMNIX помнит, и то, как этим управлять. */
-private enum class MemoryTab { SAVED, CONTROLS }
 
 /** «Что помнит»: сколько записей, добавить свою, найти, открыть; ниже скрытое и сценарии. */
 @Composable
@@ -366,86 +272,6 @@ private fun SavedMemory(
     }
 }
 
-/** «Управление»: помнить ли, что уходит в облако, поиск по смыслу, перенос и очистка. */
-@Composable
-private fun MemoryControls(
-    state: MemoryUiState,
-    onEnabled: (Boolean) -> Unit,
-    onCloudPersonal: (Boolean) -> Unit,
-    onDownloadModel: () -> Unit,
-    onRemoveModel: () -> Unit,
-    onExport: () -> Unit,
-    onImport: () -> Unit,
-    onWipe: () -> Unit,
-    onMessageShown: () -> Unit
-) {
-    val spacing = OmnixTheme.spacing
-    OmnixSettingsGroup {
-        OmnixToggleRow(
-            title = stringResource(R.string.omnix_mem2_enabled),
-            subtitle = stringResource(R.string.omnix_mem2_enabled_body),
-            icon = OmnixMemoryLineIcon,
-            checked = state.enabled,
-            onCheckedChange = onEnabled
-        )
-        OmnixGroupDivider(afterIcon = true)
-        OmnixToggleRow(
-            title = stringResource(R.string.omnix_mem2_cloud),
-            subtitle = stringResource(R.string.omnix_mem2_cloud_body),
-            icon = OmnixCloudLineIcon,
-            checked = state.cloudPersonal,
-            onCheckedChange = onCloudPersonal
-        )
-        OmnixGroupDivider(afterIcon = true)
-        SemanticSearchRow(state.semantic, onDownload = onDownloadModel, onRemove = onRemoveModel)
-    }
-
-    OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_copy_title))
-    OmnixSettingsGroup {
-        val last = if (state.lastBackupAt > 0) {
-            DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(state.lastBackupAt))
-        } else {
-            stringResource(R.string.omnix_mem2_never)
-        }
-        OmnixSettingRow(
-            title = stringResource(R.string.omnix_mem2_export),
-            subtitle = stringResource(R.string.omnix_mem2_export_body) + "\n" + stringResource(R.string.omnix_mem2_last_backup, last),
-            icon = OmnixShareLineIcon,
-            chevron = true,
-            enabled = !state.busy,
-            onClick = onExport
-        )
-        OmnixGroupDivider(afterIcon = true)
-        OmnixSettingRow(
-            title = stringResource(R.string.omnix_mem2_import),
-            subtitle = stringResource(R.string.omnix_mem2_import_body),
-            icon = OmnixDownloadLineIcon,
-            chevron = true,
-            enabled = !state.busy,
-            onClick = onImport
-        )
-    }
-    state.message?.let { message ->
-        OmnixHint(
-            text = backupMessage(message),
-            color = if (message is BackupMessage.Failed) OmnixTheme.colors.stateError else OmnixTheme.colors.textPrimary,
-            modifier = Modifier
-                .semantics { liveRegion = LiveRegionMode.Polite }
-                .clickable(onClick = onMessageShown)
-        )
-    }
-
-    Spacer(Modifier.height(spacing.xl))
-    OmnixSettingsGroup {
-        OmnixSettingRow(
-            title = stringResource(R.string.omnix_mem2_delete_all),
-            icon = OmnixTrashLineIcon,
-            titleColor = OmnixTheme.colors.stateError,
-            onClick = onWipe
-        )
-    }
-}
-
 @Composable
 private fun SemanticSearchRow(state: EmbeddingModelState, onDownload: () -> Unit, onRemove: () -> Unit) {
     val title = stringResource(R.string.omnix_mem2_semantic)
@@ -515,45 +341,6 @@ private fun SearchField(value: String, hint: String, onChange: (String) -> Unit)
     }
 }
 
-/** Пароль файла: при создании копии его просят дважды, при открытии — один раз и видимым. */
-@Composable
-internal fun PasswordSheet(title: String, body: String, repeat: Boolean, onDismiss: () -> Unit, onPassword: (CharArray) -> Unit) {
-    var first by remember { mutableStateOf("") }
-    var second by remember { mutableStateOf("") }
-    val tooShort = first.length < MemoryBackupCodec.MIN_PASSWORD
-    val mismatch = repeat && second.isNotEmpty() && first != second
-    OmnixSheet(onDismiss = onDismiss, title = title, message = body) {
-        OmnixTextFieldRow(
-            title = stringResource(R.string.omnix_mem2_password),
-            value = first,
-            onValueChange = { first = it },
-            // Код копии длинный: набирая его вслепую, легко ошибиться.
-            visualTransformation = if (repeat) PasswordVisualTransformation() else VisualTransformation.None
-        )
-        if (repeat) {
-            OmnixTextFieldRow(
-                title = stringResource(R.string.omnix_mem2_password_repeat),
-                value = second,
-                onValueChange = { second = it },
-                isError = mismatch,
-                errorText = stringResource(R.string.omnix_mem2_password_mismatch),
-                visualTransformation = PasswordVisualTransformation()
-            )
-        }
-        Spacer(Modifier.height(OmnixTheme.spacing.sm))
-        OmnixPrimaryButton(
-            text = stringResource(R.string.omnix_mem2_continue),
-            onClick = {
-                onPassword(first.toCharArray())
-                first = ""
-                second = ""
-            },
-            enabled = !tooShort && (!repeat || first == second),
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
-}
-
 /** Одна запись: что это, прежние значения, связанное и «Забыть». */
 @Composable
 private fun MemoryDetailSheet(detail: MemoryDetailUi, onClose: () -> Unit, onDelete: () -> Unit) {
@@ -615,22 +402,6 @@ private fun stateLine(state: MemoryState): String? = when (state) {
     MemoryState.Ready -> null
     MemoryState.Migrating -> stringResource(R.string.omnix_mem2_state_migrating)
     is MemoryState.Unavailable -> stringResource(R.string.omnix_mem2_state_unavailable)
-}
-
-@Composable
-internal fun backupMessage(msg: BackupMessage): String = when (msg) {
-    is BackupMessage.Saved -> stringResource(R.string.omnix_mem2_backup_done, msg.facts)
-    is BackupMessage.Imported -> stringResource(R.string.omnix_mem2_import_done, msg.added, msg.skipped)
-    is BackupMessage.Failed -> stringResource(
-        when (msg.kind) {
-            MemoryBackupException.Kind.WRONG_PASSWORD -> R.string.omnix_mem2_error_password
-            MemoryBackupException.Kind.CORRUPTED -> R.string.omnix_mem2_error_corrupted
-            MemoryBackupException.Kind.UNSUPPORTED_VERSION -> R.string.omnix_mem2_error_version
-            MemoryBackupException.Kind.TOO_LARGE -> R.string.omnix_mem2_error_large
-            MemoryBackupException.Kind.WEAK_PASSWORD -> R.string.omnix_mem2_error_weak
-            null -> R.string.omnix_mem2_error_io
-        }
-    )
 }
 
 @Composable

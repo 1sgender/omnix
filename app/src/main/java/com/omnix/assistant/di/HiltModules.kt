@@ -429,7 +429,7 @@ abstract class ExecutionDecisionModule {
         impl: com.omnix.assistant.agent.decision.ClipVoiceHeadsetGate
     ): com.omnix.assistant.agent.decision.VoiceHeadsetGate
 
-    /** Выбор ИИ-модели пользователем (Я → ИИ-модель), читается движком решений. */
+    /** Выбор ИИ-модели пользователем (список моделей в чате), читается движком решений. */
     @Binds
     @Singleton
     abstract fun bindAiModelChoiceSource(impl: com.omnix.assistant.data.preferences.AiModelChoiceStore): com.omnix.assistant.agent.decision.AiModelChoiceSource

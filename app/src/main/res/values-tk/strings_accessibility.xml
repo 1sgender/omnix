@@ -18,6 +18,6 @@
     <string name="omnix_a11y_state_enabled">OMNIX ekran öçük wagty-da programmalary ses bilen açýar.</string>
     <string name="omnix_a11y_state_restricted">Programma dükandan bolmansoň, Android ony köplenç petikleýär. 1-nji, soň 2-nji ädimi ýerine ýetiriň.</string>
     <string name="omnix_a11y_state_disabled">Ony 2-nji ädimde açyň.</string>
-    <string name="omnix_a11y_hint_blocked_launch">Hökmany bolmadyk OMNIX aýratyn mümkinçilikler hyzmatyny açyp bilersiňiz (Men → Aýratyn mümkinçilikler hyzmaty): şonda programmalar ekran öçükkä hem açylýar. Ol bolmasa, bildiriş ätiýaçlyk ýol bolup galýar.</string>
+    <string name="omnix_a11y_hint_blocked_launch">Hökmany bolmadyk OMNIX aýratyn mümkinçilikler hyzmatyny açyp bilersiňiz («Men» → «Rugsatlar» → «Aýratyn mümkinçilikler»): şonda programmalar ekran öçükkä hem açylýar. Ol bolmasa, bildiriş ätiýaçlyk ýol bolup galýar.</string>
     <string name="omnix_a11y_notification_action">Hyzmaty açmak</string>
 </resources>

@@ -210,11 +210,4 @@ class DeviceCapabilityRegistry @Inject constructor(
      */
     fun snapshot(): Map<DeviceCapability, CapabilityStatus> =
         DeviceCapability.entries.associateWith { statusOf(it) }
-
-    /**
-     * Снимок Android Capability Layer по группам — для планирования и
-     * диагностики на уровне доменов (device.bluetooth, communication.sms, ...).
-     */
-    fun snapshotByGroup(): Map<OmniCapability, CapabilityStatus> =
-        OmniCapability.all.associateWith { statusOf(it) }
 }

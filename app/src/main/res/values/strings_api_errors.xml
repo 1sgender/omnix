@@ -30,7 +30,7 @@
     <string name="api_err_cancelled">Request cancelled.</string>
     <string name="api_err_offline">No internet connection. Local commands (flashlight, sound, battery, apps, memory) work offline.</string>
     <string name="api_err_privacy_blocked">The request contains private data or failed the privacy check. It wasn’t sent to an external service.</string>
-    <string name="api_err_on_device_declined">The on-phone model can’t answer this request. Choose “Auto” or “Cloud” in Me → AI model.</string>
+    <string name="api_err_on_device_declined">The on-phone model can’t answer this request. Choose “Auto” in the model list in the chat.</string>
     <string name="api_err_on_device_unavailable">The on-phone model is unavailable right now</string>
     <string name="api_err_empty_request">The request can’t be empty.</string>
     <string name="api_err_local_calm_reply">Let’s keep it friendly. How can I help?</string>

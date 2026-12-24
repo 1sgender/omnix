@@ -57,5 +57,5 @@
     <string name="cloud_consent_declined">Tushunarli — shu qurilmada javob beraman.</string>
     <string name="cloud_consent_timeout">Vaqt tugadi — shu qurilmada javob beraman.</string>
     <string name="wakeword_engine_unavailable">Ovozli faollashtirish mavjud emas</string>
-    <string name="oflayn_model_ne_skachana">Oflayn model yuklab olinmagan: Sozlamalar → Sunʼiy intellekt → Qurilmadagi model. Yuklab olingach, yordamchi internetsiz javob beradi.</string>
+    <string name="oflayn_model_ne_skachana">Oflayn model yuklab olinmagan: «Men» → «Oflayn rejim». Yuklab olingach, OMNIX internetsiz ham javob beradi.</string>
 </resources>

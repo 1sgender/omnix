@@ -144,13 +144,6 @@
     <string name="omnix_devices_title">Gulaklyklar</string>
     <string name="omnix_devices_clip_name">Gulaklyklar</string>
     <string name="omnix_devices_battery">Zarýad</string>
-    <string name="omnix_devices_translate_title">Gulaklyga terjime</string>
-    <string name="omnix_devices_translate_sub">Gürrüňdeş siziň diliňizde eşidilýär</string>
-    <string name="omnix_devices_live_mic_title">Göni terjimede mikrofon</string>
-    <string name="omnix_devices_live_mic_sub">«Ikisi» iň gowusy: siziň sesiňiz we gulakdaky terjime aýrylýar.</string>
-    <string name="omnix_devices_live_mic_phone">Telefon</string>
-    <string name="omnix_devices_live_mic_earbud">Gulakçyn</string>
-    <string name="omnix_devices_live_mic_both">Ikisi</string>
     <string name="omnix_devices_find">Gulaklyklary birikdir</string>
     <string name="omnix_devices_disconnect">Bluetooth sazlamalary</string>
 
@@ -251,7 +244,7 @@
     <string name="omnix_settings_title">Sazlamalar</string>
     <string name="omnix_me_title">Men</string>
     <string name="omnix_me_section_features">Mümkinçilikler</string>
-    <string name="omnix_me_section_settings">Sazlamalar</string>
+    <string name="omnix_me_section_settings">Programma</string>
     <string name="omnix_me_row_language">Dil</string>
     <string name="omnix_me_license_active">Ygtyýarnama işjeň</string>
     <string name="omnix_me_no_name">Siziň profiliňiz</string>
@@ -269,7 +262,6 @@
     <string name="omnix_voice_listening_body">Programma ýapyk wagty-da OMNIX «Omni» sözüne garaşýar.</string>
     <string name="omnix_voice_sensitivity">Oýandyryş duýgurlygy</string>
     <string name="omnix_voice_background">Fon</string>
-    <string name="omnix_voice_background_body">OMNIX-e ekran öçüli wagtynda-da işlemäge rugsat beriň.</string>
     <string name="omnix_voice_background_action">Rugsat ber</string>
     <string name="omnix_voice_background_allowed">Rugsat berildi</string>
     <string name="omnix_voice_automations">Protokollar</string>
@@ -277,31 +269,25 @@
 
     <string name="omnix_privacy_title">Gizlinlik</string>
     <string name="omnix_privacy_microphone">Mikrofon</string>
-    <string name="omnix_privacy_allowed">Rugsat berlen</string>
-    <string name="omnix_privacy_not_allowed">Rugsat berilmedik</string>
-    <string name="omnix_privacy_voice_history">Dawuş taryhy</string>
-    <string name="omnix_privacy_stored_on_device">Bu telefonda saklanýar</string>
-    <string name="omnix_privacy_not_stored">Saklanmaýar</string>
     <string name="omnix_privacy_cloud_controlled">Soralman, derrew iberilýär. Hemmesi telefonda galsyn diýseňiz, çatdaky modelleriň sanawynda «Lokal» saýlaň</string>
     <string name="omnix_privacy_permissions">Rugsatlar</string>
     <string name="omnix_privacy_delete_history">Dawuş taryhyny poz</string>
     <string name="omnix_privacy_confirmations">Tassyklamalar</string>
-    <string name="omnix_privacy_confirmations_body">Jaňlar, habarlar, ygtybarly kontaktlar</string>
     <string name="omnix_confirmations_title">Tassyklamalar</string>
     <string name="omnix_confirmations_intro">OMNIX jaň etmezden ýa-da ýazmazdan öň sizden soranda.</string>
     <string name="omnix_offline_includes">Näme girýär</string>
 
-    <string name="omnix_ai_title">EA modeli</string>
+    <string name="omnix_ai_title">Jogap usuly</string>
     <string name="omnix_ai_model_auto">Awto</string>
     <string name="omnix_ai_model_on_device">Lokal</string>
     <string name="omnix_ai_model_cloud">Flash</string>
-    <string name="omnix_admin_models_title">Modelleri synag (admin)</string>
+    <string name="omnix_admin_models_title">Modelleri synag</string>
     <string name="omnix_admin_models_body">Diňe size görünýär. Saýlanan model ähli soraglara jogap berýär, jogabyň aşagynda kimiň jogap berendigi ýazylýar.</string>
     <string name="omnix_admin_models_default">Hemmeler ýaly</string>
     <string name="omnix_admin_models_restart">Telefondaky model programma täzeden açylandan soň üýtgär. Ol entek telefonda ýok bolsa, şu ekranda ýükläp alyň.</string>
     <string name="omnix_admin_answer_phone">Telefon · %1$s</string>
     <string name="omnix_admin_answer_cloud">Bulut</string>
-    <string name="omnix_admin_wake_title">Çagyryş sözlerini synag (admin)</string>
+    <string name="omnix_admin_wake_title">Çagyryş sözlerini synag</string>
     <string name="omnix_admin_wake_body">Öz telefonyňyzda deňeşdiriň. Indiki diňlemek başlanda üýtgär.</string>
     <string name="omnix_admin_wake_all">«Omni», «Omniks», «Okeý, Omni» — söz düzümi (ätiýaçlyk)</string>
     <string name="omnix_admin_wake_okay_omni">«Okeý, Omni» — täze hereketlendiriji</string>
@@ -311,10 +297,10 @@
     <string name="omnix_admin_wake_legacy">«Omni» — diňe öwredilen model</string>
     <string name="omnix_ai_model_checking">Barlaýaryn…</string>
     <string name="omnix_ai_model_downloading">Ýüklenýär: %1$d%%</string>
-    <string name="omnix_ai_model_not_downloaded">Ýüklenmedik — düwme aşakda</string>
+    <string name="omnix_ai_model_not_downloaded">Ýüklenmedik: «Men» → «Oflaýn tertip»</string>
     <string name="omnix_ai_model_low_memory">Telefonyň ýady ýetmeýär</string>
     <string name="omnix_ai_model_broken">Ýüklenmeýär</string>
-    <string name="omnix_ai_model_error_not_installed">Model entäk telefonda ýok. Aşakda ýükläň we täzeden saýlaň. Öňki saýlaw galýar.</string>
+    <string name="omnix_ai_model_error_not_installed">Model entäk telefonda ýok. Ony «Men» → «Oflaýn tertip» bölüminde ýükläň we täzeden saýlaň. Öňki saýlaw galýar.</string>
     <string name="omnix_ai_model_error_downloading">Model entäk ýüklenýär. Ýükleme gutaranda saýlaň.</string>
     <string name="omnix_ai_model_error_memory">Telefonyň bu model üçin ýady ýetmeýär. Öňki saýlaw galýar.</string>
     <string name="omnix_ai_model_error_load">Model ýüklenmedi (%1$s). Öňki saýlaw galýar.</string>
@@ -322,14 +308,8 @@
     <string name="omnix_ai_personality">OMNIX nähili jogap berýär</string>
     <string name="omnix_ai_personality_body">OMNIX-iň beräýýän tony we görkezmelerini düzüň.</string>
 
-    <string name="omnix_local_model_title">Enjamdaky model</string>
-    <string name="omnix_local_model_not_installed">Göçürilmedik · %1$s</string>
-    <string name="omnix_local_model_not_installed_body">Bulut elýeterli bolmasa, internsiz jogap berýär. Göçürilýän wagty bulut jogap berýär.</string>
     <string name="omnix_local_model_download_now">Şu wagt göçürip al</string>
     <string name="omnix_local_model_download_wifi">Wi-Fi arkaly göçürip al</string>
-    <string name="omnix_local_model_downloading">Göçürilýär… %1$d%%</string>
-    <string name="omnix_local_model_downloaded">Göçürildi, ilkinji haýyşda ýüklener</string>
-    <string name="omnix_local_model_loading">Ýada ýüklenýär…</string>
     <string name="omnix_local_model_loading_screen">Enjamdaky model ýada ýüklenýär…</string>
     <string name="omnix_launch_checking">Ygtyýarnamany barlaýaryn…</string>
     <string name="omnix_launch_unreachable_title">OMNIX serweri bilen aragatnaşyk ýok</string>
@@ -356,12 +336,7 @@
     <string name="omnix_setup_done">Taýýar</string>
     <string name="omnix_setup_skip">Geç</string>
     <string name="omnix_setup_connect_headphones">Gulaklyklary birikdir</string>
-    <string name="omnix_local_model_ready">Oflaýn jogaplara taýýar</string>
-    <string name="omnix_local_model_failed">Start edilmedi: %1$s</string>
-    <string name="omnix_local_model_low_memory">Boş ýat ýeterlik däl (%1$d MB gerek) — bulutdan jogap berýärin</string>
-    <string name="omnix_local_model_download_failed">Göçürilmedi: %1$s</string>
     <string name="omnix_local_model_cancel">Göçürişi ýatyr</string>
-    <string name="omnix_local_model_delete_redownload">Poz we täzeden göçürip al</string>
     <string name="omnix_local_fallback_notice">Oflain model elýeterli däl (%1$s). Jogap bulutdan gelýär.</string>
     <string name="omnix_local_model_later">Soňrak</string>
 
@@ -378,22 +353,13 @@
     <string name="omnix_appearance_night_body">Garaňkyda ýagtylygy we kontrasty peseldýär.</string>
 
     <string name="omnix_about_title">Barada</string>
-    <string name="omnix_about_access">OMNIX Access</string>
-    <string name="omnix_about_access_active">Işjeň</string>
-    <string name="omnix_about_access_expired">Gutardy</string>
-    <string name="omnix_about_access_not_configured">Düzülmedik</string>
-    <string name="omnix_about_renewal">Uzaldym</string>
-    <string name="omnix_about_device_code">Enjam kody</string>
 
-    <string name="omnix_advanced_title">Giňişleýin</string>
-    <string name="omnix_advanced_body">Diagnostika we dörediji sazlamalary. OMNIX-iň gündelik ulanylyşyna degişli däl.</string>
+    <string name="omnix_advanced_title">Administrator üçin</string>
+    <string name="omnix_advanced_body">Barlaglar we hyzmat sazlamalary. Başgalar bu sahypany görmeýär.</string>
     <string name="omnix_advanced_access_token">Giriş açary</string>
     <string name="omnix_advanced_access_token_body">Aktiwasiýada berilýär. AI üpjün edijileriniň açarlary bu telefonda hiç haçan saklanmaýar.</string>
     <string name="omnix_advanced_show_hide">Görkez ýa gizle</string>
     <string name="omnix_advanced_token_invalid">Açar 32–256 simboldan ybarat bolmaly, boşluklarsyz.</string>
-    <string name="omnix_advanced_accessibility">Ekrany okamak we basmak</string>
-    <string name="omnix_advanced_accessibility_body">OMNIX-e ekraňyzy okap we sizin üçin basyp bermäge mümkinçilik berýär.</string>
-    <string name="omnix_advanced_accessibility_action">Android sazlamalaryny aç</string>
     <string name="omnix_advanced_nearmiss_title">Tas tanalan «Omni» sözüni ýazmak</string>
     <string name="omnix_advanced_nearmiss_body">«Omni» tas tanalanda 2,5 sekunt sesi saklaýar: model şondan öwrenýär. Diňe şu telefonda saklanýar, 40 MB çenli. Öňünden açyk, islän wagtyňyz öçürip bilersiňiz.</string>
     <string name="omnix_advanced_nearmiss_clear">Ýazgylary sil</string>
@@ -549,22 +515,6 @@
     <string name="omnix_memory_section_habits">Ssenariýalar</string>
     <string name="omnix_voice_wake_word">«Omni» sözüne jogap bermek</string>
     <string name="omnix_voice_wake_word_body">OMNIX-i diňe gulaklygyň düwmesi bilen çagyrýan bolsaňyz, öçüriň.</string>
-    <string name="omnix_devices_on_this_phone">Bu telefonda</string>
-    <string name="omnix_capability_bluetooth">Bluetooth</string>
-    <string name="omnix_capability_wifi">Wi-Fi</string>
-    <string name="omnix_capability_brightness">Gyzgynlyk</string>
-    <string name="omnix_capability_screenshot">Skrinşot</string>
-    <string name="omnix_capability_apps">Programmalar</string>
-    <string name="omnix_capability_sms">SMS</string>
-    <string name="omnix_capability_call">Jaňlar</string>
-    <string name="omnix_capability_media">Media</string>
-    <string name="omnix_capability_accessibility">Aýratyn mümkinçilikler</string>
-    <string name="omnix_capability_location">Ýerleşik</string>
-    <string name="omnix_capability_other">Beýleki</string>
-    <string name="omnix_capability_status_available">Elýeterli</string>
-    <string name="omnix_capability_status_permission">Rugsat gerek</string>
-    <string name="omnix_capability_status_user_action">Sazlamalarda açyň</string>
-    <string name="omnix_capability_status_unsupported">Elýeterli däl</string>
     <string name="omnix_diagnostics_dev_metrics">Metrikalar (dev)</string>
     <string name="omnix_metrics_local_execution">Ýerine ýetirme enjide</string>
     <string name="omnix_metrics_cloud_execution">Ýerine ýetirme bulutda</string>

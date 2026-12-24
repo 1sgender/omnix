@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -45,7 +44,6 @@ import com.omnix.assistant.presentation.chat.ChatMessageMenu
 import com.omnix.assistant.presentation.chat.ReminderCard
 import com.omnix.assistant.presentation.design.OmnixAppearance
 import com.omnix.assistant.presentation.design.OmnixTheme
-import com.omnix.assistant.presentation.devices.DevicesCapabilitiesViewModel
 import com.omnix.assistant.presentation.devices.DevicesScreen
 import com.omnix.assistant.presentation.devices.MyEarbudsSection
 import com.omnix.assistant.presentation.gate.EarbudsGateScreen
@@ -55,6 +53,7 @@ import com.omnix.assistant.presentation.localmodel.OfflinePackDialog
 import com.omnix.assistant.presentation.permission.PermissionSettingsDialog
 import com.omnix.assistant.presentation.reminders.RemindersScreen
 import com.omnix.assistant.presentation.reminders.RemindersViewModel
+import com.omnix.assistant.presentation.settings.AccessItem
 import com.omnix.assistant.presentation.settings.ConfirmationsScreen
 import com.omnix.assistant.presentation.settings.CopyScreenState
 import com.omnix.assistant.presentation.settings.MailConnectDialog
@@ -65,6 +64,9 @@ import com.omnix.assistant.presentation.settings.MemoryCopyScreen
 import com.omnix.assistant.presentation.settings.MemoryFactUi
 import com.omnix.assistant.presentation.settings.MemoryScreen
 import com.omnix.assistant.presentation.settings.MemoryUiState
+import com.omnix.assistant.presentation.settings.MessagesScreen
+import com.omnix.assistant.presentation.settings.MessagesUiState
+import com.omnix.assistant.presentation.settings.PermissionsScreen
 import com.omnix.assistant.presentation.settings.PlanMeter
 import com.omnix.assistant.presentation.settings.PlanMeterKind
 import com.omnix.assistant.presentation.settings.PrivacyMemorySection
@@ -74,7 +76,7 @@ import com.omnix.assistant.presentation.settings.ProfileScreen
 import com.omnix.assistant.presentation.settings.SECTION_ABOUT
 import com.omnix.assistant.presentation.settings.SECTION_ACCESSIBILITY_WIZARD
 import com.omnix.assistant.presentation.settings.SECTION_ADVANCED
-import com.omnix.assistant.presentation.settings.SECTION_AI
+import com.omnix.assistant.presentation.settings.SECTION_ANSWER_STYLE
 import com.omnix.assistant.presentation.settings.SECTION_APPEARANCE
 import com.omnix.assistant.presentation.settings.SECTION_COMPUTER
 import com.omnix.assistant.presentation.settings.SECTION_DIAGNOSTICS
@@ -191,7 +193,7 @@ class ScreenTourTest {
         Shot("01_me") { MeRoute(onOpen = {}, modifier = Modifier.systemBarsPadding()) },
         Shot("02_voice", content = section(SECTION_VOICE)),
         Shot("02_voice_light", light = true, content = section(SECTION_VOICE)),
-        Shot("03_ai", content = section(SECTION_AI)),
+        Shot("03_answer_style", content = section(SECTION_ANSWER_STYLE)),
         Shot("04_appearance", content = section(SECTION_APPEARANCE)),
         Shot("05_language", content = section(SECTION_LANGUAGE)),
         Shot("06_offline", content = section(SECTION_OFFLINE_SPEECH)),
@@ -205,13 +207,9 @@ class ScreenTourTest {
         Shot("14_tariffs") { Tariffs() },
         Shot("15_privacy") {
             PrivacyScreen(
-                microphoneAllowed = true,
-                historyStored = true,
                 modifier = Modifier.systemBarsPadding(),
                 onBack = {},
-                onManagePermissions = {},
                 onDelete = {},
-                onOpenConfirmations = {},
                 memory = { PrivacyMemorySection() }
             )
         },
@@ -246,7 +244,23 @@ class ScreenTourTest {
         },
         Shot("34_mail") { MailConnectDialog(MailUiState(), onConnect = { _, _, _ -> }, onDisconnect = {}, onDismiss = {}) },
         Shot("35_permission") { PermissionSettingsDialog(accessLabel = "Микрофон", onOpenSettings = {}, onDismiss = {}) },
-        Shot("36_offline_pack") { OfflinePackDialog(totalSizeMb = 886, onDownloadAny = {}, onDownloadWifi = {}, onLater = {}) }
+        Shot("36_offline_pack") { OfflinePackDialog(totalSizeMb = 886, onDownloadAny = {}, onDownloadWifi = {}, onLater = {}) },
+        Shot("37_messages") {
+            MessagesScreen(
+                state = MessagesUiState(access = true, messengers = "Telegram, WhatsApp", mailEmail = "mergen@example.com"),
+                modifier = Modifier.systemBarsPadding(),
+                onBack = {}
+            )
+        },
+        Shot("38_messages_off") {
+            MessagesScreen(MessagesUiState(messengers = "Telegram", restrictedHint = true), Modifier.systemBarsPadding(), onBack = {})
+        },
+        Shot("39_permissions") {
+            PermissionsScreen(AccessItem.entries.filter { it.needed }.toSet(), Modifier.systemBarsPadding(), onBack = {})
+        },
+        Shot("40_permissions_missing_light", light = true) {
+            PermissionsScreen(setOf(AccessItem.MICROPHONE, AccessItem.CALLS), Modifier.systemBarsPadding(), onBack = {})
+        }
     )
 
     @Composable
@@ -285,7 +299,7 @@ class ScreenTourTest {
                             PlanEntitlements(dailyBaseAi = 100, dailyWebSearch = 30, maxAutomations = 20, screenReading = true)
                         ),
                         TariffPlan(
-                            "max", "OMNIX Max", 49_900, "TMT", 30,
+                            "omnix", "OMNIX", 49_900, "TMT", 30,
                             PlanEntitlements(dailyBaseAi = 300, dailyWebSearch = 100, maxAutomations = 50, screenReading = true, uiControl = true)
                         )
                     ),
@@ -324,11 +338,9 @@ class ScreenTourTest {
 
     @Composable
     private fun Devices(clip: ClipState) {
-        val capabilities by hiltViewModel<DevicesCapabilitiesViewModel>().snapshot.collectAsState()
         DevicesScreen(
             clip = clip,
             modifier = Modifier.systemBarsPadding(),
-            capabilities = capabilities,
             onBack = {},
             pairsSection = { MyEarbudsSection() }
         )

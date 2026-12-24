@@ -18,6 +18,6 @@
     <string name="omnix_a11y_state_enabled">OMNIX ekran oʻchiq boʻlganda ham ilovalarni ovoz bilan ochadi.</string>
     <string name="omnix_a11y_state_restricted">Ilova doʻkondan emasligi sababli Android uni koʻpincha bloklaydi. Avval 1-qadamni, keyin 2-qadamni bajaring.</string>
     <string name="omnix_a11y_state_disabled">Uni 2-qadamda yoqing.</string>
-    <string name="omnix_a11y_hint_blocked_launch">Majburiy boʻlmagan OMNIX maxsus imkoniyatlar xizmatini yoqishingiz mumkin (Men → Maxsus imkoniyatlar xizmati): shunda ilovalar ekran oʻchiq boʻlganda ham ochiladi. Usiz bildirishnoma zaxira yoʻl boʻlib qoladi.</string>
+    <string name="omnix_a11y_hint_blocked_launch">Majburiy boʻlmagan OMNIX maxsus imkoniyatlar xizmatini yoqishingiz mumkin («Men» → «Ruxsatlar» → «Maxsus imkoniyatlar»): shunda ilovalar ekran oʻchiq boʻlganda ham ochiladi. Usiz bildirishnoma zaxira yoʻl boʻlib qoladi.</string>
     <string name="omnix_a11y_notification_action">Xizmatni yoqish</string>
 </resources>

@@ -21,7 +21,6 @@ import com.omnix.assistant.presentation.components.OmnixHintRow
 import com.omnix.assistant.presentation.components.OmnixMemoryLineIcon
 import com.omnix.assistant.presentation.components.OmnixMicLineIcon
 import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
-import com.omnix.assistant.presentation.components.OmnixPill
 import com.omnix.assistant.presentation.components.OmnixSparkLineIcon
 
 /**
@@ -65,13 +64,11 @@ internal fun rememberOpenPrivacyPolicy(): () -> Unit {
 }
 
 /**
- * «Карточка приватности» в разделе модели: что уходит в облако при Flash/Pro и что
- * остаётся при «Локально». Формулировки совпадают с docs/PRIVACY_POLICY.md; ссылка
- * ведёт на полную политику.
+ * «Что уходит в облако» на экране «Конфиденциальность»: при Flash/Pro и при «Локально».
+ * Формулировки совпадают с docs/PRIVACY_POLICY.md; ссылка на неё — строкой ниже.
  */
 @Composable
 internal fun PrivacyCloudCard(modifier: Modifier = Modifier) {
-    val openPolicy = rememberOpenPrivacyPolicy()
     OmnixDetails(title = stringResource(R.string.omnix_privacy_card_title), icon = OmnixCloudLineIcon, modifier = modifier) {
         listOf(
             OmnixOnDeviceLineIcon to R.string.omnix_privacy_card_local,
@@ -80,6 +77,5 @@ internal fun PrivacyCloudCard(modifier: Modifier = Modifier) {
             OmnixMemoryLineIcon to R.string.omnix_privacy_card_memory,
             OmnixMicLineIcon to R.string.omnix_privacy_card_speech
         ).forEach { (icon, line) -> OmnixHintRow(icon, stringResource(line), Modifier.padding(vertical = 4.dp)) }
-        OmnixPill(text = stringResource(R.string.omnix_privacy_policy_link), onClick = openPolicy)
     }
 }

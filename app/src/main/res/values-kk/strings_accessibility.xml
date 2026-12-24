@@ -18,6 +18,6 @@
     <string name="omnix_a11y_state_enabled">OMNIX экран сөніп тұрса да қосымшаларды дауыспен ашады.</string>
     <string name="omnix_a11y_state_restricted">Қосымша дүкеннен болмағандықтан, Android оны көбіне бұғаттайды. Алдымен 1-қадамды, сосын 2-қадамды орындаңыз.</string>
     <string name="omnix_a11y_state_disabled">Оны 2-қадамда қосыңыз.</string>
-    <string name="omnix_a11y_hint_blocked_launch">Міндетті емес OMNIX арнайы мүмкіндіктер қызметін қосуға болады (Мен → Арнайы мүмкіндіктер қызметі): сонда қосымшалар экран сөніп тұрғанда да ашылады. Онсыз хабарландыру қосалқы жол болып қалады.</string>
+    <string name="omnix_a11y_hint_blocked_launch">Міндетті емес OMNIX арнайы мүмкіндіктер қызметін қосуға болады («Мен» → «Рұқсаттар» → «Арнайы мүмкіндіктер»): сонда қосымшалар экран сөніп тұрғанда да ашылады. Онсыз хабарландыру қосалқы жол болып қалады.</string>
     <string name="omnix_a11y_notification_action">Қызметті қосу</string>
 </resources>

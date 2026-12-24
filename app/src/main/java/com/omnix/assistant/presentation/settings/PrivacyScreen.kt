@@ -1,5 +1,7 @@
 package com.omnix.assistant.presentation.settings
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,78 +13,42 @@ import androidx.compose.ui.res.stringResource
 import com.omnix.assistant.R
 import com.omnix.assistant.core.privacy.DeletionKind
 import com.omnix.assistant.presentation.components.ConfirmationSheet
-import com.omnix.assistant.presentation.components.OmnixClockLineIcon
 import com.omnix.assistant.presentation.components.OmnixCloudLineIcon
 import com.omnix.assistant.presentation.components.OmnixDocumentLineIcon
 import com.omnix.assistant.presentation.components.OmnixHint
-import com.omnix.assistant.presentation.components.OmnixMicLineIcon
 import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
-import com.omnix.assistant.presentation.components.OmnixShieldLineIcon
 import com.omnix.assistant.presentation.components.OmnixTrashLineIcon
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.state.ConfirmationRequest
-import java.util.Locale
 
 /**
- * Privacy (§26, §42, §52).
+ * «Конфиденциальность»: где лежат данные, что уходит в облако, можно ли отправлять личное и как
+ * всё стереть. Пишем простыми словами, без названий моделей и поставщиков, и только то, что
+ * приложение действительно делает (§3, §4).
  *
- * The point of this screen is reassurance through specificity: it states what
- * is kept, where it is kept, and what leaves the phone — in sentences a
- * non-technical person can act on. It never mentions providers, endpoints,
- * model names or token counts (§4).
+ * Разрешения Android и подтверждения команд — отдельные строки в «Я»: они про то, что OMNIX можно
+ * делать, а не про данные.
  *
- * Every value shown here is read from real state; nothing is asserted that
- * the app does not actually enforce (§3). Deleting memory or history is
- * irreversible: it asks through the shared confirmation sheet first, and for
- * everyone but the administrator it is a request the administrator approves
- * (owner, 2026-12-23) — see PrivacyDeletionViewModel.
- *
- * Working controls (frontend-rebuild plan 2026-09-26): confirmation policies
- * and trusted contacts write through to the policy engine immediately — there
- * is no batch "Save" anywhere on this screen. Forced rules (money, deletions,
- * typing in other apps, automation actions) are stated as facts, never as
- * switches: the engine does not let anyone turn them off. The screen-reading
- * boundary edits the same store the accessibility service reads synchronously.
+ * Удаление памяти и истории необратимо: сначала вопрос, а для всех, кроме администратора, это
+ * просьба, которую он одобряет (решение владельца 23.12) — см. PrivacyDeletionViewModel.
  */
 @Composable
 fun PrivacyScreen(
-    microphoneAllowed: Boolean,
-    historyStored: Boolean,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
-    onManagePermissions: (() -> Unit)? = null,
     deletion: PrivacyDeletionUiState = PrivacyDeletionUiState(),
     onDelete: ((DeletionKind) -> Unit)? = null,
     onCancelDelete: (DeletionKind) -> Unit = {},
-    onOpenConfirmations: (() -> Unit)? = null,
     memory: @Composable () -> Unit = {}
 ) {
     var armed by remember { mutableStateOf<DeletionKind?>(null) }
     val openPolicy = rememberOpenPrivacyPolicy()
 
     SectionScaffold(stringResource(R.string.omnix_privacy_title), modifier, onBack) {
-        WhereDataLives(historyStored)
-
-        OmnixSettingsSectionHeader(stringResource(R.string.omnix_mem2_controls))
+        WhereDataLives()
+        PrivacyCloudCard()
+        Spacer(Modifier.height(OmnixTheme.spacing.md))
         OmnixSettingsGroup {
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_privacy_confirmations),
-                subtitle = stringResource(R.string.omnix_privacy_confirmations_body),
-                icon = OmnixShieldLineIcon,
-                chevron = onOpenConfirmations != null,
-                onClick = onOpenConfirmations
-            )
-            OmnixGroupDivider(afterIcon = true)
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_privacy_permissions),
-                subtitle = stringResource(R.string.omnix_privacy_microphone) + ": " + stringResource(
-                    if (microphoneAllowed) R.string.omnix_privacy_allowed else R.string.omnix_privacy_not_allowed
-                ).lowercase(Locale.getDefault()),
-                icon = OmnixMicLineIcon,
-                chevron = onManagePermissions != null,
-                onClick = onManagePermissions
-            )
-            OmnixGroupDivider(afterIcon = true)
             // Публичная политика на сервере OMNIX (адрес берётся из сборки).
             OmnixSettingRow(
                 title = stringResource(R.string.omnix_privacy_policy_link),
@@ -170,7 +136,7 @@ private fun deletionStatusText(status: DeletionRowStatus): Int? = when (status) 
 
 /** Где живут данные: две строки — «На телефоне» и «В облаке» — вместо двух узких колонок. */
 @Composable
-private fun WhereDataLives(historyStored: Boolean) {
+private fun WhereDataLives() {
     OmnixSettingsGroup {
         OmnixSettingRow(
             title = stringResource(R.string.omnix_privacy_where_device),
@@ -184,14 +150,6 @@ private fun WhereDataLives(historyStored: Boolean) {
             subtitle = stringResource(R.string.omnix_privacy_where_cloud_body),
             icon = OmnixCloudLineIcon,
             verticalAlignment = Alignment.Top
-        )
-        OmnixGroupDivider(afterIcon = true)
-        OmnixSettingRow(
-            title = stringResource(R.string.omnix_privacy_voice_history),
-            subtitle = stringResource(
-                if (historyStored) R.string.omnix_privacy_stored_on_device else R.string.omnix_privacy_not_stored
-            ),
-            icon = OmnixClockLineIcon
         )
     }
     // Согласия перед отправкой нет с 7.12 (см. PrivacyClassifier) — экран говорит об этом прямо.

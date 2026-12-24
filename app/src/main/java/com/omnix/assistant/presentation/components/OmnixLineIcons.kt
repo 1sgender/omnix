@@ -229,6 +229,9 @@ val OmnixCopyLineIcon: ImageVector = omnixLineIcon(
     "M5 16V5a1 1 0 0 1 1-1h10"
 )
 
+/** Поверх других приложений: один слой над другим. */
+val OmnixLayersLineIcon: ImageVector = omnixLineIcon("Layers", "M12 3.5l9 5-9 5-9-5z", "M3 13.5l9 5 9-5")
+
 /** Скопировано: галочка. */
 val OmnixCheckLineIcon: ImageVector = omnixLineIcon("Check", 2.2f, "M5 12l5 5 9-10")
 
@@ -305,11 +308,12 @@ val OmnixBellLineIcon: ImageVector = omnixLineIcon(
     "M10 21h4"
 )
 
-/** Приватность: щит с галочкой. */
+/** Навесной замок: разрешения, закрытое, «только на телефоне». Щит — защита и приватность. */
 val OmnixLockLineIcon: ImageVector = omnixLineIcon(
     "Lock",
-    "M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z",
-    "M9 12l2 2 4-4"
+    "M7 11h10a2 2 0 0 1 2 2v5.5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V13a2 2 0 0 1 2-2z",
+    "M8 11V7.5a4 4 0 0 1 8 0V11",
+    "M12 14.8v2"
 )
 
 // ---- Подвкладки: действия и темы строк (24.12) ----

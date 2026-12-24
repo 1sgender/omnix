@@ -328,7 +328,7 @@ class MediaPipeModelManager @Inject constructor(
             setState(
                 LocalModelState.Failed(
                     "Загрузка модели упала с крахом процесса (нативный сбой). " +
-                        "Удалите модель и скачайте заново: Настройки → ИИ → Модель на устройстве"
+                        "Скачайте модель заново: «Я» → «Офлайн-режим»"
                 )
             )
             Log.e(TAG, "model init skipped: previous attempt crashed the process")
@@ -343,7 +343,7 @@ class MediaPipeModelManager @Inject constructor(
             setState(
                 LocalModelState.Failed(
                     "Генерация на этой модели дважды роняла приложение (нативный сбой). " +
-                        "Удалите модель и скачайте заново: Настройки → ИИ → Модель на устройстве"
+                        "Скачайте модель заново: «Я» → «Офлайн-режим»"
                 )
             )
             Log.e(TAG, "model load skipped: consecutive process deaths during generation")

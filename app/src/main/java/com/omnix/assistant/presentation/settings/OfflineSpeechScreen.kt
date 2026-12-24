@@ -26,11 +26,9 @@ import com.omnix.assistant.agent.localai.LocalModelManager
 import com.omnix.assistant.agent.localai.LocalModelState
 import com.omnix.assistant.presentation.components.ConfirmationSheet
 import com.omnix.assistant.presentation.components.OmnixCheckLineIcon
-import com.omnix.assistant.presentation.components.OmnixDetails
+import com.omnix.assistant.presentation.components.OmnixCloseLineIcon
 import com.omnix.assistant.presentation.components.OmnixDownloadLineIcon
-import com.omnix.assistant.presentation.components.OmnixHint
 import com.omnix.assistant.presentation.components.OmnixIconButton
-import com.omnix.assistant.presentation.components.OmnixInfoLineIcon
 import com.omnix.assistant.presentation.components.OmnixMicLineIcon
 import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
 import com.omnix.assistant.presentation.components.OmnixPill
@@ -92,6 +90,16 @@ class OfflineSpeechViewModel @Inject constructor(
     fun download(model: OfflineSpeechModel, overMetered: Boolean) = store.download(model, overMetered)
 
     fun remove(model: OfflineSpeechModel) = store.remove(model)
+
+    /** Битый файл лечится только удалением: повторная загрузка упёрлась бы в него же. */
+    fun redownloadLocal(overMetered: Boolean) {
+        viewModelScope.launch {
+            localModel.deleteModel()
+            pack.downloadLocal(overMetered)
+        }
+    }
+
+    fun cancelLocal() = localModel.cancelDownload()
 
     fun removeLocal() {
         viewModelScope.launch {
@@ -201,11 +209,6 @@ internal fun OfflineSpeechScreen(
                 onRemoveRequest = onRemoveRequest
             )
         }
-        Spacer(Modifier.height(OmnixTheme.spacing.md))
-        OmnixDetails(title = stringResource(R.string.omnix_offline_credits), icon = OmnixInfoLineIcon) {
-            OmnixHint(stringResource(R.string.omnix_offline_ru_voice_credit))
-            OmnixHint(stringResource(R.string.omnix_offline_tk_asr_credit))
-        }
     }
 
     pendingRemove?.let { request ->
@@ -238,10 +241,12 @@ private fun LocalAiRow(
     onRemoveRequest: (PendingRemove) -> Unit
 ) {
     val title = stringResource(R.string.omnix_offline_local_ai)
+    val broken = state is LocalModelState.Failed
     val subtitle = when {
         state is LocalModelState.Downloading ->
             downloadingText(state.progressPercent, state.waiting)
         state is LocalModelState.InsufficientMemory -> stringResource(R.string.omnix_ai_model_low_memory)
+        broken -> stringResource(R.string.omnix_ai_model_broken)
         state is LocalModelState.DownloadFailed -> stringResource(R.string.omnix_offline_state_failed, state.reason)
         installed -> stringResource(R.string.omnix_offline_state_installed)
         else -> stringResource(R.string.omnix_offline_state_not_installed, viewModel.totalSizeMb - speechMb())
@@ -253,11 +258,16 @@ private fun LocalAiRow(
         subtitle = subtitle,
         icon = OmnixOnDeviceLineIcon,
         percent = downloading?.progressPercent,
-        onDownload = if (canDownload) {
-            { viewModel.downloadLocal(overMetered) }
-        } else {
-            null
+        onDownload = when {
+            broken -> {
+                { viewModel.redownloadLocal(overMetered) }
+            }
+            canDownload -> {
+                { viewModel.downloadLocal(overMetered) }
+            }
+            else -> null
         },
+        onCancel = viewModel::cancelLocal,
         onRemove = if (installed && downloading == null) {
             { onRemoveRequest(PendingRemove(title) { viewModel.removeLocal() }) }
         } else {
@@ -273,10 +283,12 @@ private fun PartRow(
     subtitle: String,
     icon: ImageVector,
     percent: Int?,
+    onCancel: () -> Unit,
     onRemove: (() -> Unit)? = null,
     onDownload: (() -> Unit)? = null
 ) {
     val removeLabel = stringResource(R.string.omnix_offline_action_remove) + ": " + title
+    val cancelLabel = stringResource(R.string.omnix_local_model_cancel) + ": " + title
     OmnixSettingRow(
         title = title,
         subtitle = subtitle,
@@ -287,6 +299,10 @@ private fun PartRow(
             } else if (onRemove != null) {
                 OmnixIconButton(onClick = onRemove, contentDescription = removeLabel) {
                     Icon(OmnixTrashLineIcon, contentDescription = null, tint = OmnixTheme.colors.textSecondary, modifier = Modifier.size(20.dp))
+                }
+            } else if (percent != null) {
+                OmnixIconButton(onClick = onCancel, contentDescription = cancelLabel) {
+                    Icon(OmnixCloseLineIcon, contentDescription = null, tint = OmnixTheme.colors.textSecondary, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -356,6 +372,7 @@ private fun ModelRow(
         subtitle = subtitle,
         icon = icon,
         percent = downloading?.progressPercent,
+        onCancel = { viewModel.remove(model) },
         onDownload = if (canDownload) {
             { viewModel.download(model, overMetered) }
         } else {

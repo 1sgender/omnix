@@ -30,7 +30,7 @@
     <string name="api_err_cancelled">Запрос отменён.</string>
     <string name="api_err_offline">Нет подключения к интернету. Локальные команды (фонарик, звук, батарея, приложения, память) работают офлайн.</string>
     <string name="api_err_privacy_blocked">Запрос содержит приватные данные или не прошёл проверку приватности. Во внешний сервис он не отправлен.</string>
-    <string name="api_err_on_device_declined">Модель на телефоне не может ответить на этот запрос. Выберите «Авто» или «Облако» в разделе «Я» → «ИИ-модель».</string>
+    <string name="api_err_on_device_declined">Модель на телефоне не может ответить на этот запрос. Выберите «Авто» в списке моделей в чате.</string>
     <string name="api_err_on_device_unavailable">Модель на телефоне сейчас недоступна</string>
     <string name="api_err_empty_request">Запрос не может быть пустым.</string>
     <string name="api_err_local_calm_reply">Давайте без грубостей. Чем могу помочь?</string>

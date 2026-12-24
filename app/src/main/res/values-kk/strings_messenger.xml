@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Messengers by voice: notification access and reading new messages aloud. -->
 <resources>
-    <string name="omnix_messages_title">Хабарламалар</string>
+    <string name="omnix_messages_title">Хабарламалар мен пошта</string>
     <string name="omnix_messages_access">Хабарландыруларға рұқсат</string>
     <string name="omnix_messages_access_body">OMNIX Telegram, WhatsApp, imo және Gmail хабарламаларын оқып, дауыспен жауап береді. Мәтін телефонда қалады.</string>
     <string name="omnix_messages_access_on">Қосулы</string>

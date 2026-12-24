@@ -30,6 +30,12 @@ sealed interface CopyMessage {
 
 data class CopyScreenState(val busy: Boolean = false, val message: CopyMessage? = null, val code: String? = null)
 
+/** Итог операции с копией — экран показывает его строкой. */
+sealed interface BackupMessage {
+    data class Imported(val added: Int, val skipped: Int, val messages: Int = 0) : BackupMessage
+    data class Failed(val kind: MemoryBackupException.Kind?) : BackupMessage
+}
+
 /** «Копия памяти»: экран в «Я» для каждого и карточки на главной. */
 @HiltViewModel
 class MemoryCopyViewModel @Inject constructor(
