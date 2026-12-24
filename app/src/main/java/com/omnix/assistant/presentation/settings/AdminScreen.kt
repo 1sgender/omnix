@@ -80,7 +80,7 @@ internal fun AdminScreen(
             }
         }
 
-        OmnixSettingsSectionHeader(stringResource(R.string.omnix_advanced_access_token))
+        Spacer(Modifier.height(OmnixTheme.spacing.md))
         AccessTokenCard(settings, viewModel)
     }
 }

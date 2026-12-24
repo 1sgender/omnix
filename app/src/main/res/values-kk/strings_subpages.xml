@@ -82,7 +82,7 @@
     <string name="omnix_access_calls_why">«Анама қоңырау шал»</string>
     <string name="omnix_access_contacts_why">Адамды аты бойынша табу үшін</string>
     <string name="omnix_access_sms_why">«Мұратқа жолда екенімді жаз»</string>
-    <string name="omnix_access_location_why">Ауа райы және жақын жерлер. OMNIX қаланы сөздеріңізден де біледі</string>
+    <string name="omnix_access_location_why">Ауа райы және жақын жерлер</string>
     <string name="omnix_access_overlay_why">OMNIX жиналып тұрғанда қолданбаларды ашу үшін</string>
     <string name="omnix_access_accessibility_why">Экранды оқу және сіз үшін басу үшін</string>
 </resources>

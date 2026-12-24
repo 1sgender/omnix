@@ -82,7 +82,7 @@
     <string name="omnix_access_calls_why">«Позвони маме»</string>
     <string name="omnix_access_contacts_why">Чтобы находить человека по имени</string>
     <string name="omnix_access_sms_why">«Напиши Мурату, что я еду»</string>
-    <string name="omnix_access_location_why">Погода и места рядом. Город OMNIX узнаёт и из ваших слов</string>
+    <string name="omnix_access_location_why">Погода и места рядом</string>
     <string name="omnix_access_overlay_why">Чтобы открывать приложения, когда OMNIX свёрнут</string>
     <string name="omnix_access_accessibility_why">Чтобы читать экран и нажимать за вас</string>
 </resources>

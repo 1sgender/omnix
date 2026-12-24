@@ -226,13 +226,13 @@
     <string name="omnix_ai_model_auto">Otomatik</string>
     <string name="omnix_ai_model_on_device">Yerel</string>
     <string name="omnix_ai_model_cloud">Flash</string>
-    <string name="omnix_admin_models_title">Model testi (yönetici)</string>
+    <string name="omnix_admin_models_title">Model testi</string>
     <string name="omnix_admin_models_body">Bunu yalnızca siz görürsünüz. Seçilen model her isteği yanıtlar ve her yanıtta kimin yanıtladığı yazar.</string>
     <string name="omnix_admin_models_default">Herkes için olduğu gibi</string>
     <string name="omnix_admin_models_restart">Telefon modeli uygulama yeniden başlatılınca değişir. Henüz telefonda yoksa bu ekrandan indirin.</string>
     <string name="omnix_admin_answer_phone">Telefon · %1$s</string>
     <string name="omnix_admin_answer_cloud">Bulut</string>
-    <string name="omnix_admin_wake_title">Uyandırma ifadesi testi (yönetici)</string>
+    <string name="omnix_admin_wake_title">Uyandırma ifadesi testi</string>
     <string name="omnix_admin_wake_body">Telefonunuzda karşılaştırın. OMNIX bir sonraki dinlemeye başladığında uygulanır.</string>
     <string name="omnix_admin_wake_all">«Omni», «Omnix», «Tamam Omni» — ifade motoru (yedek)</string>
     <string name="omnix_admin_wake_okay_omni">“Okey Omni” — yeni motor</string>

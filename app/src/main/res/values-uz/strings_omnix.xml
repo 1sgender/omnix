@@ -226,13 +226,13 @@
     <string name="omnix_ai_model_auto">Avtomatik</string>
     <string name="omnix_ai_model_on_device">Lokal</string>
     <string name="omnix_ai_model_cloud">Flash</string>
-    <string name="omnix_admin_models_title">Modelni sinash (admin)</string>
+    <string name="omnix_admin_models_title">Modelni sinash</string>
     <string name="omnix_admin_models_body">Buni faqat siz koʻrasiz. Tanlangan model har bir soʻrovga javob beradi va har javobda kim javob bergani yoziladi.</string>
     <string name="omnix_admin_models_default">Hammaga boʻlgani kabi</string>
     <string name="omnix_admin_models_restart">Telefon modeli ilova qayta ishga tushganda almashadi. Hali telefonda boʻlmasa, shu ekranda yuklab oling.</string>
     <string name="omnix_admin_answer_phone">Telefon · %1$s</string>
     <string name="omnix_admin_answer_cloud">Bulut</string>
-    <string name="omnix_admin_wake_title">Chaqiruv iborasini sinash (admin)</string>
+    <string name="omnix_admin_wake_title">Chaqiruv iborasini sinash</string>
     <string name="omnix_admin_wake_body">Telefoningizda solishtiring. OMNIX keyingi safar tinglashni boshlaganda qoʻllanadi.</string>
     <string name="omnix_admin_wake_all">«Omni», «Omniks», «Okey, Omni» — ibora dvigateli (zaxira)</string>
     <string name="omnix_admin_wake_okay_omni">“Okey Omni” — yangi dvigatel</string>

@@ -280,13 +280,13 @@
     <string name="omnix_ai_model_auto">Авто</string>
     <string name="omnix_ai_model_on_device">Локально</string>
     <string name="omnix_ai_model_cloud">Flash</string>
-    <string name="omnix_admin_models_title">Тест моделей (админ)</string>
+    <string name="omnix_admin_models_title">Тест моделей</string>
     <string name="omnix_admin_models_body">Видно только вам. Выбранная модель отвечает на все запросы, под ответом подписано, кто ответил.</string>
     <string name="omnix_admin_models_default">Как у всех</string>
     <string name="omnix_admin_models_restart">Модель на телефоне сменится после перезапуска приложения. Если её ещё нет на телефоне, скачайте её на этом экране.</string>
     <string name="omnix_admin_answer_phone">Телефон · %1$s</string>
     <string name="omnix_admin_answer_cloud">Облако</string>
-    <string name="omnix_admin_wake_title">Тест фразы вызова (админ)</string>
+    <string name="omnix_admin_wake_title">Тест фразы вызова</string>
     <string name="omnix_admin_wake_body">Сравните на своём телефоне. Сменится при следующем запуске прослушивания.</string>
     <string name="omnix_admin_wake_all">«Омни», «Омникс», «Окей, Омни» — движок фраз (запасной)</string>
     <string name="omnix_admin_wake_okay_omni">«Окей, Омни» — новый движок</string>

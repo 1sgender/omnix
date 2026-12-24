@@ -83,7 +83,7 @@
     <string name="omnix_access_calls_why">“Call mom”</string>
     <string name="omnix_access_contacts_why">To find a person by name</string>
     <string name="omnix_access_sms_why">“Text Murat that I am on my way”</string>
-    <string name="omnix_access_location_why">Weather and places nearby. OMNIX also knows the city from your words</string>
+    <string name="omnix_access_location_why">Weather and places nearby</string>
     <string name="omnix_access_overlay_why">To open apps while OMNIX is minimised</string>
     <string name="omnix_access_accessibility_why">To read the screen and tap for you</string>
     <string name="omnix_access_bluetooth" translatable="false">Bluetooth</string>

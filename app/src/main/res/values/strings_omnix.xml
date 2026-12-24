@@ -282,13 +282,13 @@
     <string name="omnix_ai_model_auto">Auto</string>
     <string name="omnix_ai_model_on_device">Local</string>
     <string name="omnix_ai_model_cloud">Flash</string>
-    <string name="omnix_admin_models_title">Model testing (admin)</string>
+    <string name="omnix_admin_models_title">Model testing</string>
     <string name="omnix_admin_models_body">Only you see this. The chosen model answers every request, and each answer says who answered.</string>
     <string name="omnix_admin_models_default">As for everyone</string>
     <string name="omnix_admin_models_restart">The phone model changes after the app restarts. If it is not on the phone yet, download it on this screen.</string>
     <string name="omnix_admin_answer_phone">Phone · %1$s</string>
     <string name="omnix_admin_answer_cloud">Cloud</string>
-    <string name="omnix_admin_wake_title">Wake phrase testing (admin)</string>
+    <string name="omnix_admin_wake_title">Wake phrase testing</string>
     <string name="omnix_admin_wake_body">Compare on your phone. Applies the next time OMNIX starts listening.</string>
     <string name="omnix_admin_wake_all">«Omni», «Omnix», «Okay Omni» — phrase engine (backup)</string>
     <string name="omnix_admin_wake_okay_omni">“Okay Omni” — new engine</string>

@@ -82,7 +82,7 @@
     <string name="omnix_access_calls_why">«Ejeme jaň et»</string>
     <string name="omnix_access_contacts_why">Adamy ady boýunça tapmak üçin</string>
     <string name="omnix_access_sms_why">«Myrada ýoldadygymy ýaz»</string>
-    <string name="omnix_access_location_why">Howa we ýakyndaky ýerler. OMNIX şäheri sözleriňizden hem bilýär</string>
+    <string name="omnix_access_location_why">Howa we ýakyndaky ýerler</string>
     <string name="omnix_access_overlay_why">OMNIX ýygnalan wagtynda programmalary açmak üçin</string>
     <string name="omnix_access_accessibility_why">Ekrany okamak we siziň üçin basmak üçin</string>
 </resources>
