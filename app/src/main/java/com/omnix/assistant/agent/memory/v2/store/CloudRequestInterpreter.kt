@@ -2,6 +2,7 @@ package com.omnix.assistant.agent.memory.v2.store
 
 import com.omnix.assistant.agent.decision.AiModelChoice
 import com.omnix.assistant.agent.decision.AiModelChoiceSource
+import com.omnix.assistant.agent.decision.PrivacyClassifier
 import com.omnix.assistant.agent.memory.v2.recall.RequestInterpreter
 import com.omnix.assistant.core.request.RequestIds
 import com.omnix.assistant.core.result.Resource
@@ -14,7 +15,7 @@ import javax.inject.Singleton
 /** Спрашивает облачный ИИ, что накрывает просьба. Инструкция для него лежит на сервере (source = MEMORY). */
 @Singleton
 class CloudRequestInterpreter @Inject constructor(
-    private val ai: AIRepository,
+    private val aiRepository: AIRepository,
     private val choice: AiModelChoiceSource,
     private val settings: MemorySettingsStore
 ) : RequestInterpreter {
@@ -26,11 +27,13 @@ class CloudRequestInterpreter @Inject constructor(
         if (!settings.current().cloudPersonal) return null
         if (prompt.length > MAX_PROMPT) return null
         val answer = withTimeoutOrNull(TIMEOUT_MS) {
-            ai.generateResponse(
+            aiRepository.generateResponse(
                 prompt = prompt,
                 systemPrompt = "",
                 source = OmnixApiClient.SOURCE_MEMORY,
-                privacyLevel = "NORMAL",
+                // Уровень определяет тот же классификатор, что и для обычных вопросов. Личное без разрешения
+                // репозиторий не отправит, и просьбу разберут правила на телефоне.
+                privacyLevel = PrivacyClassifier.classify(prompt).name,
                 requiresWeb = false,
                 requestId = RequestIds.newId()
             )
