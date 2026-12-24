@@ -5,6 +5,7 @@ import com.omnix.server.api.AiExecutionRequest
 import com.omnix.server.api.ApiErrorCode
 import com.omnix.server.api.ApiPrivacyLevel
 import com.omnix.server.api.ApiRequestSource
+import com.omnix.server.api.isService
 import com.omnix.server.auth.AuthenticatedClient
 import com.omnix.server.config.AiGenerationConfig
 import com.omnix.server.config.PrivacyPolicyConfig
@@ -49,6 +50,10 @@ private val COMMAND_CHAIN = listOf(ProviderId.GROQ, ProviderId.GEMINI)
 
 /** Дольше телефон не ждёт и выполняет команду сам: искать ответ дальше незачем. */
 private const val COMMAND_DEADLINE_MS = 6_000L
+
+/** Просьба к памяти: модель Groq со своим суточным счётчиком точнее находит слова, Flash-Lite — запасная. */
+private val MEMORY_CHAIN = listOf(ProviderId.GROQ, ProviderId.GEMINI)
+private const val MEMORY_DEADLINE_MS = 8_000L
 
 /** Flash никогда не включает Claude сам. */
 private val FLASH_PROVIDERS: Set<ProviderId> = ProviderId.entries.toSet() - ProviderId.ANTHROPIC
@@ -251,9 +256,9 @@ class AiRouter(
         // месячного бюджета. Админский pin провайдера обходит уровни: это тест
         // конкретной модели, а не продуктовый запрос.
         var servePro = false
-        // Проверка команды — всегда Flash: на неё ответы Claude не тратятся.
+        // Служебные запросы — всегда Flash: на них ответы Claude не тратятся.
         val asksPro = request.tier?.trim()?.equals("pro", ignoreCase = true) == true
-        if (pinned == null && asksPro && request.source != ApiRequestSource.COMMAND) {
+        if (pinned == null && asksPro && !request.source.isService) {
             val proVerdict = planQuotaGate?.acquire(client, PlanFeature.PRO_AI)
             if (proVerdict == PlanQuotaGate.Verdict.Allowed) held += PlanFeature.PRO_AI
             if (proVerdict is PlanQuotaGate.Verdict.Limited) {
@@ -411,17 +416,18 @@ class AiRouter(
                 // и урезанный бюджет давал пустой перевод длинной фразы.
                 ApiRequestSource.TRANSLATE -> generation.translateMaxTokens
                 ApiRequestSource.COMMAND -> generation.commandMaxTokens
+                ApiRequestSource.MEMORY -> generation.memoryMaxTokens
                 ApiRequestSource.VOICE ->
                     com.omnix.server.cost.RequestCostEstimator.outputBudget(costClass, generation.maxTokens)
             },
             temperature = when (request.source) {
                 ApiRequestSource.TRANSLATE -> generation.translateTemperature
-                ApiRequestSource.COMMAND -> 0.0
+                ApiRequestSource.COMMAND, ApiRequestSource.MEMORY -> 0.0
                 ApiRequestSource.VOICE, ApiRequestSource.CHAT -> generation.temperature
             },
             // Переводчику и проверке команд важна скорость: рассуждение — минимальное.
             reasoningEffort = when (request.source) {
-                ApiRequestSource.TRANSLATE, ApiRequestSource.COMMAND -> "low"
+                ApiRequestSource.TRANSLATE, ApiRequestSource.COMMAND, ApiRequestSource.MEMORY -> "low"
                 ApiRequestSource.VOICE, ApiRequestSource.CHAT -> null
             },
             // Бесплатный тариф отвечает на Gemini Flash-Lite (в 4 раза дешевле Flash).
@@ -429,14 +435,18 @@ class AiRouter(
             modelOverride = generation.freeTierGeminiModel
                 ?.takeIf { pinned == null && !servePro && servesLite(request.source, client.planId) },
             quickModel = generation.freeTierGeminiModel,
-            smallGroqModel = generation.commandGroqModel?.takeIf { request.source == ApiRequestSource.COMMAND && pinned == null },
+            smallGroqModel = when (request.source) {
+                ApiRequestSource.COMMAND -> generation.commandGroqModel
+                ApiRequestSource.MEMORY -> generation.memoryGroqModel
+                else -> null
+            }?.takeIf { pinned == null },
             // CR-06: прокидываем общий deadline до менеджера провайдеров,
             // чтобы он мог делать early-out между fallback'ами и подрезать
             // per-provider timeout оставшимся бюджетом.
-            deadlineEpochMs = if (request.source == ApiRequestSource.COMMAND) {
-                minOf(deadlineEpochMs ?: Long.MAX_VALUE, startedAt + COMMAND_DEADLINE_MS)
-            } else {
-                deadlineEpochMs
+            deadlineEpochMs = when (request.source) {
+                ApiRequestSource.COMMAND -> minOf(deadlineEpochMs ?: Long.MAX_VALUE, startedAt + COMMAND_DEADLINE_MS)
+                ApiRequestSource.MEMORY -> minOf(deadlineEpochMs ?: Long.MAX_VALUE, startedAt + MEMORY_DEADLINE_MS)
+                else -> deadlineEpochMs
             }
         )
 
@@ -537,18 +547,19 @@ class AiRouter(
             servePro -> PRO_CHAIN
             source == ApiRequestSource.TRANSLATE -> TRANSLATE_CHAIN
             source == ApiRequestSource.COMMAND -> COMMAND_CHAIN
+            source == ApiRequestSource.MEMORY -> MEMORY_CHAIN
             else -> null
         }
 
-    /** Корзина дневной квоты: голос, чат и проверка команд считаются раздельно. */
+    /** Корзина дневной квоты: голос, чат и служебные запросы телефона считаются раздельно. */
     private fun quotaFeature(source: ApiRequestSource): PlanFeature = when (source) {
         ApiRequestSource.VOICE -> PlanFeature.VOICE_AI
-        ApiRequestSource.COMMAND -> PlanFeature.COMMAND_AI
+        ApiRequestSource.COMMAND, ApiRequestSource.MEMORY -> PlanFeature.COMMAND_AI
         ApiRequestSource.CHAT, ApiRequestSource.TRANSLATE -> PlanFeature.BASE_AI
     }
 
     private fun servesLite(source: ApiRequestSource, planId: String?): Boolean =
-        source == ApiRequestSource.TRANSLATE || source == ApiRequestSource.COMMAND ||
+        source == ApiRequestSource.TRANSLATE || source.isService ||
             PlanCatalog.forPlanId(planId ?: PlanCatalog.FREE).monthlyProAi == 0
 
     private fun pinnedProvider(
@@ -661,6 +672,7 @@ class AiRouter(
             ApiRequestSource.CHAT -> generation.chatSystemPrompt
             ApiRequestSource.TRANSLATE -> generation.translateSystemPrompt
             ApiRequestSource.COMMAND -> generation.commandSystemPrompt
+            ApiRequestSource.MEMORY -> generation.memorySystemPrompt
             ApiRequestSource.VOICE -> generation.systemPrompt
         }
         val parts = mutableListOf(base)

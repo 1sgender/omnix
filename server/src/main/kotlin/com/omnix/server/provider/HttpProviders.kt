@@ -418,9 +418,15 @@ class GroqProvider(
         "Content-Type" to "application/json"
     )
 
-    // Глубину рассуждения понимают только модели с reasoning (gpt-oss): другим полю не место.
+    // Глубину рассуждения понимают только модели с reasoning; qwen рассуждение можно лишь выключить,
+    // иначе оно съедает весь ответ. Другим моделям полю не место.
     override fun buildBody(request: ProviderRequest) = modelFor(request).let { model ->
-        buildOpenAiCompatibleBody(request, model, request.reasoningEffort?.takeIf { model.contains("gpt-oss") })
+        val effort = when {
+            model.contains("gpt-oss") -> request.reasoningEffort
+            model.contains("qwen3") -> "none"
+            else -> null
+        }
+        buildOpenAiCompatibleBody(request, model, effort)
     }
 
     override fun parseSuccess(body: String) = parseOpenAiCompatible(body, config.model)

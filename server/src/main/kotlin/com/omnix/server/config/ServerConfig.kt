@@ -267,7 +267,13 @@ data class AiGenerationConfig(
     val commandSystemPrompt: String = DEFAULT_COMMAND_SYSTEM_PROMPT,
     val commandMaxTokens: Int = 400,
     /** Модель Groq для проверки команд; null — основная. */
-    val commandGroqModel: String? = DEFAULT_COMMAND_GROQ_MODEL
+    val commandGroqModel: String? = DEFAULT_COMMAND_GROQ_MODEL,
+    /** Просьба к памяти (source = MEMORY): что именно человек просит не вспоминать. */
+    val memorySystemPrompt: String = MEMORY_REQUEST_INSTRUCTION,
+    /** Больше 1000 выходных токенов в минуту бесплатный Groq этой модели не даёт. */
+    val memoryMaxTokens: Int = 900,
+    /** Модель Groq для просьб к памяти; null — основная. */
+    val memoryGroqModel: String? = DEFAULT_MEMORY_GROQ_MODEL
 ) {
     init {
         require(maxTokens > 0) { "maxTokens must be positive" }
@@ -281,6 +287,8 @@ data class AiGenerationConfig(
         require(translateMaxTokens > 0) { "translateMaxTokens must be positive" }
         require(commandSystemPrompt.isNotBlank()) { "commandSystemPrompt must not be blank" }
         require(commandMaxTokens > 0) { "commandMaxTokens must be positive" }
+        require(memorySystemPrompt.isNotBlank()) { "memorySystemPrompt must not be blank" }
+        require(memoryMaxTokens > 0) { "memoryMaxTokens must be positive" }
         require(translateTemperature.isFinite() && translateTemperature in 0.0..2.0) {
             "translateTemperature must be finite and in 0.0..2.0"
         }
@@ -296,6 +304,9 @@ data class AiGenerationConfig(
 
         /** Отвечает за 0,4 с, 25 из 29 проверочных фраз (24.12); лимит отдельный от gpt-oss-120b. */
         const val DEFAULT_COMMAND_GROQ_MODEL = "openai/gpt-oss-20b"
+
+        /** На 107 проверочных просьбах пропустила меньше забытого, чем Flash-Lite (24.12). */
+        const val DEFAULT_MEMORY_GROQ_MODEL = "qwen/qwen3.8-27b"
 
         /** Что предложил телефон и схема инструмента приходят от клиента в systemContext. */
         const val DEFAULT_COMMAND_SYSTEM_PROMPT =
@@ -691,6 +702,8 @@ data class ServerConfig(
                     freeTierGeminiModel = (str("GEMINI_FREE_MODEL") ?: DEFAULT_FREE_TIER_GEMINI_MODEL)
                         .takeIf { it.isNotBlank() && it != "-" },
                     commandGroqModel = (str("GROQ_COMMAND_MODEL") ?: AiGenerationConfig.DEFAULT_COMMAND_GROQ_MODEL)
+                        .takeIf { it.isNotBlank() && it != "-" },
+                    memoryGroqModel = (str("GROQ_MEMORY_MODEL") ?: AiGenerationConfig.DEFAULT_MEMORY_GROQ_MODEL)
                         .takeIf { it.isNotBlank() && it != "-" }
                 ),
                 deployment = deployment,

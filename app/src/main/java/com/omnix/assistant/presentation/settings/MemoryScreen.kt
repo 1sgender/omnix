@@ -36,6 +36,8 @@ import com.omnix.assistant.agent.memory.v2.MemoryBackupCodec
 import com.omnix.assistant.agent.memory.v2.MemoryBackupException
 import com.omnix.assistant.agent.memory.v2.embed.EmbeddingModelState
 import com.omnix.assistant.agent.memory.v2.store.MemoryState
+import com.omnix.assistant.agent.memory.v2.recall.HiddenRequest
+import com.omnix.assistant.agent.memory.v2.recall.RequestKind
 import com.omnix.assistant.presentation.components.ConfirmationSheet
 import com.omnix.assistant.presentation.components.OmnixTextButton
 import com.omnix.assistant.presentation.design.OmnixTheme
@@ -73,6 +75,7 @@ fun MemoryScreen(
     onImport: (Uri, CharArray) -> Unit = { _, _ -> },
     onWipe: () -> Unit = {},
     onRemoveProcedure: (String) -> Unit = {},
+    onRestoreHidden: (Long) -> Unit = {},
     onMessageShown: () -> Unit = {}
 ) {
     val spacing = OmnixTheme.spacing
@@ -252,6 +255,8 @@ fun MemoryScreen(
                 )
             }
         }
+
+        if (state.hidden.isNotEmpty()) HiddenSection(state.hidden, onRestoreHidden)
 
         if (state.procedures.isNotEmpty()) {
             OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_memory_section_habits))
@@ -493,4 +498,36 @@ private fun ForgetSheet(detail: String, confirmLabel: String, onConfirm: () -> U
         onConfirm = onConfirm,
         onCancel = onCancel
     )
+}
+
+/** «Скрыто по вашей просьбе»: OMNIX это не использует, но запись цела и возвращается одной кнопкой. */
+@Composable
+private fun HiddenSection(hidden: List<HiddenRequest>, onRestore: (Long) -> Unit) {
+    OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_memory_section_hidden))
+    Text(
+        text = stringResource(R.string.omnix_memory_hidden_body),
+        style = OmnixTheme.typography.caption,
+        color = OmnixTheme.colors.textSecondary,
+        modifier = Modifier.padding(bottom = OmnixTheme.spacing.xs)
+    )
+    OmnixSettingsGroup {
+        hidden.forEachIndexed { index, request ->
+            if (index > 0) OmnixGroupDivider()
+            val kind = stringResource(
+                when (request.kind) {
+                    RequestKind.HOLD -> R.string.omnix_memory_hidden_hold
+                    RequestKind.DO_NOT_KEEP -> R.string.omnix_memory_hidden_not_kept
+                    else -> R.string.omnix_memory_hidden_forget
+                }
+            )
+            OmnixSettingRow(
+                title = request.topic,
+                subtitle = kind + " · " + DateFormat.getDateInstance(DateFormat.SHORT).format(Date(request.createdAt)),
+                inset = true,
+                trailing = {
+                    OmnixTextButton(text = stringResource(R.string.omnix_memory_restore), onClick = { onRestore(request.requestTurnId) })
+                }
+            )
+        }
+    }
 }

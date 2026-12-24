@@ -108,6 +108,16 @@ class HttpProvidersTest {
         assertEquals("openai/gpt-oss-20b", result.model)
     }
 
+    @Test
+    fun `qwen on groq answers without reasoning`() = runBlocking {
+        val transport = FakeTransport(HttpTransportResponse(200, """{"choices":[{"message":{"role":"assistant","content":"ok"}}]}"""))
+        val req = request().copy(smallGroqModel = "qwen/qwen3.8-27b", reasoningEffort = "low")
+
+        GroqProvider(config(ProviderId.GROQ), transport, json).execute(req)
+
+        assertEquals("none", json.parseToJsonElement(transport.captured!!.body).jsonObject["reasoning_effort"]!!.jsonPrimitive.content)
+    }
+
     /** У маленькой модели свой лимит: её 429 не отнимает ключ у основной. */
     @Test
     fun `a key exhausted by the small model still serves the main one`() = runBlocking {

@@ -648,6 +648,26 @@ class ApiIntegrationTest {
         assertEquals(AiGenerationConfig().freeTierGeminiModel, gemini.lastRequest!!.modelOverride)
     }
 
+    /** «Забудь мой адрес»: своя инструкция, Flash-Lite и никогда не Claude. */
+    @Test
+    fun `memory request goes to its own groq model and never to pro`() = runBlocking {
+        val groq = FakeAiProvider.ok(ProviderId.GROQ, "groq")
+        val gemini = FakeAiProvider.ok(ProviderId.GEMINI, "{\"kind\":\"forget\"}")
+        val claude = FakeAiProvider.ok(ProviderId.ANTHROPIC, "claude")
+        val h = harness(providers = listOf(claude, groq, gemini))
+        val body = """{"text":"1: я живу на Парахате\\n\\nRequest: забудь мой адрес","source":"MEMORY",""" +
+            """"privacyLevel":"NORMAL","requiresWeb":false,"tier":"pro"}"""
+
+        assertEquals(200, h.handler.handle(post(body)).status)
+        assertEquals(0, claude.calls.get())
+        assertEquals(0, gemini.calls.get())
+        val sent = groq.lastRequest!!
+        assertEquals(AiGenerationConfig.DEFAULT_MEMORY_GROQ_MODEL, sent.smallGroqModel)
+        assertTrue(sent.systemPrompt.startsWith("You maintain the memory of a personal assistant"))
+        assertEquals(AiGenerationConfig().memoryMaxTokens, sent.maxTokens)
+        assertEquals(0.0, sent.temperature, 1e-9)
+    }
+
     /** PDF без текста (скан) уходит только модели, которая читает документы. */
     @Test
     fun `scanned pdf goes only to document provider`() = runBlocking {

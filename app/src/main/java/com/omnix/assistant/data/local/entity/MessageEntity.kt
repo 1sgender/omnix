@@ -43,6 +43,9 @@ data class ConversationSummaryRow(
     val title: String?
 )
 
+/** Сколько сообщений в истории и какое последнее. */
+data class HistoryMark(val total: Int, val lastId: Long)
+
 fun MessageEntity.toDomain(): Message {
     return Message(
         id = id,

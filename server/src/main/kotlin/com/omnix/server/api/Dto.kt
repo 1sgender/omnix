@@ -17,8 +17,12 @@ import kotlinx.serialization.Serializable
  * Откуда запрос. TRANSLATE — переводчик: модель получает роль переводчика вместо роли
  * ассистента (иначе она отвечала на переведённую фразу и пересказывала её, 17.12).
  * COMMAND — телефон разобрал команду сам и спрашивает, правильно ли он понял человека (24.12).
+ * MEMORY — «забудь …»: телефон спрашивает, какие слова накрывает просьба, и прячет их у себя.
  */
-enum class ApiRequestSource { VOICE, CHAT, TRANSLATE, COMMAND }
+enum class ApiRequestSource { VOICE, CHAT, TRANSLATE, COMMAND, MEMORY }
+
+/** Служебный запрос телефона: ответ читает приложение, а не человек. */
+val ApiRequestSource.isService: Boolean get() = this == ApiRequestSource.COMMAND || this == ApiRequestSource.MEMORY
 
 /** Уровень приватности (зеркалит Android `PrivacyLevel`). */
 enum class ApiPrivacyLevel { UNKNOWN, NORMAL, PRIVATE, SENSITIVE }

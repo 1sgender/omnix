@@ -2,11 +2,20 @@ package com.omnix.assistant.di
 
 import com.omnix.assistant.agent.localai.LocalModelManager
 import com.omnix.assistant.agent.memory.manager.Memory2Access
+import com.omnix.assistant.agent.memory.manager.OmnixTalkMemory
+import com.omnix.assistant.agent.memory.manager.TalkMemory
+import com.omnix.assistant.agent.memory.v2.embed.SaidVectors
+import com.omnix.assistant.agent.memory.v2.recall.HiddenMemory
+import com.omnix.assistant.agent.memory.v2.recall.MemoryRequests
+import com.omnix.assistant.agent.memory.v2.recall.SaidMemory
+import com.omnix.assistant.agent.memory.v2.store.CloudRequestInterpreter
 import com.omnix.assistant.agent.memory.v2.store.EmbeddingSearchProvider
+import com.omnix.assistant.agent.memory.v2.store.EncryptedHiddenStorage
 import com.omnix.assistant.agent.memory.v2.store.LocalFactExtractorProvider
 import com.omnix.assistant.agent.memory.v2.store.LocalLlmFactExtractor
 import com.omnix.assistant.agent.memory.v2.store.Memory2Runtime
 import com.omnix.assistant.agent.memory.v2.store.MemoryV2Dao
+import com.omnix.assistant.agent.memory.v2.store.RoomSaidLog
 import com.omnix.assistant.data.local.OmnixDatabase
 import dagger.Module
 import dagger.Provides
@@ -38,4 +47,25 @@ object Memory2Module {
     @Singleton
     fun provideEmbeddingSearch(provider: com.omnix.assistant.agent.memory.v2.embed.OnnxEmbeddingSearchProvider): EmbeddingSearchProvider =
         provider
+
+    @Provides
+    @Singleton
+    fun provideHiddenMemory(storage: EncryptedHiddenStorage): HiddenMemory = HiddenMemory(storage)
+
+    @Provides
+    @Singleton
+    fun provideSaidMemory(log: RoomSaidLog, hidden: HiddenMemory, vectors: SaidVectors): SaidMemory = SaidMemory(log, hidden, vectors)
+
+    @Provides
+    @Singleton
+    fun provideMemoryRequests(
+        said: SaidMemory,
+        hidden: HiddenMemory,
+        interpreter: CloudRequestInterpreter,
+        runtime: Memory2Runtime
+    ): MemoryRequests = MemoryRequests(said, hidden, interpreter) { runtime.factsAsTurns() }
+
+    @Provides
+    @Singleton
+    fun provideTalkMemory(talks: OmnixTalkMemory): TalkMemory = talks
 }

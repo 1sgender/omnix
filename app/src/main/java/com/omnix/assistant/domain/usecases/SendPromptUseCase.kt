@@ -6,6 +6,10 @@ import com.omnix.assistant.R
 import com.omnix.assistant.agent.localai.LocalModelManager
 import com.omnix.assistant.agent.localai.LocalModelState
 import com.omnix.assistant.agent.memory.manager.OmniMemoryManager
+import com.omnix.assistant.agent.memory.manager.TalkMemory
+import com.omnix.assistant.agent.memory.v2.recall.HandledRequest
+import com.omnix.assistant.agent.memory.v2.recall.HiddenWords
+import com.omnix.assistant.agent.memory.v2.recall.RequestKind
 import com.omnix.assistant.agent.reminder.ReminderMessage
 import com.omnix.assistant.agent.decision.AiTierPreference
 import com.omnix.assistant.agent.decision.ExecutionRequest
@@ -34,6 +38,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import java.io.IOException
+import java.text.DateFormat
+import java.util.Date
 import kotlin.random.Random
 import javax.inject.Inject
 
@@ -57,7 +63,9 @@ class SendPromptUseCase @Inject constructor(
     private val tierLedger: AiTierLedger = AiTierLedger(),
     private val tierPreference: AiTierPreference = AiTierPreference.FLASH,
     /** Разговор, в котором задан вопрос: ответ пишется туда же, даже если открыли другой. */
-    private val conversationStore: ChatConversationStore = ChatConversationStore()
+    private val conversationStore: ChatConversationStore = ChatConversationStore(),
+    /** Прошлые разговоры и просьбы «забудь …», «не запоминай», «пока не используй». */
+    private val talks: TalkMemory = TalkMemory.None
 ) {
     /**
      * Дедупликация офлайн-fallback-уведомлений: одна и та же причина сбоя
@@ -107,19 +115,21 @@ class SendPromptUseCase @Inject constructor(
         // 2. Сохраняем сообщение пользователя и обновляем память. Сообщение
         //    пользователя появляется в чате ДО consent-gate — пользователь
         //    видит, что его запрос услышан, и потом решает про облако.
-        messageRepository.insertMessage(
-            Message(
-                role = MessageRole.USER,
-                text = trimmedPrompt,
-                timestamp = System.currentTimeMillis(),
-                conversationId = conversationId
-            )
-        )
+        val asked = Message(
+            role = MessageRole.USER,
+            text = trimmedPrompt,
+            timestamp = System.currentTimeMillis(),
+            conversationId = conversationId
+        ).let { it.copy(id = messageRepository.insertMessage(it)) }
+        // Просьба к памяти выполняется до ответа: сам ответ уже не должен опираться на скрытое.
+        val memoryRequest = talks.onUserTurn(asked)
+        if (memoryRequest?.complete == true) return answerOnPhone(memoryRequestText(memoryRequest), requestId, conversationId)
         // Прошлые реплики пользователя — для «я же говорил…»: проверить, звучало ли это раньше.
-        val earlierUserTexts = messageRepository.getRecentMessages(limit = 11)
+        val earlierUserTexts = talks.visible(messageRepository.getRecentMessages(limit = 11))
             .filter { it.role == MessageRole.USER && it.text != trimmedPrompt }
             .map { it.text }
-        memoryManager.processTurnGovernance(resolvedPrompt, earlierUserTexts)
+        val toRemember = if (memoryRequest == null) resolvedPrompt else talks.toRemember(asked)?.replace(HiddenWords.GAP, " ")
+        if (!toRemember.isNullOrBlank()) memoryManager.processTurnGovernance(toRemember, earlierUserTexts)
         memoryManager.workingMemory.updateEntityFromResponse(trimmedPrompt)
 
         // H-02 / Refactor #3: ЕДИНСТВЕННОЕ место на запросе, где вызывается
@@ -133,7 +143,8 @@ class SendPromptUseCase @Inject constructor(
         // Реплика пользователя уже сохранена выше: последняя запись истории —
         // она же, а prompt уходит модели отдельно. Без отсечения модель видела
         // текущий вопрос дважды.
-        val history = ChatHistoryWindow.select(messageRepository.getRecentMessages(limit = ChatHistoryWindow.FETCH), trimmedPrompt)
+        val recent = ChatHistoryWindow.select(messageRepository.getRecentMessages(limit = ChatHistoryWindow.FETCH), trimmedPrompt)
+        val history = talks.visible(recent)
         val systemPrompt = settingsRepository.systemPromptFlow.first()
 
         // MEMORY: Query → Memory retrieval → Relevant memories only → AI.
@@ -143,7 +154,15 @@ class SendPromptUseCase @Inject constructor(
         // дешевле и быстрее, чем отправка всего контекста в облако, и
         // убирает round-trip «LLM просит RecallMemoryTool → второй вызов».
         // Memory 2.0: объём — по намерению вопроса; чувствительное — только модели на телефоне.
-        val (memoryContext, localOnlyMemoryContext) = memoryManager.buildMemoryContexts(resolvedPrompt)
+        // К фактам добавляется сказанное в прошлых разговорах: не то, что и так видно в истории.
+        val facts = memoryManager.buildMemoryContexts(resolvedPrompt)
+        val talk = talks.context(resolvedPrompt, facts, skip = recent.mapTo(hashSetOf(asked.id)) { it.id })
+        // Деньги, здоровье, документы в облако не уходят: телефон отвечает сам словами человека.
+        talk.quote?.let { said ->
+            return answerOnPhone(context.getString(R.string.omnix_memory_quote, quoteDate(said.atMs), said.text), requestId, conversationId)
+        }
+        val memoryContext = listOf(talk.cloud, memoryRequest?.let(::memoryRequestNote).orEmpty()).filter { it.isNotBlank() }.joinToString("\n")
+        val localOnlyMemoryContext = talk.localOnly
 
         // Строим ExecutionRequest с единой контекстной классификацией:
         // текст + systemPrompt + тексты истории + память → один вызов classifySafely.
@@ -193,6 +212,7 @@ class SendPromptUseCase @Inject constructor(
 
         // 4. Сохраняем ответ ассистента.
         if (result is Resource.Success) {
+            talks.onCloudAnswered()
             when (val exec = result.data) {
                 is PromptExecutionResult.DirectAnswer -> {
                     // Accessibility Lockdown: экральный контент показывается
@@ -265,6 +285,31 @@ class SendPromptUseCase @Inject constructor(
 
         return result
     }
+
+    /** Ответ без ИИ: его знает сам телефон. */
+    private suspend fun answerOnPhone(text: String, requestId: String, conversationId: Long): Resource<PromptExecutionResult> {
+        saveAssistantMessage(text, ExecutionType.DEVICE_TOOL, requestId, conversationId)
+        return Resource.Success(PromptExecutionResult.DirectAnswer(text = text, executionType = ExecutionType.DEVICE_TOOL))
+    }
+
+    private fun memoryRequestText(request: HandledRequest): String = context.getString(
+        when (request.kind) {
+            RequestKind.DO_NOT_KEEP -> R.string.omnix_memory_not_kept
+            RequestKind.FORGET -> if (request.found) R.string.omnix_memory_forgotten else R.string.omnix_memory_nothing_found
+            RequestKind.HOLD -> if (request.found) R.string.omnix_memory_on_hold else R.string.omnix_memory_nothing_found
+            RequestKind.RELEASE -> if (request.found) R.string.omnix_memory_released else R.string.omnix_memory_nothing_on_hold
+        }
+    )
+
+    /** Модель видит просьбу в самом вопросе: без пояснения она обещала бы «удалила», хотя запись цела. */
+    private fun memoryRequestNote(request: HandledRequest): String = when (request.kind) {
+        RequestKind.DO_NOT_KEEP -> "Просьба не запоминать уже выполнена телефоном: ответь на вопрос, про память хватит пары слов."
+        RequestKind.RELEASE -> "Просьба снова использовать отложенное уже выполнена телефоном."
+        RequestKind.FORGET, RequestKind.HOLD ->
+            "Просьба не вспоминать это уже выполнена телефоном: подтверди одной фразой и не говори «удалено» — запись остаётся на телефоне."
+    }
+
+    private fun quoteDate(atMs: Long): String = DateFormat.getDateInstance(DateFormat.LONG).format(Date(atMs))
 
     /**
      * Вызов конвейера с ОДНИМ автоповтором для текстового чата, если сервер сказал «перегружен»

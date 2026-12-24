@@ -2,6 +2,7 @@ package com.omnix.assistant.data.repository
 
 import com.omnix.assistant.data.local.dao.MessageDao
 import com.omnix.assistant.data.local.entity.ConversationSummaryRow
+import com.omnix.assistant.data.local.entity.HistoryMark
 import com.omnix.assistant.data.local.entity.MessageEntity
 import com.omnix.assistant.domain.chat.ChatConversationStore
 import com.omnix.assistant.domain.models.Message
@@ -196,6 +197,11 @@ class MessageRepositoryImplTest {
             return recent
         }
         override fun getConversationSummaries(): Flow<List<ConversationSummaryRow>> = summaries
+        override suspend fun getSaid(limit: Int): List<MessageEntity> = recent
+        override suspend fun getSaidAfter(id: Long): List<MessageEntity> = recent.filter { it.id > id }
+        override suspend fun countAfter(id: Long): Int = recent.count { it.id > id }
+        override suspend fun getHistoryMark() = HistoryMark(recent.size, recent.maxOfOrNull { it.id } ?: 0)
+        override suspend fun getExistingIds(ids: List<Long>): List<Long> = recent.map { it.id }.filter { it in ids }
         override suspend fun getLastMessage(): MessageEntity? = last
         override suspend fun insertMessage(message: MessageEntity): Long {
             inserted = message

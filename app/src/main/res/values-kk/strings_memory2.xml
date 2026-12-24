@@ -65,4 +65,19 @@
     <string name="omnix_mem2_cat_possession">Заттар</string>
     <string name="omnix_mem2_cat_instruction">Өтініштер</string>
     <string name="omnix_mem2_cat_note">Жазбалар</string>
+
+    <!-- Прошлые разговоры и просьбы «забудь», «не запоминай», «пока не используй» -->
+    <string name="omnix_memory_quote">%1$s сіз былай дедіңіз: «%2$s»</string>
+    <string name="omnix_memory_forgotten">Жақсы, мұны енді еске алмаймын және пайдаланбаймын. Жазба телефонда қалды: оны «Мен», «Жад» бөлімінде қайтаруға болады.</string>
+    <string name="omnix_memory_not_kept">Жақсы, мұны есте сақтамаймын және кейін айтпаймын.</string>
+    <string name="omnix_memory_on_hold">Жақсы, әзірге мұны пайдаланбаймын. «Қайта пайдалана бер» десеңіз, қайтарамын.</string>
+    <string name="omnix_memory_released">Жақсы, қайта пайдаланамын.</string>
+    <string name="omnix_memory_nothing_found">Мұны жадтан да, бұрынғы әңгімелерден де таппадым. Нақтырақ айтсаңыз, оны айтпайтын боламын.</string>
+    <string name="omnix_memory_nothing_on_hold">Қазір кейінге қалдырылған ештеңе жоқ.</string>
+    <string name="omnix_memory_section_hidden">Өтінішіңіз бойынша жасырылған</string>
+    <string name="omnix_memory_hidden_body">OMNIX мұны пайдаланбайды және айтпайды. Ештеңе жойылған жоқ: қайтаруға болады.</string>
+    <string name="omnix_memory_hidden_forget">Ұмытуды сұрадыңыз</string>
+    <string name="omnix_memory_hidden_not_kept">Есте сақтамауды сұрадыңыз</string>
+    <string name="omnix_memory_hidden_hold">Кейінге қалдырылған</string>
+    <string name="omnix_memory_restore">Қайтару</string>
 </resources>
