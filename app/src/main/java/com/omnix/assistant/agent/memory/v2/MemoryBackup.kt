@@ -1,5 +1,6 @@
 package com.omnix.assistant.agent.memory.v2
 
+import com.omnix.assistant.agent.memory.v2.recall.RequestKind
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -34,6 +35,9 @@ class MemoryBackupException(val kind: Kind, message: String, cause: Throwable? =
     }
 }
 
+/** Запись, которую просили не вспоминать: [request] объединяет скрытое одной просьбой. */
+data class HiddenFact(val factId: Long, val kind: RequestKind, val topic: String, val createdAt: Long, val request: Long)
+
 /** Что лежит в резервной копии. Ключи Android Keystore туда не входят: на новом телефоне — свои. */
 data class BackupPayload(
     val schemaVersion: Int,
@@ -44,7 +48,9 @@ data class BackupPayload(
     val journal: String?,
     val preferences: MemoryPreferences,
     /** Модель векторов: на новом телефоне векторы пересчитываются, в файл они не пишутся. */
-    val embeddingModel: String?
+    val embeddingModel: String?,
+    /** Без этого списка новый телефон снова вспомнил бы то, что просили забыть. */
+    val hidden: List<HiddenFact> = emptyList()
 )
 
 /**
@@ -63,7 +69,10 @@ data class BackupPayload(
 object MemoryBackupCodec {
 
     const val FORMAT_VERSION = 1
-    const val SCHEMA_VERSION = 1
+    const val SCHEMA_VERSION = 2
+
+    /** Копия без скрытого пишется по-старому: её откроет и прежняя версия OMNIX. */
+    const val SCHEMA_WITHOUT_HIDDEN = 1
     const val MIN_PASSWORD = 8
     const val DEFAULT_ITERATIONS = 600_000
     private const val MAGIC = "OMNIXMEM"
@@ -91,7 +100,7 @@ object MemoryBackupCodec {
         val header = ByteBuffer.allocate(HEADER)
             .put(MAGIC.toByteArray(Charsets.US_ASCII))
             .putShort(FORMAT_VERSION.toShort())
-            .putShort(SCHEMA_VERSION.toShort())
+            .putShort(payload.schemaVersion.toShort())
             .put(KDF_PBKDF2_SHA256.toByte())
             .putInt(iterations)
             .put(salt)
@@ -216,6 +225,7 @@ internal object PayloadText {
         }
         for (r in p.relations) lines += "R\t${r.fromId}\t${r.toId}\t${r.type.name}\t${r.createdAt}"
         p.journal?.let { lines += "J\t${b64(it)}" }
+        for (h in p.hidden) lines += "H\t${h.factId}\t${h.kind.name}\t${b64(h.topic)}\t${h.createdAt}\t${h.request}"
         val body = lines.joinToString("\n")
         return "$body\nEND\t${p.facts.size}\t${p.relations.size}\t${sha256(body)}"
     }
@@ -233,6 +243,7 @@ internal object PayloadText {
         val facts = ArrayList<MemoryFact>()
         val relations = ArrayList<MemoryRelation>()
         var journal: String? = null
+        val hidden = ArrayList<HiddenFact>()
         try {
             for (line in lines.drop(1)) {
                 val p = line.split('\t')
@@ -248,6 +259,7 @@ internal object PayloadText {
                     )
                     "R" -> relations += MemoryRelation(0L, p[1].toLong(), p[2].toLong(), enumValueOf(p[3]), p[4].toLong())
                     "J" -> journal = unb64(p[1])
+                    "H" -> hidden += HiddenFact(p[1].toLong(), enumValueOf(p[2]), unb64(p[3]), p[4].toLong(), p[5].toLong())
                     else -> throw corrupted("unknown record")
                 }
             }
@@ -262,7 +274,8 @@ internal object PayloadText {
             relations = relations,
             journal = journal,
             preferences = prefs,
-            embeddingModel = head[3].takeIf { it != "-" }?.let(::unb64)
+            embeddingModel = head[3].takeIf { it != "-" }?.let(::unb64),
+            hidden = hidden
         )
     }
 
@@ -284,7 +297,12 @@ class MemoryBackupService(private val store: MemoryStore, private val nowMs: () 
 
     data class ImportReport(val added: Int, val skipped: Int, val relations: Int)
 
-    suspend fun snapshot(journal: String?, preferences: MemoryPreferences, embeddingModel: String?): BackupPayload {
+    suspend fun snapshot(
+        journal: String?,
+        preferences: MemoryPreferences,
+        embeddingModel: String?,
+        hidden: List<HiddenFact> = emptyList()
+    ): BackupPayload {
         val facts = ArrayList<MemoryFact>()
         var after = 0L
         while (true) {
@@ -295,11 +313,17 @@ class MemoryBackupService(private val store: MemoryStore, private val nowMs: () 
         }
         val ids = facts.map { it.id }.toSet()
         val relations = store.allRelations().filter { it.fromId in ids && it.toId in ids }
-        return BackupPayload(MemoryBackupCodec.SCHEMA_VERSION, nowMs(), facts, relations, journal, preferences, embeddingModel)
+        val kept = hidden.filter { it.factId in ids }
+        val schema = if (kept.isEmpty()) MemoryBackupCodec.SCHEMA_WITHOUT_HIDDEN else MemoryBackupCodec.SCHEMA_VERSION
+        return BackupPayload(schema, nowMs(), facts, relations, journal, preferences, embeddingModel, kept)
     }
 
-    /** Слияние: такой же факт (субъект, предикат, значение, актуальность) не дублируется. */
-    suspend fun restore(payload: BackupPayload): ImportReport {
+    /**
+     * Слияние: такой же факт (субъект, предикат, значение, актуальность) не дублируется.
+     * [hide] получает скрытую запись с её новым номером сразу после вставки: ни одного ответа с ней не будет.
+     */
+    suspend fun restore(payload: BackupPayload, hide: (HiddenFact) -> Unit = {}): ImportReport {
+        val hidden = payload.hidden.associateBy { it.factId }
         val existing = HashSet<String>()
         var after = 0L
         while (true) {
@@ -319,6 +343,7 @@ class MemoryBackupService(private val store: MemoryStore, private val nowMs: () 
             }
             val newId = store.insert(f.copy(id = 0L, source = if (f.source == FactSource.LEGACY) FactSource.BACKUP else f.source, legacyId = null))
             idMap[f.id] = newId
+            hidden[f.id]?.let { hide(it.copy(factId = newId)) }
             existing += key
             added++
         }

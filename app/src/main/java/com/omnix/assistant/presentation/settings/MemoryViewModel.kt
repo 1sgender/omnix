@@ -230,7 +230,8 @@ class MemoryViewModel @Inject constructor(
             val message = withContext(Dispatchers.IO) {
                 try {
                     val memory = runtime.memory() ?: return@withContext BackupMessage.Failed(null)
-                    val payload = MemoryBackupService(memory.store).snapshot(journal.load(), settings.current(), E5Small.MODEL_ID)
+                    val hidden = hiddenMemory.factsToCopy() ?: return@withContext BackupMessage.Failed(null)
+                    val payload = MemoryBackupService(memory.store).snapshot(journal.load(), settings.current(), E5Small.MODEL_ID, hidden)
                     val out = context.contentResolver.openOutputStream(uri, "wt") ?: return@withContext BackupMessage.Failed(null)
                     out.use { MemoryBackupCodec.write(payload, password, it) }
                     settings.lastBackupAt = System.currentTimeMillis()
@@ -258,7 +259,7 @@ class MemoryViewModel @Inject constructor(
                     val memory = runtime.memory() ?: return@withContext BackupMessage.Failed(null)
                     val input = context.contentResolver.openInputStream(uri) ?: return@withContext BackupMessage.Failed(null)
                     val payload = input.use { MemoryBackupCodec.read(it, password) }
-                    val report = MemoryBackupService(memory.store).restore(payload)
+                    val report = MemoryBackupService(memory.store).restore(payload, hiddenMemory::hideCopied)
                     payload.journal?.let { mergeJournal(it) }
                     BackupMessage.Imported(report.added, report.skipped)
                 } catch (e: MemoryBackupException) {
