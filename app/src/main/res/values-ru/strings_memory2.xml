@@ -16,10 +16,7 @@
     <string name="omnix_mem2_semantic_delete">Удалить модель поиска по смыслу?</string>
     <string name="omnix_mem2_semantic_delete_body">Она занимает 135 МБ. Память останется, но искаться будет только по словам. Чтобы включить снова, модель придётся скачать заново.</string>
     <string name="omnix_mem2_semantic_retry">Повторить</string>
-    <string name="omnix_mem2_password_title">Пароль копии</string>
     <string name="omnix_mem2_password">Пароль</string>
-    <string name="omnix_mem2_password_repeat">Повторите пароль</string>
-    <string name="omnix_mem2_password_mismatch">Пароли не совпадают</string>
     <string name="omnix_mem2_continue">Продолжить</string>
     <string name="omnix_mem2_import_done">Добавлено: %1$d · уже было: %2$d</string>
     <string name="omnix_mem2_error_password">Неверный пароль или файл изменён</string>

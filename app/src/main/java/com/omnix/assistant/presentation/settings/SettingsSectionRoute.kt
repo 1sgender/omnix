@@ -106,8 +106,11 @@ fun SettingsSectionRoute(
 
         SECTION_PROFILE -> {
             val info = state.licenseInfo
+            val copies: MemoryCopyViewModel = hiltViewModel()
+            val copy by copies.state.collectAsState()
             ProfileScreen(
                 planId = info?.planId.orEmpty(),
+                account = copy.account,
                 onOpenTariffs = { onOpenSection(SECTION_TARIFFS) },
                 onOpenCopy = { onOpenSection(SECTION_MEMORY_COPY) },
                 modifier = modifier,

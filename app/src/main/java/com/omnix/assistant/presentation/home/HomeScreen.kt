@@ -96,9 +96,6 @@ import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-/** Карточка на главной: что случилось и одна кнопка. */
-class HomeNotice(val message: String, val action: String, val onAction: () -> Unit, val onDismiss: () -> Unit)
-
 /**
  * Home — the OMNIX logo is the assistant's power switch.
  *
@@ -132,8 +129,7 @@ fun HomeScreen(
     microphoneSettingsNeeded: Boolean = false,
     backgroundRestricted: Boolean = false,
     onAllowBackground: () -> Unit = {},
-    onDismissBackground: () -> Unit = {},
-    notice: HomeNotice? = null
+    onDismissBackground: () -> Unit = {}
 ) {
     val motion = OmnixTheme.motion
     val on = state.assistantPower == AssistantPower.ON
@@ -146,7 +142,7 @@ fun HomeScreen(
     // логотип уступает им место, чтобы всё влезло без прокрутки.
     val compactLogo = on && showCards
     // Карточка с сообщением берёт место у логотипа: плитки внизу остаются целиком.
-    val message = showCards && (state.assistantPowerError != null || backgroundRestricted || notice != null)
+    val message = showCards && (state.assistantPowerError != null || backgroundRestricted)
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         // The logo gives up size on short screens before anything else.
@@ -204,19 +200,15 @@ fun HomeScreen(
 
             // Нет исключения из оптимизации батареи — «Омни» может перестать
             // слышать при выключенном экране; одна кнопка это исправляет.
-            val shownNotice = when {
-                backgroundRestricted -> HomeNotice(
-                    message = stringResource(R.string.omnix_home_background_restricted),
-                    action = stringResource(R.string.omnix_voice_background_action),
-                    onAction = onAllowBackground,
-                    onDismiss = onDismissBackground
-                )
-                else -> notice.takeIf { showCards && state.assistantPowerError == null }
-            }
-            OmnixPresence(shownNotice) { card ->
+            AnimatedVisibility(backgroundRestricted, enter = motion.reveal(), exit = motion.conceal()) {
                 Column {
                     Spacer(Modifier.height(20.dp))
-                    HomeNoticeCard(card.message, card.action, card.onAction, card.onDismiss)
+                    HomeNoticeCard(
+                        message = stringResource(R.string.omnix_home_background_restricted),
+                        action = stringResource(R.string.omnix_voice_background_action),
+                        onAction = onAllowBackground,
+                        onDismiss = onDismissBackground
+                    )
                 }
             }
 

@@ -25,6 +25,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import com.omnix.assistant.R
 import com.omnix.assistant.agent.automation.model.AutomationActionLabel
 import com.omnix.assistant.agent.automation.model.AutomationTriggerLabel
 import com.omnix.assistant.agent.automation.model.LabeledAction
@@ -44,6 +45,8 @@ import com.omnix.assistant.core.payments.TariffsCatalog
 import com.omnix.assistant.agent.reminder.ReminderEntity
 import com.omnix.assistant.domain.models.Message
 import com.omnix.assistant.domain.models.MessageRole
+import com.omnix.assistant.presentation.account.SignInScreen
+import com.omnix.assistant.presentation.account.SignInState
 import com.omnix.assistant.presentation.activation.ActivationScreen
 import com.omnix.assistant.presentation.automations.AutomationUiModel
 import com.omnix.assistant.presentation.automations.AutomationsScreen
@@ -60,7 +63,6 @@ import com.omnix.assistant.presentation.devices.MyEarbudsSection
 import com.omnix.assistant.presentation.gate.EarbudsGateScreen
 import com.omnix.assistant.presentation.gate.EarbudsGateStep
 import com.omnix.assistant.presentation.gate.EarbudsGateUiState
-import com.omnix.assistant.presentation.home.HomeNotice
 import com.omnix.assistant.presentation.home.HomeScreen
 import com.omnix.assistant.presentation.home.MarkMode
 import com.omnix.assistant.presentation.overlay.Capsule
@@ -239,10 +241,12 @@ class ScreenTourTest {
         Shot("16_confirmations") { ConfirmationsScreen(modifier = Modifier.systemBarsPadding(), onBack = {}) },
         Shot("17_memory") { MemoryScreen(state = memory(), modifier = Modifier.systemBarsPadding(), onBack = {}) },
         Shot("18_memory_empty") { MemoryScreen(state = MemoryUiState(), modifier = Modifier.systemBarsPadding(), onBack = {}) },
-        Shot("19_copy") { Copy(MemoryCopyState(phoneAt = now, cloudChosen = true, cloudAt = now, codeSaved = true)) },
-        Shot("20_copy_first") { Copy(MemoryCopyState()) },
-        Shot("20_copy_key") { Copy(MemoryCopyState(phoneAt = now), CopyScreenState(code = "ABCD-EFGH-JKLM-NPQR")) },
-        Shot("20_copy_google", light = true) { Copy(MemoryCopyState(phoneAt = now, codeSaved = true)) },
+        Shot("19_copy") { Copy(saved) },
+        Shot("20_copy_late") { Copy(saved.copy(accountLate = true)) },
+        Shot("20_copy_off_light", light = true) { Copy(saved.copy(enabled = false)) },
+        Shot("21_signin") { SignInScreen(SignInState.Ready(), onSignIn = {}, onContinue = {}) },
+        Shot("21_signin_offline_light", light = true) { SignInScreen(SignInState.Ready(R.string.omnix_signin_offline), onSignIn = {}, onContinue = {}) },
+        Shot("21_signin_back") { SignInScreen(SignInState.Done(facts = 128, messages = 940), onSignIn = {}, onContinue = {}) },
         Shot("21_devices") { Devices(ClipState.Connected("OMNIX", ClipCapability.Available(82), isSingleEarbud = false)) },
         Shot("22_devices_off") { Devices(ClipState.Disconnected()) },
         Shot("23_reminders") { Reminders() },
@@ -308,7 +312,7 @@ class ScreenTourTest {
             PermissionsScreen(setOf(AccessItem.MICROPHONE), Modifier.systemBarsPadding(), onBack = {})
         },
         Shot("41_home") { Home() },
-        Shot("42_home_message") { Home(HomeNotice("Уже пользовались OMNIX? Верните память из копии.", "Вернуть", onAction = {}, onDismiss = {})) },
+        Shot("42_home_message") { Home(backgroundRestricted = true) },
         Shot("43_capsule") { Capsules() },
         Shot("43_capsule_light", light = true) { Capsules() }
     )
@@ -331,8 +335,12 @@ class ScreenTourTest {
 
     /** Главная с местом под нижние вкладки: плитки обязаны поместиться целиком и рядом с карточкой. */
     @Composable
-    private fun Home(notice: HomeNotice? = null) {
-        HomeScreen(state = OmnixUiState(), modifier = Modifier.systemBarsPadding().padding(bottom = 80.dp), notice = notice)
+    private fun Home(backgroundRestricted: Boolean = false) {
+        HomeScreen(
+            state = OmnixUiState(),
+            modifier = Modifier.systemBarsPadding().padding(bottom = 80.dp),
+            backgroundRestricted = backgroundRestricted
+        )
     }
 
     @Composable
@@ -342,6 +350,7 @@ class ScreenTourTest {
             license = ProfileLicense.ACTIVE,
             expiryText = "24 января 2027 г.",
             planId = "pro",
+            account = "mergen@gmail.com",
             onSaveName = {},
             modifier = Modifier.systemBarsPadding(),
             onBack = {}
@@ -399,12 +408,14 @@ class ScreenTourTest {
         )
     )
 
+    private val saved = MemoryCopyState(account = "mergen@example.com", phoneAt = now, accountAt = now)
+
     private fun fact(id: Long, text: String, category: FactCategory, phoneOnly: Boolean = false) =
         MemoryFactUi(id, text, category, FactStatus.ACTIVE, phoneOnly, now - id * HOUR_MS)
 
     @Composable
-    private fun Copy(state: MemoryCopyState, screen: CopyScreenState = CopyScreenState()) {
-        MemoryCopyScreen(state = state, screen = screen, modifier = Modifier.systemBarsPadding(), onBack = {})
+    private fun Copy(state: MemoryCopyState) {
+        MemoryCopyScreen(state = state, screen = CopyScreenState(), modifier = Modifier.systemBarsPadding(), onBack = {})
     }
 
     @Composable

@@ -14,58 +14,90 @@ import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
 
-/** Что показать на экране «Сохранение памяти», в списке «Я» и — новому приложению — на главной. */
+/** Что показать на экране «Сохранение памяти» и в списке «Я». */
 data class MemoryCopyState(
     val enabled: Boolean = true,
+    /** Google-аккаунт, в котором лежит память; null — человек ещё не вошёл. */
+    val account: String? = null,
     val phoneAt: Long = 0,
-    val cloudChosen: Boolean = false,
-    val cloudAt: Long = 0,
-    val cloudFailed: Boolean = false,
-    val codeSaved: Boolean = false,
-    /** Приложение новое: предложить вернуть память из копии. */
-    val offerRestore: Boolean = false,
-    /** Копия уже есть, а код человек ещё не записал. */
-    val askToSaveCode: Boolean = false
+    val accountAt: Long = 0,
+    /** В аккаунт давно не сохраняется: пора позвать человека. Одна ночь без интернета — ещё не повод. */
+    val accountLate: Boolean = false
 )
 
 /**
- * Копия памяти, которая делается сама: факты, дневник, скрытое и история чата, чтобы переустановка
- * ничего не стирала (решение владельца 24.12.2026). Файл шифруется здесь, до записи куда-либо:
- * ни Google, ни другое приложение без кода его не прочитают.
+ * Память живёт в Google-аккаунте человека: вошёл на новом телефоне — OMNIX его уже знает (решение
+ * владельца 25.12.2026). Там же лежит ключ; у нас нет ни ключа, ни копии. Второй экземпляр — в
+ * «Загрузках» телефона. Входят факты, дневник, скрытое и история чата; файл шифруется здесь, до записи.
  */
 class MemoryCopies(
     private val source: CopySource,
     private val notes: CopyNotes,
     private val phone: CopyPlace,
-    private val cloud: CopyPlace,
+    private val folderOf: (account: String) -> AccountFolder,
     private val workDir: () -> File,
     private val iterations: Int = MemoryBackupCodec.DEFAULT_ITERATIONS,
     private val nowMs: () -> Long = System::currentTimeMillis
 ) {
     enum class Outcome { DONE, NOTHING_TO_SAVE, OFF, FAILED }
 
+    /** Что вернулось при входе. [unread] — копии, которые не открылись. */
+    data class Welcome(val facts: Int, val messages: Int, val unread: Int)
+
     private val mutex = Mutex()
-    private val _state = MutableStateFlow(MemoryCopyState())
+    private val _state = MutableStateFlow(now())
     val state: StateFlow<MemoryCopyState> = _state.asStateFlow()
 
-    suspend fun refresh() {
-        _state.value = MemoryCopyState(
-            enabled = notes.enabled,
-            phoneAt = notes.phoneAt,
-            cloudChosen = notes.cloud != null,
-            cloudAt = notes.cloudAt,
-            cloudFailed = notes.cloudFailed,
-            codeSaved = notes.codeSaved,
-            offerRestore = !notes.offerClosed && notes.phoneAt == 0L && source.isNew(),
-            askToSaveCode = notes.enabled && !notes.codeSaved && notes.phoneAt > 0
-        )
+    fun refresh() {
+        _state.value = now()
     }
 
-    /** Код этой копии; придумывается при первом обращении. null — ключ телефона недоступен. */
-    fun code(): String? = notes.code ?: CopyCode.create().let {
+    private fun now() = MemoryCopyState(
+        enabled = notes.enabled,
+        account = notes.account,
+        phoneAt = notes.phoneAt,
+        accountAt = notes.accountAt,
+        accountLate = notes.account != null && notes.accountFailed && nowMs() - notes.accountAt > LATE_MS
+    )
+
+    /** Ключ копий; придумывается при первом обращении. null — ключ телефона недоступен. */
+    private fun code(): String? = notes.code ?: CopyCode.create().let {
         notes.code = it
         // Ключ недоступен — код не сохранился, и копию с ним потом не открыл бы никто.
         notes.code
+    }
+
+    /**
+     * Войти в аккаунт: его ключ становится ключом этого телефона, а память со всех телефонов
+     * человека собирается здесь. Пока всё не прочитано, вход не засчитан. null — память недоступна.
+     * @throws IOException Google недоступен
+     */
+    suspend fun signIn(account: String): Welcome? = mutex.withLock { join(account) }.also { refresh() }
+
+    private suspend fun join(account: String): Welcome? {
+        val folder = folderOf(account)
+        val key = folder.key() ?: code()?.also { folder.putKey(it) } ?: return null
+        var welcome = Welcome(0, 0, 0)
+        for (copy in folder.others()) {
+            val file = copy.read()
+            val report = try {
+                source.restore(MemoryBackupCodec.read(file.inputStream(), key.toCharArray())) ?: return null
+            } catch (_: MemoryBackupException) {
+                welcome = welcome.copy(unread = welcome.unread + 1)
+                continue
+            }
+            welcome = welcome.copy(facts = welcome.facts + report.added, messages = welcome.messages + report.messages)
+        }
+        if (notes.code != key) {
+            notes.code = key
+            if (notes.code != key) return null
+            notes.phonePrint = null
+        }
+        notes.account = account
+        notes.accountAt = 0
+        notes.accountPrint = null
+        notes.accountFailed = false
+        return welcome
     }
 
     /** Сделать копию сейчас. Без изменений с прошлого раза файл не переписывается. */
@@ -76,15 +108,17 @@ class MemoryCopies(
 
     private suspend fun write(): Outcome {
         val erasing = notes.eraseDue
-        var done = !erasing || (phone.erase() && cloud.erase())
+        val folder = notes.account?.let(folderOf)
+        var done = !erasing || (phone.erase() && folder?.erase() != false)
         if (!notes.enabled && !erasing) return Outcome.OFF
         val payload = source.content() ?: return Outcome.FAILED
         // Пустая память прежнюю копию не заменяет — кроме случая, когда память стёрли намеренно.
         if (payload.isEmpty && !erasing) return Outcome.NOTHING_TO_SAVE
         val print = printOf(payload)
         val toPhone = notes.enabled && !payload.isEmpty && (erasing || print != notes.phonePrint)
-        val toCloud = notes.cloud != null && (erasing || print != notes.cloudPrint)
-        if (!toPhone && !toCloud) return finished(done)
+        val lost = folder != null && notes.accountPrint != null && !folder.kept()
+        val toAccount = folder?.takeIf { erasing || lost || print != notes.accountPrint }
+        if (!toPhone && toAccount == null) return finished(done)
         val code = code() ?: return Outcome.FAILED
         val file = File(workDir(), "memory-copy.tmp")
         try {
@@ -97,13 +131,15 @@ class MemoryCopies(
                     done = false
                 }
             }
-            if (toCloud) {
-                notes.cloudFailed = !cloud.put(file)
-                if (notes.cloudFailed) {
+            if (toAccount != null) {
+                // Вместе с копией мог пропасть и ключ: без него копию не открыть.
+                if (lost && toAccount.key() == null) toAccount.putKey(code)
+                notes.accountFailed = !toAccount.put(file)
+                if (notes.accountFailed) {
                     done = false
                 } else {
-                    notes.cloudAt = nowMs()
-                    notes.cloudPrint = print
+                    notes.accountAt = nowMs()
+                    notes.accountPrint = print
                 }
             }
             return finished(done)
@@ -121,81 +157,44 @@ class MemoryCopies(
 
     /**
      * Память или историю стёрли (с разрешения админа) — стёртое не должно остаться и в копиях.
-     * Копии телефона удаляются сразу, облако перезаписывается; без связи — при следующей попытке.
+     * Копии телефона удаляются сразу, в аккаунте — все, со всех телефонов; без связи — при следующей попытке.
      */
     suspend fun eraseOld() {
         mutex.withLock {
             notes.eraseDue = true
             notes.phoneAt = 0
             notes.phonePrint = null
-            notes.offerClosed = true
             write()
         }
         refresh()
     }
 
     /**
-     * Вернуть память из копии. [typed] — код (как угодно набранный) или свой пароль. null — память недоступна.
-     * @throws MemoryBackupException файл не открылся
+     * Вернуть память из файла на телефоне. [typed] — прежний код или пароль файла; null — открыть ключом аккаунта.
+     * null в ответе — память недоступна. @throws MemoryBackupException файл не открылся
      */
-    suspend fun restore(from: String, open: () -> InputStream, typed: String): MemoryBackupService.ImportReport? {
-        val (payload, secret) = read(open, typed)
+    suspend fun restore(from: String, open: () -> InputStream, typed: String? = null): MemoryBackupService.ImportReport? {
+        val payload = read(open, typed ?: code() ?: return null)
         val report = mutex.withLock { source.restore(payload) } ?: return null
         notes.opened = notes.opened + from
-        notes.offerClosed = true
-        // Один код навсегда: копии этой установки открываются тем же, что человек уже записал.
-        if (!notes.codeSaved) saveCode(secret)
-        refresh()
         return report
     }
 
-    private fun read(open: () -> InputStream, typed: String): Pair<BackupPayload, String> {
+    private fun read(open: () -> InputStream, typed: String): BackupPayload {
         val variants = listOfNotNull(CopyCode.normalize(typed), typed).distinct()
         variants.dropLast(1).forEach { variant ->
             try {
-                return open().use { MemoryBackupCodec.read(it, variant.toCharArray()) } to variant
+                return open().use { MemoryBackupCodec.read(it, variant.toCharArray()) }
             } catch (e: MemoryBackupException) {
                 if (e.kind != MemoryBackupException.Kind.WRONG_PASSWORD) throw e
             }
         }
-        return open().use { MemoryBackupCodec.read(it, variants.last().toCharArray()) } to variants.last()
+        return open().use { MemoryBackupCodec.read(it, variants.last().toCharArray()) }
     }
 
-    suspend fun setEnabled(enabled: Boolean) {
+    fun setEnabled(enabled: Boolean) {
         notes.enabled = enabled
         refresh()
-    }
-
-    /** Свой пароль вместо кода; старые файлы открываются прежним, новая копия — уже этим. */
-    suspend fun setPassword(password: String) {
-        saveCode(password)
-        make()
-    }
-
-    private fun saveCode(secret: String) {
-        notes.code = secret
-        notes.codeSaved = notes.code == secret
-        notes.phonePrint = null
-        notes.cloudPrint = null
-    }
-
-    suspend fun codeWrittenDown() {
-        notes.codeSaved = true
-        refresh()
-    }
-
-    suspend fun closeOffer() {
-        notes.offerClosed = true
-        refresh()
-    }
-
-    /** Файл в облаке, который создал человек; null — больше туда не писать (сам файл остаётся). */
-    suspend fun setCloud(uri: String?): Outcome {
-        notes.cloud = uri
-        notes.cloudAt = 0
-        notes.cloudPrint = null
-        notes.cloudFailed = false
-        return if (uri == null) Outcome.DONE.also { refresh() } else make()
     }
 
     private fun printOf(p: BackupPayload): String {
@@ -209,5 +208,10 @@ class MemoryCopies(
         add(p.journal)
         add(p.preferences)
         return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private companion object {
+        /** Два дня: ночь без интернета или выключенный телефон — обычное дело. */
+        const val LATE_MS = 2 * 24 * 60 * 60 * 1000L
     }
 }

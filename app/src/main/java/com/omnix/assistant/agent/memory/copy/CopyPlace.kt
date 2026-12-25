@@ -29,7 +29,10 @@ interface CopyPlace {
  * После переустановки Android не считает прежние файлы своими: OMNIX их не видит и не перезапишет,
  * человек сам выбирает файл, чтобы вернуть память.
  */
-class PhoneCopyPlace @Inject constructor(@ApplicationContext private val context: Context) : CopyPlace {
+class PhoneCopyPlace @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val notes: CopyNotes
+) : CopyPlace {
 
     private val files get() = MediaStore.Downloads.EXTERNAL_CONTENT_URI
 
@@ -55,7 +58,12 @@ class PhoneCopyPlace @Inject constructor(@ApplicationContext private val context
         return true
     }
 
-    override suspend fun erase(): Boolean = own().all { uri -> tried("erase") { context.contentResolver.delete(uri, null, null) } != null }
+    /** Вместе с копиями этой установки — файлы, из которых память возвращали. */
+    override suspend fun erase(): Boolean {
+        notes.opened.forEach { tried("opened") { DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(it)) } }
+        notes.opened = emptySet()
+        return own().all { uri -> tried("erase") { context.contentResolver.delete(uri, null, null) } != null }
+    }
 
     /** Копии этой установки, новые первыми. */
     private fun own(): List<Uri> = tried("list") {
@@ -73,27 +81,6 @@ class PhoneCopyPlace @Inject constructor(@ApplicationContext private val context
         const val PREFIX = "omnix-memory-"
         const val EXTENSION = ".omnixmem"
         const val KEPT = 2
-    }
-}
-
-/** Файл, который человек сам создал в Google Drive или другом облаке: доступ у OMNIX только к нему. */
-class CloudCopyPlace @Inject constructor(
-    @ApplicationContext private val context: Context,
-    private val notes: CopyNotes
-) : CopyPlace {
-
-    override suspend fun put(file: File): Boolean {
-        val uri = notes.cloud?.let(Uri::parse) ?: return false
-        return tried("cloud") {
-            context.contentResolver.openOutputStream(uri, "wt")?.use { out -> file.inputStream().use { it.copyTo(out) } }
-        } != null
-    }
-
-    /** Прежнее содержимое заменит следующая копия; здесь — файлы, из которых память возвращали. */
-    override suspend fun erase(): Boolean {
-        notes.opened.forEach { tried("opened") { DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(it)) } }
-        notes.opened = emptySet()
-        return true
     }
 }
 

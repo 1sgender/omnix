@@ -52,6 +52,8 @@ fun ProfileScreen(
     license: ProfileLicense,
     expiryText: String?,
     planId: String,
+    /** Google-аккаунт, в котором живёт память. */
+    account: String?,
     onSaveName: (String) -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
@@ -136,6 +138,7 @@ fun ProfileScreen(
         OmnixSettingsGroup {
             OmnixSettingRow(
                 title = stringResource(R.string.omnix_copy_title),
+                subtitle = account,
                 icon = OmnixFolderLineIcon,
                 chevron = true,
                 onClick = onOpenCopy

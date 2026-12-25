@@ -1,6 +1,6 @@
 # OMNIX Privacy Policy
 
-Version 1.3. Effective date: 24 December 2026. The Russian text is the primary version; this is a faithful translation.
+Version 1.5. Effective date: 26 December 2026. The Russian text is the primary version; this is a faithful translation.
 
 OMNIX is a voice AI assistant for OMNIX earbuds: an Android app plus our server. This document describes what data is actually processed, why, who receives it and how long it is kept. It is written from the product code; if the code differs from what is said here, that is a defect, and you can report it at {{CONTACT_EMAIL}}.
 
@@ -9,7 +9,7 @@ OMNIX is a voice AI assistant for OMNIX earbuds: an Android app plus our server.
 - Simple everyday requests can be handled on the phone (the "Local" mode): the text of such a request does not leave the phone.
 - If you choose "Flash" or "Pro" (or "Auto" sends a request to the cloud), the request text goes to our server and from there to an external model provider.
 - Our server does not store the text of requests and answers in its database. Usage records contain only technical numbers: lengths, tokens, time, status.
-- Every night OMNIX saves memory and chat history to an encrypted file on your phone, so that reinstalling the app erases nothing. The file reaches Google Drive or another cloud only if you chose a place for it there yourself (section 4).
+- You sign in to the app with a Google account. Every night OMNIX saves memory and chat history to an encrypted file on your phone and to a hidden folder in your Google account: on a new phone it is enough to sign in to the same account. Neither the memory nor the account address is sent to our server (section 4).
 - We do not sell data and do not use it for advertising. The app contains no advertising or analytics SDKs and no crash-reporting service.
 - There is no "delete account" button in the app yet: deletion is done on request through an administrator (section 8).
 
@@ -46,6 +46,7 @@ Waiting for the wake phrase ("Omni") runs on the phone; the microphone stream it
 - The licence key is stored on the server only as a hash plus a short hint of a few characters. The access token is stored as a hash.
 - A device identifier (stored as a hash) binds the token to a phone.
 - An account is created when a licence is activated; it holds only an internal identifier, status and dates. Name, phone and e-mail are not requested during normal activation.
+- To sign in you choose a Google account. Its e-mail address is kept only on the phone: it is needed to save memory to that account. OMNIX asks for one permission: access to its own hidden folder in your Google Drive. It cannot see your other Drive files, mail or contacts.
 - The licence log and the operator action log record the request IP address (up to 64 characters), time, action and internal identifiers.
 
 ### 2.4. OMNIX earbuds
@@ -89,7 +90,7 @@ Sent directly from your phone, bypassing our server:
 - music requests to Hiňlen (the name of a song or artist);
 - connections to your mail server, if you have set up mail;
 - downloads of models for working without the internet (our server, GitHub, Hugging Face): your data is not sent, only the network address is visible;
-- an encrypted copy of memory to Google Drive or another cloud, if you chose a place for it there yourself (section 4): without your code neither we nor Google can read it;
+- an encrypted copy of memory and the key to it, to a hidden folder in your Google account (section 4);
 - actions you ask for in other apps (a call, a message, maps, etc.): they are carried out by the phone itself.
 
 We do not sell data and do not pass it to advertising networks. The product code has no recipients other than those listed; data may be disclosed when required by law.
@@ -105,14 +106,16 @@ We do not sell data and do not pass it to advertising networks. The product code
 
 ### Memory copy
 
-So that memory survives reinstalling the app, OMNIX every night saves memory records, the diary, the list of hidden items and the text of chat history (without photos and documents) to a file in the Downloads → OMNIX folder on your phone. This is on from the start; you can turn it off in the app: "Me" → "Memory copy".
+So that memory survives reinstalling the app, OMNIX every night saves memory records, the diary, the list of hidden items and the text of chat history (without photos and documents) in two places: a file in the Downloads → OMNIX folder on your phone and a hidden folder in your Google account. This is on from the start; you can turn it off in the app: "Me" → "Profile" → "Keep my memory" → "More".
 
-- The file is encrypted on the phone (AES-256) before it is written. The app creates the code for it and shows it to you; you can set your own password instead. Neither the file nor the code is sent to our server. Without the code nobody can open the copy, including us.
-- If you choose a place in Google Drive or another cloud yourself, the same encrypted file is updated there too. OMNIX gets access to that file only. The service you chose stores it under its own rules and may keep earlier versions of the file for some time (Google Drive usually up to 30 days).
-- The phone keeps the two latest copies, the cloud keeps the latest one.
-- When memory or history is deleted with the administrator's approval, OMNIX deletes from the phone the copies made by this installation of the app and replaces the file in the cloud. The app cannot see copies made before a reinstall: if you did not bring memory back from them, delete them yourself.
+- The file is encrypted on the phone (AES-256) before it is written. The app creates the key itself and puts it into the same hidden folder of your account, so that you do not have to write anything down. Neither the file nor the key is sent to our server: we cannot read the copy.
+- Because the key lies next to the copy, the copy is protected as well as your Google account is: it can be opened by anyone who gets into the account, and by Google itself. Look after the account password and turn on two-step verification.
+- The hidden folder is not shown in Google Drive itself and is closed to other apps. You can delete it entirely in the Drive settings: "Manage apps" → OMNIX → "Delete hidden app data". Google may keep earlier versions of the file for some time (usually up to 30 days).
+- Each phone has its own copy in the folder. When you sign in on a new phone, OMNIX gathers memory from all of them.
+- The phone keeps the two latest copies, the account keeps the latest one from each phone.
+- When memory or history is deleted with the administrator's approval, OMNIX deletes from the phone the copies made by this installation of the app, and from the account the copies of all your phones. The app cannot see files in Downloads made before a reinstall: delete them yourself.
 
-Android's own backup of the app is disabled: history and keys do not enter it. When you say "forget …", the assistant stops recalling and using those words, but they remain in the history on the phone: this is hiding, not deletion, and you can undo it in the "Privacy" section. You can ask to delete memory or history in the app's "Privacy" section: the administrator sees only the type of request, not its contents, and once it is approved the data is erased on the phone. Uninstalling the app at once erases everything stored inside it; memory copy files in the Downloads folder and in the cloud remain until you delete them.
+Android's own backup of the app is disabled: history and keys do not enter it. When you say "forget …", the assistant stops recalling and using those words, but they remain in the history on the phone: this is hiding, not deletion, and you can undo it in the "Privacy" section. You can ask to delete memory or history in the app's "Privacy" section: the administrator sees only the type of request, not its contents, and once it is approved the data is erased on the phone. Uninstalling the app at once erases everything stored inside it; memory copies in the Downloads folder and in the Google account remain until you delete them.
 
 ## 5. How to control what goes to the cloud
 

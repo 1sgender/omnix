@@ -2,12 +2,14 @@ package com.omnix.assistant.di
 
 import android.content.Context
 import com.omnix.assistant.agent.localai.LocalModelManager
-import com.omnix.assistant.agent.memory.copy.CloudCopyPlace
 import com.omnix.assistant.agent.memory.copy.CopyNotes
+import com.omnix.assistant.agent.memory.copy.GoogleAccess
+import com.omnix.assistant.agent.memory.copy.GoogleFolder
 import com.omnix.assistant.agent.memory.copy.MemoryCopies
 import com.omnix.assistant.agent.memory.copy.OmnixCopySource
 import com.omnix.assistant.agent.memory.copy.PhoneCopyNotes
 import com.omnix.assistant.agent.memory.copy.PhoneCopyPlace
+import com.omnix.assistant.agent.memory.copy.PlayGoogleAccess
 import com.omnix.assistant.agent.memory.manager.Memory2Access
 import com.omnix.assistant.agent.memory.manager.OmnixTalkMemory
 import com.omnix.assistant.agent.memory.manager.TalkMemory
@@ -87,7 +89,10 @@ object Memory2Module {
         source: OmnixCopySource,
         notes: CopyNotes,
         phone: PhoneCopyPlace,
-        cloud: CloudCopyPlace,
+        google: PlayGoogleAccess,
         @ApplicationContext context: Context
-    ): MemoryCopies = MemoryCopies(source, notes, phone, cloud, { context.cacheDir })
+    ): MemoryCopies = MemoryCopies(source, notes, phone, { GoogleFolder(it, notes.phoneId, google) }, { context.cacheDir })
+
+    @Provides
+    fun provideGoogleAccess(google: PlayGoogleAccess): GoogleAccess = google
 }

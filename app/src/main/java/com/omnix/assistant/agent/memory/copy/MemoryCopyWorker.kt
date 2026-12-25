@@ -5,6 +5,7 @@ import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -37,6 +38,7 @@ class MemoryCopyWorker(context: Context, params: WorkerParameters) : CoroutineWo
     companion object {
         private const val NIGHTLY = "memory-copy-nightly"
         private const val FIRST = "memory-copy-first"
+        private const val NOW = "memory-copy-now"
         private const val ATTEMPTS = 3
         private const val FIRST_DELAY_MINUTES = 10L
         private val NIGHT: LocalTime = LocalTime.of(3, 0)
@@ -61,6 +63,17 @@ class MemoryCopyWorker(context: Context, params: WorkerParameters) : CoroutineWo
                     .setInitialDelay(FIRST_DELAY_MINUTES, TimeUnit.MINUTES)
                     .setInputData(workDataOf(FIRST to true))
                     .setConstraints(calm)
+                    .build()
+            )
+        }
+
+        /** Сразу после входа: память попадает в аккаунт, даже если приложение закрыли. */
+        fun saveSoon(context: Context) {
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                NOW,
+                ExistingWorkPolicy.REPLACE,
+                OneTimeWorkRequestBuilder<MemoryCopyWorker>()
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                     .build()
             )
         }

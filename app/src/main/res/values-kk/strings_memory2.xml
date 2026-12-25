@@ -16,10 +16,7 @@
     <string name="omnix_mem2_semantic_delete">Мағына бойынша іздеу моделін жою керек пе?</string>
     <string name="omnix_mem2_semantic_delete_body">Ол 135 МБ орын алады. Жад қалады, бірақ тек сөздер бойынша ізделеді. Қайта қосу үшін модельді қайта жүктеу керек.</string>
     <string name="omnix_mem2_semantic_retry">Қайталау</string>
-    <string name="omnix_mem2_password_title">Көшірме құпиясөзі</string>
     <string name="omnix_mem2_password">Құпиясөз</string>
-    <string name="omnix_mem2_password_repeat">Құпиясөзді қайталаңыз</string>
-    <string name="omnix_mem2_password_mismatch">Құпиясөздер сәйкес емес</string>
     <string name="omnix_mem2_continue">Жалғастыру</string>
     <string name="omnix_mem2_import_done">Қосылды: %1$d · бұрыннан бар: %2$d</string>
     <string name="omnix_mem2_error_password">Құпиясөз қате немесе файл өзгертілген</string>
