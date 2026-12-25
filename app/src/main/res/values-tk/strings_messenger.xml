@@ -2,17 +2,15 @@
 <!-- Messengers by voice: notification access and reading new messages aloud. -->
 <resources>
     <string name="omnix_messages_title">Habarlar we poçta</string>
-    <string name="omnix_messages_access">Bildirişlere rugsat</string>
+    <string name="omnix_messages_access">Habarlar</string>
     <string name="omnix_messages_access_body">OMNIX Telegram, WhatsApp, imo we Gmail habarlaryny okaýar we ses bilen jogap berýär. Tekst telefonda galýar.</string>
     <string name="omnix_messages_access_on">Açyk</string>
     <string name="omnix_messages_access_off">Aç</string>
     <string name="omnix_messages_announce">Täze habarlary sesli oka</string>
-    <string name="omnix_messages_announce_body">Diňe ekran öçük wagty, gulakçynda we OMNIX boş wagty. Türkmençe habarlary türkmençe okaýar. Soňra jogabyňy aýt.</string>
+    <string name="omnix_messages_announce_body">Gulakçynda, ekran öçük wagty.</string>
     <!-- Whole SMS inbox (READ_SMS) and mailbox over IMAP with an app password. -->
-    <string name="omnix_messages_sms">Ähli SMS</string>
-    <string name="omnix_messages_sms_body">OMNIX diňe täze bildirişleri däl, ähli SMS-leri sesli okaýar. SMS telefonda galýar.</string>
     <string name="omnix_mail_title">Poçta</string>
-    <string name="omnix_mail_body">Ähli poçta gutusy sesli: Gmail, Mail.ru, Yandex we beýlekiler, programma paroly bilen.</string>
+    <string name="omnix_mail_body">Gmail, Mail.ru, Yandex we beýlekiler</string>
     <string name="omnix_mail_connect">Birikdir</string>
     <string name="omnix_mail_dialog_title">Poçtany birikdir</string>
     <string name="omnix_mail_dialog_body">Salgyňy we programma parolyny ýaz, adaty poçta paroly däl. Gmail: myaccount.google.com/apppasswords (iki ädimli barlag açyk bolmaly). Mail.ru: Sazlamalar → Howpsuzlyk → Daşarky programmalar üçin parollar. Yandex: id.yandex.ru → Howpsuzlyk → Programma parollary, poçta sazlamalarynda IMAP-y aç. Parol diňe şu telefonda şifrlenip saklanýar we diňe poçta serweriňe iberilýär. Hatlar okalmadyk bolup galýar.</string>

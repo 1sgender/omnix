@@ -60,7 +60,7 @@
     <string name="omnix_memory_offline_past">Bulut jogap bermeýär. Ýadymda bolşy ýaly, öň şeýle bolupdy: %1$s.</string>
     <string name="omnix_memory_offline_said">Bulut jogap bermeýär, şonuň üçin öz sözleriňiz bilen. %1$s</string>
     <string name="omnix_memory_quote">%1$s siz şeýle diýdiňiz: «%2$s»</string>
-    <string name="omnix_memory_forgotten">Bolýar, muny mundan beýläk ýatlamaýaryn we ulanmaýaryn. Ýazgy telefonda galdy: ony «Men», «Ýat» bölüminde yzyna gaýtaryp bilersiňiz.</string>
+    <string name="omnix_memory_forgotten">Bolýar, muny mundan beýläk ýatlamaýaryn we ulanmaýaryn. Ýazgy telefonda galdy: ony «Men», «Gizlinlik» bölüminde yzyna gaýtaryp bilersiňiz.</string>
     <string name="omnix_memory_not_kept">Bolýar, muny ýatda saklamaýaryn we soň agzamaýaryn.</string>
     <string name="omnix_memory_on_hold">Bolýar, häzirlikçe muny ulanmaýaryn. «Ýene ulanyp bilersiň» diýseňiz, gaýtararyn.</string>
     <string name="omnix_memory_released">Bolýar, ýene ulanýaryn.</string>

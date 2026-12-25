@@ -11,6 +11,7 @@ import com.omnix.assistant.core.admin.AdminModelPin
 import com.omnix.assistant.core.admin.AdminModelState
 import com.omnix.assistant.core.admin.cloudModelLabel
 import com.omnix.assistant.presentation.components.OmnixHint
+import com.omnix.assistant.presentation.components.OmnixTuneLineIcon
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.localmodel.rememberLocalModelSpec
 import com.omnix.assistant.voice.wakeword.phrase.WakeEngineKind
@@ -77,6 +78,30 @@ fun AdminWakeSection(
         OmnixSettingsSectionHeader(stringResource(R.string.omnix_admin_wake_title))
         AdminChoices(options.map { it to it.third }, selected) { (engine, phrase, _) -> onSelect(engine, phrase) }
         OmnixHint(stringResource(R.string.omnix_admin_wake_body))
+    }
+}
+
+/** Чувствительность фразы вызова: число понятно только тому, кто её подбирает, поэтому подпись словом. */
+@Composable
+internal fun WakeSensitivity(value: Float, onChange: (Float) -> Unit) {
+    OmnixSettingsGroup {
+        OmnixSliderRow(
+            title = stringResource(R.string.omnix_voice_sensitivity),
+            value = value,
+            valueLabel = stringResource(
+                when {
+                    value < 0.2f -> R.string.omnix_sensitivity_lowest
+                    value < 0.4f -> R.string.omnix_sensitivity_low
+                    value < 0.6f -> R.string.omnix_sensitivity_normal
+                    value < 0.8f -> R.string.omnix_sensitivity_high
+                    else -> R.string.omnix_sensitivity_highest
+                }
+            ),
+            valueRange = 0f..1f,
+            onValueChange = onChange,
+            icon = OmnixTuneLineIcon,
+            ends = stringResource(R.string.omnix_sensitivity_end_low) to stringResource(R.string.omnix_sensitivity_end_high)
+        )
     }
 }
 

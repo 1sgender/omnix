@@ -63,7 +63,6 @@ import com.omnix.assistant.agent.tools.accessibility.AccessibilityWizardRequest
 import com.omnix.assistant.presentation.settings.SECTION_ACCESSIBILITY_WIZARD
 import com.omnix.assistant.presentation.settings.SettingsSectionRoute
 import com.omnix.assistant.presentation.state.OmnixViewModel
-import com.omnix.assistant.presentation.state.listeningToggleOn
 import com.omnix.assistant.voice.audio.Haptics
 import com.omnix.assistant.presentation.translator.TranslatorRoute
 
@@ -127,7 +126,7 @@ fun OmnixNavGraph(
             ) {
                 // Secondary routes keep their parent tab lit (mock 2026-09-25).
                 OmnixNavigationBar(
-                    currentTab = tabForRoute(currentRoute, navController.previousBackStackEntry?.destination?.route),
+                    currentTab = tabForRoute(currentRoute),
                     onNavigate = { navController.navigateSingleTop(it) }
                 )
             }
@@ -363,11 +362,7 @@ fun OmnixNavGraph(
                     // Раздел из раздела («Профиль» → «Тарифы») — обычный переход в стек: у всех
                     // разделов один маршрут, и launchSingleTop заменял бы «Профиль», а «Назад»
                     // уводил сразу на «Я» (аудит 13.12).
-                    onOpenSection = { next ->
-                        navController.navigate(OmnixDestination.SettingsSection(next).route)
-                    },
-                    listeningActive = listeningToggleOn(uiState.assistantPower),
-                    onListeningChange = omnixViewModel::setAssistantEnabled
+                    onOpen = { navController.navigate(it.route) }
                 )
             }
         }

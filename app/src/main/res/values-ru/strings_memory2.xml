@@ -60,7 +60,7 @@
     <string name="omnix_memory_offline_past">Облако не отвечает. По памяти, раньше было так: %1$s.</string>
     <string name="omnix_memory_offline_said">Облако не отвечает, поэтому вашими же словами. %1$s</string>
     <string name="omnix_memory_quote">%1$s вы сказали: «%2$s»</string>
-    <string name="omnix_memory_forgotten">Хорошо, больше не вспоминаю это и не использую. Запись осталась на телефоне: вернуть её можно в разделе «Я», «Память».</string>
+    <string name="omnix_memory_forgotten">Хорошо, больше не вспоминаю это и не использую. Запись осталась на телефоне: вернуть её можно в разделе «Я», «Приватность».</string>
     <string name="omnix_memory_not_kept">Хорошо, это я не запоминаю и потом не упомяну.</string>
     <string name="omnix_memory_on_hold">Хорошо, пока не использую это. Скажите «можешь снова использовать», и я верну.</string>
     <string name="omnix_memory_released">Хорошо, снова использую.</string>

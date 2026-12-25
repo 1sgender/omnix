@@ -25,14 +25,6 @@ class AssistantPowerTest {
     }
 
     @Test
-    fun `voice page listening toggle follows the real power state`() {
-        assertEquals(true, listeningToggleOn(AssistantPower.ON))
-        assertEquals(true, listeningToggleOn(AssistantPower.STARTING))
-        assertEquals(false, listeningToggleOn(AssistantPower.OFF))
-        assertEquals(false, listeningToggleOn(AssistantPower.STOPPING))
-    }
-
-    @Test
     fun `background card shows only while on without the battery exemption`() {
         assertEquals(true, showBackgroundRestrictedCard(AssistantPower.ON, batteryExempt = false, dismissed = false))
         assertEquals(false, showBackgroundRestrictedCard(AssistantPower.ON, batteryExempt = true, dismissed = false))

@@ -2,14 +2,8 @@
 <!-- Privacy policy link and the cloud card on the model screen. Wording matches docs/PRIVACY_POLICY.md. -->
 <resources>
     <string name="omnix_privacy_policy_link">Privacy policy</string>
-    <string name="omnix_privacy_policy_link_body">Opens the full policy in the browser</string>
+    <string name="omnix_privacy_policy_link_body">What stays on the phone and what goes to the cloud</string>
     <string name="omnix_privacy_policy_open_failed">No browser found to open the privacy policy</string>
-    <string name="omnix_privacy_card_title">What goes to the cloud</string>
-    <string name="omnix_privacy_card_local">Local: nothing leaves the phone, the model on the device answers.</string>
-    <string name="omnix_privacy_card_flash">Flash: the text of the request and the latest messages go to the OMNIX server and then to an AI provider (Google, Groq or OpenRouter).</string>
-    <string name="omnix_privacy_card_pro">Pro: the same, but the provider is Anthropic (Claude). Attached photos and files go with the request. OMNIX does not ask separately.</string>
-    <string name="omnix_privacy_card_memory">Memory: matching facts and excerpts from past conversations go with a question. If you ask OMNIX to forget something, the related lines of those conversations go too. You can turn off sending personal data below on this screen.</string>
-    <string name="omnix_privacy_card_speech">Speech: Turkmen and interpreter phrases are sent as short audio to the server and to Groq for recognition.</string>
 
     <!-- Удаление памяти и истории: с разрешения администратора. -->
     <string name="omnix_delete_needs_admin">Needs the administrator’s approval first</string>

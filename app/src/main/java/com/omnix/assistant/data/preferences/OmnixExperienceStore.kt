@@ -42,8 +42,6 @@ class OmnixExperienceStore @Inject constructor(
         val CLIP_LAST_DEVICE_NAME = stringPreferencesKey("clip_last_device_name")
         val MICROPHONE_PROMPTED = booleanPreferencesKey("microphone_prompted")
         val APPEARANCE = stringPreferencesKey("appearance")
-        val NIGHT_DIMMING = booleanPreferencesKey("night_dimming")
-        val HAPTICS = booleanPreferencesKey("haptics")
     }
 
     private val preferences: Flow<Preferences> = context.omnixExperienceDataStore.data
@@ -81,13 +79,6 @@ class OmnixExperienceStore @Inject constructor(
     val appearance: Flow<String> =
         preferences.map { it[Keys.APPEARANCE] ?: "Dark" }
 
-    val nightDimming: Flow<Boolean> =
-        preferences.map { it[Keys.NIGHT_DIMMING] ?: false }
-
-    val haptics: Flow<Boolean> =
-        preferences.map { it[Keys.HAPTICS] ?: true }
-
-
     suspend fun setOnboardingCompleted(completed: Boolean) = edit {
         it[Keys.ONBOARDING_COMPLETED] = completed
     }
@@ -116,13 +107,6 @@ class OmnixExperienceStore @Inject constructor(
     }
 
     suspend fun setAppearance(value: String) = edit { it[Keys.APPEARANCE] = value }
-
-    suspend fun setNightDimming(enabled: Boolean) = edit { it[Keys.NIGHT_DIMMING] = enabled }
-
-    suspend fun setHaptics(enabled: Boolean) {
-        com.omnix.assistant.voice.audio.Haptics.setEnabled(context, enabled)
-        edit { it[Keys.HAPTICS] = enabled }
-    }
 
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.omnixExperienceDataStore.edit(block)

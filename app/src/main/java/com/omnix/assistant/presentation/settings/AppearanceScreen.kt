@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,7 +35,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.omnix.assistant.R
-import com.omnix.assistant.presentation.components.OmnixMoonLineIcon
 import com.omnix.assistant.presentation.components.omnixPressScale
 import com.omnix.assistant.presentation.design.OmnixAppearance
 import com.omnix.assistant.presentation.design.OmnixColorScheme
@@ -46,28 +44,14 @@ import com.omnix.assistant.presentation.design.OmnixSans
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.firstrun.OmnixRingMark
 
-/**
- * Appearance (§47, §54, §56).
- *
- * Three real settings, all of which the app actually honours: the light/dark
- * choice, night dimming, and a reduced-motion override that can follow the
- * system or force animation off.
- *
- * Stage 5: grouped cards, and the selected option carries a checkmark with
- * real `selected` semantics — the bullet dot was easy to miss and announced
- * nothing to TalkBack.
- */
+/** «Оформление»: как на телефоне, светлое или тёмное (§47). */
 @Composable
 fun AppearanceScreen(
     appearance: OmnixAppearance,
-    nightDimming: Boolean,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
-    onAppearanceChange: (OmnixAppearance) -> Unit = {},
-    onNightDimmingChange: (Boolean) -> Unit = {}
+    onAppearanceChange: (OmnixAppearance) -> Unit = {}
 ) {
-    val spacing = OmnixTheme.spacing
-
     SectionScaffold(stringResource(R.string.omnix_appearance_title), modifier, onBack) {
         // «Трафарет»: три превью темы рядом — светлая, тёмная, как в системе.
         Row(
@@ -96,18 +80,6 @@ fun AppearanceScreen(
                 onSelect = { onAppearanceChange(OmnixAppearance.Dark) },
                 schemes = listOf(OmnixDarkColors),
                 modifier = Modifier.weight(1f)
-            )
-        }
-
-        Spacer(Modifier.height(spacing.lg))
-
-        OmnixSettingsGroup {
-            OmnixToggleRow(
-                title = stringResource(R.string.omnix_appearance_night),
-                subtitle = stringResource(R.string.omnix_appearance_night_body),
-                icon = OmnixMoonLineIcon,
-                checked = nightDimming,
-                onCheckedChange = onNightDimmingChange
             )
         }
     }

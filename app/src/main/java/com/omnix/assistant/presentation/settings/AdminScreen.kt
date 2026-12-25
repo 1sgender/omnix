@@ -18,23 +18,30 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.omnix.assistant.BuildConfig
 import com.omnix.assistant.R
+import com.omnix.assistant.presentation.components.OmnixCheckLineIcon
+import com.omnix.assistant.presentation.components.OmnixComputerLineIcon
 import com.omnix.assistant.presentation.components.OmnixEyeLineIcon
 import com.omnix.assistant.presentation.components.OmnixIconButton
+import com.omnix.assistant.presentation.components.OmnixInfoLineIcon
+import com.omnix.assistant.presentation.components.OmnixMemoryLineIcon
 import com.omnix.assistant.presentation.components.OmnixMicLineIcon
+import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
+import com.omnix.assistant.presentation.components.OmnixSparkLineIcon
 import com.omnix.assistant.presentation.components.OmnixTrashLineIcon
 import com.omnix.assistant.presentation.components.OmnixVoiceLineIcon
 import com.omnix.assistant.presentation.design.OmnixTheme
+import com.omnix.assistant.presentation.navigation.OmnixDestination
 
 /**
- * «Для администратора»: проверка моделей и фразы вызова, записи для обучения «Омни» и токен.
- * Обычному человеку раздел не показывается: ничего из этого не меняет его OMNIX к лучшему.
+ * «Для администратора»: служебные страницы, проверка моделей и фразы вызова, записи для обучения
+ * «Омни» и токен. Обычному человеку раздел не показывается: ничего из этого не меняет его OMNIX к лучшему.
  */
 @Composable
 internal fun AdminScreen(
     settings: SettingsUiState,
     viewModel: SettingsViewModel,
-    onOpenTraining: () -> Unit,
+    onOpen: (OmnixDestination) -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     models: AiModelViewModel = hiltViewModel()
@@ -47,8 +54,11 @@ internal fun AdminScreen(
         onBack,
         intro = stringResource(R.string.omnix_advanced_body)
     ) {
+        AdminPages(onOpen)
         AdminModelSection(state = admin, onPin = models::pinAdminModel)
         AdminWakeSection(current = listening, onSelect = models::setWakeListening)
+        Spacer(Modifier.height(OmnixTheme.spacing.md))
+        WakeSensitivity(settings.wakeWordSensitivity, viewModel::onWakeWordSensitivityChanged)
 
         Spacer(Modifier.height(OmnixTheme.spacing.md))
         OmnixSettingsGroup {
@@ -56,7 +66,7 @@ internal fun AdminScreen(
                 title = stringResource(R.string.omnix_wake_training_title),
                 icon = OmnixVoiceLineIcon,
                 chevron = true,
-                onClick = onOpenTraining
+                onClick = { onOpen(OmnixDestination.SettingsSection(SECTION_WAKE_TRAINING)) }
             )
             // Почти распознанное «Омни» пишется только в dev/staging: в prod записи звука нет вовсе.
             if (BuildConfig.NEAR_MISS_CAPTURE_ENABLED) {
@@ -82,6 +92,25 @@ internal fun AdminScreen(
 
         Spacer(Modifier.height(OmnixTheme.spacing.md))
         AccessTokenCard(settings, viewModel)
+    }
+}
+
+/** Страницы, которые обычному человеку только мешали бы в «Я». */
+@Composable
+private fun AdminPages(onOpen: (OmnixDestination) -> Unit) {
+    val pages = listOf(
+        Triple(OmnixMemoryLineIcon, R.string.omnix_me_row_memory, OmnixDestination.Memory),
+        Triple(OmnixComputerLineIcon, R.string.omnix_pc_title, OmnixDestination.SettingsSection(SECTION_COMPUTER)),
+        Triple(OmnixOnDeviceLineIcon, R.string.omnix_offline_title, OmnixDestination.SettingsSection(SECTION_OFFLINE_SPEECH)),
+        Triple(OmnixSparkLineIcon, R.string.omnix_ai_title, OmnixDestination.SettingsSection(SECTION_ANSWER_STYLE)),
+        Triple(OmnixCheckLineIcon, R.string.omnix_confirmations_title, OmnixDestination.Confirmations),
+        Triple(OmnixInfoLineIcon, R.string.omnix_diagnostics_title, OmnixDestination.SettingsSection(SECTION_DIAGNOSTICS))
+    )
+    OmnixSettingsGroup {
+        pages.forEachIndexed { index, (icon, title, page) ->
+            if (index > 0) OmnixGroupDivider(afterIcon = true)
+            OmnixSettingRow(title = stringResource(title), icon = icon, chevron = true, onClick = { onOpen(page) })
+        }
     }
 }
 

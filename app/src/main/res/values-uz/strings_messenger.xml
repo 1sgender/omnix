@@ -2,17 +2,15 @@
 <!-- Messengers by voice: notification access and reading new messages aloud. -->
 <resources>
     <string name="omnix_messages_title">Xabarlar va pochta</string>
-    <string name="omnix_messages_access">Bildirishnomalarga ruxsat</string>
+    <string name="omnix_messages_access">Xabarlar</string>
     <string name="omnix_messages_access_body">OMNIX Telegram, WhatsApp, imo va Gmail xabarlarini o‘qiydi va ovoz bilan javob beradi. Matn telefonda qoladi.</string>
     <string name="omnix_messages_access_on">Yoqilgan</string>
     <string name="omnix_messages_access_off">Yoqish</string>
     <string name="omnix_messages_announce">Yangi xabarlarni ovoz chiqarib o‘qish</string>
-    <string name="omnix_messages_announce_body">Faqat ekran o‘chiq paytda, quloqchinda va OMNIX bo‘sh bo‘lganda. Turkmancha xabarlarni turkmancha o‘qiydi. Keyin javobingizni ayting.</string>
+    <string name="omnix_messages_announce_body">Quloqchinda, ekran o‘chiq paytda.</string>
     <!-- Whole SMS inbox (READ_SMS) and mailbox over IMAP with an app password. -->
-    <string name="omnix_messages_sms">Barcha SMS</string>
-    <string name="omnix_messages_sms_body">OMNIX faqat yangi bildirishnomalarni emas, barcha SMSlarni ovoz chiqarib o‘qiydi. SMS telefonda qoladi.</string>
     <string name="omnix_mail_title">Pochta</string>
-    <string name="omnix_mail_body">Butun pochta qutisi ovoz bilan: Gmail, Mail.ru, Yandex va boshqalar, ilova paroli bilan.</string>
+    <string name="omnix_mail_body">Gmail, Mail.ru, Yandex va boshqalar</string>
     <string name="omnix_mail_connect">Ulash</string>
     <string name="omnix_mail_dialog_title">Pochtani ulash</string>
     <string name="omnix_mail_dialog_body">Manzilingiz va ilova parolini kiriting, oddiy pochta parolini emas. Gmail: myaccount.google.com/apppasswords (ikki bosqichli tekshiruv yoqilgan bo‘lishi kerak). Mail.ru: Sozlamalar → Xavfsizlik → Tashqi ilovalar uchun parollar. Yandex: id.yandex.ru → Xavfsizlik → Ilova parollari, pochta sozlamalarida IMAPni yoqing. Parol faqat shu telefonda shifrlangan holda saqlanadi va faqat pochta serveringizga yuboriladi. Xatlar o‘qilmagan bo‘lib qoladi.</string>

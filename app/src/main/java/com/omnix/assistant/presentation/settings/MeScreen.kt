@@ -28,8 +28,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -43,12 +41,6 @@ import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.navigation.OmnixDestination
 import java.util.Locale
 
-/** A titled group of rows on the Me screen. */
-data class MeGroup(
-    val title: String,
-    val rows: List<MeRow>
-)
-
 /** One row of the Me lists: an icon tile, a label, a value. */
 data class MeRow(
     val icon: ImageVector,
@@ -57,16 +49,14 @@ data class MeRow(
     val destination: OmnixDestination
 )
 
-/**
- * «Я»: карточка человека (имя, лицензия, тариф) и группы строк. Значения настоящие: число
- * протоколов, выбранный вид и язык, версия.
- */
+/** «Я»: карточка человека (имя, тариф), группы строк и версия внизу. */
 @Composable
 fun MeScreen(
     userName: String,
     licenseActive: Boolean,
     plan: String,
-    groups: List<MeGroup>,
+    groups: List<List<MeRow>>,
+    version: String,
     modifier: Modifier = Modifier,
     onOpen: (OmnixDestination) -> Unit = {}
 ) {
@@ -95,20 +85,20 @@ fun MeScreen(
             modifier = Modifier.padding(top = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            groups.forEach { group ->
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = group.title.uppercase(Locale.getDefault()),
-                        style = OmnixMonoLabelStyle,
-                        color = colors.textTertiary,
-                        modifier = Modifier
-                            .padding(start = 4.dp)
-                            .semantics { heading() }
-                    )
-                    RowGroup(rows = group.rows, onOpen = onOpen)
-                }
-            }
+            groups.forEach { rows -> RowGroup(rows = rows, onOpen = onOpen) }
         }
+        // Версию спрашивает поддержка; за нажатием — те, чьи модели и данные внутри.
+        Text(
+            text = stringResource(R.string.omnix_me_version, version),
+            style = OmnixTheme.typography.caption,
+            color = colors.textTertiary,
+            modifier = Modifier
+                .padding(top = 12.dp)
+                .align(Alignment.CenterHorizontally)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(role = Role.Button) { onOpen(OmnixDestination.SettingsSection(SECTION_ABOUT)) }
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        )
     }
 }
 
@@ -148,13 +138,13 @@ private fun AccountCard(userName: String, licenseActive: Boolean, planId: String
                 color = colors.textPrimary,
                 maxLines = 1
             )
-            Text(
-                text = stringResource(
-                    if (licenseActive) R.string.omnix_me_license_active else R.string.omnix_me_license_inactive
-                ),
-                style = TextStyle(fontFamily = OmnixSans, fontSize = 13.sp),
-                color = colors.textSecondary
-            )
+            if (!licenseActive) {
+                Text(
+                    text = stringResource(R.string.omnix_me_license_inactive),
+                    style = TextStyle(fontFamily = OmnixSans, fontSize = 13.sp),
+                    color = colors.textSecondary
+                )
+            }
         }
         // Тариф тем же названием, что в «Профиле» и «Тарифах»: Free / Pro / Max.
         run {

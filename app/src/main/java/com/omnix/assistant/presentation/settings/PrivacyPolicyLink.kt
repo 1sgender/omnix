@@ -5,23 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.omnix.assistant.R
 import com.omnix.assistant.core.constants.AppConstants
-import com.omnix.assistant.presentation.components.OmnixBoltLineIcon
-import com.omnix.assistant.presentation.components.OmnixCloudLineIcon
-import com.omnix.assistant.presentation.components.OmnixDetails
-import com.omnix.assistant.presentation.components.OmnixHintRow
-import com.omnix.assistant.presentation.components.OmnixMemoryLineIcon
-import com.omnix.assistant.presentation.components.OmnixMicLineIcon
-import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
-import com.omnix.assistant.presentation.components.OmnixSparkLineIcon
 
 /**
  * Адрес публичной политики конфиденциальности: `<адрес сервера>/privacy?lang=…`.
@@ -60,22 +48,5 @@ internal fun rememberOpenPrivacyPolicy(): () -> Unit {
                 Toast.makeText(context, R.string.omnix_privacy_policy_open_failed, Toast.LENGTH_LONG).show()
             }
         }
-    }
-}
-
-/**
- * «Что уходит в облако» на экране «Конфиденциальность»: при Flash/Pro и при «Локально».
- * Формулировки совпадают с docs/PRIVACY_POLICY.md; ссылка на неё — строкой ниже.
- */
-@Composable
-internal fun PrivacyCloudCard(modifier: Modifier = Modifier) {
-    OmnixDetails(title = stringResource(R.string.omnix_privacy_card_title), icon = OmnixCloudLineIcon, modifier = modifier) {
-        listOf(
-            OmnixOnDeviceLineIcon to R.string.omnix_privacy_card_local,
-            OmnixBoltLineIcon to R.string.omnix_privacy_card_flash,
-            OmnixSparkLineIcon to R.string.omnix_privacy_card_pro,
-            OmnixMemoryLineIcon to R.string.omnix_privacy_card_memory,
-            OmnixMicLineIcon to R.string.omnix_privacy_card_speech
-        ).forEach { (icon, line) -> OmnixHintRow(icon, stringResource(line), Modifier.padding(vertical = 4.dp)) }
     }
 }

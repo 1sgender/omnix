@@ -12,7 +12,6 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -28,14 +27,10 @@ class AppearanceViewModelTest {
     val mainDispatcher = MainDispatcherRule()
 
     private val appearance = MutableStateFlow("System")
-    private val nightDimming = MutableStateFlow(false)
-    private val haptics = MutableStateFlow(true)
 
     private fun store(): OmnixExperienceStore {
         val store = mockk<OmnixExperienceStore>(relaxed = true)
         io.mockk.every { store.appearance } returns appearance
-        io.mockk.every { store.nightDimming } returns nightDimming
-        io.mockk.every { store.haptics } returns haptics
         return store
     }
 
@@ -43,13 +38,11 @@ class AppearanceViewModelTest {
     fun `stored appearance is surfaced and marked loaded`() =
         runTest(mainDispatcher.dispatcher) {
             appearance.value = "Dark"
-            nightDimming.value = true
             val viewModel = AppearanceViewModel(store())
 
             val state = viewModel.uiState.first { it.loaded }
 
             assertEquals(OmnixAppearance.Dark, state.appearance)
-            assertTrue(state.nightDimming)
         }
 
     @Test
