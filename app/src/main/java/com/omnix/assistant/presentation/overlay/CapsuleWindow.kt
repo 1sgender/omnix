@@ -125,6 +125,10 @@ internal class CapsuleWindow(
                 },
                 LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
             )
+            addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                val (x, y) = IntArray(2).also(::getLocationOnScreen)
+                OmnixOverlay.bounds = Rect(x, y, x + width, y + height)
+            }
         }
 
         fun start() {
@@ -139,12 +143,6 @@ internal class CapsuleWindow(
             super.onWindowVisibilityChanged(visibility)
             OmnixOverlay.allowsLaunch = allowsLaunch && visibility == View.VISIBLE
             if (visibility != View.VISIBLE) OmnixOverlay.bounds = null
-        }
-
-        override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-            super.onLayout(changed, left, top, right, bottom)
-            val (x, y) = IntArray(2).also(::getLocationOnScreen)
-            OmnixOverlay.bounds = Rect(x, y, x + width, y + height)
         }
 
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
