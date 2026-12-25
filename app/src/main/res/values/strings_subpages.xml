@@ -41,7 +41,7 @@
     <string name="omnix_wake_training_progress">Recorded: %1$d of %2$d</string>
     <string name="pay_compare_note">How much you get per day</string>
     <string name="omnix_diagnostics_details">Technical details</string>
-    <string name="omnix_diag_hint_wake">Turn OMNIX on on the home screen and say «Omni»</string>
+    <string name="omnix_diag_hint_wake">Switch OMNIX on from the home screen and say «Omni»</string>
     <string name="omnix_diag_hint_mic">Allow the microphone and check that no other app is using it</string>
     <string name="omnix_diag_hint_stt">This phone has no speech recognition service</string>
     <string name="omnix_diag_hint_local_ai">The model on the phone is not ready. See “Offline mode”</string>
