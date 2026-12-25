@@ -6,7 +6,7 @@ import android.os.Vibrator
 import android.util.Log
 
 /**
- * Лёгкий вибро-отклик на «Омни» и отправку сообщения. Включатель живёт в
+ * Лёгкий вибро-отклик на «Омни», отправку сообщения и переключатели. Включатель живёт в
  * SharedPreferences (чтобы читаться синхронно из любого потока); меняется
  * в «Я → Голос» через [setEnabled].
  */
@@ -30,14 +30,19 @@ object Haptics {
     }
 
     /** Короткий мягкий «тик»; ничего не делает, если выключено или нет вибромотора. */
-    fun tick(context: Context) {
+    fun tick(context: Context) = play(context) { VibrationEffect.createOneShot(TICK_MS, TICK_AMPLITUDE) }
+
+    /** Едва заметный щелчок под пальцем: переключатель сдвинулся, выбран другой вариант. */
+    fun select(context: Context) = play(context) { VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK) }
+
+    private fun play(context: Context, effect: () -> VibrationEffect) {
         if (!isEnabled(context)) return
         try {
             val vibrator = context.applicationContext.getSystemService(Vibrator::class.java) ?: return
             if (!vibrator.hasVibrator()) return
-            vibrator.vibrate(VibrationEffect.createOneShot(TICK_MS, TICK_AMPLITUDE))
+            vibrator.vibrate(effect())
         } catch (e: Exception) {
-            Log.w(TAG, "tick: не удалось вибрировать", e)
+            Log.w(TAG, "не удалось вибрировать", e)
         }
     }
 }

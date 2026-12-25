@@ -2,20 +2,22 @@ package com.omnix.assistant.presentation.home
 
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,12 +54,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.media.hinlen.MusicScreenRequest
+import com.omnix.assistant.presentation.components.omnixPressScale
 import com.omnix.assistant.presentation.design.OmnixTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -78,14 +82,15 @@ fun FloatingMusicIsland() {
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
+    val motion = OmnixTheme.motion
 
     var collapsed by remember { mutableStateOf(prefs.getBoolean(KEY_COLLAPSED, false)) }
     var onRight by remember { mutableStateOf(prefs.getBoolean(KEY_RIGHT, true)) }
 
     AnimatedVisibility(
         visible = state.active && !fullScreen,
-        enter = fadeIn(tween(OmnixTheme.motion.contentFadeMs)) + scaleIn(initialScale = 0.85f),
-        exit = fadeOut(tween(OmnixTheme.motion.contentFadeMs)) + scaleOut(targetScale = 0.85f)
+        enter = fadeIn(tween(motion.contentFadeMs)) + slideInVertically(motion.arrive.spec(IntOffset.VisibilityThreshold)) { it / RISES_FROM },
+        exit = fadeOut(tween(motion.contentFadeMs)) + slideOutVertically(motion.smooth.spec(IntOffset.VisibilityThreshold)) { it / RISES_FROM }
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -108,7 +113,7 @@ fun FloatingMusicIsland() {
                 if (!collapsedNow) 0f else if (right) widthPx - bubblePx else 0f
 
             LaunchedEffect(widthPx, collapsed, onRight) {
-                x.animateTo(restX(collapsed, onRight), spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow))
+                x.animateTo(restX(collapsed, onRight), motion.bouncy.spec())
             }
 
             fun settle() {
@@ -124,10 +129,10 @@ fun FloatingMusicIsland() {
                 collapsed = nowCollapsed
                 onRight = right
                 scope.launch {
-                    x.animateTo(restX(nowCollapsed, right), spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow))
+                    x.animateTo(restX(nowCollapsed, right), motion.bouncy.spec())
                 }
                 scope.launch {
-                    y.animateTo(y.value.coerceIn(0f, maxY), spring(dampingRatio = 0.8f))
+                    y.animateTo(y.value.coerceIn(0f, maxY), motion.snappy.spec())
                     prefs.edit()
                         .putFloat(KEY_Y, y.value)
                         .putBoolean(KEY_COLLAPSED, nowCollapsed)
@@ -136,12 +141,13 @@ fun FloatingMusicIsland() {
                 }
             }
 
-            val width by animateDpAsState(if (collapsed) BUBBLE else maxWidth, spring(dampingRatio = 0.8f), label = "islandWidth")
+            val width by animateDpAsState(if (collapsed) BUBBLE else maxWidth, motion.snappy.spec(Dp.VisibilityThreshold), label = "islandWidth")
+            val height by animateDpAsState(if (collapsed) BUBBLE else PANEL_HEIGHT, motion.snappy.spec(Dp.VisibilityThreshold), label = "islandHeight")
             Box(
                 modifier = Modifier
                     .offset { IntOffset(x.value.roundToInt(), y.value.roundToInt()) }
                     .width(width)
-                    .height(if (collapsed) BUBBLE else PANEL_HEIGHT)
+                    .height(height)
                     .pointerInput(collapsed, widthPx, heightPx) {
                         detectDragGestures(
                             onDragEnd = { settle() },
@@ -156,24 +162,26 @@ fun FloatingMusicIsland() {
                         )
                     }
             ) {
-                if (collapsed) {
-                    MusicBubble(
-                        cover = remember(state.cover) { state.cover?.asImageBitmap() },
-                        playing = state.playing,
-                        durationMs = state.durationMs,
-                        positionMs = viewModel::positionMs,
-                        trackKey = state.track?.id,
-                        onTap = viewModel::expand
-                    )
-                } else {
-                    MusicMiniPlayer(
-                        state = state,
-                        onToggle = viewModel::toggle,
-                        onNext = viewModel::next,
-                        onStop = viewModel::stop,
-                        onPrevious = viewModel::previous,
-                        onExpand = viewModel::expand
-                    )
+                Crossfade(collapsed, animationSpec = tween(motion.contentFadeMs), label = "islandShape") { bubble ->
+                    if (bubble) {
+                        MusicBubble(
+                            cover = remember(state.cover) { state.cover?.asImageBitmap() },
+                            playing = state.playing,
+                            durationMs = state.durationMs,
+                            positionMs = viewModel::positionMs,
+                            trackKey = state.track?.id,
+                            onTap = viewModel::expand
+                        )
+                    } else {
+                        MusicMiniPlayer(
+                            state = state,
+                            onToggle = viewModel::toggle,
+                            onNext = viewModel::next,
+                            onStop = viewModel::stop,
+                            onPrevious = viewModel::previous,
+                            onExpand = viewModel::expand
+                        )
+                    }
                 }
             }
         }
@@ -199,13 +207,15 @@ private fun MusicBubble(
         }
     }
     val label = stringResource(R.string.music_now_playing_label)
+    val touch = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
+            .omnixPressScale(touch, 0.9f)
             .size(BUBBLE)
             .shadow(16.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(CircleShape)
             .background(colors.surfaceElevated)
-            .clickable(role = Role.Button, onClickLabel = label, onClick = onTap),
+            .clickable(touch, LocalIndication.current, role = Role.Button, onClickLabel = label, onClick = onTap),
         contentAlignment = Alignment.Center
     ) {
         val inner = BUBBLE - RING * 2 - 3.dp
@@ -236,6 +246,7 @@ private val BUBBLE = 60.dp
 private val RING = 3.dp
 private val SIDE_GAP = 12.dp
 private val DEFAULT_BOTTOM = 96.dp
+private const val RISES_FROM = 8
 private const val COLLAPSE_SHIFT = 0.16f
 private const val EXPAND_ZONE_START = 0.3f
 private const val PREFS = "omnix_music_island"

@@ -1,8 +1,9 @@
 package com.omnix.assistant.presentation.home
 
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -10,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,13 +28,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -56,6 +64,9 @@ import com.omnix.assistant.presentation.components.OmnixNextLineIcon
 import com.omnix.assistant.presentation.components.OmnixPauseLineIcon
 import com.omnix.assistant.presentation.components.OmnixPlayLineIcon
 import com.omnix.assistant.presentation.components.OmnixPreviousLineIcon
+import com.omnix.assistant.presentation.components.OmnixSwapIcon
+import com.omnix.assistant.presentation.components.omnixPressScale
+import com.omnix.assistant.presentation.components.omnixTap
 import com.omnix.assistant.presentation.design.OmnixSans
 import com.omnix.assistant.presentation.design.OmnixTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -218,35 +229,43 @@ private fun CoverThumb(cover: androidx.compose.ui.graphics.ImageBitmap?) {
     }
 }
 
-/** Три столбика: пляшут, пока играет музыка; на паузе и при «меньше движения» — стоят. */
+/**
+ * Три столбика: пляшут, пока играет музыка, на паузе плавно опускаются; при «меньше движения» стоят.
+ * Высоту читает только рисование: экран не пересобирается на каждый кадр.
+ */
 @Composable
-private fun EqualizerBars(playing: Boolean, barHeight: Dp = 11.dp) {
+internal fun EqualizerBars(playing: Boolean, barHeight: Dp = 11.dp) {
     val colors = OmnixTheme.colors
-    val animate = playing && !OmnixTheme.reducedMotion
-    val transition = rememberInfiniteTransition(label = "eq")
-    val levels = BAR_PERIODS.mapIndexed { i, period ->
-        val level by transition.animateFloat(
-            initialValue = BAR_REST[i],
-            targetValue = if (animate) 1f else BAR_REST[i],
-            animationSpec = infiniteRepeatable(tween(period, easing = LinearEasing), RepeatMode.Reverse),
+    val dancing = playing && !OmnixTheme.reducedMotion
+    val swing = animateFloatAsState(if (dancing) 1f else 0f, OmnixTheme.motion.smooth.spec(), label = "eqSwing")
+    // Пока столбики стоят, бесконечных кадров нет: музыка на паузе не тратит батарею.
+    val moving by remember { derivedStateOf { swing.value > 0f } }
+    val levels = if (dancing || moving) eqLevels() else null
+    val color by animateColorAsState(if (playing) colors.textPrimary else colors.textTertiary, label = "eqColor")
+    Spacer(
+        Modifier
+            .size(width = 13.dp, height = barHeight)
+            .drawBehind {
+                val bar = 3.dp.toPx()
+                BAR_REST.forEachIndexed { i, rest ->
+                    val level = levels?.get(i)?.value ?: rest
+                    val height = size.height * (rest + (level - rest) * swing.value)
+                    drawRoundRect(color, Offset(i * (bar + 2.dp.toPx()), size.height - height), Size(bar, height), CornerRadius(bar / 2))
+                }
+            }
+    )
+}
+
+@Composable
+private fun eqLevels(): List<State<Float>> {
+    val dance = rememberInfiniteTransition(label = "eq")
+    return BAR_PERIODS.mapIndexed { i, period ->
+        dance.animateFloat(
+            initialValue = BAR_LOW,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(period), RepeatMode.Reverse),
             label = "eq$i"
         )
-        level
-    }
-    Row(
-        modifier = Modifier.height(barHeight),
-        verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        levels.forEach { level ->
-            Box(
-                Modifier
-                    .width(3.dp)
-                    .fillMaxHeight(level.coerceIn(0.2f, 1f))
-                    .clip(RoundedCornerShape(1.5.dp))
-                    .background(if (playing) colors.textPrimary else colors.textTertiary)
-            )
-        }
     }
 }
 
@@ -255,24 +274,26 @@ private fun EqualizerBars(playing: Boolean, barHeight: Dp = 11.dp) {
 private fun PlayButton(playing: Boolean, onClick: () -> Unit) {
     val colors = OmnixTheme.colors
     val label = stringResource(if (playing) R.string.music_action_pause else R.string.music_action_play)
+    val touch = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .size(48.dp)
-            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
+            .clickable(touch, indication = null, role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Box(
             Modifier
                 .size(40.dp)
+                .omnixPressScale(touch, 0.88f)
                 .clip(CircleShape)
                 .background(colors.textPrimary),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = if (playing) OmnixPauseLineIcon else OmnixPlayLineIcon,
-                contentDescription = label,
+            OmnixSwapIcon(
+                icon = if (playing) OmnixPauseLineIcon else OmnixPlayLineIcon,
                 tint = colors.background,
-                modifier = Modifier.size(20.dp)
+                size = 20.dp,
+                contentDescription = label
             )
         }
     }
@@ -282,9 +303,8 @@ private fun PlayButton(playing: Boolean, onClick: () -> Unit) {
 private fun MiniButton(icon: ImageVector, label: String, onClick: () -> Unit, iconSize: Dp, dim: Boolean = false, size: Dp = 38.dp) {
     Box(
         modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
+            .omnixTap(pressedScale = 0.82f, role = Role.Button, onClickLabel = label, onClick = onClick)
+            .size(size),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -302,3 +322,4 @@ private val PanelShape = RoundedCornerShape(24.dp)
 private val CoverShape = RoundedCornerShape(14.dp)
 private val BAR_PERIODS = listOf(420, 560, 360)
 private val BAR_REST = listOf(0.35f, 0.7f, 0.5f)
+private const val BAR_LOW = 0.25f

@@ -2,12 +2,21 @@ package com.omnix.assistant.presentation.navigation
 
 import android.content.Intent
 import android.provider.Settings
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.IntState
+import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
@@ -16,11 +25,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.unit.offset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NamedNavArgument
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -61,8 +74,9 @@ import com.omnix.assistant.presentation.translator.TranslatorRoute
  * State remains hoisted above the host so returning Home restores the current
  * Core state without a separate, competing status indicator in navigation.
  *
- * Screen transitions are plain cross-fades: sliding panes would fight the
- * stillness the product depends on (§29).
+ * Screens move the way the person moves through the app ([screenMove]): deeper
+ * comes in from the right, «Back» leaves to the right. With reduced motion they
+ * only cross-fade (§29).
  */
 @Composable
 fun OmnixNavGraph(
@@ -71,8 +85,9 @@ fun OmnixNavGraph(
     omnixViewModel: OmnixViewModel = hiltViewModel()
 ) {
     val uiState by omnixViewModel.uiState.collectAsState()
-    val enterMs = OmnixTheme.motion.screenEnterMs
-    val exitMs = OmnixTheme.motion.screenExitMs
+    val motion = OmnixTheme.motion
+    // Высота вкладок: экраны заканчиваются над ними, переводчик занимает и это место.
+    val barHeight = remember { mutableIntStateOf(0) }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
@@ -97,26 +112,37 @@ fun OmnixNavGraph(
         }
     }
 
-    Column(
+    TabFrame(
+        barHeight = barHeight,
         modifier = modifier
             .fillMaxSize()
-            .background(OmnixTheme.colors.background)
+            .background(OmnixTheme.colors.background),
+        // Full-screen modes draw their own controls and have no tab bar
+        // (design v2 canvas: the Translator artboard).
+        bar = {
+            AnimatedVisibility(
+                visible = currentRoute != OmnixDestination.Translator.route,
+                enter = slideInVertically(motion.smooth.spec(IntOffset.VisibilityThreshold)) { it },
+                exit = slideOutVertically(motion.smooth.spec(IntOffset.VisibilityThreshold)) { it }
+            ) {
+                // Secondary routes keep their parent tab lit (mock 2026-09-25).
+                OmnixNavigationBar(
+                    currentTab = tabForRoute(currentRoute, navController.previousBackStackEntry?.destination?.route),
+                    onNavigate = { navController.navigateSingleTop(it) }
+                )
+            }
+        }
     ) {
         NavHost(
             navController = navController,
             startDestination = OmnixDestination.Home.route,
-            modifier = Modifier
-                .weight(1f)
-                .statusBarsPadding(),
-            // Durations come from the motion tokens, which collapse when
-            // reduced motion is on — a transitionSpec lambda cannot read
-            // OmnixTheme, so they are hoisted here (§29).
-            enterTransition = { fadeIn(tween(enterMs)) },
-            exitTransition = { fadeOut(tween(exitMs)) },
-            popEnterTransition = { fadeIn(tween(enterMs)) },
-            popExitTransition = { fadeOut(tween(exitMs)) }
+            modifier = Modifier.statusBarsPadding(),
+            enterTransition = { move(pop = false).enter(motion) },
+            exitTransition = { move(pop = false).exit(motion) },
+            popEnterTransition = { move(pop = true).enter(motion) },
+            popExitTransition = { move(pop = true).exit(motion) }
         ) {
-            composable(OmnixDestination.Home.route) {
+            screen(OmnixDestination.Home.route, barHeight) {
                 HomeRoute(
                     state = uiState,
                     viewModel = omnixViewModel,
@@ -130,11 +156,11 @@ fun OmnixNavGraph(
                 )
             }
 
-            composable(OmnixDestination.Me.route) {
+            screen(OmnixDestination.Me.route, barHeight) {
                 MeRoute(onOpen = { navController.navigateSingleTop(it) })
             }
 
-            composable(OmnixDestination.Chat.route) {
+            screen(OmnixDestination.Chat.route, barHeight) {
                 val chatViewModel: ChatViewModel = hiltViewModel()
                 val chatState by chatViewModel.uiState.collectAsState()
                 val chatContext = LocalContext.current
@@ -227,14 +253,14 @@ fun OmnixNavGraph(
                 }
             }
 
-            composable(OmnixDestination.Translator.route) {
+            screen(OmnixDestination.Translator.route) {
                 TranslatorRoute(
                     isOnline = uiState.isOnline,
                     onBack = navController::popBackStack
                 )
             }
 
-            composable(OmnixDestination.Devices.route) {
+            screen(OmnixDestination.Devices.route, barHeight) {
                 val devicesContext = LocalContext.current
                 DevicesScreen(
                     clip = uiState.clip,
@@ -249,7 +275,7 @@ fun OmnixNavGraph(
                 )
             }
 
-            composable(OmnixDestination.Privacy.route) {
+            screen(OmnixDestination.Privacy.route, barHeight) {
                 // Удаление идёт через администратора (решение владельца 23.12).
                 val deletionViewModel: com.omnix.assistant.presentation.settings.PrivacyDeletionViewModel = hiltViewModel()
                 val deletion by deletionViewModel.ui.collectAsStateWithLifecycle()
@@ -262,7 +288,7 @@ fun OmnixNavGraph(
                 )
             }
 
-            composable(OmnixDestination.Confirmations.route) {
+            screen(OmnixDestination.Confirmations.route, barHeight) {
                 val policyViewModel: PrivacyPolicyViewModel = hiltViewModel()
                 val policyState by policyViewModel.uiState.collectAsStateWithLifecycle()
                 ConfirmationsScreen(
@@ -275,13 +301,13 @@ fun OmnixNavGraph(
                 )
             }
 
-            composable(OmnixDestination.Memory.route) {
+            screen(OmnixDestination.Memory.route, barHeight) {
                 // Память — только для админа: обычного пользователя возвращаем назад.
                 val memoryAdminViewModel: AiModelViewModel = hiltViewModel()
                 val memoryIsAdmin by memoryAdminViewModel.admin.collectAsStateWithLifecycle()
                 if (!memoryIsAdmin.isAdmin) {
                     LaunchedEffect(Unit) { navController.popBackStack() }
-                    return@composable
+                    return@screen
                 }
                 val memoryViewModel: com.omnix.assistant.presentation.settings.MemoryViewModel = hiltViewModel()
                 val memoryState by memoryViewModel.ui.collectAsStateWithLifecycle()
@@ -303,11 +329,11 @@ fun OmnixNavGraph(
                 )
             }
 
-            composable(OmnixDestination.Reminders.route) {
+            screen(OmnixDestination.Reminders.route, barHeight) {
                 RemindersScreen(onBack = navController::popBackStack)
             }
 
-            composable(OmnixDestination.Automations.route) {
+            screen(OmnixDestination.Automations.route, barHeight) {
                 val protocolPrompt = stringResource(R.string.omnix_protocols_prompt_prefix)
                 val handoff: ChatHandoffViewModel = hiltViewModel()
                 AutomationsScreen(
@@ -319,8 +345,9 @@ fun OmnixNavGraph(
                 )
             }
 
-            composable(
+            screen(
                 route = OmnixDestination.SettingsSection.ROUTE_PATTERN,
+                barHeight = barHeight,
                 arguments = listOf(
                     navArgument(OmnixDestination.SettingsSection.ARG_SECTION) {
                         type = NavType.StringType
@@ -344,19 +371,6 @@ fun OmnixNavGraph(
                 )
             }
         }
-
-        // Navigation stays outside the NavHost so it remains a stable way to
-        // reach Home, Chat, Headphones and Me while the live Core itself keeps a
-        // single, unambiguous home on the Home screen. Secondary routes keep
-        // their parent tab lit (mock 2026-09-25).
-        // Full-screen modes draw their own controls and have no tab bar
-        // (design v2 canvas: the Translator artboard).
-        if (currentRoute != OmnixDestination.Translator.route) {
-            OmnixNavigationBar(
-                currentTab = tabForRoute(currentRoute, navController.previousBackStackEntry?.destination?.route),
-                onNavigate = { navController.navigateSingleTop(it) }
-            )
-        }
     }
 
     // The confirmation sheet lives above every screen: a spoken command can
@@ -368,6 +382,60 @@ fun OmnixNavGraph(
             onCancel = omnixViewModel::cancelPendingAction
         )
     }
+}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.move(pop: Boolean): ScreenMove =
+    screenMove(initialState.destination.route, targetState.destination.route, pop)
+
+/**
+ * Экран графа. Свой непрозрачный фон обязателен: при переходе экраны едут друг над другом, и текст
+ * одного просвечивал бы сквозь другой. Без [barHeight] экран занимает и место вкладок.
+ */
+private fun NavGraphBuilder.screen(
+    route: String,
+    barHeight: IntState? = null,
+    arguments: List<NamedNavArgument> = emptyList(),
+    content: @Composable (NavBackStackEntry) -> Unit
+) {
+    composable(route, arguments) { entry ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(OmnixTheme.colors.background)
+                .then(if (barHeight != null) Modifier.aboveTabBar(barHeight) else Modifier),
+            propagateMinConstraints = true
+        ) { content(entry) }
+    }
+}
+
+/**
+ * Экраны и вкладки под ними. Вкладки лежат поверх экранов, а не под ними в столбик: когда они
+ * уезжают для переводчика, прежний экран не меняет размер посреди движения.
+ */
+@Composable
+private fun TabFrame(
+    barHeight: MutableIntState,
+    bar: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    screens: @Composable () -> Unit
+) {
+    Layout(contents = listOf(screens, bar), modifier = modifier) { (screen, tabs), constraints ->
+        // Вкладки меряются первыми: экраны читают их высоту, когда меряются сами.
+        val placedTabs = tabs.map { it.measure(constraints.copy(minHeight = 0)) }
+        val height = placedTabs.maxOfOrNull { it.height } ?: 0
+        if (height > 0) barHeight.intValue = height
+        val placedScreens = screen.map { it.measure(constraints) }
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            placedScreens.forEach { it.place(0, 0) }
+            placedTabs.forEach { it.place(0, constraints.maxHeight - it.height) }
+        }
+    }
+}
+
+private fun Modifier.aboveTabBar(barHeight: IntState): Modifier = layout { measurable, constraints ->
+    val bar = barHeight.intValue
+    val content = measurable.measure(constraints.offset(vertical = -bar))
+    layout(content.width, content.height + bar) { content.place(0, 0) }
 }
 
 /**

@@ -31,6 +31,7 @@ import com.omnix.assistant.presentation.components.ConfirmationSheet
 import com.omnix.assistant.presentation.components.OmnixClockLineIcon
 import com.omnix.assistant.presentation.components.OmnixHint
 import com.omnix.assistant.presentation.components.OmnixMicLineIcon
+import com.omnix.assistant.presentation.components.OmnixPresence
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixSecondaryButton
 import com.omnix.assistant.presentation.components.OmnixShareLineIcon
@@ -330,7 +331,7 @@ private fun RecordCard(state: WakeTrainingState, onRecord: () -> Unit) {
             enabled = !state.recording && !state.backgroundRunning,
             modifier = Modifier.fillMaxWidth()
         )
-        state.lastAccepted?.let { ok ->
+        OmnixPresence(state.lastAccepted) { ok ->
             OmnixHint(
                 text = stringResource(if (ok) R.string.omnix_wake_training_accepted else R.string.omnix_wake_training_rejected),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }

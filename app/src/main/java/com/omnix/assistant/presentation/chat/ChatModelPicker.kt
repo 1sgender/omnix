@@ -1,5 +1,6 @@
 package com.omnix.assistant.presentation.chat
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -48,7 +52,10 @@ import com.omnix.assistant.agent.localai.LocalModelState
 import com.omnix.assistant.core.license.AiQuotaRemaining
 import com.omnix.assistant.core.license.QuotaLine
 import com.omnix.assistant.presentation.components.OmnixLockLineIcon
+import com.omnix.assistant.presentation.components.OmnixPresence
+import com.omnix.assistant.presentation.components.OmnixRollingText
 import com.omnix.assistant.presentation.components.OmnixSheet
+import com.omnix.assistant.presentation.components.omnixTap
 import com.omnix.assistant.presentation.design.OmnixMonoLabelStyle
 import com.omnix.assistant.presentation.design.OmnixSans
 import com.omnix.assistant.presentation.design.OmnixTheme
@@ -115,9 +122,8 @@ internal fun ChatModelTitle(
     val description = stringResource(R.string.omnix_model_chip_cd, modelName(picker.choice))
     Column(
         modifier = modifier
+            .omnixTap(RoundedCornerShape(12.dp), pressedScale = 0.96f, onClick = onClick)
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
             .padding(horizontal = 12.dp)
             .clearAndSetSemantics {
                 contentDescription = description
@@ -139,12 +145,10 @@ internal fun ChatModelTitle(
             )
             Text(text = CHEVRON, style = OmnixMonoLabelStyle.copy(fontSize = 12.sp), color = colors.textTertiary)
         }
-        Text(
+        OmnixRollingText(
             text = subtitle,
             style = OmnixMonoLabelStyle.copy(fontSize = 10.sp),
-            color = if (picker.applying != null) colors.accentBrand else colors.textTertiary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            color = if (picker.applying != null) colors.accentBrand else colors.textTertiary
         )
     }
 }
@@ -213,7 +217,7 @@ internal fun ChatModelSheet(
                 )
             }
         }
-        state.failure?.let { failure ->
+        OmnixPresence(state.failure) { failure ->
             Text(
                 text = failureText(failure),
                 style = TextStyle(fontFamily = OmnixSans, fontSize = 13.sp, lineHeight = 19.sp),
@@ -342,23 +346,17 @@ private fun ModelOptionRow(
 @Composable
 private fun RadioMark(selected: Boolean) {
     val colors = OmnixTheme.colors
+    val shown = animateFloatAsState(if (selected) 1f else 0f, OmnixTheme.motion.bouncy.spec(), label = "omnixModelMark")
     Box(
-        modifier = Modifier
+        Modifier
             .size(22.dp)
-            .border(
-                BorderStroke(2.dp, if (selected) colors.accentBrand else colors.textPrimary.copy(alpha = 0.24f)),
-                CircleShape
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        if (selected) {
-            Box(
-                Modifier
-                    .size(10.dp)
-                    .background(colors.accentBrand, CircleShape)
-            )
-        }
-    }
+            .drawBehind {
+                val edge = 2.dp.toPx()
+                val ring = lerp(colors.textPrimary.copy(alpha = 0.24f), colors.accentBrand, shown.value.coerceIn(0f, 1f))
+                drawCircle(ring, (size.minDimension - edge) / 2, style = Stroke(edge))
+                if (shown.value > 0f) drawCircle(colors.accentBrand, 5.dp.toPx() * shown.value)
+            }
+    )
 }
 
 private const val CHEVRON = "▾"

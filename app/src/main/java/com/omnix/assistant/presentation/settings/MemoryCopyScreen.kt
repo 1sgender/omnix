@@ -44,6 +44,7 @@ import com.omnix.assistant.presentation.components.OmnixHint
 import com.omnix.assistant.presentation.components.OmnixKeyLineIcon
 import com.omnix.assistant.presentation.components.OmnixMoonLineIcon
 import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
+import com.omnix.assistant.presentation.components.OmnixPresence
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixRefreshLineIcon
 import com.omnix.assistant.presentation.components.OmnixSecondaryButton
@@ -213,7 +214,7 @@ private fun CopyStatus(state: MemoryCopyState, screen: CopyScreenState, onMakeNo
             enabled = !screen.busy && state.enabled,
             modifier = Modifier.fillMaxWidth()
         )
-        screen.message?.let { message ->
+        OmnixPresence(screen.message) { message ->
             val bad = message is CopyMessage.Made && message.outcome == MemoryCopies.Outcome.FAILED ||
                 message is CopyMessage.Restored && message.result is BackupMessage.Failed
             OmnixHint(
