@@ -533,8 +533,8 @@
         <item>Kulaklığı çıkardığımda müziği duraklat</item>
         <item>Her gün 7:30’da hava durumunu söyle</item>
     </string-array>
-    <string name="omnix_translator_pack_title">Gecikmesiz çeviri için %1$s indirin</string>
-    <string name="omnix_translator_pack_why">Telefon karşınızdakini konuşurken kendisi anlar — daha hızlı ve internetsiz. Yaklaşık 50 MB, bir kez.</string>
+    <string name="omnix_translator_pack_title">İnternetsiz çeviri için %1$s indirin</string>
+    <string name="omnix_translator_pack_why">Şu anda OMNIX ile bağlantı yok. Dil indirilince çeviri internetsiz de çalışır. Yaklaşık 50 MB, bir kez.</string>
     <string name="omnix_translator_pack_download">İndir</string>
     <string name="omnix_translator_pack_downloading">%1$s indiriliyor…</string>
     <string name="omnix_translator_pack_progress">%1$s indiriliyor… %2$d%%</string>

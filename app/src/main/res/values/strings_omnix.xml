@@ -612,8 +612,8 @@
         <item>When I disconnect my earbuds, pause the music</item>
         <item>Every day at 7:30, tell me the weather</item>
     </string-array>
-    <string name="omnix_translator_pack_title">Download %1$s to translate without delay</string>
-    <string name="omnix_translator_pack_why">The phone will understand the other person as they speak — faster and without internet. About 50 MB, once.</string>
+    <string name="omnix_translator_pack_title">Download %1$s to translate offline</string>
+    <string name="omnix_translator_pack_why">There is no connection to OMNIX. With this language on the phone, translation works without internet. About 50 MB, once.</string>
     <string name="omnix_translator_pack_download">Download</string>
     <string name="omnix_translator_pack_downloading">Downloading %1$s…</string>
     <string name="omnix_translator_pack_progress">Downloading %1$s… %2$d%%</string>

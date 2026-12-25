@@ -64,7 +64,10 @@ class GeminiSttTest {
         override fun error(message: String, vararg fields: Pair<String, String>) = info(message, *fields)
     }
 
-    private val wav = ByteArray(64)
+    private val wav = ByteArray(64).also {
+        "RIFF".toByteArray().copyInto(it, 0)
+        "WAVE".toByteArray().copyInto(it, 8)
+    }
 
     private fun answer(inner: String): HttpTransportResponse {
         val escaped = inner.replace("\\", "\\\\").replace("\"", "\\\"")

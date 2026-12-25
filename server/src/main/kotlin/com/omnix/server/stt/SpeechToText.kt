@@ -22,14 +22,14 @@ sealed interface SttOutcome {
 }
 
 interface SpeechToText {
-    suspend fun transcribe(wav: ByteArray, languageHint: String?): SttOutcome
+    suspend fun transcribe(audio: ByteArray, languageHint: String?): SttOutcome
 
     /**
      * То же с подсказкой словаря [prompt]. По умолчанию подсказка игнорируется, так что
      * провайдеры, которым она не нужна, ничего не меняют.
      */
-    suspend fun transcribe(wav: ByteArray, languageHint: String?, prompt: String?): SttOutcome =
-        transcribe(wav, languageHint)
+    suspend fun transcribe(audio: ByteArray, languageHint: String?, prompt: String?): SttOutcome =
+        transcribe(audio, languageHint)
 }
 
 /** Подсказка Whisper от клиента: короткая строка без управляющих символов. */
@@ -59,10 +59,10 @@ class GroqWhisperSpeechToText(
     private val json: Json = Json { ignoreUnknownKeys = true }
 ) : SpeechToText {
 
-    override suspend fun transcribe(wav: ByteArray, languageHint: String?): SttOutcome =
-        transcribe(wav, languageHint, null)
+    override suspend fun transcribe(audio: ByteArray, languageHint: String?): SttOutcome =
+        transcribe(audio, languageHint, null)
 
-    override suspend fun transcribe(wav: ByteArray, languageHint: String?, prompt: String?): SttOutcome {
+    override suspend fun transcribe(audio: ByteArray, languageHint: String?, prompt: String?): SttOutcome {
         val fields = buildList {
             add("model" to model)
             add("response_format" to "verbose_json")
@@ -71,7 +71,8 @@ class GroqWhisperSpeechToText(
             SttPrompt.sanitize(prompt)?.let { add("prompt" to it) }
         }
         val boundary = "omnix-" + UUID.randomUUID().toString().replace("-", "")
-        val body = multipartBody(boundary, fields, fileField = "file", fileName = "speech.wav", fileType = "audio/wav", file = wav)
+        val format = SpeechAudio.of(audio) ?: return SttOutcome.Failure(ProviderFailureKind.BAD_REQUEST)
+        val body = multipartBody(boundary, fields, fileField = "file", fileName = format.fileName, fileType = format.mimeType, file = audio)
         val response = try {
             transport.postBytes(
                 url = url,
@@ -121,15 +122,47 @@ internal fun multipartBody(
 }
 
 /**
- * WAV PCM от телефона: заголовок RIFF/WAVE и не длиннее [maxSeconds]
- * (16 кГц, 16 бит, моно — 32 КБ в секунду).
+ * Звук фразы от телефона: WAV PCM (16 кГц, 16 бит, моно — 32 КБ в секунду) или Opus в Ogg
+ * (≈3 КБ в секунду: через VPN фраза в WAV шла до 27 секунд, замер 17.12).
  */
-object WavCheck {
-    fun isPlausible(bytes: ByteArray, maxSeconds: Int = 30): Boolean {
-        if (bytes.size < 44 || bytes.size > 44 + maxSeconds * 32_000) return false
-        val riff = String(bytes, 0, 4, StandardCharsets.US_ASCII)
-        val wave = String(bytes, 8, 4, StandardCharsets.US_ASCII)
-        return riff == "RIFF" && wave == "WAVE"
+enum class SpeechAudio(val fileName: String, val mimeType: String) {
+    WAV("speech.wav", "audio/wav") {
+        override fun seconds(bytes: ByteArray): Double = (bytes.size - WAV_HEADER_BYTES) / WAV_BYTES_PER_SECOND
+    },
+    OGG("speech.ogg", "audio/ogg") {
+        /** Длина записи — отметка времени последней страницы Ogg; у Opus она всегда в отсчётах 48 кГц. */
+        override fun seconds(bytes: ByteArray): Double? {
+            val page = (bytes.size - OGG_PAGE_HEADER_BYTES downTo 0).firstOrNull { isAt(bytes, it, "OggS") } ?: return null
+            val position = java.nio.ByteBuffer.wrap(bytes, page + OGG_POSITION_OFFSET, Long.SIZE_BYTES)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN).long
+            return position / OPUS_SAMPLES_PER_SECOND
+        }
+    };
+
+    /** Сколько секунд звука в файле; null — файл повреждён. */
+    abstract fun seconds(bytes: ByteArray): Double?
+
+    companion object {
+        const val MAX_SECONDS = 30.0
+        private const val WAV_HEADER_BYTES = 44
+        private const val WAV_BYTES_PER_SECOND = 32_000.0
+        private const val OGG_PAGE_HEADER_BYTES = 27
+        private const val OGG_POSITION_OFFSET = 6
+        private const val OPUS_SAMPLES_PER_SECOND = 48_000.0
+
+        /** Формат по первым байтам; null — это не звук или запись длиннее [MAX_SECONDS]. */
+        fun of(bytes: ByteArray): SpeechAudio? {
+            val format = when {
+                bytes.size < WAV_HEADER_BYTES -> null
+                isAt(bytes, 0, "RIFF") && isAt(bytes, 8, "WAVE") -> WAV
+                isAt(bytes, 0, "OggS") -> OGG
+                else -> null
+            }
+            return format?.takeIf { (it.seconds(bytes) ?: return null) in 0.0..MAX_SECONDS }
+        }
+
+        private fun isAt(bytes: ByteArray, offset: Int, mark: String): Boolean =
+            mark.indices.all { bytes[offset + it] == mark[it].code.toByte() }
     }
 }
 

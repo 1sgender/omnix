@@ -40,8 +40,15 @@ class UtteranceSegmenter(
      * копилась до [maxUtteranceMs], и перевод отставал на 15 секунд. null — не резать.
      */
     private val quickEndAfterMs: Int? = null,
-    private val quickEndSilenceMs: Int = 250
+    private val quickEndSilenceMs: Int = 250,
+    /**
+     * Фон — самый тихий звук за последние столько миллисекунд, а не среднее первых кадров.
+     * Видео или разговор, начавшиеся раньше переводчика, старый способ принимал за шум: из тихой
+     * непрерывной речи он слышал 15–60 %, этот — 98 % (25.12, записи диктора). null — по-старому.
+     */
+    floorWindowMs: Int? = null
 ) {
+    private val floor = floorWindowMs?.let { NoiseFloor(ms(it) / FLOOR_FRAME) }
     private var noiseLevel = absoluteFloor
     private var warmupLeft = ms(warmupMs)
     private var warmupSum = 0.0
@@ -59,11 +66,12 @@ class UtteranceSegmenter(
 
     fun accept(frame: ShortArray): ShortArray? {
         val level = rms(frame)
+        if (floor != null) noiseLevel = max(floor.accept(level), absoluteFloor / 3)
         if (warmupLeft > 0) {
             warmupLeft -= frame.size
             warmupSum += max(level, absoluteFloor / 3)
             warmupFrames++
-            noiseLevel = warmupSum / warmupFrames
+            if (floor == null) noiseLevel = warmupSum / warmupFrames
             pushPreRoll(frame)
             return null
         }
@@ -71,7 +79,7 @@ class UtteranceSegmenter(
 
         if (!inSpeech) {
             // Фон учитываем только вне речи, медленно.
-            noiseLevel = noiseLevel * 0.95 + max(level, absoluteFloor / 3) * 0.05
+            if (floor == null) noiseLevel = noiseLevel * 0.95 + max(level, absoluteFloor / 3) * 0.05
             pushPreRoll(frame)
             if (loud) {
                 inSpeech = true
@@ -98,6 +106,7 @@ class UtteranceSegmenter(
         val ended = silenceSamples >= ms(if (longEnough) quickEndSilenceMs else endSilenceMs)
         val tooLong = utteranceSamples >= ms(maxUtteranceMs)
         if (!ended && !tooLong) return null
+        if (!ended && quickEndAfterMs != null) return splitAtQuietest()
 
         inSpeech = false
         val enoughSpeech = speechSamples >= ms(minSpeechMs)
@@ -107,6 +116,27 @@ class UtteranceSegmenter(
         utterance.clear()
         utteranceSamples = 0
         speechSamples = 0
+        silenceSamples = 0
+        return result
+    }
+
+    /**
+     * Говорят без единого вдоха: режем там, где тише всего за последнюю секунду с половиной, а не
+     * посреди слова. Остаток — начало следующей фразы.
+     */
+    private fun splitAtQuietest(): ShortArray? {
+        var from = utterance.size
+        var searched = 0
+        while (from > 1 && searched < ms(SPLIT_SEARCH_MS)) searched += utterance[--from].size
+        val cut = 1 + ((from until utterance.size).minByOrNull { rms(utterance[it]) } ?: return null)
+        val count = (0 until cut).sumOf { utterance[it].size }
+        val result = if (speechSamples >= ms(minSpeechMs)) flatten(count) else null
+        val rest = utterance.drop(cut)
+        utterance.clear()
+        utteranceSamples = 0
+        rest.forEach(::add)
+        val threshold = max(absoluteFloor, noiseLevel * speechToNoise)
+        speechSamples = rest.filter { rms(it) > threshold }.sumOf { it.size }
         silenceSamples = 0
         return result
     }
@@ -149,7 +179,32 @@ class UtteranceSegmenter(
 
     private fun ms(value: Int): Int = sampleRate / 1000 * value
 
+    /** Нижний уровень звука за последние [size] кадров: в любой речи есть щели между словами. */
+    private class NoiseFloor(size: Int) {
+        private val levels = DoubleArray(size)
+        private var count = 0
+        private var value = 0.0
+
+        fun accept(level: Double): Double {
+            levels[count % levels.size] = level
+            count++
+            // Каждый кадр сортировать незачем: фон меняется медленно.
+            if (count <= FLOOR_REFRESH_FRAMES || count % FLOOR_REFRESH_FRAMES == 0) {
+                val known = levels.copyOf(minOf(count, levels.size)).apply { sort() }
+                value = known[(known.size - 1) / FLOOR_SHARE]
+            }
+            return value
+        }
+    }
+
     companion object {
+        /** Кадр микрофона: 20 мс при 16 кГц. */
+        private const val FLOOR_FRAME = 320
+        private const val FLOOR_REFRESH_FRAMES = 5
+        /** Фон — десятая часть самых тихих кадров. */
+        private const val FLOOR_SHARE = 10
+        private const val SPLIT_SEARCH_MS = 1_500
+
         fun rms(frame: ShortArray): Double {
             if (frame.isEmpty()) return 0.0
             var sum = 0.0

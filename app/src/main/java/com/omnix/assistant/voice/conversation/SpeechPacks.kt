@@ -12,6 +12,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.util.Log
 import androidx.annotation.RequiresApi
+import com.omnix.assistant.core.locale.AppLanguage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -19,7 +20,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.Executor
 import kotlin.coroutines.resume
 
-/** Пакет языка для распознавания речи на телефоне (без интернета, по ходу речи). */
+/** Пакет языка для распознавания речи на телефоне без интернета. */
 enum class SpeechPackStatus { INSTALLED, NOT_INSTALLED, DOWNLOADING, UNSUPPORTED, UNKNOWN }
 
 /**
@@ -144,6 +145,31 @@ class SpeechPacks(context: Context) {
                 has(support.pendingOnDeviceLanguages) -> SpeechPackStatus.DOWNLOADING
                 has(support.supportedOnDeviceLanguages) -> SpeechPackStatus.NOT_INSTALLED
                 else -> SpeechPackStatus.UNSUPPORTED
+            }
+        }
+
+        /**
+         * Языковой тег для распознавателя Android; null — языка у Google нет
+         * (туркменский распознаёт модель OMNIX на телефоне).
+         */
+        fun tagFor(code: String?): String? {
+            val c = code?.lowercase() ?: return null
+            if (c == "tk" || c == "tuk") return null
+            AppLanguage.fromCode(c)?.let { return it.speechTag }
+            return when (c) {
+                "de" -> "de-DE"
+                "fr" -> "fr-FR"
+                "es" -> "es-ES"
+                "it" -> "it-IT"
+                "ar" -> "ar-SA"
+                "zh" -> "zh-CN"
+                "fa" -> "fa-IR"
+                "az" -> "az-AZ"
+                "uk" -> "uk-UA"
+                "ja" -> "ja-JP"
+                "ko" -> "ko-KR"
+                "hi" -> "hi-IN"
+                else -> c
             }
         }
 

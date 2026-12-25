@@ -33,9 +33,10 @@ class GeminiSpeechToText(
     private val json: Json = Json { ignoreUnknownKeys = true }
 ) : SpeechToText {
 
-    override suspend fun transcribe(wav: ByteArray, languageHint: String?): SttOutcome {
+    override suspend fun transcribe(audio: ByteArray, languageHint: String?): SttOutcome {
         if (keys.isEmpty) return SttOutcome.Failure(ProviderFailureKind.NOT_CONFIGURED)
-        val body = buildBody(wav, WhisperLanguages.isoCode(languageHint))
+        val format = SpeechAudio.of(audio) ?: return SttOutcome.Failure(ProviderFailureKind.BAD_REQUEST)
+        val body = buildBody(audio, format, WhisperLanguages.isoCode(languageHint))
         var last: SttOutcome = SttOutcome.Failure(ProviderFailureKind.NOT_CONFIGURED)
         repeat(minOf(keys.size, MAX_KEY_ATTEMPTS)) {
             val key = keys.current() ?: return last
@@ -74,7 +75,7 @@ class GeminiSpeechToText(
         }
     }
 
-    private fun buildBody(wav: ByteArray, hintIso: String?): String {
+    private fun buildBody(audio: ByteArray, format: SpeechAudio, hintIso: String?): String {
         val hint = if (hintIso != null) " Язык записи, скорее всего: $hintIso." else ""
         val prompt = "Дословно транскрибируй речь из аудио на языке оригинала. " +
             "Не переводи, не добавляй комментариев, не исправляй слова.$hint " +
@@ -96,8 +97,8 @@ class GeminiSpeechToText(
                                             put(
                                                 "inline_data",
                                                 buildJsonObject {
-                                                    put("mime_type", "audio/wav")
-                                                    put("data", Base64.getEncoder().encodeToString(wav))
+                                                    put("mime_type", format.mimeType)
+                                                    put("data", Base64.getEncoder().encodeToString(audio))
                                                 }
                                             )
                                         }

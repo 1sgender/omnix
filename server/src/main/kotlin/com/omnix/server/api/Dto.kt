@@ -196,7 +196,7 @@ data class AiExecutionResponse(
     @SerialName("tier") val tier: String = "flash"
 )
 
-/** Одна фраза для распознавания: WAV PCM 16 кГц моно в base64. */
+/** Одна фраза для распознавания: WAV PCM 16 кГц моно или Opus в Ogg, в base64. */
 @Serializable
 data class SttRequest(
     @SerialName("audio") val audioBase64: String,

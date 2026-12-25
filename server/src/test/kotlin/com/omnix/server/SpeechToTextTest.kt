@@ -4,9 +4,9 @@ import com.omnix.server.provider.HttpTransport
 import com.omnix.server.provider.HttpTransportResponse
 import com.omnix.server.provider.ProviderFailureKind
 import com.omnix.server.stt.GroqWhisperSpeechToText
+import com.omnix.server.stt.SpeechAudio
 import com.omnix.server.stt.SttOutcome
 import com.omnix.server.stt.SttPrompt
-import com.omnix.server.stt.WavCheck
 import com.omnix.server.stt.WhisperLanguages
 import com.omnix.server.stt.multipartBody
 import kotlinx.coroutines.runBlocking
@@ -51,6 +51,13 @@ class SpeechToTextTest {
         "RIFF".toByteArray().copyInto(data, 0)
         "WAVE".toByteArray().copyInto(data, 8)
         return data
+    }
+
+    /** Две страницы Ogg: заголовок и последняя, с отметкой времени в отсчётах 48 кГц. */
+    private fun ogg(seconds: Double): ByteArray {
+        fun page(position: Long) = java.nio.ByteBuffer.allocate(60).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            .put("OggS".toByteArray()).put(0).put(0).putLong(position).array()
+        return page(0) + page((seconds * 48_000).toLong())
     }
 
     @Test
@@ -117,11 +124,28 @@ class SpeechToTextTest {
     }
 
     @Test
-    fun `wav check accepts short riff wave and rejects the rest`() {
-        assertTrue(WavCheck.isPlausible(wav(5)))
-        assertFalse(WavCheck.isPlausible(wav(31)))
-        assertFalse(WavCheck.isPlausible(ByteArray(100)))
-        assertFalse(WavCheck.isPlausible(ByteArray(10)))
+    fun `speech is accepted as wav or ogg up to thirty seconds`() {
+        assertEquals(SpeechAudio.WAV, SpeechAudio.of(wav(5)))
+        assertEquals(SpeechAudio.OGG, SpeechAudio.of(ogg(5.0)))
+        assertNull("too long wav", SpeechAudio.of(wav(31)))
+        assertNull("too long ogg", SpeechAudio.of(ogg(31.0)))
+        assertNull("not audio", SpeechAudio.of(ByteArray(100)))
+        assertNull("too short", SpeechAudio.of(ByteArray(10)))
+    }
+
+    @Test
+    fun `length is counted in seconds of speech, not in bytes`() {
+        assertEquals(5.0, SpeechAudio.WAV.seconds(wav(5))!!, 0.001)
+        assertEquals(4.2, SpeechAudio.OGG.seconds(ogg(4.2))!!, 0.001)
+        assertNull("no pages", SpeechAudio.OGG.seconds(ByteArray(100)))
+    }
+
+    @Test
+    fun `ogg goes to whisper under its own name`() = runBlocking {
+        val transport = FakeBinaryTransport(HttpTransportResponse(200, """{"text":"Hello","language":"english"}"""))
+        GroqWhisperSpeechToText(transport, apiKey = "k").transcribe(ogg(2.0), languageHint = null)
+        val sent = String(transport.body!!, Charsets.ISO_8859_1)
+        assertTrue(sent.contains("filename=\"speech.ogg\"\r\nContent-Type: audio/ogg"))
     }
 
     @Test
