@@ -2,8 +2,8 @@
 <resources>
     <!-- Подэкраны «Я» в едином стиле: состояние сверху, подсказки по шагам (24.12). -->
     <string name="omnix_a11y_help">Not working?</string>
-    <string name="omnix_a11y_off">Service is off</string>
-    <string name="omnix_a11y_on">Service is on</string>
+    <string name="omnix_a11y_off">OMNIX cannot tap for you yet</string>
+    <string name="omnix_a11y_on">OMNIX can tap for you</string>
     <string name="omnix_ai_personality_example">For example: answer briefly and call me by name</string>
     <string name="omnix_copy_state_none">No copy yet</string>
     <string name="omnix_diag_status_fail">Not working</string>

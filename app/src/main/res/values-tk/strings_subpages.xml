@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="omnix_a11y_help">Başartmaýarmy?</string>
-    <string name="omnix_a11y_off">Hyzmat öçük</string>
-    <string name="omnix_a11y_on">Hyzmat açyk</string>
+    <string name="omnix_a11y_off">OMNIX heniz siziň üçin basyp bilmeýär</string>
+    <string name="omnix_a11y_on">OMNIX siziň üçin basyp bilýär</string>
     <string name="omnix_ai_personality_example">Meselem: gysga jogap ber we maňa adym bilen ýüzlen</string>
     <string name="omnix_copy_state_none">Entek nusga ýok</string>
     <string name="omnix_diag_status_fail">Işlemeýär</string>

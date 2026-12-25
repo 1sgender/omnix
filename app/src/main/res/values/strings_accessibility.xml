@@ -1,23 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="omnix_a11y_title">Accessibility service</string>
-    <string name="omnix_a11y_why">The accessibility service lets OMNIX open apps by voice when Android does not allow launching them from the background (for example, with the screen off).</string>
-    <string name="omnix_a11y_optional">The service is optional. Without it OMNIX sends a notification: tap it and the app opens.</string>
+    <string name="omnix_a11y_why">Opens apps and taps buttons when you ask. Never touches banks or passwords.</string>
     <string name="omnix_a11y_block_warning">What Android will do: if OMNIX was not installed from a store (for example, from an APK file), Android 13 and newer first blocks turning the service on. In the list it is marked as controlled by restricted settings, and tapping it shows an access-denied window (the wording depends on the phone). This is not a fault: the restriction is lifted by hand in the steps below.</string>
-    <string name="omnix_a11y_step1_title">Allow restricted settings</string>
-    <string name="omnix_a11y_step1_body">Open the OMNIX App info screen, tap ⋮ (three dots) in the top right corner and choose “Allow restricted settings”.</string>
+    <string name="omnix_a11y_step1_title">Lift the Android block</string>
+    <string name="omnix_a11y_step1_body">On the screen that opens tap ⋮ at the top right and choose “Allow restricted settings”.</string>
     <string name="omnix_a11y_step1_note">If that item is not in the ⋮ menu: do step 2 first and try to turn OMNIX on (Android will show the access-denied window), then come back here and repeat step 1. If it is still missing, the restriction may not apply on this phone: go on to step 2.</string>
-    <string name="omnix_a11y_step1_button">Open App info</string>
+    <string name="omnix_a11y_step1_button">Open</string>
     <string name="omnix_a11y_hint_samsung">Samsung (One UI): usually the same path: Settings → Apps → OMNIX → ⋮ at the top right. The item name may differ between One UI versions.</string>
     <string name="omnix_a11y_hint_pixel">Pixel: Settings → Apps → OMNIX → ⋮ at the top right → “Allow restricted settings”.</string>
     <string name="omnix_a11y_hint_xiaomi">Xiaomi, Redmi, POCO (HyperOS/MIUI): the item is usually also in the ⋮ menu of the App info screen; if it is not there, look for restricted settings on the app screen itself. Names depend on the shell version.</string>
     <string name="omnix_a11y_hint_other">Other phones: the path is usually the same: Settings → Apps → OMNIX → ⋮. Names may differ.</string>
-    <string name="omnix_a11y_step2_title">Turn the service on</string>
-    <string name="omnix_a11y_step2_body">Open the accessibility settings, find OMNIX in the list of services (it may be under “Installed apps”), turn the switch on and confirm.</string>
-    <string name="omnix_a11y_step2_button">Open accessibility settings</string>
-    <string name="omnix_a11y_state_enabled">OMNIX opens apps by voice, even with the screen off.</string>
-    <string name="omnix_a11y_state_restricted">Android is most likely blocking it because the app is not from a store. Do step 1, then step 2.</string>
-    <string name="omnix_a11y_state_disabled">Turn it on in step 2.</string>
-    <string name="omnix_a11y_hint_blocked_launch">You can turn on the optional OMNIX accessibility service (“Me” → “Permissions” → “Accessibility service”): then apps open even with the screen off. Without it the notification stays as the fallback.</string>
-    <string name="omnix_a11y_notification_action">Turn on the service</string>
+    <string name="omnix_a11y_step2_title">Turn OMNIX on</string>
+    <string name="omnix_a11y_step2_body">Find OMNIX in the list and turn it on. Sometimes it is inside “Installed apps”.</string>
+    <string name="omnix_a11y_step2_button">Open the list</string>
+    <string name="omnix_a11y_hint_blocked_launch">To open apps even with the screen off, let OMNIX tap for you: “Me” → “Permissions” → “Accessibility service”.</string>
+    <string name="omnix_a11y_notification_action">Allow</string>
 </resources>

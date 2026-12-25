@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="omnix_a11y_help">Не получается?</string>
-    <string name="omnix_a11y_off">Служба выключена</string>
-    <string name="omnix_a11y_on">Служба включена</string>
+    <string name="omnix_a11y_off">OMNIX пока не может нажимать за вас</string>
+    <string name="omnix_a11y_on">OMNIX может нажимать за вас</string>
     <string name="omnix_ai_personality_example">Например: отвечай коротко и зови меня по имени</string>
     <string name="omnix_copy_state_none">Копии ещё нет</string>
     <string name="omnix_diag_status_fail">Не работает</string>

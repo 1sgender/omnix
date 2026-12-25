@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="omnix_a11y_help">Olmuyor mu?</string>
-    <string name="omnix_a11y_off">Hizmet kapalı</string>
-    <string name="omnix_a11y_on">Hizmet açık</string>
+    <string name="omnix_a11y_off">OMNIX henüz sizin yerinize dokunamıyor</string>
+    <string name="omnix_a11y_on">OMNIX sizin yerinize dokunabilir</string>
     <string name="omnix_ai_personality_example">Örneğin: kısa yanıt ver ve bana adımla hitap et</string>
     <string name="omnix_copy_state_none">Henüz kopya yok</string>
     <string name="omnix_diag_status_fail">Çalışmıyor</string>

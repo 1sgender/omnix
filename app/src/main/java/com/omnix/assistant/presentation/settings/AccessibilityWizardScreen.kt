@@ -40,7 +40,7 @@ import com.omnix.assistant.presentation.design.OmnixTheme
 const val SECTION_ACCESSIBILITY_WIZARD = "accessibility"
 
 /**
- * Мастер включения службы специальных возможностей в три шага.
+ * Мастер включения службы специальных возможностей: видны только шаги, которые ещё нужны.
  *
  * Служба необязательная: она позволяет открывать приложения голосом, когда
  * Android не даёт запускать их из фона. Без неё работают запасные пути.
@@ -72,40 +72,37 @@ internal fun AccessibilityWizardScreen(
         OmnixStatusCard(
             icon = OmnixAccessibilityLineIcon,
             title = stringResource(if (enabled) R.string.omnix_a11y_on else R.string.omnix_a11y_off),
-            body = stringResource(
-                when (status) {
-                    Status.ENABLED -> R.string.omnix_a11y_state_enabled
-                    Status.DISABLED_RESTRICTED_LIKELY -> R.string.omnix_a11y_state_restricted
-                    Status.DISABLED -> R.string.omnix_a11y_state_disabled
-                }
-            ),
+            body = stringResource(R.string.omnix_a11y_why),
             tone = if (enabled) OmnixTone.READY else OmnixTone.WAITING
         )
-        Spacer(Modifier.height(OmnixTheme.spacing.sm))
-        OmnixHint(stringResource(R.string.omnix_a11y_why))
-        OmnixHint(stringResource(R.string.omnix_a11y_optional))
+        if (enabled) return@SectionScaffold
+        val locked = status == Status.DISABLED_RESTRICTED_LIKELY
 
-        Spacer(Modifier.height(OmnixTheme.spacing.sm))
+        Spacer(Modifier.height(OmnixTheme.spacing.md))
         OmnixSettingsGroup {
-            OmnixStep(
-                number = 1,
-                title = stringResource(R.string.omnix_a11y_step1_title),
-                body = stringResource(R.string.omnix_a11y_step1_body),
-                done = enabled
-            ) {
-                StepButton(stringResource(R.string.omnix_a11y_step1_button), current == Step.UNLOCK_RESTRICTED) { openAppDetails(context) }
+            if (locked) {
+                OmnixStep(
+                    number = 1,
+                    title = stringResource(R.string.omnix_a11y_step1_title),
+                    body = stringResource(R.string.omnix_a11y_step1_body),
+                    done = false
+                ) {
+                    StepButton(stringResource(R.string.omnix_a11y_step1_button), current == Step.UNLOCK_RESTRICTED) { openAppDetails(context) }
+                }
+                OmnixGroupDivider(afterIcon = true)
             }
-            OmnixGroupDivider(afterIcon = true)
             OmnixStep(
-                number = 2,
+                number = if (locked) 2 else 1,
                 title = stringResource(R.string.omnix_a11y_step2_title),
                 body = stringResource(R.string.omnix_a11y_step2_body),
-                done = enabled
+                done = false
             ) {
                 StepButton(stringResource(R.string.omnix_a11y_step2_button), current == Step.ENABLE_SERVICE) { openAccessibilitySettings(context) }
             }
         }
 
+        // Подсказки только про запрет Android; без него хватает одного шага.
+        if (!locked) return@SectionScaffold
         Spacer(Modifier.height(OmnixTheme.spacing.md))
         OmnixDetails(title = stringResource(R.string.omnix_a11y_help), icon = OmnixInfoLineIcon) {
             OmnixHint(stringResource(R.string.omnix_a11y_block_warning))
