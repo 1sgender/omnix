@@ -68,6 +68,24 @@ class ConversationPiecesTest {
         ShortArray(320) { i -> (amplitude * sin(2 * PI * 440 * i / 16_000.0)).toInt().toShort() }
     }
 
+    @Test
+    fun `finishing by hand keeps the words said so far`() {
+        val segmenter = UtteranceSegmenter()
+        for (f in frames(400, 20)) assertNull(segmenter.accept(f))
+        for (f in frames(1_000, 8_000)) assertNull(segmenter.accept(f))
+        val phrase = segmenter.finish()
+        assertNotNull(phrase)
+        assertTrue("фраза ${phrase!!.size}", phrase.size in 16_000..21_000)
+        assertNull("вторая фраза ещё не начиналась", segmenter.finish())
+    }
+
+    @Test
+    fun `finishing in silence gives nothing`() {
+        val segmenter = UtteranceSegmenter()
+        for (f in frames(1_000, 20)) assertNull(segmenter.accept(f))
+        assertNull(segmenter.finish())
+    }
+
     private fun feed(segmenter: UtteranceSegmenter, frames: List<ShortArray>): List<ShortArray> =
         frames.mapNotNull { segmenter.accept(it) }
 

@@ -76,4 +76,22 @@
     <string name="omnix_offline_download_any">Wi-Fi olmadan indir · %1$d MB</string>
     <string name="omnix_voice_ask_first">Arama ve mesajdan önce sor</string>
     <string name="omnix_voice_ask_first_body">Para ve silme her zaman onaylanır.</string>
+
+    <!-- Переводчик: чем слушать, где звучит, нужен ли интернет -->
+    <string name="omnix_translator_row_translation">Çeviri</string>
+    <string name="omnix_translator_row_listens">Dinleyen</string>
+    <string name="omnix_translator_row_sounds">Duyulan yer</string>
+    <string name="omnix_translator_mic_phone">Telefon</string>
+    <string name="omnix_translator_mic_earbud">Kulaklık</string>
+    <string name="omnix_translator_mic_both">İkisi birden</string>
+    <string name="omnix_translator_mic_no_headset">Kulaklık bağlı değil, telefon dinliyor.</string>
+    <string name="omnix_translator_setup_open">Çeviri şeklini değiştir</string>
+    <string name="omnix_translator_offline_pick">Hangi dilden çevrileceğini seçin</string>
+    <string name="omnix_translator_offline_pick_why">İnternetsiz OMNIX dili kendisi tahmin edemez.</string>
+    <string name="omnix_translator_offline_pick_button">Dil seç</string>
+    <string name="omnix_translator_offline_no_language">%1$s için internet gerekli</string>
+    <string name="omnix_translator_offline_no_language_why">İnterneti açın ya da başka bir dil seçin.</string>
+    <string name="omnix_translator_offline_go_online">İnternetle çevir</string>
+    <string name="omnix_translator_offline_failed">İnternetsiz çevrilemedi.</string>
+    <string name="omnix_translator_pack_once">Bir kez, yaklaşık 80 MB. Sonra çeviri internetsiz çalışır.</string>
 </resources>

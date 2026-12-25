@@ -24,7 +24,6 @@ import com.omnix.assistant.voice.conversation.TranslatorScreenRequest
  */
 @Composable
 fun TranslatorRoute(
-    isOnline: Boolean,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
     viewModel: LiveInterpreterViewModel = hiltViewModel()
@@ -44,6 +43,7 @@ fun TranslatorRoute(
         val request = voiceRequest ?: return@LaunchedEffect
         TranslatorScreenRequest.consume()
         request.theirLanguage?.let(viewModel::setTheirLanguage)
+        request.mic?.let(viewModel::setMic)
         if (state.running) return@LaunchedEffect
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
@@ -56,7 +56,6 @@ fun TranslatorRoute(
 
     TranslatorScreen(
         state = state,
-        isOnline = isOnline,
         outputToPhone = outputToPhone,
         languages = LiveTranslatorEngine.SUPPORTED_LANGUAGES,
         modifier = modifier,
@@ -64,6 +63,8 @@ fun TranslatorRoute(
         onMyLanguage = viewModel::setMyLanguage,
         onTheirLanguage = viewModel::setTheirLanguage,
         onOutputToPhone = viewModel::setOutputToPhone,
+        onMic = viewModel::setMic,
+        onOffline = viewModel::setOffline,
         onToggle = {
             when {
                 state.running -> viewModel.stop()

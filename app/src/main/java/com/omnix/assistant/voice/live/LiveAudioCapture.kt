@@ -8,8 +8,11 @@ import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import com.omnix.assistant.voice.audio.BluetoothAudioRouter
+import com.omnix.assistant.voice.audio.MicEffects
+import com.omnix.assistant.voice.stt.ReadFailureGuard
 
 /**
  * Свой захват звука синхронного перевода: микрофон телефона, наушника или оба сразу.
@@ -37,6 +40,8 @@ class LiveAudioCapture(
     private var thread: Thread? = null
     private var phoneRecord: AudioRecord? = null
     private var earbudRecord: AudioRecord? = null
+    private var phoneEffects: MicEffects? = null
+    @Volatile
     private var usesHeadsetMode = false
 
     /** Сколько миллисекунд речи (не тишины) уже прошло через захват. */
@@ -51,10 +56,11 @@ class LiveAudioCapture(
 
     /**
      * Открывает микрофоны. Блокирует поток на время включения гарнитуры (до ~1 с) —
-     * вызывать не из главного потока. null — микрофон недоступен.
+     * вызывать не из главного потока. null — микрофон недоступен. [onLost] — запись умерла
+     * (наушник отключился, микрофон забрали): новых кадров не будет.
      */
     @Synchronized
-    fun start(requested: LiveMicMode, onFrame: (ShortArray) -> Unit): Started? {
+    fun start(requested: LiveMicMode, onLost: () -> Unit = {}, onFrame: (ShortArray) -> Unit): Started? {
         stop()
         val wanted = if (requested != LiveMicMode.PHONE && earbudInput() == null && !router.isHeadsetConnected()) {
             // Наушника нет — слушаем телефоном.
@@ -88,9 +94,11 @@ class LiveAudioCapture(
         }
 
         activeMode = mode
+        // Только для одного микрофона: в паре владельца узнаём по разнице громкости, усиление её сотрёт.
+        if (mode == LiveMicMode.PHONE) phoneEffects = phoneRecord?.let { MicEffects.attach(it.audioSessionId) }
         voicedMs = 0
         running = true
-        thread = Thread({ loop(onFrame) }, "omnix-live-capture").apply {
+        thread = Thread({ loop(onLost, onFrame) }, "omnix-live-capture").apply {
             isDaemon = true
             start()
         }
@@ -114,7 +122,8 @@ class LiveAudioCapture(
     /** Звук перевода идёт в гарнитуру (SCO): озвучивать надо потоком звонка. */
     val speaksThroughHeadset: Boolean get() = usesHeadsetMode
 
-    private fun loop(onFrame: (ShortArray) -> Unit) {
+    private fun loop(onLost: () -> Unit, onFrame: (ShortArray) -> Unit) {
+        val failures = ReadFailureGuard()
         val phone = ShortArray(FRAME)
         val earbud = ShortArray(FRAME)
         while (running) {
@@ -126,7 +135,18 @@ class LiveAudioCapture(
                     val e = read(earbudRecord, earbud)
                     if (p != null && e != null) mixer.mix(p, e) else null
                 }
-            } ?: continue
+            }
+            if (frame == null) {
+                if (!running) return
+                if (failures.onFailure()) {
+                    Log.w(TAG, "microphone lost, mode=$activeMode")
+                    onLost()
+                    return
+                }
+                SystemClock.sleep(ReadFailureGuard.BACKOFF_MS)
+                continue
+            }
+            failures.onSuccess()
             if (DualMicMixer.levelDb(frame) > VOICED_DB) voicedMs += FRAME_MS
             onFrame(frame)
         }
@@ -198,7 +218,13 @@ class LiveAudioCapture(
         } else {
             device?.let { record.setPreferredDevice(it) }
             record.startRecording()
-            record
+            // Микрофон держит звонок или другое приложение: запись открыта, но не идёт.
+            if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                record.release()
+                null
+            } else {
+                record
+            }
         }
     } catch (e: Exception) {
         Log.w(TAG, "microphone unavailable: ${e.javaClass.simpleName}")
@@ -206,6 +232,8 @@ class LiveAudioCapture(
     }
 
     private fun releaseRecords() {
+        phoneEffects?.release()
+        phoneEffects = null
         listOf(phoneRecord, earbudRecord).forEach { record ->
             record?.let {
                 runCatching { it.stop() }

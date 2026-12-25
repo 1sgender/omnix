@@ -43,6 +43,10 @@ sealed interface SpeechRecognitionEvent {
      * Каждая ошибка — отдельное событие (равенство по ссылке).
      */
     class RecognitionError(val errorMessage: String, val errorCode: Int) : SpeechRecognitionEvent {
+        /** Человек просто ничего не сказал: сообщать не о чем. */
+        val heardNothing: Boolean
+            get() = errorCode == SpeechRecognizer.ERROR_NO_MATCH || errorCode == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+
         override fun toString(): String = "RecognitionError(errorCode=$errorCode)"
     }
 }
@@ -121,6 +125,17 @@ class SpeechRecognizerManager @Inject constructor(
 
     @Volatile
     private var isContinuousMode = false
+
+    /** Прослушивание начал чат ([startDictation]). */
+    @Volatile
+    private var dictation = false
+
+    /** «Готово»: дослушивать паузу не нужно ([finishListening]). */
+    @Volatile
+    private var finishRequested = false
+
+    /** Человек диктует текст в чат: слово «Омни» в нём не вызывает ассистента. */
+    val isDictating: Boolean get() = dictation && isListening
     private var currentLanguageTag = SpeechLanguage.recognitionTag()
 
     /**
@@ -180,6 +195,7 @@ class SpeechRecognizerManager @Inject constructor(
             cancelCurrentRecognitionLocked()
 
             isContinuousMode = continuous
+            dictation = false
             currentLanguageTag = languageTag
             audioSourceProvider = audioSource
 
@@ -190,7 +206,7 @@ class SpeechRecognizerManager @Inject constructor(
             if (RecognitionRouting.ownCapture(
                     languageTag = languageTag,
                     appTag = SpeechLanguage.recognitionTag(),
-                    usesOwnRecognizer = SpeechLanguage.usesServerRecognition(russianModel = local.gigaAmReady(), online = ::isOnline),
+                    usesOwnRecognizer = listensItself(),
                     hasAudioSource = audioSource != null,
                     continuous = continuous
                 )
@@ -260,6 +276,41 @@ class SpeechRecognizerManager @Inject constructor(
         }
     }
 
+    /**
+     * Голосовой ввод в чате. Язык, который OMNIX слушает сам, слушается до [finishListening]: в
+     * событиях — всё сказанное с начала. Распознаватель Google пищит на каждой фразе, поэтому с
+     * ним ввод кончается вместе с фразой.
+     */
+    fun startDictation() {
+        synchronized(startMutex) {
+            if (disposed.get()) return
+            if (listensItself()) {
+                restartJob?.cancel()
+                restartJob = null
+                cancelCurrentRecognitionLocked()
+                isContinuousMode = false
+                audioSourceProvider = null
+                startServerListening(continuous = false, dictate = true)
+            } else {
+                startListening()
+            }
+            dictation = true
+        }
+    }
+
+    /** Человек закончил говорить. Последние слова придут обычным результатом; false — ждать нечего. */
+    fun finishListening(): Boolean = synchronized(startMutex) {
+        isContinuousMode = false
+        if (!isListening) return@synchronized false
+        finishRequested = true
+        if (serverJob?.isActive != true) runCatching { recognizer?.stopListening() }
+        true
+    }
+
+    /** Язык приложения слушает OMNIX, а не распознаватель Android. */
+    private fun listensItself(): Boolean =
+        SpeechLanguage.usesServerRecognition(russianModel = local.gigaAmReady(), online = ::isOnline)
+
     /** Есть ли сейчас интернет (для выбора распознавателя русского). */
     private fun isOnline(): Boolean = runCatching {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
@@ -271,21 +322,31 @@ class SpeechRecognizerManager @Inject constructor(
     private fun startServerListening(
         continuous: Boolean,
         languageHint: String = SpeechLanguage.serverHint(),
-        audioSource: ParcelFileDescriptor? = null
+        audioSource: ParcelFileDescriptor? = null,
+        dictate: Boolean = false
     ) {
         val session = generation.incrementAndGet()
         isListening = true
+        finishRequested = false
         _speechState.value = SpeechRecognitionEvent.ReadyForSpeech
         // Имена контактов для пост-коррекции результата (только в памяти телефона).
         scope.launch { hints.refreshIfStale() }
+        val onLevel: (Float) -> Unit = { if (isCurrentSession(session)) _audioLevel.value = it }
+        val onWords: (String) -> Unit = {
+            if (isCurrentSession(session)) _speechState.value = SpeechRecognitionEvent.PartialResult(corrected(it))
+        }
         serverJob = scope.launch {
-            val outcome = serverCapture.listen(
-                languageHint,
-                prompt = AsrContextHints.serverPrompt(),
-                onLevel = { if (isCurrentSession(session)) _audioLevel.value = it },
-                onWords = { if (isCurrentSession(session)) _speechState.value = SpeechRecognitionEvent.PartialResult(corrected(it)) },
-                audioSource = audioSource
-            )
+            val outcome = if (dictate) {
+                serverCapture.dictate(languageHint, onLevel, onWords, finished = { finishRequested })
+            } else {
+                serverCapture.listen(
+                    languageHint,
+                    prompt = AsrContextHints.serverPrompt(),
+                    onLevel = onLevel,
+                    onWords = onWords,
+                    audioSource = audioSource
+                )
+            }
             if (!isCurrentSession(session)) return@launch
             isListening = false
             _audioLevel.value = 0f

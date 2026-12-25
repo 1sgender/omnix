@@ -210,7 +210,7 @@
     <string name="omnix_chat_clear_confirm_body">All messages will be deleted from this device.</string>
     <string name="omnix_chat_thinking">OMNIX is thinking…</string>
     <string name="omnix_chat_dictation_start">Dictate</string>
-    <string name="omnix_chat_dictation_stop">Stop dictation</string>
+    <string name="omnix_chat_dictation_hint">Speak, I am writing it down</string>
     <string name="omnix_chat_network_error">Network error. Check your connection and try again.</string>
     <string name="omnix_chat_send_failed">Could not send the message. Please try again.</string>
     <string name="omnix_chat_retry">Retry</string>
@@ -224,8 +224,8 @@
     <string name="omnix_translator_title">Translator</string>
     <string name="omnix_translator_i_speak">Translate into</string>
     <string name="omnix_translator_partner">From</string>
-    <string name="omnix_translator_status_online">Online</string>
-    <string name="omnix_translator_status_offline">Offline</string>
+    <string name="omnix_translator_status_online">With internet</string>
+    <string name="omnix_translator_status_offline">Without internet</string>
     <string name="omnix_translator_to_ears">To my earbud</string>
     <string name="omnix_translator_to_phone">Aloud on the phone</string>
     <string name="omnix_translator_pause">Pause</string>

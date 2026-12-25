@@ -78,4 +78,22 @@
     <string name="omnix_offline_download_any">Download without Wi-Fi · %1$d MB</string>
     <string name="omnix_voice_ask_first">Ask before calls and messages</string>
     <string name="omnix_voice_ask_first_body">Money and deletions are always confirmed.</string>
+
+    <!-- Переводчик: чем слушать, где звучит, нужен ли интернет -->
+    <string name="omnix_translator_row_translation">Translation</string>
+    <string name="omnix_translator_row_listens">Listens with</string>
+    <string name="omnix_translator_row_sounds">You hear it</string>
+    <string name="omnix_translator_mic_phone">The phone</string>
+    <string name="omnix_translator_mic_earbud">The earbud</string>
+    <string name="omnix_translator_mic_both">Both at once</string>
+    <string name="omnix_translator_mic_no_headset">No earbud is connected, so the phone is listening.</string>
+    <string name="omnix_translator_setup_open">Change how to translate</string>
+    <string name="omnix_translator_offline_pick">Choose the language to translate from</string>
+    <string name="omnix_translator_offline_pick_why">Without internet OMNIX can’t guess the language by itself.</string>
+    <string name="omnix_translator_offline_pick_button">Choose a language</string>
+    <string name="omnix_translator_offline_no_language">%1$s needs internet</string>
+    <string name="omnix_translator_offline_no_language_why">Turn the internet on or choose another language.</string>
+    <string name="omnix_translator_offline_go_online">Translate with internet</string>
+    <string name="omnix_translator_offline_failed">Could not translate without internet.</string>
+    <string name="omnix_translator_pack_once">Only once, about 80 MB. After that translation works without internet.</string>
 </resources>

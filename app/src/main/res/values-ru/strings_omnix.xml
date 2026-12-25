@@ -208,7 +208,7 @@
     <string name="omnix_chat_clear_confirm_body">Все сообщения будут удалены с этого устройства.</string>
     <string name="omnix_chat_thinking">OMNIX думает…</string>
     <string name="omnix_chat_dictation_start">Голосовой ввод</string>
-    <string name="omnix_chat_dictation_stop">Остановить голосовой ввод</string>
+    <string name="omnix_chat_dictation_hint">Говорите, я записываю</string>
     <string name="omnix_chat_network_error">Ошибка сети. Проверьте соединение и повторите.</string>
     <string name="omnix_chat_send_failed">Не удалось отправить сообщение. Попробуйте ещё раз.</string>
     <string name="omnix_chat_retry">Повторить</string>
@@ -222,8 +222,8 @@
     <string name="omnix_translator_title">Переводчик</string>
     <string name="omnix_translator_i_speak">Перевод на</string>
     <string name="omnix_translator_partner">С языка</string>
-    <string name="omnix_translator_status_online">Онлайн</string>
-    <string name="omnix_translator_status_offline">Офлайн</string>
+    <string name="omnix_translator_status_online">С интернетом</string>
+    <string name="omnix_translator_status_offline">Без интернета</string>
     <string name="omnix_translator_to_ears">Мне в наушник</string>
     <string name="omnix_translator_to_phone">Вслух на телефоне</string>
     <string name="omnix_translator_pause">Пауза</string>

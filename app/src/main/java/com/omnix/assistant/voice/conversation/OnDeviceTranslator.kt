@@ -3,7 +3,9 @@ package com.omnix.assistant.voice.conversation
 import android.util.Log
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.common.model.RemoteModelManager
 import com.google.mlkit.nl.translate.TranslateLanguage
+import com.google.mlkit.nl.translate.TranslateRemoteModel
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
@@ -31,6 +33,16 @@ class OnDeviceTranslator {
 
     /** Модели пары скачаны — перевод на телефоне возможен прямо сейчас. */
     fun isReady(source: String?, target: String): Boolean = key(source, target)?.let { it in ready } == true
+
+    /** Модели пары лежат на телефоне. В отличие от [isReady] ничего не качает и помнит прошлые запуски. */
+    suspend fun isDownloaded(source: String?, target: String): Boolean {
+        if (isReady(source, target)) return true
+        return listOf(mlKit(source) ?: return false, mlKit(target) ?: return false).all { language ->
+            // Английский встроен в библиотеку.
+            language == TranslateLanguage.ENGLISH ||
+                await(RemoteModelManager.getInstance().isModelDownloaded(TranslateRemoteModel.Builder(language).build())) == true
+        }
+    }
 
     /** Начинает качать модели пары заранее, чтобы первая фраза не ждала. */
     suspend fun prepare(source: String?, target: String): Boolean {

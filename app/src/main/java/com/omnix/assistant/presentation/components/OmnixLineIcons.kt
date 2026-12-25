@@ -281,6 +281,14 @@ val OmnixGlobeLineIcon: ImageVector = omnixLineIcon(
     "M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9", "M12 3c-2.6 2.6-3.8 5.6-3.8 9s1.2 6.4 3.8 9"
 )
 
+/** Без интернета: перечёркнутый глобус. */
+val OmnixOfflineLineIcon: ImageVector = omnixLineIcon(
+    "Offline",
+    "M6.3 5a9 9 0 0 0 12.7 12.7", "M9.2 3.45a9 9 0 0 1 11.35 11.35",
+    "M3 12h9", "M16 12h5",
+    "M4 3l17 17"
+)
+
 /** Wi-Fi: три дуги и точка. */
 val OmnixWifiLineIcon: ImageVector = omnixLineIcon(
     "Wifi",

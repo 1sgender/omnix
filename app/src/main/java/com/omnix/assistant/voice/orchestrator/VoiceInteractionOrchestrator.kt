@@ -589,6 +589,8 @@ class VoiceInteractionOrchestrator @Inject constructor(
         scope.launch {
             wakeWordEngine.detections.collectLatest { detection ->
                 wakeRetryAttempt = 0
+                // Человек диктует сообщение, и в нём есть слово «Омни».
+                if (speechRecognizerManager.isDictating) return@collectLatest
                 // Единственная точка маршрутизации wake-детекта (чистая логика,
                 // JVM-тест): STANDBY — обычное слушание; AI_THINKING — барридж-ин.
                 when (resolveWakeDetectionAction(_currentMode.value)) {
@@ -1348,7 +1350,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
         // собеседника в наушник, «стоп» — выход). Старый режим со своим распознавателем
         // на телефоне владельца не слышал речь (17.12).
         if (LiveInterpretCommand.parse(clean) != null) {
-            TranslatorScreenRequest.open(context, LiveInterpretCommand.namedLanguage(clean))
+            TranslatorScreenRequest.open(context, LiveInterpretCommand.namedLanguage(clean), LiveInterpretCommand.parseMic(clean))
             startStandbyMode()
             return
         }

@@ -105,6 +105,7 @@ class WakeWordHandoffTest {
         every { engine.resetDetectionSeries() } just Runs
         every { stt.startListening() } just Runs
         every { stt.stopListening() } just Runs
+        every { stt.isDictating } returns false
         every { bluetooth.routeAudioToSpeaker() } just Runs
         every { bluetooth.restoreDefaultRouting() } just Runs
         // Маршрут ожидания «Омни» (StandbyMediaRoute): без наушников — обычный режим.
@@ -181,6 +182,19 @@ class WakeWordHandoffTest {
         assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
         verify { engine.stop() }
         verify { stt.startListening() }
+    }
+
+    /** Человек диктует сообщение в чат, и в нём есть слово «Омни»: ввод не обрывается. */
+    @Test
+    fun `имя в диктуемом сообщении не вызывает ассистента`() = runTest {
+        every { stt.isDictating } returns true
+        buildOrchestrator()
+        runCurrent()
+        assertTrue(detections.tryEmit(WakeWordDetection("Omni", 0.9f, 12345L)))
+        runCurrent()
+
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        verify(exactly = 0) { stt.startListening() }
     }
 
     @Test

@@ -76,4 +76,22 @@
     <string name="omnix_offline_download_any">Wi-Fi-сыз жүктеу · %1$d МБ</string>
     <string name="omnix_voice_ask_first">Қоңырау мен хабарлама алдында сұрау</string>
     <string name="omnix_voice_ask_first_body">Ақша мен жою әрқашан расталады.</string>
+
+    <!-- Переводчик: чем слушать, где звучит, нужен ли интернет -->
+    <string name="omnix_translator_row_translation">Аударма</string>
+    <string name="omnix_translator_row_listens">Тыңдайды</string>
+    <string name="omnix_translator_row_sounds">Естіледі</string>
+    <string name="omnix_translator_mic_phone">Телефон</string>
+    <string name="omnix_translator_mic_earbud">Құлаққап</string>
+    <string name="omnix_translator_mic_both">Екеуі де</string>
+    <string name="omnix_translator_mic_no_headset">Құлаққап қосылмаған, телефон тыңдап тұр.</string>
+    <string name="omnix_translator_setup_open">Аудару тәсілін өзгерту</string>
+    <string name="omnix_translator_offline_pick">Қай тілден аударуды таңдаңыз</string>
+    <string name="omnix_translator_offline_pick_why">Интернетсіз OMNIX тілді өзі таба алмайды.</string>
+    <string name="omnix_translator_offline_pick_button">Тіл таңдау</string>
+    <string name="omnix_translator_offline_no_language">%1$s: интернет керек</string>
+    <string name="omnix_translator_offline_no_language_why">Интернетті қосыңыз немесе басқа тіл таңдаңыз.</string>
+    <string name="omnix_translator_offline_go_online">Интернетпен аудару</string>
+    <string name="omnix_translator_offline_failed">Интернетсіз аудару мүмкін болмады.</string>
+    <string name="omnix_translator_pack_once">Бір рет, шамамен 80 МБ. Кейін аударма интернетсіз жұмыс істейді.</string>
 </resources>

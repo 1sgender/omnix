@@ -100,7 +100,10 @@ import com.omnix.assistant.presentation.state.OmnixUiState
 import com.omnix.assistant.presentation.translator.TranslatorScreen
 import com.omnix.assistant.voice.conversation.ConversationLine
 import com.omnix.assistant.voice.conversation.ConversationState
+import com.omnix.assistant.voice.conversation.MicNotice
+import com.omnix.assistant.voice.conversation.OfflineGap
 import com.omnix.assistant.voice.conversation.Speaker
+import com.omnix.assistant.voice.live.LiveMicMode
 import java.io.File
 import java.util.concurrent.TimeUnit
 import org.junit.After
@@ -236,6 +239,19 @@ class ScreenTourTest {
         Shot("23_reminders") { Reminders() },
         Shot("24_automations") { AutomationsScreen(modifier = Modifier.systemBarsPadding(), onBack = {}, onDescribe = {}) },
         Shot("25_translator") { Translator(ConversationState()) },
+        Shot("25_translator_light", light = true) { Translator(ConversationState(theirLanguage = "en", mic = LiveMicMode.BOTH)) },
+        Shot("25_translator_offline_pick") {
+            Translator(ConversationState(offline = true, offlineGap = OfflineGap.PICK_LANGUAGE))
+        },
+        Shot("25_translator_offline_download") {
+            Translator(ConversationState(theirLanguage = "en", offline = true, offlineGap = OfflineGap.DOWNLOAD))
+        },
+        Shot("25_translator_offline_never") {
+            Translator(ConversationState(theirLanguage = "uz", offline = true, offlineGap = OfflineGap.ONLINE_ONLY))
+        },
+        Shot("25_translator_no_earbuds") {
+            Translator(ConversationState(theirLanguage = "en", mic = LiveMicMode.EARBUD, micNotice = MicNotice.NO_HEADSET))
+        },
         Shot("26_translator_talk") { Translator(talk()) },
         Shot("26_translator_talk_light", light = true) { Translator(talk()) },
         Shot("27_gate_connect") { Gate(EarbudsGateUiState(EarbudsGateStep.CONNECT)) },
@@ -393,7 +409,6 @@ class ScreenTourTest {
     private fun Translator(state: ConversationState) {
         TranslatorScreen(
             state = state,
-            isOnline = true,
             outputToPhone = false,
             languages = TranslationLanguages.SUPPORTED,
             modifier = Modifier.systemBarsPadding()

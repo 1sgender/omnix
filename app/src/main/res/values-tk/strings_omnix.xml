@@ -209,7 +209,7 @@
     <string name="omnix_chat_clear_confirm_body">Ähli habarlar bu enjamdan pozular.</string>
     <string name="omnix_chat_thinking">OMNIX pikirlenýär…</string>
     <string name="omnix_chat_dictation_start">Ses bilen ýazdyr</string>
-    <string name="omnix_chat_dictation_stop">Ýazdyrmany bes et</string>
+    <string name="omnix_chat_dictation_hint">Gürläň, men ýazýaryn</string>
     <string name="omnix_chat_network_error">Toryň kakyty. Baglanyşygy barlaň we gaýtalaryň.</string>
     <string name="omnix_chat_send_failed">Habar ugradylmady. Gaýtadan synanyşyň.</string>
     <string name="omnix_chat_retry">Gaýtala</string>
@@ -223,8 +223,8 @@
     <string name="omnix_translator_title">Terjimeçi</string>
     <string name="omnix_translator_i_speak">Terjime dili</string>
     <string name="omnix_translator_partner">Haýsy dilden</string>
-    <string name="omnix_translator_status_online">Onlaýn</string>
-    <string name="omnix_translator_status_offline">Oflaýn</string>
+    <string name="omnix_translator_status_online">Internet bilen</string>
+    <string name="omnix_translator_status_offline">Internetsiz</string>
     <string name="omnix_translator_to_ears">Maňa gulaklyga</string>
     <string name="omnix_translator_to_phone">Telefonda sesli</string>
     <string name="omnix_translator_pause">Arakesme</string>

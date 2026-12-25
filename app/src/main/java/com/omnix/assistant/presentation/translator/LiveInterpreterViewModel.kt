@@ -6,6 +6,7 @@ import com.omnix.assistant.data.preferences.SettingsDataStore
 import com.omnix.assistant.voice.conversation.ConversationInterpreter
 import com.omnix.assistant.voice.conversation.ConversationState
 import com.omnix.assistant.voice.conversation.TranslatorMicHold
+import com.omnix.assistant.voice.live.LiveMicMode
 import com.omnix.assistant.voice.orchestrator.OrchestratorMode
 import com.omnix.assistant.voice.orchestrator.VoiceInteractionOrchestrator
 import com.omnix.assistant.voice.wakeword.WakeWordEngine
@@ -54,6 +55,7 @@ class LiveInterpreterViewModel @Inject constructor(
 
     init {
         observeOrchestratorMode()
+        interpreter.checkOffline()
         // «Перевод в наушники» на экране «Наушники»: выключен — вслух на телефоне.
         viewModelScope.launch {
             settingsDataStore.translatorToHeadphonesFlow.collect { interpreter.setSplitEars(it) }
@@ -103,6 +105,10 @@ class LiveInterpreterViewModel @Inject constructor(
     fun setOutputToPhone(toPhone: Boolean) {
         viewModelScope.launch { settingsDataStore.setTranslatorToHeadphones(!toPhone) }
     }
+
+    fun setMic(mic: LiveMicMode) = interpreter.setMic(mic)
+
+    fun setOffline(offline: Boolean) = interpreter.setOffline(offline)
 
     fun downloadPack() = interpreter.downloadPack()
 
