@@ -609,8 +609,8 @@
         <item>Nauşnik aýrylanda aýdymy saklat</item>
         <item>Her gün 7:30-da howany aýt</item>
     </string-array>
-    <string name="omnix_translator_pack_title">%1$s dilini ýükläň — terjime gijikmesiz</string>
-    <string name="omnix_translator_pack_why">Telefon gürrüňdeşiňizi gürläp durka özi düşüner — has çalt we internetsiz. Takmynan 50 MB, bir gezek.</string>
+    <string name="omnix_translator_pack_title">%1$s dilini ýükläň — internetsiz terjime</string>
+    <string name="omnix_translator_pack_why">Häzir OMNIX bilen baglanyşyk ýok. Dil ýüklenen bolsa, terjime internetsiz hem işleýär. Takmynan 50 MB, bir gezek.</string>
     <string name="omnix_translator_pack_download">Ýükle</string>
     <string name="omnix_translator_pack_downloading">%1$s ýüklenýär…</string>
     <string name="omnix_translator_pack_progress">%1$s ýüklenýär… %2$d%%</string>

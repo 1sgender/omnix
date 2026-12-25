@@ -78,8 +78,9 @@ class SpeechHttpHandler(
         }
 
         val sttRequest = parsed ?: return error(ApiErrorCode.INVALID_REQUEST, requestId)
-        val wav = runCatching { java.util.Base64.getDecoder().decode(sttRequest.audioBase64) }.getOrNull()
-        if (wav == null || !com.omnix.server.stt.WavCheck.isPlausible(wav)) {
+        val audio = runCatching { java.util.Base64.getDecoder().decode(sttRequest.audioBase64) }.getOrNull()
+        val seconds = audio?.let { com.omnix.server.stt.SpeechAudio.of(it)?.seconds(it) }
+        if (audio == null || seconds == null) {
             logger.warn("malformed stt request", "requestId" to requestId)
             return error(ApiErrorCode.INVALID_REQUEST, requestId)
         }
@@ -111,11 +112,11 @@ class SpeechHttpHandler(
             "stt request accepted",
             "requestId" to requestId,
             "clientId" to client.clientId,
-            "audioBytes" to wav.size.toString()
+            "audioBytes" to audio.size.toString()
         )
-        return when (val outcome = stt.transcribe(wav, sttRequest.languageHint, sttRequest.prompt)) {
+        return when (val outcome = stt.transcribe(audio, sttRequest.languageHint, sttRequest.prompt)) {
             is com.omnix.server.stt.SttOutcome.Success -> {
-                recordStt(client, requestId, wav.size, outcome.text)
+                recordStt(client, requestId, seconds, outcome.text)
                 HttpResponseContext(
                     status = 200,
                     body = json.encodeToString(
@@ -144,16 +145,16 @@ class SpeechHttpHandler(
     /**
      * Цена распознавания в учёт бюджета. Провайдер (Whisper или Gemini) ответ не называет,
      * поэтому считаем по цене Gemini Flash — дороже Whisper: недосчитать хуже. Аудио Gemini
-     * тарифицирует ~32 токена в секунду; WAV 16 кГц моно 16 бит — 32 000 байт в секунду.
+     * тарифицирует ~32 токена в секунду.
      */
     private suspend fun recordStt(
         client: com.omnix.server.auth.AuthenticatedClient,
         requestId: String,
-        audioBytes: Int,
+        audioSeconds: Double,
         text: String
     ) {
         val repo = usageRepository ?: return
-        val inputTokens = (audioBytes / WAV_BYTES_PER_SECOND * AUDIO_TOKENS_PER_SECOND).toLong() + PROMPT_TOKENS
+        val inputTokens = (audioSeconds * AUDIO_TOKENS_PER_SECOND).toLong() + PROMPT_TOKENS
         val outputTokens = (text.length / CHARS_PER_TOKEN + 1).toLong()
         try {
             repo.record(
@@ -205,7 +206,6 @@ class SpeechHttpHandler(
         /** Корзина usage-записи распознавания: в счётчики голоса и текста не попадает. */
         const val STT_FEATURE = "stt"
         private const val STT_MODEL_LABEL = "stt-audio"
-        private const val WAV_BYTES_PER_SECOND = 32_000.0
         private const val AUDIO_TOKENS_PER_SECOND = 32
         private const val PROMPT_TOKENS = 60L
         private const val CHARS_PER_TOKEN = 3

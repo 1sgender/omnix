@@ -415,8 +415,7 @@ class ScreenTourTest {
         lines = listOf(
             ConversationLine(1, Speaker.THEM, "Good morning! How can I help you?", "Доброе утро! Чем могу помочь?", "en", "ru"),
             ConversationLine(2, Speaker.THEM, "The train leaves at nine.", "Поезд отправляется в девять.", "en", "ru")
-        ),
-        partial = "Your platform is"
+        )
     )
 
     @Composable

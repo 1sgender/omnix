@@ -144,6 +144,47 @@ class ConversationPiecesTest {
         assertEquals(1, out.size)
     }
 
+    /** Речь без пауз: слоги по 160 мс и щели между словами по 60 мс. */
+    private fun talk(ms: Int, amplitude: Int): List<ShortArray> =
+        List(ms / 220) { frames(160, amplitude) + frames(60, 30) }.flatten()
+
+    private fun translatorSegmenter() = UtteranceSegmenter(
+        endSilenceMs = 600,
+        maxUtteranceMs = 7_000,
+        absoluteFloor = 120.0,
+        quickEndAfterMs = 3_000,
+        quickEndSilenceMs = 220,
+        floorWindowMs = 3_000
+    )
+
+    private fun seconds(phrases: List<ShortArray>) = phrases.sumOf { it.size } / 16_000.0
+
+    @Test
+    fun `quiet talk that began before the translator is heard`() {
+        // Видео на компьютере уже идёт и звучит тихо: 25.12 переводчик принимал его за шум.
+        val video = talk(20_000, 400)
+        assertTrue("old way is deaf to it", seconds(feed(UtteranceSegmenter(), video)) < 2)
+        assertTrue(seconds(feed(translatorSegmenter(), video)) > 12)
+    }
+
+    @Test
+    fun `a steady hum is still not speech with the moving floor`() {
+        assertTrue(feed(translatorSegmenter(), frames(10_000, 1500)).isEmpty())
+        assertTrue(feed(translatorSegmenter(), frames(10_000, 20)).isEmpty())
+    }
+
+    @Test
+    fun `talk without a breath is split between words and nothing is lost`() {
+        val s = translatorSegmenter()
+        val out = feed(s, frames(1_000, 30) + talk(16_000, 6000) + frames(900, 30))
+        assertTrue("phrases ${out.size}", out.size >= 3)
+        assertTrue("longest", out.all { it.size <= 7_000 * 16 + 320 })
+        // Куски стыкуются без потерь: вместе они не короче самой речи.
+        assertTrue("seconds ${seconds(out)}", seconds(out) >= 15.5)
+        // Разрез — в щели между словами: последний кадр куска тихий.
+        out.dropLast(1).forEach { assertTrue(UtteranceSegmenter.rms(it.copyOfRange(it.size - 320, it.size)) < 100) }
+    }
+
     // ------------------------------------------------------------ speakers
 
     @Test
