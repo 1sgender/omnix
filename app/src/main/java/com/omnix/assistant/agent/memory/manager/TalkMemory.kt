@@ -40,8 +40,12 @@ interface TalkMemory {
     /** История для модели без скрытого. */
     fun visible(history: List<Message>): List<Message> = history
 
-    /** К найденным фактам добавляет сказанное в прошлых разговорах, в пределах обещанного объёма. */
-    suspend fun context(question: String, facts: Pair<String, String>, skip: Set<Long>): TalkContext = TalkContext(facts.first, facts.second)
+    /**
+     * К найденным фактам добавляет сказанное в прошлых разговорах, в пределах обещанного объёма.
+     * [about] — по чему искать: вопрос, который ссылается на прошлый, ищется вместе с ним.
+     */
+    suspend fun context(question: String, facts: Pair<String, String>, skip: Set<Long>, about: String = question): TalkContext =
+        TalkContext(facts.first, facts.second)
 
     /** Ответ из облака пришёл — можно доразобрать просьбы, принятые без интернета. */
     fun onCloudAnswered() = Unit
@@ -90,7 +94,7 @@ class OmnixTalkMemory @Inject constructor(
         return history.mapNotNull { message -> kept[message.id]?.let { if (it.text == message.text) message else message.copy(text = it.text) } }
     }
 
-    override suspend fun context(question: String, facts: Pair<String, String>, skip: Set<Long>): TalkContext = withContext(Dispatchers.Default) {
+    override suspend fun context(question: String, facts: Pair<String, String>, skip: Set<Long>, about: String): TalkContext = withContext(Dispatchers.Default) {
         val prefs = settings.current()
         if (!prefs.enabled || isCommand(question)) return@withContext TalkContext(facts.first, facts.second)
         val asked = RecallQuestion.of(question).asksToRecall
@@ -99,7 +103,7 @@ class OmnixTalkMemory @Inject constructor(
         val room = limit.room(known)
         val cloud = if (prefs.cloudPersonal) RecallBudget(room, minOf(room, HINT_CHARS)) else RecallBudget(0, 0)
         // Первый разбор долгой истории идёт в фоне: ответ его не ждёт, следующий вопрос уже получит прошлое.
-        val search = background.async { said.recall(question, skip, cloud, RecallBudget(LOCAL_ASKED, HINT_CHARS)) }
+        val search = background.async { said.recall(question, skip, cloud, RecallBudget(LOCAL_ASKED, HINT_CHARS), about) }
         val excerpts = withTimeoutOrNull(if (asked) WAIT_ASKED_MS else WAIT_HINT_MS) { search.await() } ?: SaidExcerpts()
         TalkContext(join(known, excerpts.cloud), join(facts.second, excerpts.localOnly), excerpts.quote?.let { it.turn.copy(text = it.text) })
     }

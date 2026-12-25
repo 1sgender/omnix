@@ -33,7 +33,7 @@ CompositeLocalAiExecutor
 | Полоса (spec) | Реализация в коде | Примеры |
 |---|---|---|
 | **LOCAL TOOL** | `FastCommandRouter.route()` → `ExecutionDecisionEngine.tryDeviceTool()` (P1, `DecisionReason.FAST_ROUTER_CONFIDENT`); без LLM вообще | «Открой Telegram», «Громкость 50%», «Поставь таймер», «Включи Bluetooth» |
-| **LOCAL AI** | `OnDeviceLocalAi` (Qwen, авто-загрузка) + `WorkflowExecutor` (процедурные макросы) через `LocalAiExecutorAdapter` (P2); AGENT-полоса (P4, `CognitivePlanner` + локальные tools) — многошаговые планы тоже исполняются локально | классификация, простая интерпретация, **короткий перевод** (`LocalLlmTranslationProvider`), разрешение контекста (`WorkingMemory`/`AnaphoraContextEngine`), memory retrieval (локальная Room) |
+| **LOCAL AI** | `OnDeviceLocalAi` (Qwen, авто-загрузка) + `WorkflowExecutor` (процедурные макросы) через `LocalAiExecutorAdapter` (P2); AGENT-полоса (P4, `CognitivePlanner` + локальные tools) — многошаговые планы тоже исполняются локально | классификация, простая интерпретация, **короткий перевод** (`LocalLlmTranslationProvider`), имя вместо «ему» сразу после звонка (`WorkingMemory`/`ReferenceResolver`), memory retrieval (локальная Room) |
 | **CLOUD** | `runCloud()` (P3) + облачный `LlmTranslationProvider` | reasoning, research, long documents (перевод >500 символов), требует сеть (`requiresWeb`), большой контекст, всё, что локальные полосы честно не взяли |
 
 Ключевые свойства (все закреплены тестами/инвариантами):

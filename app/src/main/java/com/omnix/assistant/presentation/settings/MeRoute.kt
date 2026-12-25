@@ -49,11 +49,13 @@ fun MeRoute(
     modifier: Modifier = Modifier,
     settingsViewModel: SettingsViewModel = hiltViewModel(),
     appearanceViewModel: AppearanceViewModel = hiltViewModel(),
-    aiModelViewModel: AiModelViewModel = hiltViewModel()
+    aiModelViewModel: AiModelViewModel = hiltViewModel(),
+    copyViewModel: MemoryCopyViewModel = hiltViewModel()
 ) {
     val settings by settingsViewModel.uiState.collectAsStateWithLifecycle()
     val appearance by appearanceViewModel.uiState.collectAsStateWithLifecycle()
     val isAdmin = aiModelViewModel.admin.collectAsStateWithLifecycle().value.isAdmin
+    val copy by copyViewModel.state.collectAsStateWithLifecycle()
 
     val license = settings.licenseInfo?.takeIf { it.isActivated && !it.isExpired }
     val appearanceValue = stringResource(
@@ -100,7 +102,13 @@ fun MeRoute(
                     sectionRow(OmnixSparkLineIcon, R.string.omnix_ai_title, SECTION_ANSWER_STYLE),
                     MeRow(OmnixMemoryLineIcon, stringResource(R.string.omnix_me_row_memory), "", OmnixDestination.Memory)
                         .takeIf { isAdmin },
-                    sectionRow(OmnixFolderLineIcon, R.string.omnix_copy_title, SECTION_MEMORY_COPY),
+                    sectionRow(
+                        icon = OmnixFolderLineIcon,
+                        label = R.string.omnix_copy_title,
+                        section = SECTION_MEMORY_COPY,
+                        // Без кода копию не открыть, поэтому строка просит его записать.
+                        value = if (copy.askToSaveCode) stringResource(R.string.omnix_copy_me_code) else ""
+                    ),
                     // Всё, что скачивается на телефон: ИИ, голоса, распознавание.
                     sectionRow(OmnixOnDeviceLineIcon, R.string.omnix_offline_title, SECTION_OFFLINE_SPEECH)
                 )

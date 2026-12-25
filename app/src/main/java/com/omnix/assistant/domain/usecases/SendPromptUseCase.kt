@@ -25,6 +25,7 @@ import com.omnix.assistant.agent.tools.accessibility.ScreenContentPrivacy
 import com.omnix.assistant.core.request.RequestIds
 import com.omnix.assistant.core.result.Resource
 import com.omnix.assistant.domain.chat.ChatHistoryWindow
+import com.omnix.assistant.domain.chat.FollowUp
 import com.omnix.assistant.domain.models.Message
 import com.omnix.assistant.domain.models.MessageRole
 import com.omnix.assistant.domain.models.PromptExecutionResult
@@ -107,7 +108,8 @@ class SendPromptUseCase @Inject constructor(
         // нажать «Новый чат» или открыть старый — ответ не должен уйти туда.
         val conversationId = conversationStore.currentId.value
 
-        // 1. Фиксируем последнюю реплику (для анафоры) и разрешаем контекст.
+        // 1. Фиксируем реплику. Имя вместо «ему» подставляется только в команду «напиши ему» сразу
+        //    после звонка: всё остальное уходит к ИИ и в память дословно.
         memoryManager.workingMemory.enterConversation(conversationId)
         memoryManager.workingMemory.setLastMessage(trimmedPrompt)
         val resolvedPrompt = memoryManager.workingMemory.resolveContextualQuery(trimmedPrompt)
@@ -128,9 +130,8 @@ class SendPromptUseCase @Inject constructor(
         val earlierUserTexts = talks.visible(messageRepository.getRecentMessages(limit = 11))
             .filter { it.role == MessageRole.USER && it.text != trimmedPrompt }
             .map { it.text }
-        val toRemember = if (memoryRequest == null) resolvedPrompt else talks.toRemember(asked)?.replace(HiddenWords.GAP, " ")
+        val toRemember = if (memoryRequest == null) trimmedPrompt else talks.toRemember(asked)?.replace(HiddenWords.GAP, " ")
         if (!toRemember.isNullOrBlank()) memoryManager.processTurnGovernance(toRemember, earlierUserTexts)
-        memoryManager.workingMemory.updateEntityFromResponse(trimmedPrompt)
 
         // H-02 / Refactor #3: ЕДИНСТВЕННОЕ место на запросе, где вызывается
         // PrivacyClassifier.classifySafely с полным контекстом (текст +
@@ -155,8 +156,9 @@ class SendPromptUseCase @Inject constructor(
         // убирает round-trip «LLM просит RecallMemoryTool → второй вызов».
         // Memory 2.0: объём — по намерению вопроса; чувствительное — только модели на телефоне.
         // К фактам добавляется сказанное в прошлых разговорах: не то, что и так видно в истории.
-        val facts = memoryManager.buildMemoryContexts(resolvedPrompt)
-        val talk = talks.context(resolvedPrompt, facts, skip = recent.mapTo(hashSetOf(asked.id)) { it.id })
+        val about = FollowUp.searchText(resolvedPrompt, history)
+        val facts = memoryManager.buildMemoryContexts(about)
+        val talk = talks.context(resolvedPrompt, facts, skip = recent.mapTo(hashSetOf(asked.id)) { it.id }, about = about)
         // Деньги, здоровье, документы в облако не уходят: телефон отвечает сам словами человека.
         talk.quote?.let { said ->
             return answerOnPhone(context.getString(R.string.omnix_memory_quote, quoteDate(said.atMs), said.text), requestId, conversationId)
@@ -257,7 +259,6 @@ class SendPromptUseCase @Inject constructor(
                     } else {
                         saveAssistantMessage(persistedText, exec.executionType, requestId, conversationId)
                     }
-                    memoryManager.workingMemory.updateEntityFromResponse(persistedText)
                 }
                 is PromptExecutionResult.ConfirmationRequired -> {
                     saveAssistantMessage(exec.promptMessage, null, requestId, conversationId)

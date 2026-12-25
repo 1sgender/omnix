@@ -132,7 +132,7 @@ fun HomeRoute(
         ),
         onAllowBackground = { BatteryOptimizationHelper.requestIgnoreBatteryOptimizations(context) },
         onDismissBackground = { backgroundCardDismissed = true },
-        notice = memoryCopyNotice(onOpen)
+        notice = restoreNotice(onOpen)
     )
 
     if (modelSheetOpen) {
@@ -145,19 +145,19 @@ fun HomeRoute(
     }
 }
 
-/** Новому приложению — предложение вернуть память; когда копия уже есть — просьба записать её код. */
+/**
+ * Только что установленному приложению — предложение вернуть память из копии.
+ * Просьба записать код живёт в «Я»: главная ради неё не меняется (владелец 25.12).
+ */
 @Composable
-private fun memoryCopyNotice(onOpen: (OmnixDestination) -> Unit): HomeNotice? {
+private fun restoreNotice(onOpen: (OmnixDestination) -> Unit): HomeNotice? {
     val viewModel: MemoryCopyViewModel = hiltViewModel()
     val copy by viewModel.state.collectAsStateWithLifecycle()
-    val open = { onOpen(OmnixDestination.SettingsSection(SECTION_MEMORY_COPY)) }
-    return when {
-        copy.offerRestore -> HomeNotice(
-            stringResource(R.string.omnix_copy_home_restore), stringResource(R.string.omnix_copy_home_restore_action), open, viewModel::closeOffer
-        )
-        copy.askToSaveCode -> HomeNotice(
-            stringResource(R.string.omnix_copy_home_code), stringResource(R.string.omnix_copy_code_show), open, viewModel::remindLater
-        )
-        else -> null
-    }
+    if (!copy.offerRestore) return null
+    return HomeNotice(
+        message = stringResource(R.string.omnix_copy_home_restore),
+        action = stringResource(R.string.omnix_copy_home_restore_action),
+        onAction = { onOpen(OmnixDestination.SettingsSection(SECTION_MEMORY_COPY)) },
+        onDismiss = viewModel::closeOffer
+    )
 }

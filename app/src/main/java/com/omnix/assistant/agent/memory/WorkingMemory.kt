@@ -1,9 +1,7 @@
 package com.omnix.assistant.agent.memory
 
-import com.omnix.assistant.agent.memory.context.AnaphoraContextEngine
 import com.omnix.assistant.agent.memory.context.ContextSlot
 import com.omnix.assistant.agent.memory.context.ConversationContext
-import com.omnix.assistant.agent.memory.context.ReferenceResolution
 import com.omnix.assistant.agent.memory.context.ReferenceResolver
 import java.util.LinkedHashMap
 import javax.inject.Inject
@@ -13,9 +11,8 @@ import javax.inject.Singleton
  * Слой 1: Working Memory (оперативная память текущего диалога).
  *
  * v0.2: вместо одной строки lastEntity хранится структурированный
- * [ConversationContext] со слотами (приложение, контакт, человек, место, файл).
- * Разрешение местоимений идёт через [ReferenceResolver]; если подходящего
- * слота нет, диалоговый слой обязан задать уточняющий вопрос.
+ * [ConversationContext] со слотами (приложение, контакт, место, файл). В них попадает только то,
+ * что OMNIX сделал сам; о ком и о чём разговор, решает ИИ по истории (см. [ReferenceResolver]).
  *
  * [contextStore] — вспомогательный кэш observation-данных (battery_percent,
  * current_time, wifi_enabled, ...). Пункт аудита #10: ограничен LRU-емкостью
@@ -24,7 +21,6 @@ import javax.inject.Singleton
  */
 @Singleton
 class WorkingMemory @Inject constructor(
-    private val anaphoraEngine: AnaphoraContextEngine,
     private val referenceResolver: ReferenceResolver
 ) {
     companion object {
@@ -36,6 +32,9 @@ class WorkingMemory @Inject constructor(
 
         /** Записи contextStore о самом разговоре (last_app, last_contact, …), а не о телефоне. */
         private const val DIALOGUE_KEY_PREFIX = "last_"
+
+        /** «Ему» — это тот, кому звонили или писали в прошлой реплике: дальше разговор мог уйти к другому. */
+        private const val REFERENCE_TURNS = 1
     }
 
     /** Запись кэша с моментом последнего обращения (для TTL). */
@@ -59,15 +58,12 @@ class WorkingMemory @Inject constructor(
 
     private var conversationId: Long? = null
 
-    // ------------------------------------------------------------- слоты
+    /** Номер реплики человека и реплики, в которых OMNIX звонил/писал и показывал погоду. */
+    private var turn = 0
+    private var contactTurn = 0
+    private var locationTurn = 0
 
-    @Synchronized
-    fun setLastEntity(entity: String) {
-        val clean = entity.trim()
-        if (clean.isBlank()) return
-        context = context.with(ContextSlot.PERSON, clean).copy(lastTopic = clean)
-        contextStore["last_entity"] = TimedEntry(clean, System.currentTimeMillis())
-    }
+    // ------------------------------------------------------------- слоты
 
     @Synchronized
     fun setLastApp(app: String) {
@@ -81,6 +77,7 @@ class WorkingMemory @Inject constructor(
     @Synchronized
     fun setLastContact(contact: String) {
         context = context.with(ContextSlot.CONTACT, contact)
+        contactTurn = turn
         contextStore["last_contact"] = TimedEntry(contact, System.currentTimeMillis())
     }
 
@@ -90,6 +87,7 @@ class WorkingMemory @Inject constructor(
     @Synchronized
     fun setLastLocation(location: String) {
         context = context.with(ContextSlot.LOCATION, location)
+        locationTurn = turn
         contextStore["last_location"] = TimedEntry(location, System.currentTimeMillis())
     }
 
@@ -106,6 +104,7 @@ class WorkingMemory @Inject constructor(
     fun setLastMessage(message: String) {
         val clean = message.trim()
         if (clean.isBlank()) return
+        turn++
         context = context.copy(lastMessage = clean)
         contextStore["last_message"] = TimedEntry(clean, System.currentTimeMillis())
     }
@@ -189,35 +188,15 @@ class WorkingMemory @Inject constructor(
 
     // ------------------------------------------------------- разрешение ссылок
 
-    /**
-     * Разрешает отсылки в запросе на основе структурированного контекста.
-     * Возвращает [ReferenceResolution], чтобы вызывающий слой мог отличить
-     * «переписал запрос» от «нужно уточнение у пользователя».
-     */
+    /** «Напиши ей» сразу после звонка маме → «напиши маме»; остальное — без изменений. */
     @Synchronized
-    fun resolveReference(rawQuery: String): ReferenceResolution =
-        referenceResolver.resolve(rawQuery, context)
-
-    /**
-     * Совместимый со старым кодом вариант: возвращает переписанный запрос,
-     * а если разрешить ссылку нельзя — исходный запрос без изменений
-     * (подстановка «наугад» недопустима).
-     */
-    @Synchronized
-    fun resolveContextualQuery(rawQuery: String): String =
-        when (val resolution = resolveReference(rawQuery)) {
-            is ReferenceResolution.Resolved -> resolution.rewrittenQuery
-            is ReferenceResolution.NeedsClarification -> rawQuery
-            ReferenceResolution.NoReference -> rawQuery
-        }
-
-    /**
-     * Обновляет тему диалога по тексту ответа ассистента.
-     */
-    @Synchronized
-    fun updateEntityFromResponse(text: String) {
-        anaphoraEngine.extractEntity(text)?.let { setLastEntity(it) }
-    }
+    fun resolveContextualQuery(rawQuery: String): String = referenceResolver.rewrite(
+        rawQuery,
+        context.copy(
+            lastContact = context.lastContact.takeIf { turn - contactTurn <= REFERENCE_TURNS },
+            lastLocation = context.lastLocation.takeIf { turn - locationTurn <= REFERENCE_TURNS }
+        )
+    )
 
     @Synchronized
     fun getWorkingContextSummary(): String = context.summary()

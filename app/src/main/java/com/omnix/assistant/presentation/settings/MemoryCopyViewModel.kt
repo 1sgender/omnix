@@ -36,7 +36,7 @@ sealed interface BackupMessage {
     data class Failed(val kind: MemoryBackupException.Kind?) : BackupMessage
 }
 
-/** «Копия памяти»: экран в «Я» для каждого и карточки на главной. */
+/** «Копия памяти»: экран и строка в «Я» для каждого, предложение вернуть память на главной. */
 @HiltViewModel
 class MemoryCopyViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -61,7 +61,6 @@ class MemoryCopyViewModel @Inject constructor(
         copies.codeWrittenDown()
         hideCode()
     }
-    fun remindLater() = quietly { copies.remindLater() }
     fun closeOffer() = quietly { copies.closeOffer() }
     fun disconnectCloud() = quietly { copies.setCloud(null) }
     fun clearMessage() = _screen.update { it.copy(message = null) }

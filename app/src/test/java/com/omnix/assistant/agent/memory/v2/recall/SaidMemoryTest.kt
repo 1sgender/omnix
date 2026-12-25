@@ -1,5 +1,8 @@
 package com.omnix.assistant.agent.memory.v2.recall
 
+import com.omnix.assistant.domain.chat.FollowUp
+import com.omnix.assistant.domain.models.Message
+import com.omnix.assistant.domain.models.MessageRole
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,6 +48,26 @@ class SaidMemoryTest {
         assertTrue(recall("Напомни, когда мы летим в Стамбул?").cloud.contains("двенадцатого марта"))
         assertTrue(recall("Как зовут мою собаку?").cloud.contains("Рекс"))
         assertEquals("", recall("Сколько будет два плюс два?").cloud)
+    }
+
+    @Test
+    fun `a question about him is searched with the question before it`() = runTest {
+        say("Мой брат раньше жил в Мары")
+        say("Какая сегодня погода?")
+        val history = listOf(Message(role = MessageRole.USER, text = "Где живёт мой брат?"))
+        val question = "а где он жил раньше?"
+        val found = memory.recall(question, emptySet(), budget, budget, about = FollowUp.searchText(question, history))
+        assertTrue(found.cloud, found.cloud.contains("Мары"))
+    }
+
+    @Test
+    fun `a follow-up about money is not answered with the same quote again`() = runTest {
+        say("Моя зарплата 14 тысяч манат")
+        val history = listOf(Message(role = MessageRole.USER, text = "Напомни, какая у меня зарплата?"))
+        val question = "а это много?"
+        val found = memory.recall(question, emptySet(), budget, budget, about = FollowUp.searchText(question, history))
+        assertEquals("", found.cloud)
+        assertNull(found.quote)
     }
 
     @Test

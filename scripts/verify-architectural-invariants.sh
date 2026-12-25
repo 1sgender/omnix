@@ -486,7 +486,7 @@ check "EAR-MODE: audit documentation exists" \
 # ---- MEMORY: три уровня + retrieval перед LLM («relevant memories only») ----
 # Memory 2.0 (16.12): тот же отбор под вопрос, плюс отдельный блок только для модели на телефоне.
 check "MEMORY: retrieval stage wired in SendPromptUseCase (query -> relevant only)" \
-      "buildMemoryContexts(resolvedPrompt)" \
+      "buildMemoryContexts(about)" \
       "$APP/java/com/omnix/assistant/domain/usecases/SendPromptUseCase.kt"
 check "MEMORY: ExecutionRequest carries bounded memoryContext" \
       "val memoryContext: String = \"\"" \

@@ -49,6 +49,8 @@ import com.omnix.assistant.presentation.devices.MyEarbudsSection
 import com.omnix.assistant.presentation.gate.EarbudsGateScreen
 import com.omnix.assistant.presentation.gate.EarbudsGateStep
 import com.omnix.assistant.presentation.gate.EarbudsGateUiState
+import com.omnix.assistant.presentation.home.HomeNotice
+import com.omnix.assistant.presentation.home.HomeScreen
 import com.omnix.assistant.presentation.localmodel.OfflinePackDialog
 import com.omnix.assistant.presentation.permission.PermissionSettingsDialog
 import com.omnix.assistant.presentation.reminders.RemindersScreen
@@ -89,6 +91,7 @@ import com.omnix.assistant.presentation.settings.TariffsScreen
 import com.omnix.assistant.presentation.settings.TariffsUiState
 import com.omnix.assistant.presentation.state.ClipCapability
 import com.omnix.assistant.presentation.state.ClipState
+import com.omnix.assistant.presentation.state.OmnixUiState
 import com.omnix.assistant.presentation.translator.TranslatorScreen
 import com.omnix.assistant.voice.conversation.ConversationLine
 import com.omnix.assistant.voice.conversation.ConversationState
@@ -260,8 +263,16 @@ class ScreenTourTest {
         },
         Shot("40_permissions_missing_light", light = true) {
             PermissionsScreen(setOf(AccessItem.MICROPHONE, AccessItem.CALLS), Modifier.systemBarsPadding(), onBack = {})
-        }
+        },
+        Shot("41_home") { Home() },
+        Shot("42_home_message") { Home(HomeNotice("Уже пользовались OMNIX? Верните память из копии.", "Вернуть", onAction = {}, onDismiss = {})) }
     )
+
+    /** Главная с местом под нижние вкладки: плитки обязаны поместиться целиком и рядом с карточкой. */
+    @Composable
+    private fun Home(notice: HomeNotice? = null) {
+        HomeScreen(state = OmnixUiState(), modifier = Modifier.systemBarsPadding().padding(bottom = 80.dp), notice = notice)
+    }
 
     @Composable
     private fun Profile() {

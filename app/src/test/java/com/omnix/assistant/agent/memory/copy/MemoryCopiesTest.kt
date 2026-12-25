@@ -42,7 +42,6 @@ class MemoryCopiesTest {
         override var cloudPrint: String? = null
         override var eraseDue = false
         override var offerClosed = false
-        override var remindAfter = 0L
     }
 
     private class Place(var works: Boolean = true) : CopyPlace {
@@ -105,6 +104,8 @@ class MemoryCopiesTest {
         assertEquals(MemoryCopies.Outcome.DONE, old.copies.make())
         val code = old.notes.code!!
         assertTrue(old.copies.state.value.askToSaveCode)
+        old.copies.codeWrittenDown()
+        assertFalse(old.copies.state.value.askToSaveCode)
 
         val fresh = Phone()
         fresh.copies.refresh()

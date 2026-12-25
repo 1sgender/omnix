@@ -26,7 +26,6 @@ import com.omnix.assistant.agent.localai.LocalModelRuntime
 import com.omnix.assistant.agent.localai.LocalModelState
 import com.omnix.assistant.agent.localai.OnDeviceLocalAi
 import com.omnix.assistant.agent.memory.WorkingMemory
-import com.omnix.assistant.agent.memory.context.AnaphoraContextEngine
 import com.omnix.assistant.agent.memory.context.ReferenceResolver
 import com.omnix.assistant.agent.memory.semantic.SemanticTextMatcher
 import com.omnix.assistant.agent.model.ToolExecutionResult
@@ -315,7 +314,7 @@ object BenchmarkHarness {
             ToolDiscoveryEngine(SemanticTextMatcher())
         )
         val toolExecutor = ToolExecutor(registry, ToolPermissionManager(FakeCapabilityRegistry.create()))
-        val workingMemory = WorkingMemory(AnaphoraContextEngine(), ReferenceResolver())
+        val workingMemory = WorkingMemory(ReferenceResolver())
 
         val runtime = SimulatedLocalRuntime()
         val localAi = OnDeviceLocalAi(

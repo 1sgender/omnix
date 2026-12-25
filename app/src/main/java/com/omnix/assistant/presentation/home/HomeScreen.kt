@@ -135,13 +135,15 @@ fun HomeScreen(
     // При включённом OMNIX над блоками ещё плашка наушников и выбор модели —
     // логотип уступает им место, чтобы всё влезло без прокрутки.
     val compactLogo = on && showCards
+    // Карточка с сообщением берёт место у логотипа: плитки внизу остаются целиком.
+    val message = showCards && (state.assistantPowerError != null || backgroundRestricted || notice != null)
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         // The logo gives up size on short screens before anything else.
-        val targetLogo = if (compactLogo) {
-            (maxHeight * 0.36f).coerceIn(LOGO_COMPACT_MIN, LOGO_COMPACT_MAX)
-        } else {
-            (maxHeight * 0.44f).coerceIn(LOGO_MIN, LOGO_MAX)
+        val targetLogo = when {
+            message -> (maxHeight * 0.2f).coerceIn(LOGO_MESSAGE_MIN, LOGO_MESSAGE_MAX)
+            compactLogo -> (maxHeight * 0.36f).coerceIn(LOGO_COMPACT_MIN, LOGO_COMPACT_MAX)
+            else -> (maxHeight * 0.44f).coerceIn(LOGO_MIN, LOGO_MAX)
         }
         val logoSize by animateDpAsState(
             targetValue = targetLogo,
@@ -214,6 +216,7 @@ fun HomeScreen(
             }
 
             Spacer(Modifier.weight(0.8f))
+            if (message) Spacer(Modifier.height(10.dp))
 
             AnimatedVisibility(
                 visible = showCards,
@@ -759,4 +762,6 @@ private val LOGO_MIN = 220.dp
 private val LOGO_MAX = 340.dp
 private val LOGO_COMPACT_MIN = 190.dp
 private val LOGO_COMPACT_MAX = 300.dp
+private val LOGO_MESSAGE_MIN = 110.dp
+private val LOGO_MESSAGE_MAX = 190.dp
 private val PillShape = RoundedCornerShape(16.dp)

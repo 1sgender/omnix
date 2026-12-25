@@ -1,6 +1,5 @@
 package com.omnix.assistant.agent.memory
 
-import com.omnix.assistant.agent.memory.context.AnaphoraContextEngine
 import com.omnix.assistant.agent.memory.context.ReferenceResolver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -20,7 +19,7 @@ class WorkingMemoryTest {
 
     @Before
     fun setUp() {
-        memory = WorkingMemory(AnaphoraContextEngine(), ReferenceResolver())
+        memory = WorkingMemory(ReferenceResolver())
     }
 
     // ===========================================
@@ -165,28 +164,47 @@ class WorkingMemoryTest {
     }
 
     @Test
-    fun `another chat starts without the topic of the previous one`() {
+    fun `another chat starts without the people and places of the previous one`() {
         memory.enterConversation(1L)
-        memory.setLastEntity("Gorilla Glass Victus")
         memory.setLastContact("Айна")
+        memory.setLastLocation("Мары")
         memory.put("battery_percent", 80)
 
         memory.enterConversation(2L)
 
-        assertNull(memory.context.lastTopic)
         assertNull(memory.getLastContact())
-        assertNull(memory.get("last_entity"))
+        assertNull(memory.context.lastLocation)
+        assertNull(memory.get("last_contact"))
         assertEquals("Состояние телефона от чата не зависит", 80, memory.get("battery_percent"))
     }
 
     @Test
-    fun `the next message of the same chat keeps the topic`() {
+    fun `the next message of the same chat keeps them`() {
         memory.enterConversation(1L)
-        memory.setLastEntity("Кофейня")
+        memory.setLastContact("Айна")
 
         memory.enterConversation(1L)
 
-        assertEquals("Кофейня", memory.context.lastTopic)
+        assertEquals("Айна", memory.getLastContact())
+    }
+
+    @Test
+    fun `write to her means the person called in the previous message`() {
+        memory.setLastMessage("позвони маме")
+        memory.setLastContact("мама")
+        memory.setLastMessage("напиши ей, что я опоздаю")
+
+        assertEquals("напиши маме, что я опоздаю", memory.resolveContextualQuery("напиши ей, что я опоздаю"))
+    }
+
+    @Test
+    fun `later in the talk her may be someone else and the phrase stays as said`() {
+        memory.setLastMessage("позвони маме")
+        memory.setLastContact("мама")
+        memory.setLastMessage("у моей сестры завтра день рождения")
+        memory.setLastMessage("напиши ей поздравление")
+
+        assertEquals("напиши ей поздравление", memory.resolveContextualQuery("напиши ей поздравление"))
     }
 
     @Test
