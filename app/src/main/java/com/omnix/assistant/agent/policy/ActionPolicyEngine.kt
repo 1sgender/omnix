@@ -5,6 +5,10 @@ import com.omnix.assistant.agent.pc.PcPowerTool
 import com.omnix.assistant.agent.core.OmniTool
 import com.omnix.assistant.agent.model.ToolCall
 import com.omnix.assistant.agent.model.ToolRisk
+import com.omnix.assistant.agent.tools.accessibility.UiClickTool
+import com.omnix.assistant.agent.tools.accessibility.screen.ScreenRisk
+import com.omnix.assistant.agent.tools.accessibility.screen.ScreenStepsTool
+import com.omnix.assistant.agent.tools.accessibility.screen.ScreenWords
 import com.omnix.assistant.agent.tools.communication.MessageArgs
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -32,7 +36,9 @@ import javax.inject.Singleton
  *    («Отправь Ивану 50 000» — обязательное подтверждение);
  *  - PAYMENT-инструменты → подтверждение всегда;
  *  - DELETE-инструменты (delete, wipe, clear) → подтверждение всегда;
- *  - accessibility-запись (type_text/ui_click в чужих приложениях) → всегда;
+ *  - нажатия в чужих приложениях (ui_click, screen_steps): отправка, удаление, деньги, согласия и
+ *    доступы → всегда ([ScreenRisk]); открыть, полистать, найти — без вопроса (решение владельца 25.12);
+ *    ввод текста в поле под курсором (type_text) → всегда;
  *  - AUTOMATION-происхождение + CALL/MESSAGE → подтверждение всегда
  *    (триггер-событие не имеет права звонить/писать самостоятельно, S-3).
  *
@@ -81,6 +87,7 @@ class ActionPolicyEngine @Inject constructor(
             }
 
             ActionCategory.ACCESSIBILITY_WRITE -> {
+                if (call.toolId in SCREEN_TOOLS && origin == ActionOrigin.USER_REQUEST) return screenDecision(call)
                 val preview = call.arguments["text"]?.jsonPrimitive?.contentOrNull?.take(60)
                 return PolicyDecision.RequireConfirmation(
                     prompt = if (preview.isNullOrBlank()) {
@@ -185,6 +192,20 @@ class ActionPolicyEngine @Inject constructor(
 
     // ------------------------------------------------------------ helpers
 
+    /** Спрашиваем один раз и до начала — и называем именно те кнопки, которые нельзя нажимать молча. */
+    private fun screenDecision(call: ToolCall): PolicyDecision {
+        val risky = ScreenStepsTool.stepsOf(call)?.let(ScreenRisk::riskySteps).orEmpty()
+        if (risky.isEmpty()) {
+            return PolicyDecision.Allow(ActionRiskLevel.LOW, "Screen steps without sending, deleting, paying or consent")
+        }
+        return PolicyDecision.RequireConfirmation(
+            prompt = risky.joinToString(", ") { ScreenWords.todo(it) }.replaceFirstChar(Char::uppercase) + "? Подтвердите.",
+            forced = true,
+            risk = ActionRiskLevel.HIGH,
+            rationale = "Screen steps with ${risky.size} risky taps"
+        )
+    }
+
     private fun moneyInArguments(call: ToolCall): Long? {
         // Структурная сумма: имя поля amount/sum/total/price/cost — само
         // денежный контекст («15000» в поле amount — деньги, а не «номер 25»).
@@ -264,6 +285,8 @@ class ActionPolicyEngine @Inject constructor(
     companion object {
         /** Имена полей-сумм: их значение — деньги даже без валютного контекста. */
         private val MONEY_KEYS = setOf("amount", "sum", "total", "price", "cost")
+
+        private val SCREEN_TOOLS = setOf(UiClickTool.TOOL_ID, ScreenStepsTool.TOOL_ID)
 
         /** Ответ в мессенджер через уведомление (MessengerReplyTool). */
         const val MESSENGER_REPLY_TOOL_ID = "communication.messenger_reply"

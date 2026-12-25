@@ -446,6 +446,41 @@ class WakeWordHandoffTest {
     }
 
     @Test
+    fun `полная команда уходит через полсекунды тишины, вопрос ждёт дольше`() = runTest {
+        buildOrchestrator()
+        coEvery { sendPrompt.checkEarly(any()) } just Runs
+        coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } coAnswers { awaitCancellation() }
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.PartialResult("выключи фонарик")
+        advanceTimeBy(300L)
+        runCurrent()
+        coVerify(exactly = 1) { sendPrompt.checkEarly("выключи фонарик") }
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        advanceTimeBy(400L)
+        runCurrent()
+        assertEquals(OrchestratorMode.AI_THINKING, orchestrator.currentMode.value)
+    }
+
+    @Test
+    fun `незаконченная фраза ждёт прежние две с половиной секунды`() = runTest {
+        buildOrchestrator()
+        coEvery { sendPrompt.checkEarly(any()) } just Runs
+        coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } coAnswers { awaitCancellation() }
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.PartialResult("напомни мне вечером")
+        advanceTimeBy(2_000L)
+        runCurrent()
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        coVerify(exactly = 0) { sendPrompt.checkEarly(any()) }
+
+        advanceTimeBy(600L)
+        runCurrent()
+        assertEquals(OrchestratorMode.AI_THINKING, orchestrator.currentMode.value)
+    }
+
+    @Test
     fun `отмена на паузе после промежуточного текста не уходит в ИИ`() = runTest {
         buildOrchestrator()
         startListeningForCommand()

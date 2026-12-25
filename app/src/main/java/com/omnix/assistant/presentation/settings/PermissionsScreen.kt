@@ -80,6 +80,16 @@ enum class AccessItem(val needed: Boolean) {
         }
 }
 
+/** Рисовать поверх других приложений можно и через специальные возможности, и с отдельным разрешением. */
+@Composable
+internal fun rememberCanShowOverApps(): Boolean {
+    val context = LocalContext.current
+    val read = { AccessItem.OVERLAY.isGranted(context) || AccessItem.ACCESSIBILITY.isGranted(context) }
+    var allowed by remember { mutableStateOf(read()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { allowed = read() }
+    return allowed
+}
+
 private fun AccessItem.isGranted(context: Context): Boolean = when (this) {
     AccessItem.BACKGROUND -> BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context)
     AccessItem.NOTIFICATIONS -> NotificationManagerCompat.from(context).areNotificationsEnabled()
@@ -243,7 +253,7 @@ internal fun rememberPermissionRequest(onResult: () -> Unit): (List<String>) -> 
 /** Страница OMNIX в настройках Android: разрешения, уведомления, батарея. */
 internal fun openAppDetails(context: Context) = context.openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
 
-private fun openOverlaySettings(context: Context) = context.openSettings(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+internal fun openOverlaySettings(context: Context) = context.openSettings(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
 
 private fun Context.openSettings(action: String) {
     val intent = Intent(action)

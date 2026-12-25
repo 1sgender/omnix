@@ -17,7 +17,6 @@ import com.omnix.assistant.agent.tools.accessibility.OmnixAccessibilityService
 import com.omnix.assistant.agent.tools.device.BackgroundLaunchExecutor
 import com.omnix.assistant.agent.tools.device.ScreenLauncher
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -182,25 +181,23 @@ class TelegramTool @Inject constructor(
         }
 
         if (OmnixAccessibilityService.isServiceRunning()) {
-            var waited = 0L
-            while (waited < SEND_WAIT_MS) {
-                delay(SEND_POLL_MS)
-                waited += SEND_POLL_MS
-                val click = OmnixAccessibilityService.clickExactDescription(
-                    MessengerApp.TELEGRAM.packages,
-                    SEND_BUTTON_LABELS
+            // Нажимаем, как только чат открылся и наш текст встал в поле: ждать по таймеру незачем.
+            val click = OmnixAccessibilityService.awaitOnScreen(SEND_WAIT_MS) {
+                OmnixAccessibilityService.clickExactDescription(
+                    packages = MessengerApp.TELEGRAM.packages,
+                    descriptions = SEND_BUTTON_LABELS,
+                    typed = text.take(MAX_TEXT_CHARS)
+                ).takeIf { it is AccessibilityActionResult.Performed || it is AccessibilityActionResult.PrivacyBlocked }
+            }
+            if (click is AccessibilityActionResult.Performed) {
+                return ToolExecutionResult.success(
+                    summary = "Отправил в Telegram: $label.",
+                    data = buildJsonObject {
+                        put("action", "send")
+                        put("chat", label)
+                        put("via", "chat")
+                    }
                 )
-                if (click is AccessibilityActionResult.Performed) {
-                    return ToolExecutionResult.success(
-                        summary = "Отправил в Telegram: $label.",
-                        data = buildJsonObject {
-                            put("action", "send")
-                            put("chat", label)
-                            put("via", "chat")
-                        }
-                    )
-                }
-                if (click is AccessibilityActionResult.PrivacyBlocked) break
             }
         }
         return ToolExecutionResult.userActionRequired(
@@ -260,7 +257,6 @@ class TelegramTool @Inject constructor(
         const val MIN_USERNAME = 5
         const val MAX_TEXT_CHARS = 4_000
         const val SEND_WAIT_MS = 4_000L
-        const val SEND_POLL_MS = 400L
         val USERNAME = Regex("[A-Za-z][A-Za-z0-9_]{3,31}")
 
         /** Подпись кнопки отправки в Telegram на языках интерфейса владельцев. */

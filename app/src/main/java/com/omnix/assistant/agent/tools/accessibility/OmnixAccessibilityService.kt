@@ -6,6 +6,11 @@ import android.os.Bundle
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * OmnixAccessibilityService
@@ -35,11 +40,39 @@ class OmnixAccessibilityService : AccessibilityService() {
         private const val TAG = "OmnixAccessibility"
         private const val MAX_SCREEN_TEXT_CHARS = 20_000
         private const val MAX_SCREEN_NODES = 2_000
+        private const val LOOK_AGAIN_MS = 250L
 
         var instance: OmnixAccessibilityService? = null
             private set
 
         fun isServiceRunning(): Boolean = instance != null
+
+        /** Растёт с каждым изменением экрана: по нему ждут, пока чужое приложение откроется или дорисуется. */
+        private val screenVersion = MutableStateFlow(0L)
+
+        fun currentScreenVersion(): Long = screenVersion.value
+
+        /** @return true — экран изменился после версии [since], false — за [maxMs] ничего не произошло. */
+        suspend fun awaitScreenChange(since: Long, maxMs: Long): Boolean =
+            withTimeoutOrNull(maxMs) { screenVersion.first { it != since } } != null
+
+        /**
+         * Ждёт, пока [ready] не вернёт ответ: проверяет сразу и после каждого изменения экрана.
+         * @return null — за [maxMs] не дождались.
+         */
+        suspend fun <T : Any> awaitOnScreen(maxMs: Long, ready: () -> T?): T? = withTimeoutOrNull(maxMs) {
+            var answer: T? = null
+            while (answer == null) {
+                val seen = screenVersion.value
+                answer = ready()
+                // Событие могло не прийти (окно без спецвозможностей) — на этот случай смотрим и сами.
+                if (answer == null) awaitScreenChange(seen, LOOK_AGAIN_MS)
+            }
+            answer
+        }
+
+        /** Пакет приложения на экране; null — экран погашен или служба выключена. */
+        fun activePackage(): String? = runCatching { instance?.appRoot()?.packageName?.toString() }.getOrNull()
 
         fun performGlobalAction(action: Int): Boolean {
             return instance?.performGlobalAction(action) ?: false
@@ -74,14 +107,14 @@ class OmnixAccessibilityService : AccessibilityService() {
 
         /**
          * Решение политики для пакета, владеющего активным окном.
-         * Пакет определяем по rootInActiveWindow (а не по событию onAccessibilityEvent —
+         * Пакет определяем по самому окну (а не по событию onAccessibilityEvent —
          * события приходят от всех окон, включая системные оверлеи).
          */
-        private fun activeWindowPolicyDecision(): Pair<PolicyDecision, AccessibilityNodeInfo?> {
+        fun activeWindow(): Pair<PolicyDecision, AccessibilityNodeInfo?> {
             val service = instance ?: return PolicyDecision.Blocked(
                 BlockedReason.SYSTEM_UI_LOCK_SCREEN, null
             ) to null
-            val root = service.rootInActiveWindow ?: run {
+            val root = service.appRoot() ?: run {
                 return PolicyDecision.Blocked(BlockedReason.SYSTEM_UI_LOCK_SCREEN, null) to null
             }
             val pkg = try {
@@ -108,7 +141,7 @@ class OmnixAccessibilityService : AccessibilityService() {
          * независимо от доверия к приложению.
          */
         fun getScreenContent(): AccessibilityReadResult {
-            val (decision, rootNode) = activeWindowPolicyDecision()
+            val (decision, rootNode) = activeWindow()
             if (decision is PolicyDecision.Blocked) {
                 auditLog("read_screen", decision)
                 return AccessibilityReadResult.PrivacyBlocked(decision)
@@ -167,29 +200,6 @@ class OmnixAccessibilityService : AccessibilityService() {
         }
 
         /**
-         * Находит кнопку/элемент по тексту и выполняет нажатие (ACTION_CLICK).
-         */
-        fun clickByText(targetText: String): AccessibilityActionResult {
-            val (decision, rootNode) = activeWindowPolicyDecision()
-            if (decision is PolicyDecision.Blocked) {
-                auditLog("ui_click", decision)
-                return AccessibilityActionResult.PrivacyBlocked(decision)
-            }
-            rootNode ?: return AccessibilityActionResult.Unavailable
-
-            val cleanTarget = targetText.lowercase().trim()
-            val nodeToClick = findClickableNodeByText(rootNode, cleanTarget)
-            return if (nodeToClick != null) {
-                val success = nodeToClick.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                Log.d(TAG, "clickByText result=$success targetChars=${targetText.length}")
-                if (success) AccessibilityActionResult.Performed else AccessibilityActionResult.Failed
-            } else {
-                Log.w(TAG, "clickByText element not found targetChars=${targetText.length}")
-                AccessibilityActionResult.NotFound
-            }
-        }
-
-        /**
          * Вводит текст в сфокусированное редактируемое поле (ACTION_SET_TEXT).
          *
          * Парольные поля НЕ заполняются никогда: пароль, продиктованный голосом,
@@ -199,7 +209,7 @@ class OmnixAccessibilityService : AccessibilityService() {
         fun typeText(text: String): AccessibilityActionResult {
             if (text.isEmpty()) return AccessibilityActionResult.Failed
 
-            val (decision, rootNode) = activeWindowPolicyDecision()
+            val (decision, rootNode) = activeWindow()
             if (decision is PolicyDecision.Blocked) {
                 auditLog("type_text", decision)
                 return AccessibilityActionResult.PrivacyBlocked(decision)
@@ -250,16 +260,18 @@ class OmnixAccessibilityService : AccessibilityService() {
         }
 
         /**
-         * Прокрутка экрана (Scroll Down/Up) с учётом privacy-границы.
-         */
-        /**
          * Нажимает кнопку, у которой подпись (contentDescription) совпадает с одной из
          * [descriptions] целиком, и только в окне одного из [packages]. Точное совпадение,
          * а не «содержит»: кнопка «Отправить» в мессенджере не должна спутаться с
          * пунктом «Отправить контакт».
          */
-        fun clickExactDescription(packages: Set<String>, descriptions: Set<String>): AccessibilityActionResult {
-            val (decision, rootNode) = activeWindowPolicyDecision()
+        fun clickExactDescription(
+            packages: Set<String>,
+            descriptions: Set<String>,
+            /** Нажимаем, только если этот текст стоит в поле ввода: иначе уйдёт чужой черновик. */
+            typed: String
+        ): AccessibilityActionResult {
+            val (decision, rootNode) = activeWindow()
             if (decision is PolicyDecision.Blocked) {
                 auditLog("send_click", decision)
                 return AccessibilityActionResult.PrivacyBlocked(decision)
@@ -268,77 +280,36 @@ class OmnixAccessibilityService : AccessibilityService() {
             val pkg = runCatching { rootNode.packageName?.toString() }.getOrNull()
             if (pkg == null || pkg !in packages) return AccessibilityActionResult.NotFound
             val wanted = descriptions.map { it.lowercase() }.toSet()
+            val draft = typed.withoutSpaces()
+            var button: AccessibilityNodeInfo? = null
+            var draftSeen = false
             val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(rootNode) }
             var visited = 0
-            while (queue.isNotEmpty() && visited < MAX_SCREEN_NODES) {
+            while (queue.isNotEmpty() && visited < MAX_SCREEN_NODES && (button == null || !draftSeen)) {
                 val node = queue.removeFirst()
                 visited++
-                val desc = node.contentDescription?.toString()?.lowercase()?.trim()
-                if (desc != null && desc in wanted && node.isVisibleToUser) {
-                    val clicked = node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                    Log.d(TAG, "clickExactDescription result=$clicked")
-                    return if (clicked) AccessibilityActionResult.Performed else AccessibilityActionResult.Failed
+                if (node.isVisibleToUser) {
+                    val desc = node.contentDescription?.toString()?.lowercase()?.trim()
+                    if (button == null && desc != null && desc in wanted) button = node
+                    if (node.isEditable && node.text?.toString()?.withoutSpaces() == draft) draftSeen = true
                 }
                 for (i in 0 until node.childCount) node.getChild(i)?.let(queue::addLast)
             }
-            return AccessibilityActionResult.NotFound
+            if (button == null || !draftSeen) return AccessibilityActionResult.NotFound
+            val clicked = button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            Log.d(TAG, "clickExactDescription result=$clicked")
+            return if (clicked) AccessibilityActionResult.Performed else AccessibilityActionResult.Failed
         }
 
-        fun scrollDown(): AccessibilityActionResult = scrollWith(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+        private fun String.withoutSpaces(): String = filterNot(Char::isWhitespace)
+    }
 
-        fun scrollUp(): AccessibilityActionResult = scrollWith(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
-
-        private fun scrollWith(scrollAction: Int): AccessibilityActionResult {
-            val (decision, rootNode) = activeWindowPolicyDecision()
-            if (decision is PolicyDecision.Blocked) {
-                auditLog("scroll", decision)
-                return AccessibilityActionResult.PrivacyBlocked(decision)
-            }
-            rootNode ?: return AccessibilityActionResult.Unavailable
-            val scrollableNode = findScrollableNode(rootNode)
-            return when {
-                scrollableNode == null -> AccessibilityActionResult.NotFound
-                scrollableNode.performAction(scrollAction) -> AccessibilityActionResult.Performed
-                else -> AccessibilityActionResult.Failed
-            }
-        }
-
-        private fun findScrollableNode(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
-            if (node == null) return null
-            if (node.isScrollable) return node
-
-            for (i in 0 until node.childCount) {
-                val found = findScrollableNode(node.getChild(i))
-                if (found != null) return found
-            }
-            return null
-        }
-
-        private fun findClickableNodeByText(node: AccessibilityNodeInfo?, target: String): AccessibilityNodeInfo? {
-            if (node == null) return null
-
-            val text = node.text?.toString()?.lowercase()?.trim().orEmpty()
-            val desc = node.contentDescription?.toString()?.lowercase()?.trim().orEmpty()
-
-            if (text.contains(target) || desc.contains(target) || (target.contains(text) && text.length >= 3)) {
-                if (node.isClickable) return node
-
-                var parent = node.parent
-                while (parent != null) {
-                    if (parent.isClickable) return parent
-                    parent = parent.parent
-                }
-                return node
-            }
-
-            for (i in 0 until node.childCount) {
-                val child = node.getChild(i)
-                val found = findClickableNodeByText(child, target)
-                if (found != null) return found
-            }
-
-            return null
-        }
+    /** Окно приложения под капсулой OMNIX: сама капсула — не то, на что смотрит человек. */
+    private fun appRoot(): AccessibilityNodeInfo? {
+        val root = rootInActiveWindow
+        if (root != null && root.packageName?.toString() != packageName) return root
+        val app = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+        return (app.firstOrNull { it.isFocused } ?: app.firstOrNull { it.isActive } ?: app.firstOrNull())?.root ?: root
     }
 
     override fun onServiceConnected() {
@@ -347,12 +318,9 @@ class OmnixAccessibilityService : AccessibilityService() {
         Log.d(TAG, "OmnixAccessibilityService connected and active")
     }
 
+    /** Содержимое события не читаем: важно только то, что экран изменился. */
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null) return
-        val eventType = AccessibilityEvent.eventTypeToString(event.eventType)
-        val pkg = event.packageName?.toString() ?: ""
-        // События НЕ читают содержимое: только тип и пакет для диагностики.
-        Log.d(TAG, "onAccessibilityEvent: type=$eventType, package=$pkg")
+        screenVersion.update { it + 1 }
     }
 
     override fun onInterrupt() {

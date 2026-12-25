@@ -37,6 +37,7 @@ import com.omnix.assistant.agent.registry.ToolRegistry
 import com.omnix.assistant.agent.safety.ToolPermissionManager
 import com.omnix.assistant.core.result.Resource
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -292,6 +293,49 @@ class ExecutionDecisionEngineTest {
         assertEquals(1, tool.calls)
         assertEquals("device.flashlight", cloud.guesses.single().call?.toolId)
         assertEquals(0, cloud.answers)
+    }
+
+    @Test
+    fun `the check made while the person was finishing is not repeated`() = runBlocking {
+        val tool = ScriptedTool("device.flashlight")
+        val cloud = CheckingCloud(yes, delayMs = 100)
+        val engine = buildEngine(tools = setOf(tool), cloudAi = cloud)
+
+        val early = launch { engine.checkEarly(request("Включи фонарик")) }
+        delay(20)
+        engine.execute(request("включи фонарик."))
+        early.join()
+
+        assertEquals(1, tool.calls)
+        assertEquals("один вопрос на команду", 1, cloud.guesses.size)
+
+        engine.execute(request("включи фонарик"))
+        assertEquals("новая команда проверяется заново", 2, cloud.guesses.size)
+    }
+
+    @Test
+    fun `an early check never answers for another command`() = runBlocking {
+        val light = ScriptedTool("device.flashlight")
+        val cloud = CheckingCloud(yes)
+        val engine = buildEngine(tools = setOf(light), cloudAi = cloud)
+
+        engine.checkEarly(request("включи фонарик"))
+        engine.execute(request("выключи фонарик"))
+        assertEquals(2, cloud.guesses.size)
+
+        val refused = CheckingCloud(no)
+        val other = buildEngine(tools = setOf(light), cloudAi = refused)
+        other.checkEarly(request("включи фонарик"))
+        other.execute(request("включи фонарик"))
+        assertEquals("отказ, полученный заранее, действует", 1, light.calls)
+        assertEquals(1, refused.guesses.size)
+    }
+
+    @Test
+    fun `ordinary talk is not sent for an early check`() = runBlocking {
+        val cloud = CheckingCloud(yes)
+        buildEngine(cloudAi = cloud).checkEarly(request("какая столица Франции"))
+        assertEquals(0, cloud.guesses.size)
     }
 
     @Test

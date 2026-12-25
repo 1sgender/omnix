@@ -42,6 +42,7 @@ import com.omnix.assistant.agent.memory.dao.*
 import com.omnix.assistant.agent.tools.accessibility.ScreenReaderTool
 import com.omnix.assistant.agent.tools.accessibility.UiClickTool
 import com.omnix.assistant.agent.tools.accessibility.UiTypeTextTool
+import com.omnix.assistant.agent.tools.accessibility.screen.ScreenStepsTool
 import com.omnix.assistant.agent.tools.communication.*
 import com.omnix.assistant.agent.tools.device.*
 import com.omnix.assistant.agent.tools.intelligence.RecallMemoryTool
@@ -292,6 +293,7 @@ abstract class SecurityAndNetworkBindingModule {
     // 7. Спец. возможности и UI управление (Accessibility)
     @Binds @IntoSet abstract fun bindScreenReaderTool(tool: ScreenReaderTool): OmniTool
     @Binds @IntoSet abstract fun bindUiClickTool(tool: UiClickTool): OmniTool
+    @Binds @IntoSet abstract fun bindScreenStepsTool(tool: ScreenStepsTool): OmniTool
     @Binds @IntoSet abstract fun bindUiTypeTextTool(tool: UiTypeTextTool): OmniTool
 }
 

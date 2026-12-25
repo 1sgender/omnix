@@ -40,6 +40,7 @@ import com.omnix.assistant.data.remote.NetworkErrorMessages
 import com.omnix.assistant.domain.files.ChatAttachmentCodec
 import com.omnix.assistant.domain.files.ChatImageCodec
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -48,6 +49,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -127,6 +129,46 @@ class ExecutionDecisionEngine @Inject constructor(
 
     private val commandGate = CommandCheckGate { latency.nowMs() }
 
+    /** Проверка, начатая, пока человек договаривал: команда та же — ответ уже готов или вот-вот придёт. */
+    private class EarlyCheck(phrase: String, private val action: String) {
+        private val words = wordsOf(phrase)
+        val verdict = CompletableDeferred<CommandVerdict?>()
+
+        fun isFor(phrase: String, action: String) = action == this.action && wordsOf(phrase) == words
+
+        /** Распознавание под конец меняет заглавные буквы и точки — фраза от этого не другая. */
+        private fun wordsOf(phrase: String) = phrase.lowercase().split(NOT_IN_WORD).filter { it.isNotEmpty() }
+    }
+
+    private val earlyCheck = AtomicReference<EarlyCheck?>(null)
+
+    /**
+     * Человек ещё может говорить, но фраза уже похожа на законченную команду: спрашиваем ИИ сразу,
+     * чтобы к концу паузы ответ был на руках. Здесь ничего не выполняется; скажет дальше другое —
+     * этот ответ не пригодится.
+     */
+    suspend fun checkEarly(request: ExecutionRequest) {
+        val command = request.copy(text = CommandText.normalize(request.text))
+        val call = (fastCommandRouter.route(command.text) as? FastRouteResult.HandledLocally)?.toolCall ?: return
+        val guess = CommandGuess.of(call)
+        if (!canCheck(command)) return
+        if (earlyCheck.get()?.isFor(command.text, guess.action) == true) return
+        val check = EarlyCheck(command.text, guess.action)
+        earlyCheck.set(check)
+        try {
+            check.verdict.complete(askAboutCommand(command, guess))
+        } finally {
+            // Отменили на полпути — спросим заново, когда человек договорит.
+            check.verdict.complete(null)
+        }
+    }
+
+    /** Ответ, запрошенный заранее, — один раз и только для той же фразы и того же действия. */
+    private suspend fun earlyVerdict(request: ExecutionRequest, guess: CommandGuess): CommandVerdict? =
+        earlyCheck.getAndSet(null)
+            ?.takeIf { it.isFor(request.text, guess.action) }
+            ?.verdict?.await()
+
     private fun recordLaneStage(lane: VoiceLatencyMetrics.VoiceLane, stage: VoiceLatencyMetrics.VoiceStage, fromMs: Long) {
         latency.record(stage, latency.nowMs() - fromMs, lane)
     }
@@ -148,6 +190,7 @@ class ExecutionDecisionEngine @Inject constructor(
         )
 
         private const val TAG = "DecisionEngine"
+        private val NOT_IN_WORD = Regex("[^\\p{L}\\p{N}%+-]+")
 
         private const val JOURNAL_PREVIEW_CHARS = 60
 
@@ -461,7 +504,8 @@ class ExecutionDecisionEngine @Inject constructor(
      * облака проверки не ждут; молчит ИИ — команда выполняется, как разобрали правила.
      */
     private suspend fun supervise(request: ExecutionRequest, guess: CommandGuess): com.omnix.assistant.agent.model.ToolCall? {
-        val verdict = if (canCheck(request)) askAboutCommand(request, guess) else CommandVerdict.NoAnswer
+        val verdict = earlyVerdict(request, guess)
+            ?: if (canCheck(request)) askAboutCommand(request, guess) else CommandVerdict.NoAnswer
         return when (verdict) {
             CommandVerdict.Confirmed, CommandVerdict.NoAnswer -> guess.call
             is CommandVerdict.Corrected -> {

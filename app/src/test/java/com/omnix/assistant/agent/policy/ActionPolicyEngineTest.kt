@@ -7,6 +7,7 @@ import com.omnix.assistant.agent.model.ToolRisk
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -225,6 +226,38 @@ class ActionPolicyEngineTest {
 
         val reading = e.decide(PolicyTestTool("accessibility.screen_reader", ToolRisk.LOW), call("accessibility.screen_reader"), ActionOrigin.USER_REQUEST)
         assertTrue(reading is PolicyDecision.Allow)
+    }
+
+    private fun steps(json: String) =
+        ToolCall("accessibility.screen_steps", buildJsonObject { put("steps", Json.parseToJsonElement(json)) })
+
+    private fun ActionPolicyEngine.screen(call: ToolCall, origin: ActionOrigin = ActionOrigin.USER_REQUEST) =
+        decide(PolicyTestTool(call.toolId, ToolRisk.LOW), call, origin)
+
+    @Test
+    fun `opening scrolling and searching in an app need no confirmation`() {
+        val e = engine()
+        assertTrue(e.screen(call("accessibility.ui_click", "target_text" to "Комментарии")) is PolicyDecision.Allow)
+        assertTrue(e.screen(steps("""[{"open":"YouTube","search":"коты"},{"pick":1},{"scroll":"down"}]""")) is PolicyDecision.Allow)
+        assertTrue(e.screen(steps("""[{"type":"коты","into":["Поиск","Search"]},{"enter":true}]""")) is PolicyDecision.Allow)
+    }
+
+    @Test
+    fun `sending deleting and paying on the screen always ask and name the button`() {
+        val e = engine(ActionPolicySettings(messagingPolicy = MessagingConfirmationPolicy.NEVER))
+        for (button in listOf("Отправить", "Удалить чат", "Оплатить", "Разрешить")) {
+            val asked = e.screen(steps("""[{"open":"Telegram"},{"tap":"$button"}]"""))
+            assertTrue(button, (asked as PolicyDecision.RequireConfirmation).forced)
+            assertTrue(asked.prompt, asked.prompt.contains("«$button»"))
+        }
+        val chat = e.screen(steps("""[{"open":"Telegram"},{"type":"привет"},{"enter":true}]"""))
+        assertTrue(chat is PolicyDecision.RequireConfirmation)
+    }
+
+    @Test
+    fun `a protocol never presses anything on its own`() {
+        val decision = engine().screen(steps("""[{"open":"YouTube"},{"back":true}]"""), ActionOrigin.AUTOMATION)
+        assertTrue((decision as PolicyDecision.RequireConfirmation).forced)
     }
 
     // ------------------------------------------------------------ static floor

@@ -516,3 +516,12 @@ location.navigation	отвези меня домой
 productivity.create_automation	когда подключу наушники скажи сэр салам
 productivity.create_automation	когда подключатся наушники говори «Сэр, салам»
 productivity.create_automation	при подключении наушников поздоровайся
+accessibility.ui_click	вернись назад
+accessibility.ui_click	на главный экран
+accessibility.ui_click	листай вниз
+accessibility.ui_click	открой недавние приложения
+accessibility.screen_steps	введи в поиске смешные коты
+accessibility.screen_steps	открой ютуб найди смешных котов и включи первое
+llm	вернись ко мне песня
+llm	что такое главный экран телефона
+llm	как вернуться назад в приложении

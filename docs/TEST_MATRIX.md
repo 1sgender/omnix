@@ -33,7 +33,8 @@ hard-run в build.yml) + device-validation 01–05.
 | 9 | «Включи музыку / дальше / стоп / тише» | media.control (нормализация намерения) | AUTO `MediaIntentParserTest` |
 | 10 | «Погода в Ашхабаде» / «погода» (гео) | intelligence.weather (+/- город) | AUTO (кейс hardcoded-города закрыт) |
 | 11 | «Что на экране» / «прочитай экран» | accessibility.screen_reader (+placeholder в историю) | AUTO `ToolExecutorBehaviorTest` |
-| 12 | «Нажми Отправить» / «прокрути вниз» | accessibility.ui_click/type_text | AUTO |
+| 12 | «Нажми Отправить» / «прокрути вниз» / «вернись назад» | accessibility.ui_click/type_text | AUTO `ScreenVoiceCommandTest` |
+| 12а | «Открой ютуб, найди котов и включи первое» | accessibility.screen_steps | AUTO `ScreenRunnerTest`, DEVICE: видео открылось |
 | 13 | «Сделай скриншот» | device.screenshot | AUTO |
 | 14 | «Не беспокоить» вкл/выкл | device.dnd | AUTO |
 | 15 | «Проложи маршрут до X» | location.navigation | AUTO |
@@ -68,7 +69,7 @@ callId-токены), `ToolDiscoveryEngineTest`, `CapabilityContractTest`,
 | device.flashlight / volume / dnd / brightness / wifi / bluetooth / screenshot / open_app | роутер+executor | каждая команда реально меняет состояние; «blocked_by_android» честен |
 | system.battery / time / network_status / device_info | executor | значения совпадают с системными |
 | communication.call / sms (confirm, forced) / contacts / share / telegram | CR-04+S-3 тесты | звонок/SMS уходят только после «да» |
-| accessibility.screen_reader / ui_click / type_text | Lockdown-тесты (placeholder в историю) | при выключенном сервисе — честный отказ |
+| accessibility.screen_reader / ui_click / screen_steps / type_text | Lockdown-тесты (placeholder в историю) | при выключенном сервисе — честный отказ |
 | intelligence.web_search / weather / translate / vision | Cost Control (HARD), C-02 | реальный ответ, таймаут ≤4 c |
 | location.navigation | роутер | открывается карты |
 | media.control | MediaIntentParser | каждая ветка play/pause/next/prev/stop |

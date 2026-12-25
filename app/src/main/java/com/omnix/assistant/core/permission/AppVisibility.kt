@@ -3,6 +3,9 @@ package com.omnix.assistant.core.permission
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -16,16 +19,24 @@ object AppVisibility {
 
     val isForeground: Boolean get() = started.get() > 0
 
+    private val _foreground = MutableStateFlow(false)
+
+    /** То же, но сообщает об изменениях. */
+    val foreground: StateFlow<Boolean> = _foreground.asStateFlow()
+
     internal fun onActivityStarted() {
         started.incrementAndGet()
+        _foreground.value = isForeground
     }
 
     internal fun onActivityStopped() {
         started.updateAndGet { if (it > 0) it - 1 else 0 }
+        _foreground.value = isForeground
     }
 
     internal fun resetForTest() {
         started.set(0)
+        _foreground.value = false
     }
 
     fun attach(application: Application) {

@@ -85,6 +85,7 @@ class SettingsDataStore @Inject constructor(
         // установленных копий не включало его обратно; включить можно в настройках голоса.
         val WAKEWORD_ENABLED = booleanPreferencesKey("wakeword.enabled.v2")
         val TRANSLATOR_TO_HEADPHONES = booleanPreferencesKey("translator.to_headphones")
+        val CAPSULE_ENABLED = booleanPreferencesKey("capsule.enabled")
         val AI_MODEL_CHOICE = stringPreferencesKey("ai.model_choice")
         val WAKEWORD_THRESHOLD = floatPreferencesKey(WAKEWORD_THRESHOLD_KEY_NAME)
         val WAKEWORD_PATIENCE = intPreferencesKey("wakeword.patience_frames")
@@ -279,6 +280,19 @@ class SettingsDataStore @Inject constructor(
             preferences[PreferencesKeys.WAKEWORD_ENABLED] ?: WAKE_WORD_DEFAULT_ON
         }
 
+    /** Капсула поверх других приложений: что OMNIX слышит и делает. По умолчанию есть. */
+    val capsuleEnabledFlow: Flow<Boolean> = context.dataStore.data
+        .catch { exception ->
+            if (exception is IOException) emit(emptyPreferences()) else throw exception
+        }
+        .map { preferences -> preferences[PreferencesKeys.CAPSULE_ENABLED] ?: true }
+
+    suspend fun setCapsuleEnabled(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.CAPSULE_ENABLED] = enabled
+        }
+    }
+
     /**
      * Куда звучит перевод (design v2, «Перевод в наушники»): true — в наушники,
      * false — вслух на телефоне. Общий для экрана «Наушники» и переводчика.
@@ -406,6 +420,7 @@ class SettingsDataStore @Inject constructor(
             preferences[PreferencesKeys.HEADSET_ONLY_MODE] = false
             preferences[PreferencesKeys.WAKEWORD_ENABLED] = WAKE_WORD_DEFAULT_ON
             preferences[PreferencesKeys.TRANSLATOR_TO_HEADPHONES] = true
+            preferences[PreferencesKeys.CAPSULE_ENABLED] = true
             preferences[PreferencesKeys.WAKEWORD_THRESHOLD] = DEFAULT_WAKE_WORD_THRESHOLD
             preferences[PreferencesKeys.WAKEWORD_PATIENCE] = 2
             preferences[PreferencesKeys.WAKEWORD_COOLDOWN_MS] = 2000L

@@ -164,6 +164,7 @@ class OpenAppTool @Inject constructor(
                     put("package", resolution.packageName)
                     put("label", resolution.label)
                     put("matched_by", resolution.matchedBy.name)
+                    put("searched", link != null)
                 }
             )
             BackgroundLaunchExecutor.Result.Blocked -> launcher.blocked(resolution.label, launchIntent)

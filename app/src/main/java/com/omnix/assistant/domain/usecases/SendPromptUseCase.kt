@@ -287,6 +287,13 @@ class SendPromptUseCase @Inject constructor(
         return result
     }
 
+    /**
+     * Команда уже понятна, а человек ещё может договорить: ИИ проверяет её заранее. Уходит только
+     * сама фраза, как и при обычной проверке; в чат и память ничего не пишется.
+     */
+    suspend fun checkEarly(phrase: String) =
+        agentPipeline.checkEarly(ExecutionRequest(text = phrase.trim(), source = RequestSource.VOICE))
+
     /** Ответ без ИИ: его знает сам телефон. */
     private suspend fun answerOnPhone(text: String, requestId: String, conversationId: Long): Resource<PromptExecutionResult> {
         saveAssistantMessage(text, ExecutionType.DEVICE_TOOL, requestId, conversationId)

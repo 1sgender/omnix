@@ -83,6 +83,17 @@
     <string name="omnix_access_contacts_why">Adamy ady boýunça tapmak üçin</string>
     <string name="omnix_access_sms_why">«Myrada ýoldadygymy ýaz»</string>
     <string name="omnix_access_location_why">Howa we ýakyndaky ýerler</string>
-    <string name="omnix_access_overlay_why">OMNIX ýygnalan wagtynda programmalary açmak üçin</string>
+    <string name="omnix_access_overlay_why">OMNIX-i programmalaryň üstünde görkezmek we ol kiçeldilende programmalary açmak</string>
     <string name="omnix_access_accessibility_why">Ekrany okamak we siziň üçin basmak üçin</string>
+    <string name="omnix_accessibility_description">OMNIX siz ses bilen ýa-da çatda haýyş edeniňizde beýleki programmalarda düwmelere basýar, tekst ýazýar we ekrany süýşürýär. Ekrana diňe siziň haýyşyňyz boýunça seredýär. OMNIX banklara, parollara we gulp ekranyna degmeýär.</string>
+    <string name="omnix_capsule_open">%1$s açýaryn</string>
+    <string name="omnix_capsule_find">Gözleýärin: %1$s</string>
+    <string name="omnix_capsule_tap">«%1$s» basýaryn</string>
+    <string name="omnix_capsule_pick">%1$d-nji setiri açýaryn</string>
+    <string name="omnix_capsule_type">Tekst ýazýaryn</string>
+    <string name="omnix_capsule_scroll">Süýşürýärin</string>
+    <string name="omnix_capsule_go">Geçýärin</string>
+    <string name="omnix_voice_capsule">Programmalaryň üstünde görkezmek</string>
+    <string name="omnix_voice_capsule_body">Ýokarda zolak: OMNIX näme eşidýär we edýär, hem-de «Dur» düwmesi.</string>
+    <string name="omnix_voice_capsule_access">Android rugsady gerek: açmak üçin basyň.</string>
 </resources>

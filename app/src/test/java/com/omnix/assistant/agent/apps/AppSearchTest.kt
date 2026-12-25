@@ -22,6 +22,19 @@ class AppSearchTest {
     }
 
     @Test
+    fun `what to open in the results is not a part of the query`() {
+        assertEquals(
+            AppSearch.Request("youtube", "смешных котов", pick = 1),
+            AppSearch.parse("открой ютуб, найди смешных котов и включи первое видео")
+        )
+        assertEquals(
+            AppSearch.Request("youtube", "рецепт плова", pick = 3),
+            AppSearch.parse("найди на ютубе рецепт плова и открой третье")
+        )
+        check("открой ютуб и найди первое видео на ютубе", "youtube", "первое видео на ютубе")
+    }
+
+    @Test
     fun `other phrases are left alone`() {
         listOf(
             "открой ютуб", "открой телеграм и найди маму", "найди рецепт плова", "включи музыку",

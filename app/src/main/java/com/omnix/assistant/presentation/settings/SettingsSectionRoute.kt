@@ -61,12 +61,15 @@ fun SettingsSectionRoute(
             speechRate = state.speechRate,
             wakeSensitivity = state.wakeWordSensitivity,
             wakeWordEnabled = state.wakeWordEnabled,
+            capsuleEnabled = state.capsuleEnabled,
+            canShowOverApps = rememberCanShowOverApps(),
             // Прослушивание — это фактическое состояние службы (OmnixViewModel).
             listeningActive = listeningActive,
             haptics = appearanceState.haptics,
             onSpeechRateChange = viewModel::onSpeechRateChanged,
             onWakeSensitivityChange = viewModel::onWakeWordSensitivityChanged,
             onWakeWordEnabledChange = viewModel::onWakeWordEnabledChanged,
+            onCapsuleEnabledChange = viewModel::onCapsuleEnabledChanged,
             onListeningChange = onListeningChange,
             onHapticsChange = appearanceViewModel::setHaptics
         )

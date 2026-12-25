@@ -304,7 +304,7 @@ object BenchmarkHarness {
         "memory.recall", "memory.remember",
         "productivity.create_automation", "productivity.ear_briefing",
         "productivity.alarm_timer", "productivity.calendar",
-        "accessibility.screen_reader", "accessibility.ui_click", "accessibility.type_text"
+        "accessibility.screen_reader", "accessibility.ui_click", "accessibility.type_text", "accessibility.screen_steps"
     )
 
     fun build(): Rig {

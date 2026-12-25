@@ -83,6 +83,17 @@
     <string name="omnix_access_contacts_why">Адамды аты бойынша табу үшін</string>
     <string name="omnix_access_sms_why">«Мұратқа жолда екенімді жаз»</string>
     <string name="omnix_access_location_why">Ауа райы және жақын жерлер</string>
-    <string name="omnix_access_overlay_why">OMNIX жиналып тұрғанда қолданбаларды ашу үшін</string>
+    <string name="omnix_access_overlay_why">OMNIX-ті қолданбалардың үстінде көрсету және ол жиналғанда қолданба ашу</string>
     <string name="omnix_access_accessibility_why">Экранды оқу және сіз үшін басу үшін</string>
+    <string name="omnix_accessibility_description">OMNIX сіз дауыспен немесе чатта сұрағанда басқа қолданбаларда түймелерді басады, мәтін енгізеді және экранды айналдырады. Экранға тек сіздің өтінішіңіз бойынша қарайды. OMNIX банктерге, құпиясөздерге және құлып экранына тиіспейді.</string>
+    <string name="omnix_capsule_open">%1$s ашылуда</string>
+    <string name="omnix_capsule_find">Іздеп жатырмын: %1$s</string>
+    <string name="omnix_capsule_tap">«%1$s» басылуда</string>
+    <string name="omnix_capsule_pick">%1$d-тармақ ашылуда</string>
+    <string name="omnix_capsule_type">Мәтін енгізілуде</string>
+    <string name="omnix_capsule_scroll">Айналдырылуда</string>
+    <string name="omnix_capsule_go">Өтуде</string>
+    <string name="omnix_voice_capsule">Қолданбалардың үстінде көрсету</string>
+    <string name="omnix_voice_capsule_body">Жоғарыда жолақ: OMNIX не естіп, не істеп жатқаны және тоқтату түймесі.</string>
+    <string name="omnix_voice_capsule_access">Android рұқсаты керек: қосу үшін түртіңіз.</string>
 </resources>

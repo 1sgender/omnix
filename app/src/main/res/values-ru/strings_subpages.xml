@@ -83,6 +83,17 @@
     <string name="omnix_access_contacts_why">Чтобы находить человека по имени</string>
     <string name="omnix_access_sms_why">«Напиши Мурату, что я еду»</string>
     <string name="omnix_access_location_why">Погода и места рядом</string>
-    <string name="omnix_access_overlay_why">Чтобы открывать приложения, когда OMNIX свёрнут</string>
+    <string name="omnix_access_overlay_why">Показывать OMNIX поверх приложений и открывать их, когда он свёрнут</string>
     <string name="omnix_access_accessibility_why">Чтобы читать экран и нажимать за вас</string>
+    <string name="omnix_accessibility_description">OMNIX нажимает кнопки, вводит текст и листает экран в других приложениях, когда вы просите об этом голосом или в чате. На экран смотрит только по вашей просьбе. Банки, пароли и экран блокировки OMNIX не трогает.</string>
+    <string name="omnix_capsule_open">Открываю %1$s</string>
+    <string name="omnix_capsule_find">Ищу: %1$s</string>
+    <string name="omnix_capsule_tap">Нажимаю «%1$s»</string>
+    <string name="omnix_capsule_pick">Открываю пункт %1$d</string>
+    <string name="omnix_capsule_type">Ввожу текст</string>
+    <string name="omnix_capsule_scroll">Листаю</string>
+    <string name="omnix_capsule_go">Перехожу</string>
+    <string name="omnix_voice_capsule">Показывать поверх приложений</string>
+    <string name="omnix_voice_capsule_body">Полоска сверху: что OMNIX слышит и делает, и кнопка «Стоп».</string>
+    <string name="omnix_voice_capsule_access">Нужно разрешение Android: нажмите, чтобы включить.</string>
 </resources>

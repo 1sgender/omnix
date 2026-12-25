@@ -83,6 +83,17 @@
     <string name="omnix_access_contacts_why">Kişiyi adıyla bulmak için</string>
     <string name="omnix_access_sms_why">“Murat’a yolda olduğumu yaz”</string>
     <string name="omnix_access_location_why">Hava durumu ve yakındaki yerler</string>
-    <string name="omnix_access_overlay_why">OMNIX arka plandayken uygulama açmak için</string>
+    <string name="omnix_access_overlay_why">OMNIX’i uygulamaların üzerinde göstermek ve küçültülmüşken uygulama açmak</string>
     <string name="omnix_access_accessibility_why">Ekranı okumak ve sizin yerinize dokunmak için</string>
+    <string name="omnix_accessibility_description">OMNIX, siz sesle veya sohbette istediğinizde diğer uygulamalarda düğmelere basar, metin yazar ve ekranı kaydırır. Ekrana yalnızca isteğiniz üzerine bakar. OMNIX bankalara, parolalara ve kilit ekranına dokunmaz.</string>
+    <string name="omnix_capsule_open">%1$s açılıyor</string>
+    <string name="omnix_capsule_find">Aranıyor: %1$s</string>
+    <string name="omnix_capsule_tap">“%1$s” düğmesine basılıyor</string>
+    <string name="omnix_capsule_pick">%1$d. öğe açılıyor</string>
+    <string name="omnix_capsule_type">Metin yazılıyor</string>
+    <string name="omnix_capsule_scroll">Kaydırılıyor</string>
+    <string name="omnix_capsule_go">Geçiliyor</string>
+    <string name="omnix_voice_capsule">Uygulamaların üzerinde göster</string>
+    <string name="omnix_voice_capsule_body">Üstte bir şerit: OMNIX ne duyuyor ve yapıyor, bir de durdurma düğmesi.</string>
+    <string name="omnix_voice_capsule_access">Android izni gerekiyor: açmak için dokunun.</string>
 </resources>
