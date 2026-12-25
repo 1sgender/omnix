@@ -9,7 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.omnix.assistant.agent.tools.accessibility.screen.ScreenProgress
 import com.omnix.assistant.agent.tools.accessibility.screen.ScreenRunStep
 import com.omnix.assistant.core.locale.OwnAppLocale
@@ -49,12 +48,11 @@ class CapsuleOverlay @Inject constructor(
     private var shown by mutableStateOf<CapsuleState?>(null)
 
     private val window = CapsuleWindow(OwnAppLocale.wrap(context), progress::stop) {
-        val level by orchestrator.audioLevel.collectAsStateWithLifecycle()
         OmnixTheme(appearance = OmnixAppearance.Dark) {
             shown?.let { state ->
                 Capsule(
                     state = state,
-                    level = level,
+                    level = { orchestrator.audioLevel.value },
                     onStop = ::stop,
                     onConfirm = orchestrator::confirmPendingToolCallFromUi,
                     onCancel = orchestrator::cancelPendingToolCallFromUi

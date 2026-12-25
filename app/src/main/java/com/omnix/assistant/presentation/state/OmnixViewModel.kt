@@ -91,13 +91,14 @@ class OmnixViewModel @Inject constructor(
     private val cloudActive: StateFlow<Boolean> = cloudProcessingMonitor.active
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    private val microphoneLevel: () -> Float = { orchestrator.audioLevel.value }
+
     /**
      * Voice-layer inputs, grouped so the final `combine` stays readable.
      * Kotlin's `combine` tops out at five flows before it needs an array.
      */
     private data class VoiceSignals(
         val phase: OmnixPhase,
-        val audioLevel: Float,
         val action: ActionSnapshot?,
         val confirmationPrompt: String?,
         val lastInteraction: LastInteraction?
@@ -107,9 +108,8 @@ class OmnixViewModel @Inject constructor(
         orchestrator.assistantState,
         orchestrator.currentMode,
         orchestrator.currentToolCall,
-        orchestrator.lastToolResult,
-        orchestrator.audioLevel
-    ) { assistantState, mode, toolCall, toolResult, level ->
+        orchestrator.lastToolResult
+    ) { assistantState, mode, toolCall, toolResult ->
         val online = isOnline.value
         val phase = OmnixStateMapper.phaseOf(
             assistantState,
@@ -121,7 +121,6 @@ class OmnixViewModel @Inject constructor(
         )
         VoiceSignals(
             phase = phase,
-            audioLevel = level,
             action = snapshotOf(mode, toolCall, toolResult),
             confirmationPrompt = orchestrator.confirmationPrompt.value,
             lastInteraction = lastInteractionOf()
@@ -129,7 +128,7 @@ class OmnixViewModel @Inject constructor(
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
-        VoiceSignals(OmnixPhase.Idle, 0f, null, null, null)
+        VoiceSignals(OmnixPhase.Idle, null, null, null)
     )
 
     private val voiceSignals: StateFlow<VoiceSignals> = combine(
@@ -145,7 +144,7 @@ class OmnixViewModel @Inject constructor(
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
-        VoiceSignals(OmnixPhase.Idle, 0f, null, null, null)
+        VoiceSignals(OmnixPhase.Idle, null, null, null)
     )
 
     /**
@@ -270,7 +269,7 @@ class OmnixViewModel @Inject constructor(
             isCloudProcessing = cloudProcessing,
             assistantPower = powerState.power,
             assistantPowerError = powerState.error,
-            audioLevel = voice.audioLevel,
+            audioLevel = microphoneLevel,
             action = voice.action,
             confirmation = confirmationOf(voice),
             lastInteraction = voice.lastInteraction,

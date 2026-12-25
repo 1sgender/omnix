@@ -11,6 +11,7 @@ object RecognitionRouting {
 
     /** Распознаётся только на телефоне, звук в облако не уходит (решение владельца 2026-11-27). */
     const val LANG_ON_DEVICE_ONLY = "tk"
+    const val LANG_RU = "ru"
 
     /** Языки OMNIX, на которые разрешено переключиться по определению языка. */
     val SUPPORTED = setOf("ru", "tk", "en", "tr", "uz", "kk")
@@ -26,6 +27,7 @@ object RecognitionRouting {
 
     /** Короткие фразы («да», «стоп») проверке на полноту не подлежат. */
     private const val MIN_CHECK_MS = 1_500L
+    private const val RELIABLE_LANGUAGE_MS = 3_500L
 
     /**
      * @param appHint язык интерфейса («ru», «tk»…).
@@ -45,6 +47,13 @@ object RecognitionRouting {
     }
 
     /**
+     * Можно ли по звуку понять, на каком языке фраза. Короткую русскую определитель принимает за
+     * другую: 23 % ошибок на 1,2 с, 10 % на 2 с, ни одной на 3 с (26.12, 160 записей).
+     */
+    fun canTellLanguage(appHint: String, durationMs: Long): Boolean =
+        appHint != LANG_RU || durationMs >= RELIABLE_LANGUAGE_MS
+
+    /**
      * Можно ли заменять ответ телефона ответом сервера. Туркменский — нет: замер 27.11 на записи
      * с подтверждённым текстом — сервер (Whisper large-v3) WER 122% / CER 45%, телефон
      * (Omnilingual 300M) WER 39% / CER 10%, теперь whisper-base-turkmen-v3 — 37% / 10%.
@@ -54,7 +63,7 @@ object RecognitionRouting {
     /**
      * Слушать фразу своим захватом (модель на телефоне, затем сервер), а не распознавателем
      * Android. Только для языка приложения ([languageTag] == [appTag]) и когда язык этого
-     * требует ([usesOwnRecognizer]: туркменский; русский без интернета). Звук из канала
+     * требует ([usesOwnRecognizer]: туркменский и русский). Звук из канала
      * ([hasAudioSource]) — тоже своим захватом, если это одна фраза (перебивание OMNIX);
      * непрерывное распознавание из канала — речь собеседника в переводчике — остаётся у Android:
      * свой захват не даёт промежуточного текста.

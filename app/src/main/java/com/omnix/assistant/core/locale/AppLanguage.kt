@@ -40,13 +40,16 @@ object SpeechLanguage {
     const val SERVER_HINT_RU = "ru"
 
     /**
-     * Свой захват микрофона: сначала модель на телефоне, затем сервер. Туркменского у
-     * Android-распознавателя нет — он всегда так. Русский — только без интернета: с интернетом
-     * распознаватель Google быстрее (слова на экране по ходу речи) и точнее маленькой модели на
-     * телефоне, которая давала мусор (отчёт владельца 2026-11-27, заменяет решение 2026-11-17).
+     * Свой захват микрофона вместо распознавателя Android. Туркменского у него нет. Русский —
+     * всегда, когда на телефоне есть улучшенная модель ([russianModel]): слова так же появляются
+     * по ходу речи, а бипа, который Android не даёт отключить, нет вовсе (просьба владельца
+     * 25.12). Без неё — только без интернета: маленькая модель давала мусор (отчёт 27.11).
      */
-    fun usesServerRecognition(language: AppLanguage = AppLanguage.current(), online: Boolean = true): Boolean =
-        language == AppLanguage.TK || (language == AppLanguage.RU && !online)
+    fun usesServerRecognition(
+        language: AppLanguage = AppLanguage.current(),
+        russianModel: Boolean = false,
+        online: () -> Boolean = { true }
+    ): Boolean = language == AppLanguage.TK || (language == AppLanguage.RU && (russianModel || !online()))
 
     /** Код языка для распознавания на телефоне и сервере. */
     fun serverHint(language: AppLanguage = AppLanguage.current()): String =

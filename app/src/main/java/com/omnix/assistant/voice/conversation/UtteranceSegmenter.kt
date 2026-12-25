@@ -64,6 +64,15 @@ class UtteranceSegmenter(
     /** true, пока идёт фраза: экран показывает «слушаю». */
     val isCapturing: Boolean get() = inSpeech
 
+    /** Сколько отсчётов от начала фразы до последнего слышного звука. Растёт, пока человек говорит. */
+    val spokenSamples: Int get() = utteranceSamples - silenceSamples
+
+    /** Сколько миллисекунд человек уже молчит внутри фразы. */
+    val quietMs: Int get() = silenceSamples / (sampleRate / 1000)
+
+    /** Всё, что сказано к этой минуте: слова на экране появляются, не дожидаясь конца фразы. */
+    fun spokenSoFar(): ShortArray = flatten(utteranceSamples)
+
     fun accept(frame: ShortArray): ShortArray? {
         val level = rms(frame)
         if (floor != null) noiseLevel = max(floor.accept(level), absoluteFloor / 3)
