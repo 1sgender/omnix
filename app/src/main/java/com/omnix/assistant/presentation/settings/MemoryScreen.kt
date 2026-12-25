@@ -1,9 +1,12 @@
 package com.omnix.assistant.presentation.settings
 
 import android.text.format.Formatter
-import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -28,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -54,6 +59,7 @@ import com.omnix.assistant.presentation.components.OmnixIconButton
 import com.omnix.assistant.presentation.components.OmnixLockLineIcon
 import com.omnix.assistant.presentation.components.OmnixMemoryLineIcon
 import com.omnix.assistant.presentation.components.OmnixPill
+import com.omnix.assistant.presentation.components.OmnixPresence
 import com.omnix.assistant.presentation.components.OmnixProgressBar
 import com.omnix.assistant.presentation.components.OmnixSearchLineIcon
 import com.omnix.assistant.presentation.components.OmnixSheet
@@ -62,6 +68,8 @@ import com.omnix.assistant.presentation.components.OmnixStatusCard
 import com.omnix.assistant.presentation.components.OmnixTone
 import com.omnix.assistant.presentation.components.OmnixTrashLineIcon
 import com.omnix.assistant.presentation.components.omnixCard
+import com.omnix.assistant.presentation.components.omnixListSize
+import com.omnix.assistant.presentation.components.omnixPressScale
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.state.ConfirmationRequest
 import java.text.DateFormat
@@ -228,7 +236,7 @@ private fun SavedMemory(
         val searching = state.query.isNotBlank() || state.filter != null
         OmnixHint(stringResource(if (searching) R.string.omnix_privacy_facts_empty else R.string.omnix_privacy_memories_empty))
     } else {
-        OmnixSettingsGroup {
+        OmnixSettingsGroup(Modifier.omnixListSize()) {
             state.facts.forEachIndexed { index, fact ->
                 if (index > 0) OmnixGroupDivider()
                 OmnixSettingRow(
@@ -257,7 +265,7 @@ private fun SavedMemory(
 
     if (state.procedures.isNotEmpty()) {
         OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_memory_section_habits))
-        OmnixSettingsGroup {
+        OmnixSettingsGroup(Modifier.omnixListSize()) {
             state.procedures.forEachIndexed { index, procedure ->
                 if (index > 0) OmnixGroupDivider(afterIcon = true)
                 OmnixSettingRow(
@@ -295,8 +303,8 @@ private fun SemanticSearchRow(state: EmbeddingModelState, onDownload: () -> Unit
             }
         }
     )
-    if (state is EmbeddingModelState.Downloading) {
-        OmnixProgressBar(state.percent / PERCENT, Modifier.padding(start = 62.dp, end = 14.dp, bottom = 14.dp))
+    OmnixPresence(state as? EmbeddingModelState.Downloading) {
+        OmnixProgressBar(it.percent / PERCENT, Modifier.padding(start = 62.dp, end = 14.dp, bottom = 14.dp))
     }
 }
 
@@ -365,20 +373,25 @@ private fun MemoryDetailSheet(detail: MemoryDetailUi, onClose: () -> Unit, onDel
 @Composable
 private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val colors = OmnixTheme.colors
+    val touch = remember { MutableInteractionSource() }
+    val change = tween<Color>(OmnixTheme.motion.contentFadeMs)
+    val fill by animateColorAsState(if (selected) colors.actionPrimary else colors.surface, change, label = "filterFill")
+    val ink by animateColorAsState(if (selected) colors.onActionPrimary else colors.textPrimary, change, label = "filterInk")
     Box(
         modifier = Modifier
+            .omnixPressScale(touch, 0.95f)
             .heightIn(min = 40.dp)
             .clip(CircleShape)
-            .background(if (selected) colors.actionPrimary else colors.surface)
+            .drawBehind { drawRect(fill) }
             .border(OmnixHairline, if (selected) colors.actionPrimary else colors.border, CircleShape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected, touch, LocalIndication.current, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
             style = OmnixTheme.typography.subheadline,
-            color = if (selected) colors.onActionPrimary else colors.textPrimary
+            color = ink
         )
     }
 }

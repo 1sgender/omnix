@@ -3,13 +3,15 @@ package com.omnix.assistant.presentation.home
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -54,6 +56,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -64,15 +67,19 @@ import com.omnix.assistant.presentation.chat.ChatModelPickerState
 import com.omnix.assistant.presentation.chat.modelName
 import com.omnix.assistant.presentation.components.OmnixAlarmLineIcon
 import com.omnix.assistant.presentation.components.OmnixBoltLineIcon
-import com.omnix.assistant.presentation.components.OmnixMicLineIcon
 import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
+import com.omnix.assistant.presentation.components.OmnixPresence
+import com.omnix.assistant.presentation.components.OmnixRollingText
 import com.omnix.assistant.presentation.components.OmnixSparkLineIcon
 import com.omnix.assistant.presentation.components.OmnixTranslatorLineIcon
 import com.omnix.assistant.presentation.components.SystemStateView
 import com.omnix.assistant.presentation.components.clipDotColor
 import com.omnix.assistant.presentation.components.clipLabel
+import com.omnix.assistant.presentation.components.conceal
 import com.omnix.assistant.presentation.components.omnixPressScale
+import com.omnix.assistant.presentation.components.omnixTap
 import com.omnix.assistant.presentation.components.rememberSystemMessage
+import com.omnix.assistant.presentation.components.reveal
 import com.omnix.assistant.presentation.design.OmnixMonoLabelStyle
 import com.omnix.assistant.presentation.design.OmnixSans
 import com.omnix.assistant.presentation.design.OmnixTheme
@@ -126,6 +133,7 @@ fun HomeScreen(
     onDismissBackground: () -> Unit = {},
     notice: HomeNotice? = null
 ) {
+    val motion = OmnixTheme.motion
     val on = state.assistantPower == AssistantPower.ON
     // Блоки видны, пока OMNIX выключен или ждёт «Омни» («Готов»). Большой
     // логотип без блоков — только пока он слушает, думает или отвечает.
@@ -147,7 +155,7 @@ fun HomeScreen(
         }
         val logoSize by animateDpAsState(
             targetValue = targetLogo,
-            animationSpec = tween(OmnixTheme.motion.stateTransitionMs),
+            animationSpec = motion.smooth.spec(Dp.VisibilityThreshold),
             label = "home_logo_size"
         )
 
@@ -173,44 +181,53 @@ fun HomeScreen(
 
             StatusText(state = state)
 
-            state.assistantPowerError?.let { error ->
-                Spacer(Modifier.height(20.dp))
-                PowerErrorCard(
-                    error = error,
-                    microphoneSettingsNeeded = microphoneSettingsNeeded,
-                    onAction = { onPowerErrorAction(error) },
-                    onDismiss = onPowerErrorDismiss
-                )
+            OmnixPresence(state.assistantPowerError) { error ->
+                Column {
+                    Spacer(Modifier.height(20.dp))
+                    PowerErrorCard(
+                        error = error,
+                        microphoneSettingsNeeded = microphoneSettingsNeeded,
+                        onAction = { onPowerErrorAction(error) },
+                        onDismiss = onPowerErrorDismiss
+                    )
+                }
             }
 
             // Нет исключения из оптимизации батареи — «Омни» может перестать
             // слышать при выключенном экране; одна кнопка это исправляет.
-            if (backgroundRestricted) {
-                Spacer(Modifier.height(20.dp))
-                HomeNoticeCard(
+            val shownNotice = when {
+                backgroundRestricted -> HomeNotice(
                     message = stringResource(R.string.omnix_home_background_restricted),
                     action = stringResource(R.string.omnix_voice_background_action),
                     onAction = onAllowBackground,
                     onDismiss = onDismissBackground
                 )
-            } else if (notice != null && showCards && state.assistantPowerError == null) {
-                Spacer(Modifier.height(20.dp))
-                HomeNoticeCard(notice.message, notice.action, notice.onAction, notice.onDismiss)
+                else -> notice.takeIf { showCards && state.assistantPowerError == null }
+            }
+            OmnixPresence(shownNotice) { card ->
+                Column {
+                    Spacer(Modifier.height(20.dp))
+                    HomeNoticeCard(card.message, card.action, card.onAction, card.onDismiss)
+                }
             }
 
             AnimatedVisibility(
                 visible = on,
-                enter = fadeIn(tween(OmnixTheme.motion.contentFadeMs)) + expandVertically(),
-                exit = fadeOut(tween(OmnixTheme.motion.contentFadeMs)) + shrinkVertically()
+                enter = motion.reveal(),
+                exit = motion.conceal()
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (!state.isOnline) {
-                        Spacer(Modifier.height(16.dp))
-                        OnDevicePill()
+                    AnimatedVisibility(!state.isOnline, enter = motion.reveal(), exit = motion.conceal()) {
+                        Column {
+                            Spacer(Modifier.height(16.dp))
+                            OnDevicePill()
+                        }
                     }
-                    state.systemState?.let { systemState ->
-                        Spacer(Modifier.height(16.dp))
-                        SystemStateView(type = systemState, onAction = onSystemStateAction)
+                    OmnixPresence(state.systemState) { systemState ->
+                        Column {
+                            Spacer(Modifier.height(16.dp))
+                            SystemStateView(type = systemState, onAction = onSystemStateAction)
+                        }
                     }
                 }
             }
@@ -220,8 +237,8 @@ fun HomeScreen(
 
             AnimatedVisibility(
                 visible = showCards,
-                enter = fadeIn(tween(OmnixTheme.motion.contentFadeMs)) + expandVertically(),
-                exit = fadeOut(tween(OmnixTheme.motion.contentFadeMs)) + shrinkVertically()
+                enter = motion.reveal(),
+                exit = motion.conceal()
             ) {
                 Column {
                     QuickActions(
@@ -288,8 +305,8 @@ private fun HomeHeader(
         // Плашка под приветствием: рядом она отнимала ширину, и «Добрый вечер» обрезалось до «Добрый».
         AnimatedVisibility(
             visible = on,
-            enter = fadeIn(tween(OmnixTheme.motion.contentFadeMs)) + expandVertically(),
-            exit = fadeOut(tween(OmnixTheme.motion.contentFadeMs)) + shrinkVertically()
+            enter = OmnixTheme.motion.reveal(),
+            exit = OmnixTheme.motion.conceal()
         ) {
             Row(
                 modifier = Modifier
@@ -380,7 +397,7 @@ private fun markMode(power: AssistantPower, phase: OmnixPhase): MarkMode = when 
     }
 }
 
-/** Title and hint under the logo; they cross-fade as the state changes. */
+/** Title and hint under the logo: a new state slides in, live words of the same state update in place. */
 @Composable
 private fun StatusText(state: OmnixUiState) {
     val colors = OmnixTheme.colors
@@ -417,12 +434,17 @@ private fun StatusText(state: OmnixUiState) {
     }
 
     // transitionSpec runs outside composition: read the theme here.
-    val fadeMs = OmnixTheme.motion.contentFadeMs
+    val motion = OmnixTheme.motion
+    val slide = motion.smooth.spec(IntOffset.VisibilityThreshold)
     AnimatedContent(
-        targetState = title to hint,
-        transitionSpec = { fadeIn(tween(fadeMs)) togetherWith fadeOut(tween(fadeMs)) },
+        targetState = Triple(state.assistantPower to state.phase::class, title, hint),
+        transitionSpec = {
+            fadeIn(tween(motion.contentFadeMs)) + slideInVertically(slide) { it / 3 } togetherWith
+                fadeOut(tween(motion.contentFadeMs)) + slideOutVertically(slide) { -it / 3 } using SizeTransform(clip = false)
+        },
+        contentKey = { it.first },
         label = "home_status"
-    ) { (shownTitle, shownHint) ->
+    ) { (_, shownTitle, shownHint) ->
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -508,11 +530,10 @@ private fun PillButton(text: String, filled: Boolean, onClick: () -> Unit) {
     val colors = OmnixTheme.colors
     Box(
         modifier = Modifier
+            .omnixTap(RoundedCornerShape(22.dp), pressedScale = 0.95f, role = Role.Button, onClick = onClick)
             .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(22.dp))
             .background(if (filled) colors.accentBrand else colors.background)
             .border(BorderStroke(1.dp, if (filled) colors.accentBrand else colors.textPrimary.copy(alpha = 0.12f)), RoundedCornerShape(22.dp))
-            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -540,15 +561,18 @@ internal fun ClipPill(clip: ClipState, onClick: (() -> Unit)?) {
     val text = battery?.let { stringResource(R.string.omnix_home_clip_battery, it) } ?: clipLabel(clip)
     val description = battery?.let { stringResource(R.string.omnix_home_clip_a11y_battery, it) }
         ?: clipLabel(clip)
-    val dot = if (clip is ClipState.Connected) colors.accentBrand else clipDotColor(clip)
+    val dot by animateColorAsState(
+        if (clip is ClipState.Connected) colors.accentBrand else clipDotColor(clip),
+        tween(OmnixTheme.motion.colorTransitionMs),
+        label = "home_clip_dot"
+    )
 
     Row(
         modifier = Modifier
+            .then(if (onClick != null) Modifier.omnixTap(PillShape, pressedScale = 0.95f, onClick = onClick) else Modifier.clip(PillShape))
             .height(36.dp)
-            .clip(PillShape)
             .background(colors.surface)
             .border(BorderStroke(1.dp, colors.border), PillShape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .clearAndSetSemantics {
                 contentDescription = description
                 if (onClick != null) role = Role.Button
@@ -562,7 +586,7 @@ internal fun ClipPill(clip: ClipState, onClick: (() -> Unit)?) {
                 .size(8.dp)
                 .background(dot, CircleShape)
         )
-        Text(text = text, style = OmnixMonoLabelStyle, color = colors.textPrimary, maxLines = 1)
+        OmnixRollingText(text = text, style = OmnixMonoLabelStyle, color = colors.textPrimary)
     }
 }
 
@@ -574,11 +598,10 @@ private fun ModelPill(choice: AiModelChoice, checking: Boolean, onClick: () -> U
     val description = stringResource(R.string.omnix_model_chip_cd, name)
     Row(
         modifier = Modifier
+            .omnixTap(PillShape, pressedScale = 0.95f, onClick = onClick)
             .height(36.dp)
-            .clip(PillShape)
             .background(colors.surface)
             .border(BorderStroke(1.dp, colors.border), PillShape)
-            .clickable(onClick = onClick)
             .clearAndSetSemantics {
                 contentDescription = description
                 role = Role.Button
@@ -593,7 +616,7 @@ private fun ModelPill(choice: AiModelChoice, checking: Boolean, onClick: () -> U
             tint = if (checking) colors.accentBrand else colors.textSecondary,
             modifier = Modifier.size(16.dp)
         )
-        Text(text = name, style = OmnixMonoLabelStyle, color = colors.textPrimary, maxLines = 1)
+        OmnixRollingText(text = name, style = OmnixMonoLabelStyle, color = colors.textPrimary)
     }
 }
 

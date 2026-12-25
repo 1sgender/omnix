@@ -34,6 +34,7 @@ import com.omnix.assistant.agent.messages.mail.MailSetup
 import com.omnix.assistant.presentation.components.OmnixCloseLineIcon
 import com.omnix.assistant.presentation.components.OmnixHint
 import com.omnix.assistant.presentation.components.OmnixPill
+import com.omnix.assistant.presentation.components.OmnixPresence
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixSecondaryButton
 import com.omnix.assistant.presentation.components.OmnixSheet
@@ -213,12 +214,13 @@ fun MailConnectDialog(
                 errorText = stringResource(R.string.omnix_mail_error_server)
             )
         }
-        when (state.error) {
+        val problem = when (state.error) {
             MailUiError.AUTH -> R.string.omnix_mail_error_auth
             MailUiError.NETWORK -> R.string.omnix_mail_error_network
             MailUiError.PROTOCOL -> R.string.omnix_mail_error_protocol
             else -> null
-        }?.let { OmnixHint(stringResource(it), color = OmnixTheme.colors.stateError) }
+        }
+        OmnixPresence(problem) { OmnixHint(stringResource(it), color = OmnixTheme.colors.stateError) }
         if (validEmail) {
             Spacer(Modifier.height(8.dp))
             OmnixPrimaryButton(

@@ -2,14 +2,16 @@ package com.omnix.assistant.presentation.firstrun
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,11 +40,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.omnix.assistant.R
 import com.omnix.assistant.presentation.components.OmnixMicLineIcon
+import com.omnix.assistant.presentation.components.omnixTap
 import com.omnix.assistant.presentation.design.OmnixSans
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.home.ClipPill
@@ -99,11 +103,16 @@ fun FirstRunScreen(
             step.progressIndex?.let { OnboardingProgressDots(total = step.progressTotal, active = it) }
 
             // transitionSpec runs outside composition: read the theme here.
-            val enterMs = OmnixTheme.motion.screenEnterMs
-            val exitMs = OmnixTheme.motion.screenExitMs
+            val motion = OmnixTheme.motion
+            val slide = motion.smooth.spec(IntOffset.VisibilityThreshold)
             AnimatedContent(
                 targetState = step,
-                transitionSpec = { fadeIn(tween(enterMs)) togetherWith fadeOut(tween(exitMs)) },
+                transitionSpec = {
+                    // Вперёд шаги едут влево, по «Назад» — обратно.
+                    val side = if (targetState.ordinal < initialState.ordinal) -1 else 1
+                    fadeIn(tween(motion.screenEnterMs)) + slideInHorizontally(slide) { it / 3 * side } togetherWith
+                        fadeOut(tween(motion.screenExitMs)) + slideOutHorizontally(slide) { -it / 3 * side }
+                },
                 modifier = Modifier.weight(1f),
                 label = "first_run_step"
             ) { shown ->
@@ -340,14 +349,13 @@ private fun SetupButton(text: String, filled: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .widthIn(max = 400.dp)
             .fillMaxWidth()
+            .omnixTap(RoundedCornerShape(16.dp), pressedScale = 0.97f, role = Role.Button, onClick = onClick)
             .heightIn(min = 54.dp)
-            .clip(RoundedCornerShape(16.dp))
             .background(if (filled) colors.accentBrand else colors.background)
             .border(
                 BorderStroke(1.dp, if (filled) colors.accentBrand else colors.textPrimary.copy(alpha = 0.12f)),
                 RoundedCornerShape(16.dp)
-            )
-            .clickable(role = Role.Button, onClick = onClick),
+            ),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -362,9 +370,8 @@ private fun SetupButton(text: String, filled: Boolean, onClick: () -> Unit) {
 private fun SetupLink(text: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
+            .omnixTap(RoundedCornerShape(12.dp), pressedScale = 0.96f, role = Role.Button, onClick = onClick)
             .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center
     ) {

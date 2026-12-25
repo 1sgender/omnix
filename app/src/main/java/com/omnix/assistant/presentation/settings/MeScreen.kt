@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.omnix.assistant.R
 import com.omnix.assistant.presentation.components.OmnixChevronLineIcon
+import com.omnix.assistant.presentation.components.omnixTap
 import com.omnix.assistant.presentation.design.OmnixMonoLabelStyle
 import com.omnix.assistant.presentation.design.OmnixSans
 import com.omnix.assistant.presentation.design.OmnixTheme
@@ -88,8 +89,7 @@ fun MeScreen(
             planId = plan,
             modifier = Modifier
                 .padding(top = 20.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .clickable(role = Role.Button) { onOpen(OmnixDestination.SettingsSection(SECTION_PROFILE)) }
+                .omnixTap(RoundedCornerShape(20.dp), pressedScale = 0.98f, role = Role.Button) { onOpen(OmnixDestination.SettingsSection(SECTION_PROFILE)) }
         )
         Column(
             modifier = Modifier.padding(top = 20.dp),

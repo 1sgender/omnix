@@ -1,15 +1,19 @@
 package com.omnix.assistant.presentation.components
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.InteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import com.omnix.assistant.presentation.design.LocalReducedMotion
+import com.omnix.assistant.presentation.design.rememberPressLevel
 
 /**
  * Apple-style press feedback (§29: response, not decor).
@@ -22,18 +26,30 @@ fun Modifier.omnixPressScale(
     interactionSource: InteractionSource,
     pressedScale: Float = 0.97f
 ): Modifier = composed {
-    val pressed by interactionSource.collectIsPressedAsState()
-    val reduced = LocalReducedMotion.current
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && !reduced) pressedScale else 1f,
-        animationSpec = spring(
-            stiffness = Spring.StiffnessMedium,
-            dampingRatio = Spring.DampingRatioLowBouncy
-        ),
-        label = "omnixPressScale"
-    )
+    if (LocalReducedMotion.current) return@composed Modifier
+    val level = rememberPressLevel(interactionSource)
     graphicsLayer {
+        val scale = 1f - (1f - pressedScale) * level.value
         scaleX = scale
         scaleY = scale
     }
+}
+
+/**
+ * Кнопка со своим фоном: под пальцем сжимается целиком, вместе с фоном и рамкой. Ставится в
+ * цепочке до размера, фона и рамки — всё, что после неё, движется вместе с кнопкой.
+ */
+fun Modifier.omnixTap(
+    shape: Shape = CircleShape,
+    pressedScale: Float = 0.92f,
+    enabled: Boolean = true,
+    role: Role? = null,
+    onClickLabel: String? = null,
+    onClick: () -> Unit
+): Modifier = composed {
+    val touch = remember { MutableInteractionSource() }
+    Modifier
+        .omnixPressScale(touch, pressedScale)
+        .clip(shape)
+        .clickable(touch, LocalIndication.current, enabled, onClickLabel, role, onClick)
 }

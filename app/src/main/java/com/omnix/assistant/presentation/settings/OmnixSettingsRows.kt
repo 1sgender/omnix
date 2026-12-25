@@ -1,11 +1,11 @@
 package com.omnix.assistant.presentation.settings
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -32,7 +31,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,9 +39,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -60,9 +66,11 @@ import com.omnix.assistant.presentation.components.OmnixIconTile
 import com.omnix.assistant.presentation.components.OmnixPill
 import com.omnix.assistant.presentation.components.OmnixPillLabel
 import com.omnix.assistant.presentation.components.OmnixPlusLineIcon
+import com.omnix.assistant.presentation.components.OmnixRollingText
 import com.omnix.assistant.presentation.components.omnixCard
 import com.omnix.assistant.presentation.design.OmnixRadius
 import com.omnix.assistant.presentation.design.OmnixTheme
+import com.omnix.assistant.voice.audio.Haptics
 
 /**
  * The settings row vocabulary (§25, §42).
@@ -76,8 +84,8 @@ import com.omnix.assistant.presentation.design.OmnixTheme
  * explanation. Permission identifiers, service names and provider names never
  * appear (§4).
  *
- * Press feedback is the iOS row highlight, not a ripple and not a scale: the
- * tapped row briefly fills with the elevated surface colour.
+ * Press feedback is the iOS row highlight, not a ripple and not a scale; it
+ * comes from the theme ([com.omnix.assistant.presentation.design.OmnixTheme]).
  *
  * @param action  what a tap does, shown as a pill on the right: «Включить».
  * @param chevron true for rows that open another page. Opt-in: an action or
@@ -110,16 +118,9 @@ fun OmnixSettingRow(
     trailing: (@Composable () -> Unit)? = null
 ) {
     val colors = OmnixTheme.colors
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
     val stackValue = value != null && value.length > 18
     // Длинная кнопка сжимала название в узкий столбик: ей место под текстом.
     val stackAction = action != null && action.length > MAX_SIDE_ACTION
-    val rowBackground by animateColorAsState(
-        targetValue = if (pressed && enabled) colors.surfaceElevated else Color.Transparent,
-        animationSpec = tween(120),
-        label = "omnixRowHighlight"
-    )
 
     Row(
         modifier = modifier
@@ -127,13 +128,7 @@ fun OmnixSettingRow(
             .then(
                 if (onClick != null && enabled) {
                     Modifier
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onClick
-                        )
-                        .background(rowBackground)
+                        .clickable(role = Role.Button, onClick = onClick)
                         .semantics {
                             // A spoken label describes the destination, not
                             // just the row's visible title.
@@ -210,11 +205,16 @@ fun OmnixToggleRow(
     icon: ImageVector? = null
 ) {
     val colors = OmnixTheme.colors
+    val context = LocalContext.current
+    val touch = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
             .fillMaxWidth()
             // Переключает вся строка, а не только маленький переключатель справа.
-            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+            .toggleable(checked, touch, LocalIndication.current, enabled, Role.Switch) {
+                Haptics.select(context)
+                onCheckedChange(it)
+            }
             .defaultMinSize(minHeight = ROW_HEIGHT)
             .padding(horizontal = ROW_GUTTER, vertical = ROW_PADDING),
         horizontalArrangement = Arrangement.spacedBy(ROW_GUTTER),
@@ -235,28 +235,89 @@ fun OmnixToggleRow(
                 )
             }
         }
-        OmnixSwitch(checked = checked, enabled = enabled)
+        OmnixSwitch(checked = checked, enabled = enabled, touch = touch)
     }
 }
 
-/** Переключатель в цветах OMNIX. Без [onCheckedChange] только показывает состояние: нажимается строка. */
+/**
+ * Переключатель в цветах OMNIX: только показывает состояние, нажимается вся строка. Бегунок едет
+ * на пружине и вытягивается в сторону движения, а пока палец на строке [touch] — чуть шире.
+ */
 @Composable
-fun OmnixSwitch(checked: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, onCheckedChange: ((Boolean) -> Unit)? = null) {
+fun OmnixSwitch(checked: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, touch: InteractionSource? = null) {
     val colors = OmnixTheme.colors
-    Switch(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        enabled = enabled,
-        modifier = modifier,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = colors.background,
-            checkedTrackColor = colors.actionPrimary,
-            checkedBorderColor = colors.actionPrimary,
-            uncheckedThumbColor = colors.textTertiary,
-            uncheckedTrackColor = colors.surfaceElevated,
-            uncheckedBorderColor = colors.textTertiary
-        )
+    val motion = OmnixTheme.motion
+    val place = animateFloatAsState(if (checked) 1f else 0f, motion.snappy.spec(), label = "omnixSwitch")
+    val pressed = touch?.collectIsPressedAsState()?.value == true
+    val held = animateFloatAsState(if (pressed && enabled) 1f else 0f, motion.press.spec(), label = "omnixSwitchHeld")
+    Box(
+        modifier
+            .size(SWITCH_WIDTH, SWITCH_HEIGHT)
+            .graphicsLayer { alpha = if (enabled) 1f else SWITCH_OFF_ALPHA }
+            .drawBehind {
+                val on = place.value.coerceIn(0f, 1f)
+                val edge = SWITCH_EDGE.toPx()
+                val round = CornerRadius(size.height / 2)
+                drawRoundRect(lerp(colors.surfaceElevated, colors.actionPrimary, on), cornerRadius = round)
+                drawRoundRect(
+                    color = lerp(colors.textTertiary, colors.actionPrimary, on),
+                    topLeft = Offset(edge / 2, edge / 2),
+                    size = Size(size.width - edge, size.height - edge),
+                    cornerRadius = round,
+                    style = Stroke(edge)
+                )
+                val gap = SWITCH_GAP.toPx()
+                val thumb = size.height - gap * 2
+                // Посреди пути бегунок самый длинный: видно, куда он едет.
+                val stretch = thumb * SWITCH_STRETCH * maxOf(held.value, MID_WAY * on * (1f - on))
+                val width = thumb + stretch
+                drawRoundRect(
+                    color = lerp(colors.textTertiary, colors.background, on),
+                    topLeft = Offset(gap + (size.width - gap * 2 - width) * place.value, gap),
+                    size = Size(width, thumb),
+                    cornerRadius = CornerRadius(thumb / 2)
+                )
+            }
     )
+}
+
+private val SWITCH_WIDTH = 52.dp
+private val SWITCH_HEIGHT = 32.dp
+private val SWITCH_EDGE = 1.5.dp
+private val SWITCH_GAP = 5.dp
+private const val SWITCH_STRETCH = 0.28f
+private const val SWITCH_OFF_ALPHA = 0.4f
+private const val MID_WAY = 4f
+
+/** Кружок «выбран один из списка»: заливка и галочка вырастают из центра. */
+@Composable
+fun OmnixRadioMark(selected: Boolean, modifier: Modifier = Modifier) {
+    val colors = OmnixTheme.colors
+    val shown = animateFloatAsState(if (selected) 1f else 0f, OmnixTheme.motion.bouncy.spec(), label = "omnixRadio")
+    Box(
+        modifier = modifier
+            .size(22.dp)
+            .drawBehind {
+                val edge = SWITCH_EDGE.toPx()
+                val level = shown.value.coerceIn(0f, 1f)
+                drawCircle(lerp(colors.textTertiary, colors.actionPrimary, level), (size.minDimension - edge) / 2, style = Stroke(edge))
+                if (level > 0f) drawCircle(colors.actionPrimary, size.minDimension / 2 * shown.value)
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            OmnixCheckLineIcon,
+            null,
+            tint = colors.onActionPrimary,
+            modifier = Modifier
+                .size(14.dp)
+                .graphicsLayer {
+                    alpha = shown.value.coerceIn(0f, 1f)
+                    scaleX = shown.value
+                    scaleY = shown.value
+                }
+        )
+    }
 }
 
 /** Один вариант из списка: кружок слева показывает, что выбрать можно только один. */
@@ -272,15 +333,7 @@ fun OmnixChoiceRow(title: String, selected: Boolean, onSelect: () -> Unit, modif
         horizontalArrangement = Arrangement.spacedBy(ROW_GUTTER),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(22.dp)
-                .background(if (selected) colors.actionPrimary else Color.Transparent, CircleShape)
-                .border(BorderStroke(1.5.dp, if (selected) colors.actionPrimary else colors.textTertiary), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            if (selected) Icon(OmnixCheckLineIcon, null, tint = colors.onActionPrimary, modifier = Modifier.size(14.dp))
-        }
+        OmnixRadioMark(selected)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = OmnixTheme.typography.callout, color = colors.textPrimary)
             subtitle?.let { Text(it, style = OmnixTheme.typography.caption, color = colors.textSecondary) }
@@ -328,7 +381,7 @@ fun OmnixSliderRow(
                 color = if (enabled) colors.textPrimary else colors.textDisabled,
                 modifier = Modifier.weight(1f)
             )
-            Text(
+            OmnixRollingText(
                 text = valueLabel,
                 style = OmnixTheme.typography.subheadline,
                 color = if (enabled) colors.textSecondary else colors.textDisabled

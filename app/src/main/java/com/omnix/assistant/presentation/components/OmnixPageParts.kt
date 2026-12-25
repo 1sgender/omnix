@@ -1,8 +1,13 @@
 package com.omnix.assistant.presentation.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,6 +18,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -35,9 +41,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
@@ -51,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import com.omnix.assistant.presentation.design.OmnixTheme
+import com.omnix.assistant.voice.audio.Haptics
 
 /** Карточка подвкладки: одно скругление и одна тонкая рамка на всех экранах. */
 val OmnixCardShape = RoundedCornerShape(20.dp)
@@ -80,8 +92,7 @@ fun OmnixIconTile(icon: ImageVector, modifier: Modifier = Modifier, tint: Color 
 fun OmnixPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, danger: Boolean = false) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(OmnixTheme.radius.pill))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .omnixTap(RoundedCornerShape(OmnixTheme.radius.pill), enabled = enabled, role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp)
             .widthIn(min = 48.dp),
         contentAlignment = Alignment.Center
@@ -113,44 +124,61 @@ fun OmnixPillLabel(text: String, modifier: Modifier = Modifier, enabled: Boolean
 @Composable
 fun OmnixProgressBar(fraction: Float, modifier: Modifier = Modifier) {
     val colors = OmnixTheme.colors
-    val shown by animateFloatAsState(fraction.coerceIn(0f, 1f), label = "omnixProgress")
+    val shown = animateFloatAsState(fraction.coerceIn(0f, 1f), OmnixTheme.motion.smooth.spec(), label = "omnixProgress")
     Box(
         modifier
             .fillMaxWidth()
             .height(4.dp)
             .clip(CircleShape)
             .background(colors.surfaceFilled)
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth(shown)
-                .height(4.dp)
-                .background(colors.actionPrimary, CircleShape)
-        )
-    }
+            .drawBehind {
+                val width = size.width * shown.value
+                if (width > 0f) drawRoundRect(colors.actionPrimary, size = Size(width, size.height), cornerRadius = CornerRadius(size.height / 2))
+            }
+    )
 }
 
-/** Выбор одного из двух-трёх коротких вариантов: выбранный залит, остальные видны рядом. */
+/** Выбор одного из двух-трёх коротких вариантов: заливка переезжает к выбранному, остальные видны рядом. */
 @Composable
 fun <T> OmnixSegments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     val colors = OmnixTheme.colors
+    val context = LocalContext.current
+    val index = options.indexOfFirst { it.first == selected }
+    val place = animateFloatAsState(index.coerceAtLeast(0).toFloat(), OmnixTheme.motion.snappy.spec(), label = "omnixSegmentPlace")
     Row(
         modifier = modifier
             .fillMaxWidth()
             .background(colors.surfaceElevated, RoundedCornerShape(14.dp))
             .padding(4.dp)
+            .drawBehind {
+                if (index < 0) return@drawBehind
+                val gap = SEGMENT_GAP.toPx()
+                val width = (size.width - gap * (options.size - 1)) / options.size
+                drawRoundRect(
+                    color = colors.actionPrimary,
+                    topLeft = Offset(place.value * (width + gap), 0f),
+                    size = Size(width, size.height),
+                    cornerRadius = CornerRadius(SEGMENT_CORNER.toPx())
+                )
+            }
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(SEGMENT_GAP)
     ) {
         options.forEach { (value, label) ->
             val active = value == selected
-            val fill by animateColorAsState(if (active) colors.actionPrimary else colors.surfaceElevated, label = "omnixSegment")
+            val ink by animateColorAsState(
+                if (active) colors.onActionPrimary else colors.textSecondary,
+                tween(OmnixTheme.motion.contentFadeMs),
+                label = "omnixSegment"
+            )
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(fill)
-                    .selectable(selected = active, role = Role.RadioButton) { onSelect(value) }
+                    .clip(RoundedCornerShape(SEGMENT_CORNER))
+                    .selectable(selected = active, role = Role.RadioButton) {
+                        if (!active) Haptics.select(context)
+                        onSelect(value)
+                    }
                     .heightIn(min = 44.dp)
                     .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center
@@ -158,7 +186,7 @@ fun <T> OmnixSegments(options: List<Pair<T, String>>, selected: T, onSelect: (T)
                 Text(
                     text = label,
                     style = OmnixTheme.typography.subheadline.copy(fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal),
-                    color = if (active) colors.onActionPrimary else colors.textSecondary,
+                    color = ink,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -167,6 +195,9 @@ fun <T> OmnixSegments(options: List<Pair<T, String>>, selected: T, onSelect: (T)
         }
     }
 }
+
+private val SEGMENT_GAP = 4.dp
+private val SEGMENT_CORNER = 11.dp
 
 /** Как дела у раздела: всё готово, нужно действие или что-то сломалось. */
 enum class OmnixTone { READY, WAITING, PROBLEM }
@@ -186,35 +217,43 @@ fun OmnixStatusCard(
     actions: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     val colors = OmnixTheme.colors
+    val motion = OmnixTheme.motion
+    val change = tween<Color>(motion.colorTransitionMs)
+    val disc by animateColorAsState(if (tone == OmnixTone.READY) colors.actionPrimary else colors.surfaceElevated, change, label = "omnixStatusDisc")
+    val ink by animateColorAsState(
+        when (tone) {
+            OmnixTone.READY -> colors.onActionPrimary
+            OmnixTone.WAITING -> colors.textPrimary
+            OmnixTone.PROBLEM -> colors.stateError
+        },
+        change,
+        label = "omnixStatusInk"
+    )
     Column(modifier.omnixCard().padding(OmnixTheme.spacing.md)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OmnixTheme.spacing.sm)
         ) {
-            val ready = tone == OmnixTone.READY
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .background(if (ready) colors.actionPrimary else colors.surfaceElevated, CircleShape),
+                    .drawBehind { drawCircle(disc) },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = when (tone) {
-                        OmnixTone.READY -> colors.onActionPrimary
-                        OmnixTone.WAITING -> colors.textPrimary
-                        OmnixTone.PROBLEM -> colors.stateError
-                    },
-                    modifier = Modifier.size(24.dp)
-                )
+                OmnixSwapIcon(icon, tint = ink, size = 24.dp)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = OmnixTheme.typography.headline, color = colors.textPrimary)
+                AnimatedContent(
+                    targetState = title,
+                    transitionSpec = { fadeIn(tween(motion.contentFadeMs)) togetherWith fadeOut(tween(motion.contentFadeMs)) },
+                    // Проценты в заголовке меняются на месте, а новый смысл проступает.
+                    contentKey = { it.filterNot(Char::isDigit) },
+                    label = "omnixStatusTitle"
+                ) { Text(it, style = OmnixTheme.typography.headline, color = colors.textPrimary) }
                 body?.let { Text(it, style = OmnixTheme.typography.caption, color = colors.textSecondary) }
             }
         }
-        progress?.let { OmnixProgressBar(it, Modifier.padding(top = OmnixTheme.spacing.md)) }
+        OmnixPresence(progress) { OmnixProgressBar(it, Modifier.padding(top = OmnixTheme.spacing.md)) }
         actions?.let {
             Column(
                 modifier = Modifier.padding(top = OmnixTheme.spacing.md),
@@ -230,9 +269,9 @@ fun OmnixStatusCard(
 fun OmnixDetails(title: String, modifier: Modifier = Modifier, icon: ImageVector? = null, content: @Composable ColumnScope.() -> Unit) {
     val colors = OmnixTheme.colors
     var open by rememberSaveable { mutableStateOf(false) }
-    val turn by animateFloatAsState(if (open) HALF_TURN else 0f, label = "omnixDetails")
-    val still = OmnixTheme.reducedMotion
-    Column(modifier.omnixCard().then(if (still) Modifier else Modifier.animateContentSize())) {
+    val motion = OmnixTheme.motion
+    val turn = animateFloatAsState(if (open) HALF_TURN else 0f, motion.snappy.spec(), label = "omnixDetails")
+    Column(modifier.omnixCard()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -251,9 +290,14 @@ fun OmnixDetails(title: String, modifier: Modifier = Modifier, icon: ImageVector
         ) {
             icon?.let { OmnixIconTile(it) }
             Text(title, style = OmnixTheme.typography.callout, color = colors.textPrimary, modifier = Modifier.weight(1f))
-            Icon(OmnixChevronDownLineIcon, null, tint = colors.textTertiary, modifier = Modifier.size(16.dp).rotate(turn))
+            Icon(
+                OmnixChevronDownLineIcon,
+                null,
+                tint = colors.textTertiary,
+                modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = turn.value }
+            )
         }
-        if (open) {
+        AnimatedVisibility(open, enter = motion.reveal(), exit = motion.conceal()) {
             Column(
                 modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(OmnixTheme.spacing.xs),
@@ -276,22 +320,29 @@ fun OmnixStep(
     action: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     val colors = OmnixTheme.colors
+    val motion = OmnixTheme.motion
+    val disc by animateColorAsState(if (done) colors.actionPrimary else colors.surfaceElevated, tween(motion.colorTransitionMs), label = "omnixStep")
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Box(
+        AnimatedContent(
+            targetState = done,
             modifier = Modifier
                 .size(30.dp)
-                .background(if (done) colors.actionPrimary else colors.surfaceElevated, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            if (done) {
-                Icon(OmnixCheckLineIcon, null, tint = colors.onActionPrimary, modifier = Modifier.size(16.dp))
-            } else {
-                Text(number.toString(), style = OmnixTheme.typography.status, color = colors.textPrimary)
+                .drawBehind { drawCircle(disc) },
+            transitionSpec = { motion.pop() togetherWith motion.unpop() },
+            contentAlignment = Alignment.Center,
+            label = "omnixStepMark"
+        ) { checked ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                if (checked) {
+                    Icon(OmnixCheckLineIcon, null, tint = colors.onActionPrimary, modifier = Modifier.size(16.dp))
+                } else {
+                    Text(number.toString(), style = OmnixTheme.typography.status, color = colors.textPrimary)
+                }
             }
         }
         Column(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

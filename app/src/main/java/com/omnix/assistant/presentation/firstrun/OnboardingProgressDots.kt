@@ -1,20 +1,24 @@
 package com.omnix.assistant.presentation.firstrun
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.omnix.assistant.R
 import com.omnix.assistant.presentation.design.OmnixTheme
@@ -45,25 +49,22 @@ internal fun OnboardingProgressDots(
         repeat(total) { index ->
             // Калибровка по моку: активная точка — светлая капсула (синий
             // живёт на кольце), пройденные и будущие — нейтральные.
-            val dotColor = when {
-                index == active -> colors.textPrimary
-                index < active -> colors.textTertiary
-                else -> colors.actionSecondaryBorder
-            }
-            if (index == active) {
-                Box(
-                    modifier = Modifier
-                        .width(ACTIVE_WIDTH)
-                        .height(DOT_HEIGHT)
-                        .background(dotColor, RoundedCornerShape(percent = 50))
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(DOT_HEIGHT)
-                        .background(dotColor, CircleShape)
-                )
-            }
+            val color by animateColorAsState(
+                when {
+                    index == active -> colors.textPrimary
+                    index < active -> colors.textTertiary
+                    else -> colors.actionSecondaryBorder
+                },
+                tween(OmnixTheme.motion.contentFadeMs),
+                label = "onboardingDot"
+            )
+            // Капсула перетекает к следующей точке: прошлая сжимается, новая вытягивается.
+            val width by animateDpAsState(
+                if (index == active) ACTIVE_WIDTH else DOT_HEIGHT,
+                OmnixTheme.motion.snappy.spec(Dp.VisibilityThreshold),
+                label = "onboardingDotWidth"
+            )
+            Box(Modifier.size(width, DOT_HEIGHT).background(color, CircleShape))
         }
     }
 }
