@@ -22,17 +22,8 @@ class ScreenProgress @Inject constructor() {
     internal var interrupted: Boolean = false
         private set
 
-    /** Нажимаем сами: такое касание — не вмешательство человека. */
-    @Volatile
-    private var ownTouch: Boolean = false
-
-    @Volatile
-    private var ownTouchEndedAt: Long? = null
-
     internal fun begin() {
         interrupted = false
-        ownTouch = false
-        ownTouchEndedAt = null
     }
 
     internal fun onStep(number: Int, total: Int, step: ScreenStep) {
@@ -43,27 +34,7 @@ class ScreenProgress @Inject constructor() {
         _step.value = null
     }
 
-    internal suspend fun <T> touching(block: suspend () -> T): T {
-        ownTouch = true
-        try {
-            return block()
-        } finally {
-            ownTouchEndedAt = System.nanoTime()
-            ownTouch = false
-        }
-    }
-
-    /** Весть о нашем же касании приходит капсуле с опозданием: сразу после него она не считается. */
-    fun onUserTouch() {
-        val late = ownTouchEndedAt?.let { System.nanoTime() - it < LATE_NOTICE_NS } ?: false
-        if (!ownTouch && !late) stop()
-    }
-
     fun stop() {
         if (_step.value != null) interrupted = true
-    }
-
-    private companion object {
-        const val LATE_NOTICE_NS = 150_000_000L
     }
 }

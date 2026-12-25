@@ -28,8 +28,7 @@ import kotlin.coroutines.resume
  * следующего взгляда — ни в журнал, ни в облако он не попадает.
  */
 class AccessibilityScreenPort @Inject constructor(
-    private val openApp: OpenAppTool,
-    private val progress: ScreenProgress
+    private val openApp: OpenAppTool
 ) : ScreenPort {
 
     private var nodes: List<AccessibilityNodeInfo> = emptyList()
@@ -136,14 +135,12 @@ class AccessibilityScreenPort @Inject constructor(
             .addStroke(GestureDescription.StrokeDescription(path, 0, TOUCH_MS))
             .build()
         return OmnixOverlay.outOfTheWay(x, y) {
-            progress.touching {
-                suspendCancellableCoroutine { result ->
-                    val callback = object : AccessibilityService.GestureResultCallback() {
-                        override fun onCompleted(description: GestureDescription?) = result.resume(true)
-                        override fun onCancelled(description: GestureDescription?) = result.resume(false)
-                    }
-                    if (!service.dispatchGesture(gesture, callback, null)) result.resume(false)
+            suspendCancellableCoroutine { result ->
+                val callback = object : AccessibilityService.GestureResultCallback() {
+                    override fun onCompleted(description: GestureDescription?) = result.resume(true)
+                    override fun onCancelled(description: GestureDescription?) = result.resume(false)
                 }
+                if (!service.dispatchGesture(gesture, callback, null)) result.resume(false)
             }
         }
     }

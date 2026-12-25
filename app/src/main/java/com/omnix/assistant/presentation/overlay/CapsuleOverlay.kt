@@ -50,7 +50,7 @@ class CapsuleOverlay @Inject constructor(
     private val locked = MutableStateFlow(false)
     private var shown by mutableStateOf<CapsuleState?>(null)
 
-    private val window = CapsuleWindow(OwnAppLocale.wrap(context), progress::onUserTouch) {
+    private val window = CapsuleWindow(OwnAppLocale.wrap(context), progress::stop) {
         val level by orchestrator.audioLevel.collectAsStateWithLifecycle()
         OmnixTheme(appearance = OmnixAppearance.Dark) {
             shown?.let { state ->

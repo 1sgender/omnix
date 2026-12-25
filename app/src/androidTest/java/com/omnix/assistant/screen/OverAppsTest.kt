@@ -5,6 +5,8 @@ import android.content.ComponentName
 import android.graphics.Bitmap
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.view.WindowInsets
+import android.view.WindowManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
@@ -25,6 +27,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,7 +36,7 @@ import java.io.File
 /** Руки OMNIX на экране: тот же состав, что собирает Hilt. */
 internal fun screenHands(app: OmnixApplication): ScreenHands {
     val openApp = OpenAppTool(app, AppResolver(app, SemanticTextMatcher()))
-    return ScreenHands(app, AccessibilityScreenPort(openApp, app.screenProgress), app.screenProgress)
+    return ScreenHands(app, AccessibilityScreenPort(openApp), app.screenProgress)
 }
 
 /**
@@ -80,6 +83,7 @@ class OverAppsTest {
             hands.run(listOf(ScreenStep.Open(DEMO, "коты"), ScreenStep.Pick(1)))
         }
         waitFor("капсула не появилась") { OmnixOverlay.bounds != null && sees("Главная") }
+        assertTrue("капсула закрыла часы", (OmnixOverlay.bounds?.top ?: 0) >= statusBarHeight())
         delay(ANIMATION_MS)
         save("44_over_app_working")
 
@@ -111,6 +115,48 @@ class OverAppsTest {
         assertTrue("удаление нажато", sees("Главная"))
     }
 
+    @Test
+    fun stopsAsSoonAsTheScreenIsTouched() = runBlocking {
+        val screen = touchscreen()
+        assumeTrue("до сенсора не добраться", screen != null)
+        val run = async(Dispatchers.Default) {
+            hands.run(listOf(ScreenStep.Open(DEMO), ScreenStep.Tap(listOf("Погода"))))
+        }
+        waitFor("капсула не появилась") { OmnixOverlay.bounds != null && sees("Главная") }
+
+        screen?.touchMiddle()
+
+        assertEquals("STOPPED_BY_USER", run.await().error)
+    }
+
+    /** Сенсор эмулятора: касание через него для Android — палец, а `input tap` — программа. */
+    private inner class Touchscreen(private val path: String, private val width: Int, private val height: Int) {
+        fun touchMiddle() {
+            send(ABS, "47 0", "57 7", "53 ${width / 2}", "54 ${height / 2}", "58 100")
+            send(KEY, "330 1")
+            send(SYNC, "0 0")
+            send(ABS, "57 $NOTHING")
+            send(KEY, "330 0")
+            send(SYNC, "0 0")
+        }
+
+        private fun send(type: Int, vararg events: String) = events.forEach { shell("su 0 sendevent $path $type $it") }
+    }
+
+    private fun touchscreen(): Touchscreen? {
+        val device = runCatching { shell("su 0 getevent -lp") }.getOrDefault("")
+            .split("add device").firstOrNull { "multi_touch_1\"" in it } ?: return null
+        fun find(pattern: String) = Regex(pattern).find(device)?.groupValues?.last()
+        return Touchscreen(
+            path = find("/dev/input/event\\d+") ?: return null,
+            width = find("ABS_MT_POSITION_X.*max (\\d+)")?.toInt() ?: return null,
+            height = find("ABS_MT_POSITION_Y.*max (\\d+)")?.toInt() ?: return null
+        )
+    }
+
+    private fun statusBarHeight(): Int = app.getSystemService(WindowManager::class.java)
+        .currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top
+
     private fun sees(text: String): Boolean =
         automation.rootInActiveWindow?.findAccessibilityNodeInfosByText(text).orEmpty().isNotEmpty()
 
@@ -123,9 +169,8 @@ class OverAppsTest {
     }
 
     /** Возвращается, когда команда закончилась, а не когда началась. */
-    private fun shell(command: String) {
-        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
-    }
+    private fun shell(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes().decodeToString() }
 
     private fun save(name: String) {
         val dir = output ?: return
@@ -139,5 +184,11 @@ class OverAppsTest {
         const val ANIMATION_MS = 250L
         const val POLL_MS = 50L
         const val WAIT_MS = 15_000L
+
+        /** Виды событий сенсора в Linux; [NOTHING] — палец убран (−1). */
+        const val SYNC = 0
+        const val KEY = 1
+        const val ABS = 3
+        const val NOTHING = 4_294_967_295L
     }
 }

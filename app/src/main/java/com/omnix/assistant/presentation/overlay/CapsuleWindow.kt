@@ -4,11 +4,13 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
@@ -32,7 +34,7 @@ import com.omnix.assistant.core.permission.OmnixOverlay
  */
 internal class CapsuleWindow(
     private val context: Context,
-    private val onOutsideTouch: () -> Unit,
+    private val onUserTouch: () -> Unit,
     private val content: @Composable () -> Unit
 ) {
     private var shown: Pair<WindowManager, Root>? = null
@@ -49,9 +51,9 @@ internal class CapsuleWindow(
             else -> return false
         }
         val manager = (service ?: context).getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val root = Root(context, type == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, onOutsideTouch, content)
+        val root = Root(context, type == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, onUserTouch, content)
         return try {
-            manager.addView(root, layout(type))
+            manager.addView(root, layout(type, manager))
             root.start()
             shown = manager to root
             true
@@ -70,7 +72,7 @@ internal class CapsuleWindow(
         runCatching { manager.removeViewImmediate(root) }
     }
 
-    private fun layout(type: Int): WindowManager.LayoutParams {
+    private fun layout(type: Int, manager: WindowManager): WindowManager.LayoutParams {
         val metrics = context.resources.displayMetrics
         fun px(dp: Int) = (dp * metrics.density).toInt()
         return WindowManager.LayoutParams(
@@ -87,6 +89,13 @@ internal class CapsuleWindow(
             y = px(TOP_DP)
             title = "OMNIX"
             windowAnimations = android.R.style.Animation_Toast
+            // Окно специальных возможностей Android ставит от самого верха экрана: часы и вырез камеры обходим сами.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                fitInsetsTypes = 0
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                y += manager.currentWindowMetrics.windowInsets
+                    .getInsetsIgnoringVisibility(WindowInsets.Type.statusBars() or WindowInsets.Type.displayCutout()).top
+            }
         }
     }
 
@@ -95,7 +104,7 @@ internal class CapsuleWindow(
     private class Root(
         context: Context,
         private val allowsLaunch: Boolean,
-        private val onOutsideTouch: () -> Unit,
+        private val onUserTouch: () -> Unit,
         content: @Composable () -> Unit
     ) : FrameLayout(context), LifecycleOwner, SavedStateRegistryOwner {
         private val registry = LifecycleRegistry(this)
@@ -140,7 +149,8 @@ internal class CapsuleWindow(
 
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
             if (event.action == MotionEvent.ACTION_OUTSIDE) {
-                onOutsideTouch()
+                // Так же Android сообщает и о нажатиях самой службы. За пальцем стоит сенсор, за ними — ничего.
+                if (event.deviceId > 0) onUserTouch()
                 return true
             }
             return super.dispatchTouchEvent(event)
@@ -152,7 +162,7 @@ internal class CapsuleWindow(
         const val SIDE_DP = 12
         const val MAX_WIDTH_DP = 380
 
-        /** Ниже строки состояния: отсчёт идёт от неё. */
+        /** Отступ от строки состояния. */
         const val TOP_DP = 8
     }
 }

@@ -192,7 +192,7 @@ class ScreenRunnerTest {
     @Test
     fun `touch of the person stops the work`() {
         val phone = FakePhone(button("Настройки"))
-        phone.onTap = { phone.whileWaiting = progress::onUserTouch; true }
+        phone.onTap = { phone.whileWaiting = progress::stop; true }
 
         val result = phone.run(ScreenStep.Tap(listOf("Настройки")), ScreenStep.Tap(listOf("Звук")), ScreenStep.Back)
 
