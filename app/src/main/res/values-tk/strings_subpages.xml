@@ -4,8 +4,6 @@
     <string name="omnix_a11y_off">Hyzmat öçük</string>
     <string name="omnix_a11y_on">Hyzmat açyk</string>
     <string name="omnix_ai_personality_example">Meselem: gysga jogap ber we maňa adym bilen ýüzlen</string>
-    <string name="omnix_automations_new_body">Sanawdan saýlaň: haçan we näme etmeli</string>
-    <string name="omnix_automations_new_manual">Eliňiz bilen düzüň</string>
     <string name="omnix_copy_state_none">Entek nusga ýok</string>
     <string name="omnix_diag_status_fail">Işlemeýär</string>
     <string name="omnix_diag_status_na">Elýeterli däl</string>
@@ -30,7 +28,6 @@
     <string name="omnix_pc_step_wifi">Telefony şol bir Wi-Fi ulgamyna birikdiriň</string>
     <string name="omnix_privacy_contacts_title">Ynamly kontaktlar</string>
     <string name="omnix_privacy_delete_section">Pozmak</string>
-    <string name="omnix_protocols_formula_title">Protokoly nähili beýan etmeli</string>
     <string name="omnix_reminders_access_title">Ýatlatmalara rugsat gerek</string>
     <string name="omnix_sensitivity_end_high">Duýgurrak</string>
     <string name="omnix_sensitivity_end_low">Takygrak</string>
@@ -94,4 +91,21 @@
     <string name="omnix_translator_offline_go_online">Internet bilen terjime etmek</string>
     <string name="omnix_translator_offline_failed">Internetsiz terjime edip bolmady.</string>
     <string name="omnix_translator_pack_once">Bir gezek, takmynan 80 MB. Soňra terjime internetsiz işleýär.</string>
+    <string name="omnix_scenario_say_title">Öz sözüňiz bilen aýdyň</string>
+    <string name="omnix_scenario_say_example">«Gulaklyk birikende aýdym goý»</string>
+    <string name="omnix_automations_action_play">Aýdym goýmak</string>
+    <string name="omnix_automations_action_song">«%1$s» goýmak</string>
+    <string name="omnix_automations_action_brightness">Ýagtylygy üýtgetmek</string>
+    <string name="omnix_automations_action_flashlight">Fonar</string>
+    <string name="omnix_automations_action_dnd">«Biynjalyk etme» düzgüni</string>
+    <string name="omnix_automations_action_call">Jaň etmek: %1$s</string>
+    <string name="omnix_automations_action_message">Ýazmak: %1$s</string>
+    <string name="omnix_scenario_list_on">Açyk: %1$s</string>
+    <string name="omnix_scenario_list_off">Öçük: %1$s</string>
+    <string name="omnix_scenario_on">Ssenariýany açdym: %1$s</string>
+    <string name="omnix_scenario_off">Ssenariýany öçürdim: %1$s</string>
+    <string name="omnix_scenario_all_off">Ähli ssenariýalary öçürdim</string>
+    <string name="omnix_scenario_deleted">Ssenariýany pozdum: %1$s</string>
+    <string name="omnix_scenario_which">Haýsy ssenariýa? %1$s</string>
+    <string name="omnix_scenario_not_found">Beýle ssenariýa ýok. Bar: %1$s</string>
 </resources>

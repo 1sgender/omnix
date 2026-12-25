@@ -4,8 +4,6 @@
     <string name="omnix_a11y_off">Қызмет өшірулі</string>
     <string name="omnix_a11y_on">Қызмет қосулы</string>
     <string name="omnix_ai_personality_example">Мысалы: қысқа жауап бер және мені атыммен ата</string>
-    <string name="omnix_automations_new_body">Тізімнен таңдаңыз: қашан және не істеу керек</string>
-    <string name="omnix_automations_new_manual">Қолмен құру</string>
     <string name="omnix_copy_state_none">Көшірме әлі жоқ</string>
     <string name="omnix_diag_status_fail">Жұмыс істемейді</string>
     <string name="omnix_diag_status_na">Қолжетімсіз</string>
@@ -30,7 +28,6 @@
     <string name="omnix_pc_step_wifi">Телефонды сол Wi-Fi желісіне қосыңыз</string>
     <string name="omnix_privacy_contacts_title">Сенімді контактілер</string>
     <string name="omnix_privacy_delete_section">Жою</string>
-    <string name="omnix_protocols_formula_title">Протоколды қалай сипаттау керек</string>
     <string name="omnix_reminders_access_title">Еске салуларға рұқсат керек</string>
     <string name="omnix_sensitivity_end_high">Сезімталырақ</string>
     <string name="omnix_sensitivity_end_low">Дәлірек</string>
@@ -94,4 +91,21 @@
     <string name="omnix_translator_offline_go_online">Интернетпен аудару</string>
     <string name="omnix_translator_offline_failed">Интернетсіз аудару мүмкін болмады.</string>
     <string name="omnix_translator_pack_once">Бір рет, шамамен 80 МБ. Кейін аударма интернетсіз жұмыс істейді.</string>
+    <string name="omnix_scenario_say_title">Өз сөзіңізбен айтыңыз</string>
+    <string name="omnix_scenario_say_example">«Құлаққап қосылғанда музыка қос»</string>
+    <string name="omnix_automations_action_play">Музыка қосу</string>
+    <string name="omnix_automations_action_song">«%1$s» қосу</string>
+    <string name="omnix_automations_action_brightness">Жарықтықты өзгерту</string>
+    <string name="omnix_automations_action_flashlight">Қолшам</string>
+    <string name="omnix_automations_action_dnd">«Мазаламау» режимі</string>
+    <string name="omnix_automations_action_call">Қоңырау шалу: %1$s</string>
+    <string name="omnix_automations_action_message">Жазу: %1$s</string>
+    <string name="omnix_scenario_list_on">Қосулы: %1$s</string>
+    <string name="omnix_scenario_list_off">Өшірулі: %1$s</string>
+    <string name="omnix_scenario_on">Сценарийді қостым: %1$s</string>
+    <string name="omnix_scenario_off">Сценарийді өшірдім: %1$s</string>
+    <string name="omnix_scenario_all_off">Барлық сценарийлерді өшірдім</string>
+    <string name="omnix_scenario_deleted">Сценарийді жойдым: %1$s</string>
+    <string name="omnix_scenario_which">Қай сценарий? %1$s</string>
+    <string name="omnix_scenario_not_found">Мұндай сценарий жоқ. Бар: %1$s</string>
 </resources>

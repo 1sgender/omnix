@@ -4,8 +4,6 @@
     <string name="omnix_a11y_off">Hizmet kapalı</string>
     <string name="omnix_a11y_on">Hizmet açık</string>
     <string name="omnix_ai_personality_example">Örneğin: kısa yanıt ver ve bana adımla hitap et</string>
-    <string name="omnix_automations_new_body">Listeden seçin: ne zaman ve ne yapılacak</string>
-    <string name="omnix_automations_new_manual">Elle oluşturun</string>
     <string name="omnix_copy_state_none">Henüz kopya yok</string>
     <string name="omnix_diag_status_fail">Çalışmıyor</string>
     <string name="omnix_diag_status_na">Kullanılamıyor</string>
@@ -30,7 +28,6 @@
     <string name="omnix_pc_step_wifi">Telefonu aynı Wi-Fi ağına bağlayın</string>
     <string name="omnix_privacy_contacts_title">Güvenilir kişiler</string>
     <string name="omnix_privacy_delete_section">Silme</string>
-    <string name="omnix_protocols_formula_title">Protokol nasıl anlatılır</string>
     <string name="omnix_reminders_access_title">Hatırlatıcılara izin gerekli</string>
     <string name="omnix_sensitivity_end_high">Daha duyarlı</string>
     <string name="omnix_sensitivity_end_low">Daha kesin</string>
@@ -94,4 +91,21 @@
     <string name="omnix_translator_offline_go_online">İnternetle çevir</string>
     <string name="omnix_translator_offline_failed">İnternetsiz çevrilemedi.</string>
     <string name="omnix_translator_pack_once">Bir kez, yaklaşık 80 MB. Sonra çeviri internetsiz çalışır.</string>
+    <string name="omnix_scenario_say_title">Kendi sözlerinizle söyleyin</string>
+    <string name="omnix_scenario_say_example">“Kulaklığım bağlanınca müzik aç”</string>
+    <string name="omnix_automations_action_play">Müzik aç</string>
+    <string name="omnix_automations_action_song">“%1$s” çal</string>
+    <string name="omnix_automations_action_brightness">Parlaklığı değiştir</string>
+    <string name="omnix_automations_action_flashlight">El feneri</string>
+    <string name="omnix_automations_action_dnd">Rahatsız Etme</string>
+    <string name="omnix_automations_action_call">Ara: %1$s</string>
+    <string name="omnix_automations_action_message">Yaz: %1$s</string>
+    <string name="omnix_scenario_list_on">Açık: %1$s</string>
+    <string name="omnix_scenario_list_off">Kapalı: %1$s</string>
+    <string name="omnix_scenario_on">Rutini açtım: %1$s</string>
+    <string name="omnix_scenario_off">Rutini kapattım: %1$s</string>
+    <string name="omnix_scenario_all_off">Bütün rutinleri kapattım</string>
+    <string name="omnix_scenario_deleted">Rutini sildim: %1$s</string>
+    <string name="omnix_scenario_which">Hangi rutin? %1$s</string>
+    <string name="omnix_scenario_not_found">Böyle bir rutin yok. Olanlar: %1$s</string>
 </resources>

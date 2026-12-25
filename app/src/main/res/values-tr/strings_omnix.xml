@@ -28,12 +28,12 @@
     <string name="omnix_home_offline_pill">ÇEVRİMDIŞI · CİHAZDA</string>
     <string name="omnix_home_clip_battery">%%%1$d</string>
     <string name="omnix_home_clip_a11y_battery">Kulaklık bağlı, pil %%%1$d</string>
-    <string name="omnix_home_card_automations">Protokoller</string>
+    <string name="omnix_home_card_automations">Rutinler</string>
     <string name="omnix_home_card_translator">Çevirmen</string>
     <string name="omnix_home_card_translator_sub">Canlı, kulaklığınıza</string>
     <string name="omnix_home_card_reminders">Hatırlatıcılar</string>
     <string name="omnix_home_card_reminders_sub">Alarmlar ve yapılacaklar</string>
-    <string name="omnix_home_card_automations_sub">Söze göre protokoller</string>
+    <string name="omnix_home_card_automations_sub">OMNIX kendisi yapar</string>
     <string name="omnix_action_calling">%1$s aranıyor…</string>
     <string name="omnix_action_calling_generic">Aranıyor…</string>
     <string name="omnix_action_messaging">%1$s kişisine mesaj yazılıyor…</string>
@@ -50,7 +50,7 @@
     <string name="omnix_action_app_generic">Uygulama açılıyor…</string>
     <string name="omnix_action_device_setting">Telefonunuz ayarlanıyor…</string>
     <string name="omnix_action_media">Oynatma kontrol ediliyor…</string>
-    <string name="omnix_action_automation">Protokol oluşturuluyor…</string>
+    <string name="omnix_action_automation">Rutin oluşturuluyor…</string>
     <string name="omnix_result_call_started">Arama başladı</string>
     <string name="omnix_result_message_sent">Mesaj gönderildi</string>
     <string name="omnix_result_done">Tamam</string>
@@ -203,8 +203,8 @@
     <string name="omnix_voice_sensitivity">Uyanma hassasiyeti</string>
     <string name="omnix_voice_background">Arka plan</string>
     <string name="omnix_voice_background_action">İzin ver</string>
-    <string name="omnix_voice_automations">Protokoller</string>
-    <string name="omnix_voice_automations_empty">Henüz protokol yok. Protokolü kelimelerle anlatın, “Yeni protokol”e dokunun ya da şöyle deyin: “Omni, kulaklığım bağlanınca müzik aç.”</string>
+    <string name="omnix_voice_automations">Rutinler</string>
+    <string name="omnix_voice_automations_empty">Henüz rutin yok.</string>
     <string name="omnix_privacy_title">Gizlilik</string>
     <string name="omnix_privacy_microphone">Mikrofon</string>
     <string name="omnix_privacy_permissions">İzinler</string>
@@ -347,36 +347,30 @@
     <string name="omnix_update_action_retry">Tekrar dene</string>
     <string name="omnix_update_download_title">OMNIX: güncelleme</string>
     <string name="omnix_update_download_desc">Yeni sürüm indiriliyor</string>
-    <string name="omnix_automations_briefing_now">Kulak brifingini şimdi dinle</string>
-    <string name="omnix_automations_briefing_body">Saat, pil, hava ve planlar — çevrimdışı, kulağınızda.</string>
-    <string name="omnix_automations_briefing_running">Brifing hazırlanıyor…</string>
-    <string name="omnix_automations_briefing_ok">Oynatılıyor</string>
-    <string name="omnix_automations_delete_title">Bu protokol silinsin mi?</string>
-    <string name="omnix_automations_delete_body">“%1$s” kalıcı olarak silinecek. Protokol artık çalışmayacak.</string>
+    <string name="omnix_automations_delete_title">Bu rutin silinsin mi?</string>
+    <string name="omnix_automations_delete_body">“%1$s” artık çalışmayacak. Bu geri alınamaz.</string>
     <string name="omnix_automations_delete_confirm">Sil</string>
     <string name="omnix_automations_trigger_time">Her gün %1$s’de</string>
     <string name="omnix_automations_trigger_headphones_on">Kulaklık bağlanınca</string>
     <string name="omnix_automations_trigger_headphones_off">Kulaklık ayrılınca</string>
     <string name="omnix_automations_trigger_battery">Pil azalınca</string>
     <string name="omnix_automations_trigger_wifi">Wi-Fi bağlanınca</string>
-    <string name="omnix_automations_trigger_voice">Sesli tetikleyici</string>
-    <string name="omnix_automations_trigger_unknown">Özel tetikleyici</string>
+    <string name="omnix_automations_trigger_voice">Sesli komutla</string>
+    <string name="omnix_automations_trigger_unknown">Özel olay</string>
     <string name="omnix_automations_no_actions">İşlem yok</string>
     <string name="omnix_automations_action_app">%1$s aç</string>
     <string name="omnix_automations_app_calendar">takvim</string>
-    <string name="omnix_automations_action_weather">Hava durumu</string>
-    <string name="omnix_automations_action_time">Saat</string>
+    <string name="omnix_automations_action_weather">Hava durumunu söyle</string>
+    <string name="omnix_automations_action_time">Saati söyle</string>
     <string name="omnix_automations_action_memory">Hafıza</string>
     <string name="omnix_automations_action_volume">Ses düzeyi</string>
-    <string name="omnix_automations_action_media">Medya</string>
-    <string name="omnix_automations_action_briefing">Brifing</string>
+    <string name="omnix_automations_action_media">Şarkıyı değiştir</string>
+    <string name="omnix_automations_action_briefing">Günümü anlat</string>
     <string name="omnix_automations_action_other">İşlem</string>
     <string name="omnix_automations_action_say">Söyle: “%1$s”</string>
-    <string name="omnix_automations_never_fired">Hiç çalışmadı</string>
-    <string name="omnix_automations_new">Yeni protokol</string>
-    <string name="omnix_protocols_describe_hint">Protokolü kelimelerle anlatın, örneğin: “kulaklığım bağlanınca sesi 40 yap”</string>
-    <string name="omnix_protocols_describe_button">Açıklamadan oluştur</string>
-    <string name="omnix_protocols_prompt_prefix">Protokol oluştur: </string>
+    <string name="omnix_automations_never_fired">Henüz çalışmadı</string>
+    <string name="omnix_automations_new">Yeni rutin</string>
+    <string name="omnix_protocols_prompt_prefix">Rutin oluştur: </string>
     <string name="omnix_automations_new_when">Ne zaman</string>
     <string name="omnix_automations_new_do">Ne yapılsın</string>
     <string name="omnix_automations_new_time">Saat: %1$s</string>
@@ -386,15 +380,9 @@
     <string name="omnix_automations_new_volume_value">Ses düzeyi %%%1$d</string>
     <string name="omnix_automations_new_app_hint">Uygulama adı, örn. YouTube</string>
     <string name="omnix_automations_new_create">Oluştur</string>
-    <string name="omnix_automations_limit_title">Protokol sınırına ulaşıldı</string>
-    <string name="omnix_automations_limit_body">Planınızda kendi protokollerinizin sınırı: %1$d. Artık gerekmeyen birini silin.</string>
+    <string name="omnix_automations_limit_title">Rutin sınırına ulaşıldı</string>
+    <string name="omnix_automations_limit_body">Planınızda kendi rutinlerinizin sınırı: %1$d. Gerekmeyen birini silin.</string>
     <string name="omnix_automations_limit_ok">Tamam</string>
-    <string name="omnix_automations_default_morning">07:00’de sabah brifingi</string>
-    <string name="omnix_automations_default_morning_headphones">Kulaklıkta sabah ses düzeyi</string>
-    <string name="omnix_automations_default_home">Ev Wi-Fi’ında ses düzeyi</string>
-    <string name="omnix_automations_default_battery">Pil tasarrufu</string>
-    <string name="omnix_automations_default_pause">Kulaklık ayrılınca duraklat</string>
-    <string name="omnix_automations_builtin">Yerleşik</string>
     <string name="omnix_privacy_calls">Aramalar</string>
     <string name="omnix_privacy_calls_always">Her zaman sor</string>
     <string name="omnix_privacy_calls_trusted">Güvenilir kişiler hariç sor</string>
@@ -404,7 +392,7 @@
     <string name="omnix_privacy_messages_money">Yalnızca para tutarı geçince sor</string>
     <string name="omnix_privacy_messages_never">Asla sorma (tutarlar yine de onaylanır)</string>
     <string name="omnix_privacy_forced_title">Her zaman onaylanır</string>
-    <string name="omnix_privacy_forced_body">Para, silme işlemleri, başka uygulamalarda yazma ve protokollerin yaptığı her şey önce sorulur. Bu kapatılamaz.</string>
+    <string name="omnix_privacy_forced_body">Para, silme işlemleri, başka uygulamalarda yazma ve rutinlerin yaptığı her şey önce sorulur. Bu kapatılamaz.</string>
     <string name="omnix_privacy_contacts_hint">Politika izin verirse, bu kişilere aramalar ve mesajlar onaysız yapılabilir</string>
     <string name="omnix_privacy_contact_add_hint">Ad veya telefon numarası</string>
     <string name="omnix_privacy_add">Ekle</string>
@@ -449,10 +437,7 @@
     <string name="omnix_profile_active_until">%1$s tarihine kadar etkin</string>
     <string name="omnix_profile_inactive">Etkinleştirilmedi</string>
     <string name="omnix_profile_expired">Süresi doldu</string>
-    <string name="omnix_protocols_subtitle">OMNIX bunu kendisi yapar — zamana, yere veya olaya göre</string>
-    <string name="omnix_protocols_new_label">Yeni protokol</string>
-    <string name="omnix_protocols_yours_label">Protokolleriniz</string>
-    <string name="omnix_protocols_active_count">Etkin: %d</string>
+    <string name="omnix_protocols_subtitle">Bir şey olduğunda OMNIX kendisi yapar</string>
 
     <!-- Офлайн-голос (2026-11-09) -->
     <string name="omnix_offline_title">Çevrimdışı mod</string>
@@ -496,22 +481,14 @@
     <string name="omnix_offline_prompt_title">Çevrimdışı mod indirilsin mi?</string>
     <string name="omnix_offline_prompt_body">OMNIX internet olmadan yanıt verecek, konuşacak ve sizi anlayacak. Paket yaklaşık %1$d MB; Wi-Fi daha iyi. İndirilirken çevrimiçi yanıtlar her zamanki gibi çalışır.</string>
     <string name="omnix_about_weather_source">Hava durumu verileri</string>
-    <string name="omnix_protocol_notif_channel">Protokoller</string>
-    <string name="omnix_protocol_notif_confirm_title">“%1$s” protokolü</string>
+    <string name="omnix_protocol_notif_channel">Rutinler</string>
+    <string name="omnix_protocol_notif_confirm_title">“%1$s” rutini</string>
     <string name="omnix_protocol_notif_confirm">Onayla</string>
-    <string name="omnix_protocol_notif_failed_title">“%1$s” protokolü çalışmadı</string>
-    <string name="omnix_protocol_notif_failed_generic">Protokol çalışmadı</string>
-    <string name="omnix_protocol_notif_failed_unknown">Neden bilinmiyor. Protokolü açın ve “Dene”ye dokunun.</string>
-    <string name="omnix_protocol_notif_expired">Onayın süresi doldu. Protokol bir dahaki sefere yeniden soracak.</string>
-    <string name="omnix_protocols_formula">Şöyle söyleyin: “&lt;olay&gt; olduğunda — &lt;ne yapılacak&gt;”. Olaylar: kulaklık bağlanınca veya ayrılınca, Wi‑Fi bağlanınca, pil azalınca, her gün 7:30’da. Eylemler: bir söz söylemek, müzik, ses, parlaklık, fener, uygulama açmak, rota, hava durumu, brifing, onayınızdan sonra arama veya SMS.</string>
-    <string name="omnix_protocols_examples_label">Örnekler — kullanmak için dokunun</string>
-    <string name="omnix_automations_test">Dene</string>
-    <string-array name="omnix_protocols_examples">
-        <item>Kulaklığı bağladığımda “Merhaba efendim” de</item>
-        <item>Kulaklığı bağladığımda müzik çal</item>
-        <item>Kulaklığı çıkardığımda müziği duraklat</item>
-        <item>Her gün 7:30’da hava durumunu söyle</item>
-    </string-array>
+    <string name="omnix_protocol_notif_failed_title">“%1$s” rutini çalışmadı</string>
+    <string name="omnix_protocol_notif_failed_generic">Rutin çalışmadı</string>
+    <string name="omnix_protocol_notif_failed_unknown">Neden bilinmiyor. Rutini açın ve “Şimdi dene”ye dokunun.</string>
+    <string name="omnix_protocol_notif_expired">Onayın süresi doldu. Rutin bir dahaki sefere yeniden soracak.</string>
+    <string name="omnix_automations_test">Şimdi dene</string>
     <string name="omnix_translator_pack_title">İnternetsiz çeviri için %1$s indirin</string>
     <string name="omnix_translator_pack_why">Şu anda OMNIX ile bağlantı yok. Dil indirilince çeviri internetsiz de çalışır. Yaklaşık 50 MB, bir kez.</string>
     <string name="omnix_translator_pack_download">İndir</string>

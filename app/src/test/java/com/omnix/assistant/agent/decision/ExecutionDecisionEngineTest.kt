@@ -421,7 +421,7 @@ class ExecutionDecisionEngineTest {
         val cloud = FakeCloudAi()
         val engine = buildEngine(localAi = local, cloudAi = cloud)
 
-        val result = engine.execute(request("активируй мой личный сценарий"))
+        val result = engine.execute(request("активируй мой личный ритуал"))
 
         assertTrue(result is ExecutionResult.Success)
         assertEquals(ExecutionType.LOCAL_AI, (result as ExecutionResult.Success).executionType)
@@ -893,7 +893,7 @@ class ExecutionDecisionEngineTest {
         val metrics = ExecutionRouterMetrics()
         val engine = buildEngine(localAi = local, cloudAi = cloud, metrics = metrics)
 
-        engine.execute(request("активируй мой личный сценарий"))
+        engine.execute(request("активируй мой личный ритуал"))
 
         val snap = metrics.snapshot()
         assertEquals(1L, snap.localRequests)
@@ -908,7 +908,7 @@ class ExecutionDecisionEngineTest {
         val metrics = ExecutionRouterMetrics()
         val engine = buildEngine(localAi = local, cloudAi = cloud, metrics = metrics)
 
-        val result = engine.execute(request("активируй мой личный сценарий"))
+        val result = engine.execute(request("активируй мой личный ритуал"))
 
         assertTrue(result is ExecutionResult.Error)
         val snap = metrics.snapshot()
@@ -1041,7 +1041,7 @@ class ExecutionDecisionEngineTest {
         val latency = VoiceLatencyMetrics()
         val engine = buildEngine(localAi = local, latency = latency)
 
-        engine.execute(request("активируй мой личный сценарий")) // CHAT, origin == null
+        engine.execute(request("активируй мой личный ритуал")) // CHAT, origin == null
 
         assertFalse(
             latency.snapshot().containsKey(

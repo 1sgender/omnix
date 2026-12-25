@@ -28,12 +28,12 @@
     <string name="omnix_home_offline_pill">OFLAYN · QURILMADA</string>
     <string name="omnix_home_clip_battery">%1$d%%</string>
     <string name="omnix_home_clip_a11y_battery">Quloqchin ulangan, batareya %1$d%%</string>
-    <string name="omnix_home_card_automations">Protokollar</string>
+    <string name="omnix_home_card_automations">Ssenariylar</string>
     <string name="omnix_home_card_translator">Tarjimon</string>
     <string name="omnix_home_card_translator_sub">Jonli, quloqchiningizga</string>
     <string name="omnix_home_card_reminders">Eslatmalar</string>
     <string name="omnix_home_card_reminders_sub">Budilniklar va vazifalar</string>
-    <string name="omnix_home_card_automations_sub">Ibora boʻyicha protokollar</string>
+    <string name="omnix_home_card_automations_sub">OMNIX oʻzi bajaradi</string>
     <string name="omnix_action_calling">%1$s ga qoʻngʻiroq qilinmoqda…</string>
     <string name="omnix_action_calling_generic">Qoʻngʻiroq qilinmoqda…</string>
     <string name="omnix_action_messaging">%1$s ga xabar yozilmoqda…</string>
@@ -50,7 +50,7 @@
     <string name="omnix_action_app_generic">Ilova ochilmoqda…</string>
     <string name="omnix_action_device_setting">Telefoningiz sozlanmoqda…</string>
     <string name="omnix_action_media">Ijro boshqarilmoqda…</string>
-    <string name="omnix_action_automation">Protokol yaratilmoqda…</string>
+    <string name="omnix_action_automation">Ssenariy yaratilmoqda…</string>
     <string name="omnix_result_call_started">Qoʻngʻiroq boshlandi</string>
     <string name="omnix_result_message_sent">Xabar yuborildi</string>
     <string name="omnix_result_done">Bajarildi</string>
@@ -203,8 +203,8 @@
     <string name="omnix_voice_sensitivity">Chaqiruv sezgirligi</string>
     <string name="omnix_voice_background">Fon rejimi</string>
     <string name="omnix_voice_background_action">Ruxsat berish</string>
-    <string name="omnix_voice_automations">Protokollar</string>
-    <string name="omnix_voice_automations_empty">Hozircha protokol yoʻq. Protokolni soʻzlar bilan tasvirlang, “Yangi protokol”ni bosing yoki ayting: “Omni, quloqchinim ulanganda musiqa qoʻy.”</string>
+    <string name="omnix_voice_automations">Ssenariylar</string>
+    <string name="omnix_voice_automations_empty">Hozircha ssenariy yoʻq.</string>
     <string name="omnix_privacy_title">Maxfiylik</string>
     <string name="omnix_privacy_microphone">Mikrofon</string>
     <string name="omnix_privacy_permissions">Ruxsatlar</string>
@@ -347,36 +347,30 @@
     <string name="omnix_update_action_retry">Qayta urinish</string>
     <string name="omnix_update_download_title">OMNIX: yangilanish</string>
     <string name="omnix_update_download_desc">Yangi yigʻma yuklanmoqda</string>
-    <string name="omnix_automations_briefing_now">Brifingni hozir tinglash</string>
-    <string name="omnix_automations_briefing_body">Vaqt, batareya, ob-havo va rejalar — oflayn, qulogʻingizda.</string>
-    <string name="omnix_automations_briefing_running">Brifing tayyorlanmoqda…</string>
-    <string name="omnix_automations_briefing_ok">Ijro etilmoqda</string>
-    <string name="omnix_automations_delete_title">Bu protokol oʻchirilsinmi?</string>
-    <string name="omnix_automations_delete_body">“%1$s” butunlay oʻchiriladi. Protokol ishlamay qoʻyadi.</string>
+    <string name="omnix_automations_delete_title">Bu ssenariy oʻchirilsinmi?</string>
+    <string name="omnix_automations_delete_body">“%1$s” endi ishlamaydi. Uni qaytarib boʻlmaydi.</string>
     <string name="omnix_automations_delete_confirm">Oʻchirish</string>
     <string name="omnix_automations_trigger_time">Har kuni soat %1$s da</string>
     <string name="omnix_automations_trigger_headphones_on">Quloqchin ulanganda</string>
     <string name="omnix_automations_trigger_headphones_off">Quloqchin uzilganda</string>
     <string name="omnix_automations_trigger_battery">Batareya kamayganda</string>
     <string name="omnix_automations_trigger_wifi">Wi-Fi ulanganda</string>
-    <string name="omnix_automations_trigger_voice">Ovozli trigger</string>
-    <string name="omnix_automations_trigger_unknown">Maxsus trigger</string>
+    <string name="omnix_automations_trigger_voice">Ovozli buyruq bilan</string>
+    <string name="omnix_automations_trigger_unknown">Maxsus hodisa</string>
     <string name="omnix_automations_no_actions">Amallar yoʻq</string>
     <string name="omnix_automations_action_app">%1$s ni ochish</string>
     <string name="omnix_automations_app_calendar">taqvim</string>
-    <string name="omnix_automations_action_weather">Ob-havo</string>
-    <string name="omnix_automations_action_time">Vaqt</string>
+    <string name="omnix_automations_action_weather">Ob-havoni aytish</string>
+    <string name="omnix_automations_action_time">Vaqtni aytish</string>
     <string name="omnix_automations_action_memory">Xotira</string>
     <string name="omnix_automations_action_volume">Ovoz balandligi</string>
-    <string name="omnix_automations_action_media">Media</string>
-    <string name="omnix_automations_action_briefing">Brifing</string>
+    <string name="omnix_automations_action_media">Qoʻshiqni almashtirish</string>
+    <string name="omnix_automations_action_briefing">Kunim haqida aytish</string>
     <string name="omnix_automations_action_other">Amal</string>
     <string name="omnix_automations_action_say">Aytish: «%1$s»</string>
-    <string name="omnix_automations_never_fired">Hech qachon ishlamagan</string>
-    <string name="omnix_automations_new">Yangi protokol</string>
-    <string name="omnix_protocols_describe_hint">Protokolni soʻzlar bilan tasvirlang, masalan: “quloqchin ulanganda ovozni 40 qil”</string>
-    <string name="omnix_protocols_describe_button">Tavsif boʻyicha yaratish</string>
-    <string name="omnix_protocols_prompt_prefix">Protokol yarat: </string>
+    <string name="omnix_automations_never_fired">Hali ishlamagan</string>
+    <string name="omnix_automations_new">Yangi ssenariy</string>
+    <string name="omnix_protocols_prompt_prefix">Ssenariy yarat: </string>
     <string name="omnix_automations_new_when">Qachon</string>
     <string name="omnix_automations_new_do">Nima qilinsin</string>
     <string name="omnix_automations_new_time">Vaqt: %1$s</string>
@@ -386,15 +380,9 @@
     <string name="omnix_automations_new_volume_value">Ovoz balandligi %1$d%%</string>
     <string name="omnix_automations_new_app_hint">Ilova nomi, masalan YouTube</string>
     <string name="omnix_automations_new_create">Yaratish</string>
-    <string name="omnix_automations_limit_title">Protokol chegarasiga yetildi</string>
-    <string name="omnix_automations_limit_body">Tarifingizda oʻz protokollaringiz chegarasi: %1$d. Keraksizini oʻchiring.</string>
+    <string name="omnix_automations_limit_title">Ssenariy chegarasiga yetildi</string>
+    <string name="omnix_automations_limit_body">Tarifingizda oʻz ssenariylaringiz chegarasi: %1$d. Keraksizini oʻchiring.</string>
     <string name="omnix_automations_limit_ok">Tushunarli</string>
-    <string name="omnix_automations_default_morning">Soat 07:00 da ertalabki brifing</string>
-    <string name="omnix_automations_default_morning_headphones">Quloqchinda ertalabki ovoz balandligi</string>
-    <string name="omnix_automations_default_home">Uy Wi-Fi’ida ovoz balandligi</string>
-    <string name="omnix_automations_default_battery">Batareyani tejash</string>
-    <string name="omnix_automations_default_pause">Quloqchin uzilganda pauza</string>
-    <string name="omnix_automations_builtin">Oʻrnatilgan</string>
     <string name="omnix_privacy_calls">Qoʻngʻiroqlar</string>
     <string name="omnix_privacy_calls_always">Har doim soʻrash</string>
     <string name="omnix_privacy_calls_trusted">Ishonchli kontaktlardan tashqari soʻrash</string>
@@ -404,7 +392,7 @@
     <string name="omnix_privacy_messages_money">Faqat pul summasi tilga olinganda soʻrash</string>
     <string name="omnix_privacy_messages_never">Hech qachon soʻramaslik (summalar baribir tasdiqlanadi)</string>
     <string name="omnix_privacy_forced_title">Har doim tasdiqlanadi</string>
-    <string name="omnix_privacy_forced_body">Pul, oʻchirish, boshqa ilovalarda yozish va protokollar bajaradigan har qanday amal avval soʻraladi. Buni oʻchirib boʻlmaydi.</string>
+    <string name="omnix_privacy_forced_body">Pul, oʻchirish, boshqa ilovalarda yozish va ssenariylar bajaradigan har qanday amal avval soʻraladi. Buni oʻchirib boʻlmaydi.</string>
     <string name="omnix_privacy_contacts_hint">Siyosat ruxsat bersa, bu kontaktlarga qoʻngʻiroq va xabarlar tasdiqsiz boʻlishi mumkin</string>
     <string name="omnix_privacy_contact_add_hint">Ism yoki telefon raqami</string>
     <string name="omnix_privacy_add">Qoʻshish</string>
@@ -449,10 +437,7 @@
     <string name="omnix_profile_active_until">%1$s gacha faol</string>
     <string name="omnix_profile_inactive">Faollashtirilmagan</string>
     <string name="omnix_profile_expired">Muddati tugagan</string>
-    <string name="omnix_protocols_subtitle">OMNIX buni o‘zi bajaradi — vaqt, joy yoki voqeaga ko‘ra</string>
-    <string name="omnix_protocols_new_label">Yangi protokol</string>
-    <string name="omnix_protocols_yours_label">Sizning protokollaringiz</string>
-    <string name="omnix_protocols_active_count">Faol: %d</string>
+    <string name="omnix_protocols_subtitle">Biror narsa boʻlganda OMNIX oʻzi bajaradi</string>
 
     <!-- Офлайн-голос (2026-11-09) -->
     <string name="omnix_offline_title">Oflayn rejim</string>
@@ -496,22 +481,14 @@
     <string name="omnix_offline_prompt_title">Oflayn rejim yuklab olinsinmi?</string>
     <string name="omnix_offline_prompt_body">OMNIX internetsiz javob beradi, gapiradi va sizni tushunadi. Paket taxminan %1$d MB, Wi-Fi orqali yaxshiroq. Yuklanayotganda onlayn javoblar odatdagidek ishlaydi.</string>
     <string name="omnix_about_weather_source">Ob-havo maʼlumotlari</string>
-    <string name="omnix_protocol_notif_channel">Protokollar</string>
-    <string name="omnix_protocol_notif_confirm_title">«%1$s» protokoli</string>
+    <string name="omnix_protocol_notif_channel">Ssenariylar</string>
+    <string name="omnix_protocol_notif_confirm_title">«%1$s» ssenariysi</string>
     <string name="omnix_protocol_notif_confirm">Tasdiqlash</string>
-    <string name="omnix_protocol_notif_failed_title">«%1$s» protokoli bajarilmadi</string>
-    <string name="omnix_protocol_notif_failed_generic">Protokol bajarilmadi</string>
-    <string name="omnix_protocol_notif_failed_unknown">Sababi noma’lum. Protokolni oching va «Tekshirish»ni bosing.</string>
-    <string name="omnix_protocol_notif_expired">Tasdiqlash muddati o‘tdi. Protokol keyingi safar yana so‘raydi.</string>
-    <string name="omnix_protocols_formula">Shunday ayting: «qachon &lt;hodisa&gt; — &lt;nima qilish&gt;». Hodisalar: quloqchin ulanganda yoki uzilganda, Wi‑Fi ulanganda, quvvat kam bo‘lganda, har kuni 7:30 da. Amallar: gap aytish, musiqa, ovoz, yorqinlik, chiroq, ilova ochish, yo‘nalish, ob-havo, brifing, tasdiqlagandan keyin qo‘ng‘iroq yoki SMS.</string>
-    <string name="omnix_protocols_examples_label">Misollar — qo‘yish uchun bosing</string>
-    <string name="omnix_automations_test">Tekshirish</string>
-    <string-array name="omnix_protocols_examples">
-        <item>Quloqchinni ulaganimda «Salom, janob» de</item>
-        <item>Quloqchinni ulaganimda musiqa qo‘y</item>
-        <item>Quloqchinni uzganimda musiqani to‘xtat</item>
-        <item>Har kuni 7:30 da ob-havoni ayt</item>
-    </string-array>
+    <string name="omnix_protocol_notif_failed_title">«%1$s» ssenariysi bajarilmadi</string>
+    <string name="omnix_protocol_notif_failed_generic">Ssenariy bajarilmadi</string>
+    <string name="omnix_protocol_notif_failed_unknown">Sababi noma’lum. Ssenariyni oching va «Hozir tekshirish»ni bosing.</string>
+    <string name="omnix_protocol_notif_expired">Tasdiqlash muddati o‘tdi. Ssenariy keyingi safar yana so‘raydi.</string>
+    <string name="omnix_automations_test">Hozir tekshirish</string>
     <string name="omnix_translator_pack_title">Internetsiz tarjima uchun %1$s yuklab oling</string>
     <string name="omnix_translator_pack_why">Hozir OMNIX bilan aloqa yo‘q. Til yuklab olinsa, tarjima internetsiz ham ishlaydi. Taxminan 50 MB, bir marta.</string>
     <string name="omnix_translator_pack_download">Yuklab olish</string>

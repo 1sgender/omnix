@@ -4,8 +4,6 @@
     <string name="omnix_a11y_off">Служба выключена</string>
     <string name="omnix_a11y_on">Служба включена</string>
     <string name="omnix_ai_personality_example">Например: отвечай коротко и зови меня по имени</string>
-    <string name="omnix_automations_new_body">Выбрать из списка: когда и что сделать</string>
-    <string name="omnix_automations_new_manual">Собрать вручную</string>
     <string name="omnix_copy_state_none">Копии ещё нет</string>
     <string name="omnix_diag_status_fail">Не работает</string>
     <string name="omnix_diag_status_na">Недоступно</string>
@@ -30,7 +28,6 @@
     <string name="omnix_pc_step_wifi">Подключите телефон к той же сети Wi-Fi</string>
     <string name="omnix_privacy_contacts_title">Доверенные контакты</string>
     <string name="omnix_privacy_delete_section">Удаление</string>
-    <string name="omnix_protocols_formula_title">Как описать протокол</string>
     <string name="omnix_reminders_access_title">Напоминаниям нужно разрешение</string>
     <string name="omnix_sensitivity_end_high">Отзывчивее</string>
     <string name="omnix_sensitivity_end_low">Точнее</string>
@@ -94,4 +91,21 @@
     <string name="omnix_translator_offline_go_online">Переводить с интернетом</string>
     <string name="omnix_translator_offline_failed">Не получилось перевести без интернета.</string>
     <string name="omnix_translator_pack_once">Один раз, около 80 МБ. Дальше перевод работает без интернета.</string>
+    <string name="omnix_scenario_say_title">Сказать своими словами</string>
+    <string name="omnix_scenario_say_example">«Когда подключу наушники, включи музыку»</string>
+    <string name="omnix_automations_action_play">Включить музыку</string>
+    <string name="omnix_automations_action_song">Включить «%1$s»</string>
+    <string name="omnix_automations_action_brightness">Изменить яркость</string>
+    <string name="omnix_automations_action_flashlight">Фонарик</string>
+    <string name="omnix_automations_action_dnd">Режим «Не беспокоить»</string>
+    <string name="omnix_automations_action_call">Позвонить: %1$s</string>
+    <string name="omnix_automations_action_message">Написать: %1$s</string>
+    <string name="omnix_scenario_list_on">Включены: %1$s</string>
+    <string name="omnix_scenario_list_off">Выключены: %1$s</string>
+    <string name="omnix_scenario_on">Включил сценарий: %1$s</string>
+    <string name="omnix_scenario_off">Выключил сценарий: %1$s</string>
+    <string name="omnix_scenario_all_off">Выключил все сценарии</string>
+    <string name="omnix_scenario_deleted">Удалил сценарий: %1$s</string>
+    <string name="omnix_scenario_which">Какой сценарий? %1$s</string>
+    <string name="omnix_scenario_not_found">Такого сценария нет. Есть: %1$s</string>
 </resources>

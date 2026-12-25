@@ -1,6 +1,7 @@
 package com.omnix.assistant.agent.fast
 
 import com.omnix.assistant.agent.apps.AppSearch
+import com.omnix.assistant.agent.automation.ScenarioVoiceCommand
 import com.omnix.assistant.agent.media.MediaIntent
 import com.omnix.assistant.agent.media.MediaIntentParser
 import com.omnix.assistant.agent.media.MusicRequestParser
@@ -126,6 +127,19 @@ class FastCommandRouter @Inject constructor() {
             )
         }
 
+        // 0.85 «Какие у меня сценарии», «выключи сценарий про музыку», «удали утренний сценарий».
+        ScenarioVoiceCommand.parse(q)?.let { command ->
+            return FastRouteResult.HandledLocally(toolCall = scenarioCall(command), immediateVoiceResponse = "Секунду.")
+        }
+        // «Создай сценарий: когда подключу наушники, включи музыку» — то же, что без вступления.
+        // Остальное о сценарии решает ИИ: «создай сценарий: приду домой — включи музыку» не должно
+        // включить музыку сейчас.
+        NEW_SCENARIO.find(q)?.let { intro ->
+            val rule = route(q.substring(intro.range.last + 1))
+            val creates = (rule as? FastRouteResult.HandledLocally)?.toolCall?.toolId == CREATE_SCENARIO
+            return if (creates) rule else FastRouteResult.ForwardToLlm
+        }
+
         // 0.9 Напоминание: «напомни в 18:00 позвонить маме», «через 20 минут…»,
         // «завтра в 10…». Раньше такая фраза уходила в облако, и сервер мог
         // просто ответить «хорошо» без всякого действия. Время и текст разбирает
@@ -201,7 +215,7 @@ class FastCommandRouter @Inject constructor() {
         // купить», «громкость у телевизора как настроить», «яркость солнца вредна».
         if (ABOUT_A_THING.containsMatchIn(q) && !WEATHER_ASK.containsMatchIn(q)) return FastRouteResult.ForwardToLlm
 
-        // 1.1 Создание голосовых сценариев автоматизации ("Когда подключатся наушники — включи музыку")
+        // 1.1 Новый сценарий ("Когда подключатся наушники — включи музыку")
         //     Только с глаголом-приказом и без признаков вопроса: «Когда зарядится
         //     телефон?» раньше молча создавало правило «при низком заряде — музыка».
         if ((q.startsWith("когда") || q.startsWith("при подключении") || q.startsWith("если")) &&
@@ -247,9 +261,9 @@ class FastCommandRouter @Inject constructor() {
 
                 return FastRouteResult.HandledLocally(
                     toolCall = ToolCall(
-                        toolId = "productivity.create_automation",
+                        toolId = CREATE_SCENARIO,
                         arguments = buildJsonObject {
-                            // Имя протокола соберёт сам инструмент из события и действия.
+                            // Имя сценария соберёт сам инструмент из события и действия.
                             put("trigger_type", triggerType)
                             put("tool_action", actionTool)
                             put("action_params", actionParams)
@@ -260,10 +274,10 @@ class FastCommandRouter @Inject constructor() {
                             }
                         }
                     ),
-                    immediateVoiceResponse = "Создаю протокол."
+                    immediateVoiceResponse = "Создаю сценарий."
                 )
             }
-            // Это просьба о протоколе, но событие или действие быстрый разбор не понял:
+            // Это просьба о сценарии, но событие или действие быстрый разбор не понял:
             // пусть решает ИИ. Иначе «когда поставлю на зарядку — скажи…» уходило
             // в «проверить заряд» ниже. «Если не трудно, включи музыку» сюда не попадает.
             if (isHeadphones || isWifi || wifiLost || q.contains("заряд") || q.contains("батаре")) {
@@ -740,7 +754,7 @@ class FastCommandRouter @Inject constructor() {
      * музыку на паузу» — пауза, а не воспроизведение (раньше всегда PLAY).
      * Громкость здесь не выбирается: её правило задаёт через device.volume.
      */
-    /** Громкость в протоколе: «выключи звук» — mute, «убавь/тише» — down, «звук 30» — set 30%. */
+    /** Громкость в сценарии: «выключи звук» — mute, «убавь/тише» — down, «звук 30» — set 30%. */
     private fun automationVolume(q: String) = buildJsonObject {
         val percent = AUTOMATION_PERCENT.find(q)?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(0, 100)
         when {
@@ -876,7 +890,33 @@ private val LEADING_POLITE_FILLERS = Regex("^(?:(?:пожалуйста|сроч
 private fun stripPoliteFillers(text: String): String =
     LEADING_POLITE_FILLERS.replace(TRAILING_POLITE_FILLERS.replace(text.trim().trimStart(',', ' '), ""), "").trim(' ', ',', '.', '!')
 
-/** Глагол-приказ в правиле автоматизации: «…включи музыку», «…поставь на паузу», «…скажи привет». */
+private const val CREATE_SCENARIO = "productivity.create_automation"
+
+/** «Создай сценарий: …», «новый протокол …». */
+private val NEW_SCENARIO = Regex(
+    "^(?:(?:создай|сделай|добавь|запиши|придумай)(?:те)?\\s+)?(?:мне\\s+)?(?:новый\\s+|новую\\s+)?(?:сценарий|протокол|автоматизацию)\\s*[:,—-]?\\s+(?=когда|при|если)"
+)
+
+private fun scenarioCall(command: ScenarioVoiceCommand.Command): ToolCall = when (command) {
+    ScenarioVoiceCommand.Command.ShowAll -> scenarioCall(ScenarioVoiceCommand.ACTION_LIST)
+    is ScenarioVoiceCommand.Command.TurnOn -> scenarioCall(ScenarioVoiceCommand.ACTION_ON, command.about)
+    is ScenarioVoiceCommand.Command.TurnOff -> scenarioCall(ScenarioVoiceCommand.ACTION_OFF, command.about, command.all)
+    is ScenarioVoiceCommand.Command.Delete -> ToolCall(
+        toolId = ScenarioVoiceCommand.DELETE_TOOL_ID,
+        arguments = buildJsonObject { put(ScenarioVoiceCommand.ARG_TARGET, "сценарий ${command.about}".trim()) }
+    )
+}
+
+private fun scenarioCall(action: String, about: String = "", all: Boolean = false) = ToolCall(
+    toolId = ScenarioVoiceCommand.TOOL_ID,
+    arguments = buildJsonObject {
+        put(ScenarioVoiceCommand.ARG_ACTION, action)
+        if (about.isNotEmpty()) put(ScenarioVoiceCommand.ARG_ABOUT, about)
+        if (all) put(ScenarioVoiceCommand.ARG_ALL, true)
+    }
+)
+
+/** Глагол-приказ в сценарии: «…включи музыку», «…поставь на паузу», «…скажи привет». */
 private val AUTOMATION_ACTION_VERB = Regex(
     "(?<!\\p{L})(?:включи|включай|выключи|выключай|отключи|запусти|открой|поставь|ставь|сделай|" +
         "убавь|прибавь|вруби|выруби|останови|приостанови|зажги|погаси|скажи|говори|произнеси|поздоровайся)(?!\\p{L})"

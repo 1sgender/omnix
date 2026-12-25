@@ -525,3 +525,10 @@ accessibility.screen_steps	открой ютуб найди смешных ко�
 llm	вернись ко мне песня
 llm	что такое главный экран телефона
 llm	как вернуться назад в приложении
+productivity.scenarios	какие у меня сценарии
+productivity.scenarios	выключи сценарий про музыку
+productivity.scenarios	включи утренний сценарий
+productivity.scenarios	выключи все протоколы
+productivity.scenario_delete	удали сценарий про музыку
+productivity.create_automation	создай сценарий: когда подключу наушники, включи музыку
+llm	напиши сценарий для видео
