@@ -13,7 +13,9 @@ import com.omnix.assistant.agent.reminder.ReminderVoiceCommand
 import com.omnix.assistant.agent.tools.productivity.ReminderTool
 import com.omnix.assistant.agent.weather.WeatherQuestion
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -42,6 +44,13 @@ class FastCommandRouter @Inject constructor() {
     private fun joinSplitCommandVerb(text: String): String =
         SPLIT_VERBS.fold(text) { acc, (parts, whole) -> acc.replace(parts, whole) }
 
+    /** Какое приложение открывает [part] и больше ничего не делает. */
+    private fun openedApp(part: String): String? {
+        val call = (route(part) as? FastRouteResult.HandledLocally)?.toolCall ?: return null
+        if (call.toolId != "device.open_app" || "search" in call.arguments) return null
+        return (call.arguments["app_name"] as? JsonPrimitive)?.contentOrNull
+    }
+
     fun route(rawQuery: String): FastRouteResult {
         val q = CommandText.normalize(rawQuery).lowercase()
             .replace(Regex("^(джей|диджей)[,\\s]*"), "")
@@ -69,6 +78,11 @@ class FastCommandRouter @Inject constructor() {
                 ),
                 immediateVoiceResponse = reply
             )
+        }
+
+        // 0.05 «Открой настройки, листай вниз и вернись назад»: раньше оставалось одно «листай» (25.12).
+        ScreenVoiceCommand.chain(q, ::openedApp)?.let { request ->
+            return FastRouteResult.HandledLocally(toolCall = request.call, immediateVoiceResponse = request.reply)
         }
 
         // 0.1 «Открой ютуб и найди котиков», «найди на ютубе котиков».
