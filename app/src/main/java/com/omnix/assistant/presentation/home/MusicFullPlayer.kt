@@ -395,25 +395,30 @@ private fun TrackTitle(state: HlPlayerState) {
     val track = state.track
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
     Column(modifier = Modifier.weight(1f)) {
-        Text(
-            text = track?.title ?: stringResource(R.string.music_notif_loading),
-            fontFamily = OmnixSans,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 24.sp,
-            lineHeight = 29.sp,
-            color = colors.textPrimary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
+        // Название и исполнитель перетекают вместе с обложкой, а не меняются рывком.
+        OmnixMorph(track?.title ?: stringResource(R.string.music_notif_loading)) { title ->
+            Text(
+                text = title,
+                fontFamily = OmnixSans,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 24.sp,
+                lineHeight = 29.sp,
+                color = colors.textPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         Spacer(Modifier.height(4.dp))
-        Text(
-            text = if (state.loading) stringResource(R.string.music_notif_loading) else track?.artistLine.orEmpty(),
-            fontFamily = OmnixSans,
-            fontSize = 16.sp,
-            color = colors.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        OmnixMorph(if (state.loading) stringResource(R.string.music_notif_loading) else track?.artistLine.orEmpty()) { artist ->
+            Text(
+                text = artist,
+                fontFamily = OmnixSans,
+                fontSize = 16.sp,
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
     if (!OmnixTheme.reducedMotion) {
         Box(Modifier.padding(start = 12.dp, bottom = 4.dp)) { EqualizerBars(playing = state.playing && !state.loading, barHeight = 18.dp) }
