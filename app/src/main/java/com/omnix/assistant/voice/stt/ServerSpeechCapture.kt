@@ -79,18 +79,27 @@ class ServerSpeechCapture @Inject constructor(
     ): Outcome = withContext(Dispatchers.IO) {
         prewarm(languageHint)
         coroutineScope {
-            val words = if (hasBestRussian(languageHint)) {
-                LiveWords(this, { local.transcribe(enhance(it), languageHint) }, SystemClock::elapsedRealtime, onWords)
-            } else {
-                null
-            }
+            val words = liveWords(this, languageHint, onWords)
+            val ear = Ear(
+                language = languageHint,
+                prompt = prompt,
+                words = words,
+                segmenter = UtteranceSegmenter(
+                    SAMPLE_RATE,
+                    // Слова видны сразу, и законченную команду выполняют раньше ([CommandPace]) — думать вслух можно дольше.
+                    endSilenceMs = if (words != null) SpeechRecognizerManager.COMPLETE_SILENCE_MS.toInt() else END_OF_PHRASE_SILENCE_MS,
+                    // Начал говорить сразу после «Омни» — первые слова не должны сойти за фоновый шум.
+                    floorWindowMs = NOISE_WINDOW_MS
+                ),
+                onLevel = onLevel
+            )
             try {
                 if (audioSource != null) {
                     // Поток из дескриптора не закрываем: дескриптор закрывает вызывающий.
                     val reader = PcmFrameReader(FileInputStream(audioSource.fileDescriptor))
-                    hear(waitForSpeechMs, onLevel, words, languageHint, prompt) { frame -> reader.read(frame) }
+                    hear(ear, waitForSpeechMs) { frame -> reader.read(frame) }
                 } else {
-                    record { read -> hearDespiteNoise(waitForSpeechMs, onLevel, words, languageHint, prompt, read) }
+                    record { read -> hearDespiteNoise(ear, waitForSpeechMs, read) }
                 }
             } finally {
                 words?.stop()
@@ -98,40 +107,92 @@ class ServerSpeechCapture @Inject constructor(
         }
     }
 
+    /**
+     * Диктовка: фраза за фразой, пока человек не закончит ([finished]) или надолго не замолчит.
+     * Микрофон между фразами открыт, поэтому слова на стыке не теряются. [onWords] получает весь
+     * продиктованный текст, он же в итоге.
+     */
+    @SuppressLint("MissingPermission") // Голосовой ввод запускается только с разрешением на микрофон.
+    suspend fun dictate(
+        languageHint: String,
+        onLevel: (Float) -> Unit,
+        onWords: (String) -> Unit,
+        finished: () -> Boolean
+    ): Outcome = withContext(Dispatchers.IO) {
+        prewarm(languageHint)
+        coroutineScope {
+            val said = StringBuilder()
+            fun with(phrase: String) = if (said.isEmpty()) phrase else "$said $phrase"
+            val words = liveWords(this, languageHint) { onWords(with(it)) }
+            val ear = Ear(
+                language = languageHint,
+                prompt = null,
+                words = words,
+                segmenter = UtteranceSegmenter(
+                    SAMPLE_RATE,
+                    endSilenceMs = DICTATION_PHRASE_SILENCE_MS,
+                    // Говорит без остановки: режем на вдохе, а не посреди слова на пятнадцатой секунде.
+                    quickEndAfterMs = DICTATION_LONG_PHRASE_MS,
+                    floorWindowMs = NOISE_WINDOW_MS
+                ),
+                onLevel = onLevel,
+                finished = finished
+            )
+            try {
+                record { read ->
+                    var outcome = hearDespiteNoise(ear, DICTATION_WAIT_MS, read)
+                    while (outcome is Outcome.Heard) {
+                        val text = with(outcome.text)
+                        said.clear().append(text)
+                        onWords(text)
+                        outcome = hearDespiteNoise(ear, DICTATION_WAIT_MS, read)
+                    }
+                    if (outcome == Outcome.Silence && said.isNotEmpty()) Outcome.Heard(said.toString()) else outcome
+                }
+            } finally {
+                words?.stop()
+            }
+        }
+    }
+
+    private fun liveWords(scope: CoroutineScope, language: String, onWords: (String) -> Unit): LiveWords? =
+        if (hasBestRussian(language)) {
+            LiveWords(scope, { local.transcribe(enhance(it), language) }, SystemClock::elapsedRealtime, onWords)
+        } else {
+            null
+        }
+
+    /** Одно прослушивание: язык, нарезка на фразы и знак, что человек сам закончил. */
+    private class Ear(
+        val language: String,
+        val prompt: String?,
+        val words: LiveWords?,
+        val segmenter: UtteranceSegmenter,
+        val onLevel: (Float) -> Unit,
+        val finished: () -> Boolean = { false }
+    )
+
     /** Улучшенная русская модель точнее серверной, и слова из неё видны сразу. */
     private fun hasBestRussian(language: String): Boolean =
         language == RecognitionRouting.LANG_RU && local.gigaAmReady()
 
     /** Хлопок двери или кашель вместо слов — слушаем дальше, пока не вышло время ожидания. */
-    private suspend fun hearDespiteNoise(
-        waitForSpeechMs: Long,
-        onLevel: (Float) -> Unit,
-        words: LiveWords?,
-        languageHint: String,
-        prompt: String?,
-        readFrame: (ShortArray) -> Int
-    ): Outcome {
+    private suspend fun hearDespiteNoise(ear: Ear, waitForSpeechMs: Long, readFrame: (ShortArray) -> Int): Outcome {
         val until = SystemClock.elapsedRealtime() + waitForSpeechMs
         while (true) {
             val left = until - SystemClock.elapsedRealtime()
-            val outcome = hear(left.coerceAtLeast(0), onLevel, words, languageHint, prompt, readFrame)
-            if (outcome != Outcome.Silence || SystemClock.elapsedRealtime() >= until) return outcome
+            val outcome = hear(ear, left.coerceAtLeast(0), readFrame)
+            if (outcome != Outcome.Silence || ear.finished() || SystemClock.elapsedRealtime() >= until) return outcome
         }
     }
 
-    private suspend fun hear(
-        waitForSpeechMs: Long,
-        onLevel: (Float) -> Unit,
-        words: LiveWords?,
-        languageHint: String,
-        prompt: String?,
-        readFrame: (ShortArray) -> Int
-    ): Outcome = when (val captured = segment(waitForSpeechMs, onLevel, words, readFrame)) {
-        Captured.Busy -> Outcome.MicrophoneBusy
-        Captured.Quiet -> Outcome.Silence
-        is Captured.Speech ->
-            recognizeOnPhoneThenServer(enhance(captured.samples), languageHint, prompt, ready = captured.text)
-    }
+    private suspend fun hear(ear: Ear, waitForSpeechMs: Long, readFrame: (ShortArray) -> Int): Outcome =
+        when (val captured = segment(ear, waitForSpeechMs, readFrame)) {
+            Captured.Busy -> Outcome.MicrophoneBusy
+            Captured.Quiet -> Outcome.Silence
+            is Captured.Speech ->
+                recognizeOnPhoneThenServer(enhance(captured.samples), ear.language, ear.prompt, ready = captured.text)
+        }
 
     /** Модели грузятся, пока человек говорит; listen их не ждёт (тишина не задерживается). */
     private val warmScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -251,23 +312,14 @@ class ServerSpeechCapture @Inject constructor(
     }
 
     /**
-     * Ждёт начала речи до [waitForSpeechMs] и отдаёт фразу целиком (конец — по паузе).
-     * [readFrame] заполняет кадр и возвращает число отсчётов; ноль или меньше — неудачное чтение.
+     * Ждёт начала речи до [waitForSpeechMs] и отдаёт фразу целиком: конец — по паузе или когда
+     * человек сам закончил. [readFrame] заполняет кадр и возвращает число отсчётов; ноль или
+     * меньше — неудачное чтение.
      */
-    private suspend fun segment(
-        waitForSpeechMs: Long,
-        onLevel: (Float) -> Unit,
-        words: LiveWords?,
-        readFrame: (ShortArray) -> Int
-    ): Captured {
+    private suspend fun segment(ear: Ear, waitForSpeechMs: Long, readFrame: (ShortArray) -> Int): Captured {
+        val words = ear.words
+        val segmenter = ear.segmenter
         words?.reset()
-        val segmenter = UtteranceSegmenter(
-            SAMPLE_RATE,
-            // Слова видны сразу, и законченную команду выполняют раньше ([CommandPace]) — думать вслух можно дольше.
-            endSilenceMs = if (words != null) SpeechRecognizerManager.COMPLETE_SILENCE_MS.toInt() else END_OF_PHRASE_SILENCE_MS,
-            // Начал говорить сразу после «Омни» — первые слова не должны сойти за фоновый шум.
-            floorWindowMs = NOISE_WINDOW_MS
-        )
         val frame = ShortArray(FRAME)
         var waitedSamples = 0L
         val waitLimit = SAMPLE_RATE * waitForSpeechMs / 1000
@@ -284,9 +336,13 @@ class ServerSpeechCapture @Inject constructor(
             }
             failures.onSuccess()
             val chunk = if (read == FRAME) frame.copyOf() else frame.copyOf(read)
-            onLevel(level(chunk))
-            val spoken = segmenter.spokenSamples
-            val utterance = segmenter.accept(chunk)
+            ear.onLevel(level(chunk))
+            var spoken = segmenter.spokenSamples
+            var utterance = segmenter.accept(chunk)
+            if (utterance == null && ear.finished()) {
+                spoken = segmenter.spokenSamples
+                utterance = segmenter.finish() ?: return Captured.Quiet
+            }
             if (utterance != null) return Captured.Speech(utterance, words?.whole(spoken))
             words?.follow(segmenter)
             if (!segmenter.isCapturing) {
@@ -320,7 +376,14 @@ class ServerSpeechCapture @Inject constructor(
          */
         const val END_OF_PHRASE_SILENCE_MS = 1_600
         const val NOISE_WINDOW_MS = 3_000
-        const val MIC_BUFFER_SECONDS = 2
+
+        /** Диктовка: после такой паузы фраза дописана и читается следующая; микрофон открыт. */
+        const val DICTATION_PHRASE_SILENCE_MS = 1_000
+        const val DICTATION_LONG_PHRASE_MS = 8_000
+
+        /** Столько молчат — диктовка окончена, даже если «Готово» не нажали. */
+        const val DICTATION_WAIT_MS = 20_000L
+        const val MIC_BUFFER_SECONDS = 4
         const val MIN_TEXT_CHARS = 2
         const val LEVEL_LOUD = 6_000.0
     }

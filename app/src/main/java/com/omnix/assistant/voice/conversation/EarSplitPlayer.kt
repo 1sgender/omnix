@@ -26,8 +26,8 @@ import java.util.UUID
 /**
  * Озвучивает перевод: владельцу — в наушник, собеседнику — из динамика телефона
  * ([speak] с phoneSpeaker). Синтез идёт в файл, звук играется в стерео
- * по обычному каналу (A2DP). В режиме гарнитуры (SCO) звук моно и идёт в оба уха — поэтому
- * разговор слушает микрофон телефона, а не наушников.
+ * по обычному каналу (A2DP). Пока слушает микрофон наушника, наушник в режиме гарнитуры (SCO):
+ * звук моно, в оба уха и как в звонке.
  */
 class EarSplitPlayer(
     context: Context,
@@ -86,9 +86,12 @@ class EarSplitPlayer(
         return Prepared(if (ear == null) PcmWav.toBothEars(mono) else PcmWav.toSingleEar(mono, ear), decoded.sampleRate)
     }
 
-    /** Играет до конца. false — аудиовыход отказал: перевод останется на экране. */
-    suspend fun play(prepared: Prepared, phoneSpeaker: Boolean): Boolean = try {
-        playPcm(prepared.stereo, prepared.sampleRate, phoneSpeaker)
+    /**
+     * Играет до конца. false — аудиовыход отказал: перевод останется на экране. [asCall] — наушник
+     * сейчас слушает своим микрофоном, и обычный звук в него не идёт, только звук звонка.
+     */
+    suspend fun play(prepared: Prepared, phoneSpeaker: Boolean, asCall: Boolean = false): Boolean = try {
+        playPcm(prepared.stereo, prepared.sampleRate, phoneSpeaker, asCall)
         true
     } catch (e: CancellationException) {
         throw e
@@ -142,11 +145,11 @@ class EarSplitPlayer(
         }
     }
 
-    private suspend fun playPcm(stereo: ShortArray, sampleRate: Int, phoneSpeaker: Boolean) = withContext(Dispatchers.IO) {
+    private suspend fun playPcm(stereo: ShortArray, sampleRate: Int, phoneSpeaker: Boolean, asCall: Boolean) = withContext(Dispatchers.IO) {
         val audioTrack = AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setUsage(if (asCall) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build()
             )

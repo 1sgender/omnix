@@ -161,7 +161,7 @@
     <string name="omnix_chat_clear_confirm_body">Barcha xabarlar bu qurilmadan oʻchiriladi.</string>
     <string name="omnix_chat_thinking">OMNIX oʻylamoqda…</string>
     <string name="omnix_chat_dictation_start">Ovoz bilan yozish</string>
-    <string name="omnix_chat_dictation_stop">Ovoz bilan yozishni toʻxtatish</string>
+    <string name="omnix_chat_dictation_hint">Gapiring, men yozaman</string>
     <string name="omnix_chat_network_error">Tarmoq xatosi. Aloqani tekshirib, qayta urinib koʻring.</string>
     <string name="omnix_chat_send_failed">Xabarni yuborib boʻlmadi. Qayta urinib koʻring.</string>
     <string name="omnix_chat_retry">Qayta urinish</string>
@@ -173,8 +173,8 @@
     <string name="omnix_translator_title">Tarjimon</string>
     <string name="omnix_translator_i_speak">Tarjima tili</string>
     <string name="omnix_translator_partner">Qaysi tildan</string>
-    <string name="omnix_translator_status_online">Onlayn</string>
-    <string name="omnix_translator_status_offline">Oflayn</string>
+    <string name="omnix_translator_status_online">Internet bilan</string>
+    <string name="omnix_translator_status_offline">Internetsiz</string>
     <string name="omnix_translator_to_ears">Quloqchinimga</string>
     <string name="omnix_translator_to_phone">Telefonda ovoz chiqarib</string>
     <string name="omnix_translator_pause">Pauza</string>

@@ -31,7 +31,6 @@ import com.omnix.assistant.domain.repository.MessageRepository
 import com.omnix.assistant.domain.usecases.GetChatHistoryUseCase
 import com.omnix.assistant.domain.usecases.GetSettingsUseCase
 import com.omnix.assistant.domain.usecases.SendPromptUseCase
-import com.omnix.assistant.voice.stt.SpeechRecognitionEvent
 import com.omnix.assistant.voice.stt.SpeechRecognizerManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -104,7 +103,9 @@ data class ChatUiState(
     val isSending: Boolean = false,
     /** Разговор, в котором ждут ответа: «думает» показывается только в нём. */
     val sendingConversationId: Long? = null,
-    val isVoiceDictating: Boolean = false,
+    val dictation: DictationPhase = DictationPhase.OFF,
+    /** Почему голосовой ввод не получился. */
+    val dictationProblem: String? = null,
     val privacyClassification: PrivacyClassification =
         PrivacyClassification.unknown(PrivacyReason.NOT_CLASSIFIED),
     val pendingConfirmation: PendingConfirmationUi? = null,
@@ -136,7 +137,9 @@ data class ChatUiState(
     val hasEarlier: Boolean = false,
     /** Напоминания по номеру: карточки в ленте показывают их живое состояние. */
     val reminders: Map<Long, ReminderEntity> = emptyMap()
-)
+) {
+    val isVoiceDictating: Boolean get() = dictation != DictationPhase.OFF
+}
 
 @HiltViewModel
 class ChatViewModel @Inject constructor(
@@ -144,7 +147,7 @@ class ChatViewModel @Inject constructor(
     private val getChatHistoryUseCase: GetChatHistoryUseCase,
     private val sendPromptUseCase: SendPromptUseCase,
     private val getSettingsUseCase: GetSettingsUseCase,
-    private val speechRecognizerManager: SpeechRecognizerManager,
+    speechRecognizerManager: SpeechRecognizerManager,
     private val toolExecutor: ToolExecutor,
     private val messageRepository: MessageRepository,
     private val answerOriginStore: ChatAnswerOriginStore,
@@ -191,10 +194,14 @@ class ChatViewModel @Inject constructor(
     private val _inputClassificationRequests = MutableSharedFlow<String>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private var inputClassificationJob: Job? = null
 
+    /** CR-17: продиктованный текст классифицируется тем же путём, что и набранный. */
+    val dictation = ChatDictation(viewModelScope, speechRecognizerManager, _uiState) {
+        _inputClassificationRequests.tryEmit(it)
+    }
+
     init {
         loadHistory()
         observeSettings()
-        observeSpeechRecognizer()
         startInputClassification()
         restoreDraft()
     }
@@ -341,7 +348,7 @@ class ChatViewModel @Inject constructor(
     /** «Изменить»: слова сообщения возвращаются в поле ввода. */
     fun startEditing(messageId: Long) {
         val state = _uiState.value
-        if (state.isSending) return
+        if (state.isSending || state.isVoiceDictating) return
         val message = state.messages.firstOrNull { it.id == messageId && it.role == MessageRole.USER } ?: return
         if (state.editingMessageId == null) draftBeforeEdit = state.inputText
         val words = com.omnix.assistant.domain.files.ChatMessageText.visible(message.text)
@@ -351,6 +358,7 @@ class ChatViewModel @Inject constructor(
 
     fun cancelEditing() {
         if (_uiState.value.editingMessageId == null) return
+        dictation.cancel()
         _uiState.update { it.copy(editingMessageId = null, inputText = draftBeforeEdit) }
         _inputClassificationRequests.tryEmit(draftBeforeEdit)
         draftBeforeEdit = ""
@@ -413,42 +421,6 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Распознаватель речи общий с голосовым ассистентом. Чат берёт только ту
-     * речь, которую сам начал кнопкой диктовки: раньше любая фраза, услышанная
-     * ассистентом (в том числе голос самого OMNIX после ложного «Omni»),
-     * уходила в чат как сообщение пользователя — OMNIX говорил сам с собой
-     * (отчёт владельца 2026-10-21). Продиктованный текст остаётся в поле
-     * ввода: отправляет пользователь.
-     */
-    private fun observeSpeechRecognizer() {
-        viewModelScope.launch {
-            speechRecognizerManager.speechState.collectLatest { event ->
-                if (!_uiState.value.isVoiceDictating) return@collectLatest
-                when (event) {
-                    is SpeechRecognitionEvent.PartialResult -> {
-                        // CR-17: голосовой промежуточный текст тоже идёт через debounce
-                        // классификацию (тот же pipeline, что и клавиатурный ввод).
-                        val text = withDictationPrefix(event.partialText)
-                        if (_uiState.value.inputText != text) {
-                            _uiState.update { it.copy(inputText = text) }
-                            _inputClassificationRequests.tryEmit(text)
-                        }
-                    }
-                    is SpeechRecognitionEvent.FinalResult -> {
-                        val text = withDictationPrefix(event.recognizedText)
-                        _uiState.update { it.copy(inputText = text, isVoiceDictating = false) }
-                        _inputClassificationRequests.tryEmit(text)
-                    }
-                    is SpeechRecognitionEvent.RecognitionError -> {
-                        _uiState.update { it.copy(isVoiceDictating = false) }
-                    }
-                    else -> Unit
-                }
-            }
-        }
-    }
-
     fun onInputTextChanged(newText: String) {
         // CR-17: inputText обновляем немедленно (UI binding), но классификацию
         // запускаем через debounce поток. Пустой ввод и идентичные фрагменты
@@ -458,6 +430,7 @@ class ChatViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 inputText = newText,
+                dictationProblem = null,
                 // При пустом вводе нет смысла показывать старую метку — сбрасываем
                 // сразу (это не race: речь про пустую строку).
                 privacyClassification = if (newText.isEmpty()) {
@@ -975,29 +948,6 @@ class ChatViewModel @Inject constructor(
                     )
                 }
             }
-        }
-    }
-
-    /**
-     * Текст, который был в поле до нажатия микрофона: диктовка дописывает
-     * к нему, а не стирает набранное (как в ChatGPT).
-     */
-    private var dictationPrefix = ""
-
-    private fun withDictationPrefix(spoken: String): String = when {
-        dictationPrefix.isBlank() -> spoken
-        spoken.isBlank() -> dictationPrefix
-        else -> dictationPrefix.trimEnd() + " " + spoken.trimStart()
-    }
-
-    fun toggleVoiceDictation() {
-        if (_uiState.value.isVoiceDictating) {
-            speechRecognizerManager.stopListening()
-            _uiState.update { it.copy(isVoiceDictating = false) }
-        } else {
-            dictationPrefix = _uiState.value.inputText
-            _uiState.update { it.copy(isVoiceDictating = true) }
-            speechRecognizerManager.startListening()
         }
     }
 }

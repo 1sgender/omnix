@@ -117,11 +117,18 @@ class UtteranceSegmenter(
         if (!ended && !tooLong) return null
         if (!ended && quickEndAfterMs != null) return splitAtQuietest()
 
+        return endPhrase(if (ended) withShortTail() else utteranceSamples)
+    }
+
+    /** Человек сам закончил («Готово»): всё, что он успел сказать, паузу не ждём. */
+    fun finish(): ShortArray? = if (inSpeech) endPhrase(withShortTail()) else null
+
+    /** Хвост тишины не нужен распознавателю — оставляем 200 мс. */
+    private fun withShortTail(): Int = spokenSamples + ms(200)
+
+    private fun endPhrase(samples: Int): ShortArray? {
+        val result = if (speechSamples >= ms(minSpeechMs)) flatten(samples.coerceAtMost(utteranceSamples)) else null
         inSpeech = false
-        val enoughSpeech = speechSamples >= ms(minSpeechMs)
-        // Хвост тишины не нужен распознавателю — оставляем 200 мс.
-        val keep = if (ended) utteranceSamples - silenceSamples + ms(200) else utteranceSamples
-        val result = if (enoughSpeech) flatten(keep.coerceAtMost(utteranceSamples)) else null
         utterance.clear()
         utteranceSamples = 0
         speechSamples = 0

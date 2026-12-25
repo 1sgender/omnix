@@ -161,7 +161,7 @@
     <string name="omnix_chat_clear_confirm_body">Барлық хабарлар осы құрылғыдан жойылады.</string>
     <string name="omnix_chat_thinking">OMNIX ойланып жатыр…</string>
     <string name="omnix_chat_dictation_start">Дауыспен жазу</string>
-    <string name="omnix_chat_dictation_stop">Дауыспен жазуды тоқтату</string>
+    <string name="omnix_chat_dictation_hint">Сөйлеңіз, мен жазамын</string>
     <string name="omnix_chat_network_error">Желі қатесі. Байланысты тексеріп, қайталап көріңіз.</string>
     <string name="omnix_chat_send_failed">Хабарламаны жіберу мүмкін болмады. Қайта көріңіз.</string>
     <string name="omnix_chat_retry">Қайталау</string>
@@ -173,8 +173,8 @@
     <string name="omnix_translator_title">Аудармашы</string>
     <string name="omnix_translator_i_speak">Аударма тілі</string>
     <string name="omnix_translator_partner">Қай тілден</string>
-    <string name="omnix_translator_status_online">Онлайн</string>
-    <string name="omnix_translator_status_offline">Офлайн</string>
+    <string name="omnix_translator_status_online">Интернетпен</string>
+    <string name="omnix_translator_status_offline">Интернетсіз</string>
     <string name="omnix_translator_to_ears">Құлаққабыма</string>
     <string name="omnix_translator_to_phone">Телефонда дауыстап</string>
     <string name="omnix_translator_pause">Кідірту</string>

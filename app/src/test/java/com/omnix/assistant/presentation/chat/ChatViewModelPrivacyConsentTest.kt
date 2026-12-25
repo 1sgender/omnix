@@ -245,11 +245,11 @@ class ChatViewModelPrivacyConsentTest {
         val vm = createViewModel()
         advanceUntilIdle()
 
-        vm.toggleVoiceDictation()
+        vm.dictation.start()
         speech.value = SpeechRecognitionEvent.FinalResult("напиши сообщение сердару")
         advanceUntilIdle()
 
-        assertEquals("напиши сообщение сердару", vm.uiState.value.inputText)
+        assertEquals("Напиши сообщение сердару", vm.uiState.value.inputText)
         assertFalse(vm.uiState.value.isVoiceDictating)
         coVerify(exactly = 0) {
             sendPrompt.invoke(

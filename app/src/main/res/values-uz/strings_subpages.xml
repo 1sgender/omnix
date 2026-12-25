@@ -76,4 +76,22 @@
     <string name="omnix_offline_download_any">Wi-Fisiz yuklab olish · %1$d MB</string>
     <string name="omnix_voice_ask_first">Qo‘ng‘iroq va xabardan oldin so‘rash</string>
     <string name="omnix_voice_ask_first_body">Pul va o‘chirish har doim tasdiqlanadi.</string>
+
+    <!-- Переводчик: чем слушать, где звучит, нужен ли интернет -->
+    <string name="omnix_translator_row_translation">Tarjima</string>
+    <string name="omnix_translator_row_listens">Tinglaydi</string>
+    <string name="omnix_translator_row_sounds">Eshitiladi</string>
+    <string name="omnix_translator_mic_phone">Telefon</string>
+    <string name="omnix_translator_mic_earbud">Quloqchin</string>
+    <string name="omnix_translator_mic_both">Ikkalasi</string>
+    <string name="omnix_translator_mic_no_headset">Quloqchin ulanmagan, telefon tinglayapti.</string>
+    <string name="omnix_translator_setup_open">Tarjima usulini o‘zgartirish</string>
+    <string name="omnix_translator_offline_pick">Qaysi tildan tarjima qilishni tanlang</string>
+    <string name="omnix_translator_offline_pick_why">Internetsiz OMNIX tilni o‘zi aniqlay olmaydi.</string>
+    <string name="omnix_translator_offline_pick_button">Til tanlash</string>
+    <string name="omnix_translator_offline_no_language">%1$s: internet kerak</string>
+    <string name="omnix_translator_offline_no_language_why">Internetni yoqing yoki boshqa til tanlang.</string>
+    <string name="omnix_translator_offline_go_online">Internet bilan tarjima qilish</string>
+    <string name="omnix_translator_offline_failed">Internetsiz tarjima qilib bo‘lmadi.</string>
+    <string name="omnix_translator_pack_once">Bir marta, taxminan 80 MB. Keyin tarjima internetsiz ishlaydi.</string>
 </resources>

@@ -65,8 +65,7 @@ class ChatComposerInputTest {
                     onOpenConversation = {},
                     onDeleteConversation = {},
                     onAllowCloud = {},
-                    onKeepLocal = {},
-                    onToggleDictation = {}
+                    onKeepLocal = {}
                 )
             }
         }

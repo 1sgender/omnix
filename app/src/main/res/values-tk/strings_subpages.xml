@@ -76,4 +76,22 @@
     <string name="omnix_offline_download_any">Wi-Fi-siz ýükläp almak · %1$d MB</string>
     <string name="omnix_voice_ask_first">Jaňdan we habardan öň soramak</string>
     <string name="omnix_voice_ask_first_body">Pul we öçürmek elmydama tassyklanýar.</string>
+
+    <!-- Переводчик: чем слушать, где звучит, нужен ли интернет -->
+    <string name="omnix_translator_row_translation">Terjime</string>
+    <string name="omnix_translator_row_listens">Diňleýär</string>
+    <string name="omnix_translator_row_sounds">Eşidilýär</string>
+    <string name="omnix_translator_mic_phone">Telefon</string>
+    <string name="omnix_translator_mic_earbud">Gulaklyk</string>
+    <string name="omnix_translator_mic_both">Ikisi bile</string>
+    <string name="omnix_translator_mic_no_headset">Gulaklyk birikdirilmedi, telefon diňleýär.</string>
+    <string name="omnix_translator_setup_open">Terjime usulyny üýtgetmek</string>
+    <string name="omnix_translator_offline_pick">Haýsy dilden terjime etmelidigini saýlaň</string>
+    <string name="omnix_translator_offline_pick_why">Internetsiz OMNIX dili özi bilip bilmeýär.</string>
+    <string name="omnix_translator_offline_pick_button">Dil saýlamak</string>
+    <string name="omnix_translator_offline_no_language">%1$s: internet gerek</string>
+    <string name="omnix_translator_offline_no_language_why">Interneti açyň ýa-da başga dil saýlaň.</string>
+    <string name="omnix_translator_offline_go_online">Internet bilen terjime etmek</string>
+    <string name="omnix_translator_offline_failed">Internetsiz terjime edip bolmady.</string>
+    <string name="omnix_translator_pack_once">Bir gezek, takmynan 80 MB. Soňra terjime internetsiz işleýär.</string>
 </resources>

@@ -76,4 +76,22 @@
     <string name="omnix_offline_download_any">Скачать без Wi-Fi · %1$d МБ</string>
     <string name="omnix_voice_ask_first">Спрашивать перед звонком и сообщением</string>
     <string name="omnix_voice_ask_first_body">Деньги и удаление подтверждаются всегда.</string>
+
+    <!-- Переводчик: чем слушать, где звучит, нужен ли интернет -->
+    <string name="omnix_translator_row_translation">Перевод</string>
+    <string name="omnix_translator_row_listens">Слушает</string>
+    <string name="omnix_translator_row_sounds">Звучит</string>
+    <string name="omnix_translator_mic_phone">Телефон</string>
+    <string name="omnix_translator_mic_earbud">Наушник</string>
+    <string name="omnix_translator_mic_both">Оба сразу</string>
+    <string name="omnix_translator_mic_no_headset">Наушник не подключён, слушает телефон.</string>
+    <string name="omnix_translator_setup_open">Изменить, как переводить</string>
+    <string name="omnix_translator_offline_pick">Выберите, с какого языка переводить</string>
+    <string name="omnix_translator_offline_pick_why">Без интернета OMNIX сам язык не угадает.</string>
+    <string name="omnix_translator_offline_pick_button">Выбрать язык</string>
+    <string name="omnix_translator_offline_no_language">%1$s: нужен интернет</string>
+    <string name="omnix_translator_offline_no_language_why">Включите интернет или выберите другой язык.</string>
+    <string name="omnix_translator_offline_go_online">Переводить с интернетом</string>
+    <string name="omnix_translator_offline_failed">Не получилось перевести без интернета.</string>
+    <string name="omnix_translator_pack_once">Один раз, около 80 МБ. Дальше перевод работает без интернета.</string>
 </resources>

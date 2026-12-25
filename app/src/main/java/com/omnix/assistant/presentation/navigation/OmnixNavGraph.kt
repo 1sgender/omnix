@@ -48,6 +48,7 @@ import com.omnix.assistant.presentation.chat.ChatViewModel
 import com.omnix.assistant.presentation.chat.ChatHandoffViewModel
 import com.omnix.assistant.presentation.chat.OmnixChatScreen
 import com.omnix.assistant.presentation.chat.PinnedChatsViewModel
+import com.omnix.assistant.presentation.chat.rememberDictationControls
 import com.omnix.assistant.presentation.reminders.RemindersScreen
 import com.omnix.assistant.presentation.components.ConfirmationSheet
 import com.omnix.assistant.presentation.design.OmnixTheme
@@ -211,7 +212,7 @@ fun OmnixNavGraph(
                     onRename = pinnedViewModel::rename,
                     onAllowCloud = chatViewModel::confirmCloudConsent,
                     onKeepLocal = chatViewModel::denyCloudConsent,
-                    onToggleDictation = chatViewModel::toggleVoiceDictation,
+                    dictation = rememberDictationControls(chatViewModel.dictation),
                     onSwitchToFlash = chatViewModel::switchToFlash,
                     modelPicker = collectModelPickerState(modelViewModel),
                     onSelectModel = modelViewModel::select,
@@ -253,10 +254,7 @@ fun OmnixNavGraph(
             }
 
             screen(OmnixDestination.Translator.route) {
-                TranslatorRoute(
-                    isOnline = uiState.isOnline,
-                    onBack = navController::popBackStack
-                )
+                TranslatorRoute(onBack = navController::popBackStack)
             }
 
             screen(OmnixDestination.Devices.route, barHeight) {
