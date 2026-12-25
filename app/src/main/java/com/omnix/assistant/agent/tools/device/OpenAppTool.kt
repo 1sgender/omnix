@@ -52,6 +52,7 @@ class OpenAppTool @Inject constructor(
     override val isOffline: Boolean = true
     override val mayDiscloseUserContentExternally: Boolean = true
     override val requiresForeground: Boolean = true
+    override val executionTimeoutMs: Long = BackgroundLaunchPolicy.BUDGET_MS
 
     override val capabilityContract = ToolCapabilityContract(
         capabilities = setOf(DeviceCapability.OPEN_APP),

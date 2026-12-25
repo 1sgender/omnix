@@ -15,6 +15,7 @@ import com.omnix.assistant.agent.model.ToolRisk
 import com.omnix.assistant.agent.tools.accessibility.AccessibilityActionResult
 import com.omnix.assistant.agent.tools.accessibility.OmnixAccessibilityService
 import com.omnix.assistant.agent.tools.device.BackgroundLaunchExecutor
+import com.omnix.assistant.agent.tools.device.BackgroundLaunchPolicy
 import com.omnix.assistant.agent.tools.device.ScreenLauncher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.json.JsonObject
@@ -62,7 +63,7 @@ class TelegramTool @Inject constructor(
 
     // Поиск контакта + запуск Telegram + ожидание кнопки «Отправить» (SEND_WAIT_MS) не влезали
     // в общие 4 с: вместо «Открыл чат, нажмите Отправить» звучал технический таймаут (аудит 13.12).
-    override val executionTimeoutMs: Long = 12_000L
+    override val executionTimeoutMs: Long = BackgroundLaunchPolicy.BUDGET_MS + SEND_WAIT_MS
 
     override val capabilityContract = ToolCapabilityContract(
         capabilities = emptySet(),
