@@ -228,16 +228,20 @@ fun MusicFullPlayer(
                     val coverSize = minOf(maxWidth, maxHeight)
                     val playing = state.playing && !state.loading
                     val slide = OmnixTheme.motion.smooth.spec(IntOffset.VisibilityThreshold)
-                    val fadeMs = OmnixTheme.motion.screenEnterMs
-                    // Следующий трек приезжает справа, предыдущий — слева, как переворачивают пластинки.
+                    val fade = tween<Float>(OmnixTheme.motion.screenEnterMs)
+                    val still = OmnixTheme.reducedMotion
+                    // Следующий трек приезжает справа, предыдущий — слева, как переворачивают пластинки. Обложки
+                    // не просвечивают: полупрозрачному слою Android срезает тень прямоугольником.
                     AnimatedContent(
                         targetState = Playing(state.track?.id, state.index, cover),
                         contentKey = { it.track },
                         transitionSpec = {
                             val side = if (targetState.index < initialState.index) -1 else 1
-                            fadeIn(tween(fadeMs)) + slideInHorizontally(slide) { it / 2 * side } togetherWith
-                                fadeOut(tween(fadeMs)) + slideOutHorizontally(slide) { -it / 2 * side } + scaleOut(targetScale = COVER_LEAVES) using
-                                SizeTransform(clip = false)
+                            val change =
+                                if (still) fadeIn(fade) togetherWith fadeOut(fade)
+                                else slideInHorizontally(slide) { it * 3 / 2 * side } togetherWith
+                                    slideOutHorizontally(slide) { -it * 3 / 2 * side } + scaleOut(targetScale = COVER_LEAVES)
+                            change using SizeTransform(clip = false)
                         },
                         contentAlignment = Alignment.Center,
                         label = "coverSwap"

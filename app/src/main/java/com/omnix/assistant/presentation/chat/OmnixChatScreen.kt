@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.State
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.omnix.assistant.presentation.components.OmnixMorph
@@ -27,6 +28,7 @@ import com.omnix.assistant.presentation.components.OmnixPresence
 import com.omnix.assistant.presentation.components.OmnixSwapIcon
 import com.omnix.assistant.presentation.components.omnixArrive
 import com.omnix.assistant.presentation.components.omnixBreathe
+import com.omnix.assistant.presentation.components.omnixDimmed
 import com.omnix.assistant.presentation.components.omnixPressScale
 import com.omnix.assistant.presentation.components.omnixTap
 import com.omnix.assistant.presentation.components.pop
@@ -564,13 +566,10 @@ private fun ChatThread(
                                     tier = state.answeredTiers[message.id],
                                     onSwitchToFlash = if (message.id in state.proQuotaIds) onSwitchToFlash else null,
                                     threadWidth = threadWidth,
-                                    onRepeat = if (repeat != null && !state.isSending) {
-                                        { onResend(repeat.question, repeat.replaceIds) }
-                                    } else {
-                                        null
-                                    },
+                                    onRepeat = repeat?.let { { onResend(it.question, it.replaceIds) } },
                                     editing = message.id == state.editingMessageId,
-                                    onEdit = if (state.isSending) null else { { onEditMessage(message.id) } },
+                                    onEdit = { onEditMessage(message.id) },
+                                    busy = state.isSending,
                                     onOpenMenu = { menuFor = message }
                                 )
                             }
@@ -884,6 +883,8 @@ private fun MessageRow(
     onRepeat: (() -> Unit)? = null,
     editing: Boolean = false,
     onEdit: (() -> Unit)? = null,
+    /** Ответ ещё идёт: менять и повторять вопрос нельзя. Кнопки гаснут, но место держат — соседние не прыгают. */
+    busy: Boolean = false,
     onOpenMenu: (() -> Unit)? = null
 ) {
     val colors = OmnixTheme.colors
@@ -960,6 +961,7 @@ private fun MessageRow(
                                 SmallIconButton(
                                     icon = Icons.Outlined.Edit,
                                     label = stringResource(R.string.omnix_chat_edit),
+                                    enabled = !busy,
                                     onClick = onEdit
                                 )
                             }
@@ -1001,10 +1003,11 @@ private fun MessageRow(
                     color = colors.textSecondary,
                     modifier = Modifier.semantics { contentDescription = description }
                 )
-                if (onRepeat != null || onSwitchToFlash != null) {
+                val retry = onRepeat.takeIf { !busy }
+                if (retry != null || onSwitchToFlash != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (onRepeat != null) {
-                            ErrorAction(text = stringResource(R.string.omnix_chat_retry), onClick = onRepeat)
+                        if (retry != null) {
+                            ErrorAction(text = stringResource(R.string.omnix_chat_retry), onClick = retry)
                         }
                         // Кончился лимит Pro: одно нажатие — и дальше отвечает Flash.
                         if (onSwitchToFlash != null) {
@@ -1066,7 +1069,8 @@ private fun MessageRow(
                     style = TextStyle(fontFamily = OmnixSans, fontSize = 12.sp),
                     color = colors.textSecondary,
                     modifier = Modifier
-                        .omnixTap(onClick = onRepeat)
+                        .omnixTap(enabled = !busy, onClick = onRepeat)
+                        .omnixDimmed(busy)
                         .padding(horizontal = 10.dp, vertical = 8.dp)
                 )
             }
@@ -1135,14 +1139,16 @@ private fun UserBubble(text: String, key: Long, editing: Boolean, modifier: Modi
 
 /** Маленькая кнопка под сообщением: 32dp, как «Скопировать». */
 @Composable
-private fun SmallIconButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun SmallIconButton(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .omnixTap(pressedScale = 0.86f, onClick = onClick)
+            .omnixTap(pressedScale = 0.86f, enabled = enabled, onClick = onClick)
             .size(32.dp)
+            .omnixDimmed(!enabled)
             .clearAndSetSemantics {
                 contentDescription = label
                 role = Role.Button
+                if (!enabled) disabled()
             },
         contentAlignment = Alignment.Center
     ) {

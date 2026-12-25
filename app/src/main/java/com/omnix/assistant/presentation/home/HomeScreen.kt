@@ -158,6 +158,11 @@ fun HomeScreen(
             animationSpec = motion.smooth.spec(Dp.VisibilityThreshold),
             label = "home_logo_size"
         )
+        val messageGap by animateDpAsState(
+            targetValue = if (message) 10.dp else 0.dp,
+            animationSpec = motion.smooth.spec(Dp.VisibilityThreshold),
+            label = "home_message_gap"
+        )
 
         Column(
             modifier = Modifier
@@ -233,7 +238,7 @@ fun HomeScreen(
             }
 
             Spacer(Modifier.weight(0.8f))
-            if (message) Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(messageGap))
 
             AnimatedVisibility(
                 visible = showCards,

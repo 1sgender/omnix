@@ -10,6 +10,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -117,6 +118,12 @@ fun Modifier.omnixBreathe(active: Boolean): Modifier = composed {
     }
 }
 
+/** Кнопка, которая сейчас не нажимается, гаснет на месте, а не исчезает: соседние не сдвигаются под пальцем. */
+fun Modifier.omnixDimmed(dimmed: Boolean): Modifier = composed {
+    val shown = animateFloatAsState(if (dimmed) DIMMED else 1f, tween(OmnixTheme.motion.contentFadeMs), label = "omnixDimmed")
+    graphicsLayer { alpha = shown.value }
+}
+
 /** Один значок превращается в другой: «пауза» в «играть», «скопировать» в галочку. */
 @Composable
 fun OmnixSwapIcon(
@@ -194,6 +201,7 @@ fun Modifier.omnixArrive(
 
 private const val POP_SCALE = 0.6f
 private const val BREATHE_SCALE = 1.08f
+private const val DIMMED = 0.35f
 private const val ARRIVE_SCALE = 0.96f
 private const val ARRIVE_FADE = 1.6f
 private val ARRIVE_RISE = 20.dp
