@@ -32,6 +32,17 @@ public final class DemoAppActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        drawFirstScreen();
+    }
+
+    /** Android может вернуть это же окно в следующую проверку — оно должно начинаться с «Главной». */
+    @Override
+    protected void onPause() {
+        super.onPause();
+        drawFirstScreen();
+    }
+
+    private void drawFirstScreen() {
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setFitsSystemWindows(true);

@@ -1,8 +1,13 @@
 package com.omnix.assistant.presentation.settings
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +23,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,10 +32,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.omnix.assistant.R
 import com.omnix.assistant.presentation.components.OmnixMoonLineIcon
+import com.omnix.assistant.presentation.components.omnixPressScale
 import com.omnix.assistant.presentation.design.OmnixAppearance
 import com.omnix.assistant.presentation.design.OmnixColorScheme
 import com.omnix.assistant.presentation.design.OmnixDarkColors
@@ -118,8 +127,14 @@ private fun ThemePreview(
     modifier: Modifier = Modifier
 ) {
     val colors = OmnixTheme.colors
+    val motion = OmnixTheme.motion
+    val touch = remember { MutableInteractionSource() }
+    val edge by animateDpAsState(if (selected) 2.dp else 1.dp, motion.snappy.spec(Dp.VisibilityThreshold), label = "themeEdge")
+    val edgeColor by animateColorAsState(if (selected) colors.textPrimary else colors.border, tween(motion.contentFadeMs), label = "themeEdgeColor")
     Column(
-        modifier = modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onSelect),
+        modifier = modifier
+            .omnixPressScale(touch, 0.96f)
+            .selectable(selected, touch, indication = null, role = Role.RadioButton, onClick = onSelect),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -129,7 +144,7 @@ private fun ThemePreview(
                 .height(PREVIEW_HEIGHT)
                 .clip(PreviewShape)
                 .border(
-                    BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.textPrimary else colors.border),
+                    BorderStroke(edge, edgeColor),
                     PreviewShape
                 )
         ) {

@@ -20,6 +20,7 @@ import com.omnix.assistant.agent.reminder.ReminderLabels
 import com.omnix.assistant.agent.reminder.ReminderStatus
 import com.omnix.assistant.presentation.components.OmnixAlarmLineIcon
 import com.omnix.assistant.presentation.components.OmnixIconTile
+import com.omnix.assistant.presentation.components.OmnixPresence
 import com.omnix.assistant.presentation.components.OmnixSecondaryButton
 import com.omnix.assistant.presentation.components.OmnixTextButton
 import com.omnix.assistant.presentation.components.omnixCard
@@ -54,8 +55,7 @@ internal fun ReminderCard(
         modifier = modifier
             .fillMaxWidth()
             .omnixCard()
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             OmnixIconTile(OmnixAlarmLineIcon, tint = if (waiting) colors.textPrimary else colors.textTertiary)
@@ -72,15 +72,16 @@ internal fun ReminderCard(
                 )
             }
         }
-        if (waiting && reminder != null) {
+        OmnixPresence(reminder.takeIf { waiting }) { planned ->
             Row(
+                modifier = Modifier.padding(top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OmnixSecondaryButton(
                     text = stringResource(R.string.omnix_reminder_edit),
                     onClick = {
-                        val at = Instant.ofEpochMilli(reminder.triggerAt).atZone(ZoneId.systemDefault())
+                        val at = Instant.ofEpochMilli(planned.triggerAt).atZone(ZoneId.systemDefault())
                         TimePickerDialog(
                             context,
                             { _, hour, minute -> onEdit(hour, minute) },

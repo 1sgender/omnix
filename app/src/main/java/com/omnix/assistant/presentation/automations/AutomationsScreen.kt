@@ -4,7 +4,6 @@ import android.app.TimePickerDialog
 import android.text.format.DateFormat as AndroidDateFormat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -21,13 +20,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -52,12 +51,15 @@ import com.omnix.assistant.presentation.components.OmnixInfoLineIcon
 import com.omnix.assistant.presentation.components.OmnixPill
 import com.omnix.assistant.presentation.components.OmnixPlayLineIcon
 import com.omnix.assistant.presentation.components.OmnixPlusLineIcon
+import com.omnix.assistant.presentation.components.OmnixPresence
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixSheet
 import com.omnix.assistant.presentation.components.OmnixTrashLineIcon
 import com.omnix.assistant.presentation.components.OmnixVoiceLineIcon
 import com.omnix.assistant.presentation.components.OmnixWifiLineIcon
 import com.omnix.assistant.presentation.components.omnixCard
+import com.omnix.assistant.presentation.components.omnixListSize
+import com.omnix.assistant.presentation.components.omnixTap
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.settings.OmnixChoiceRow
 import com.omnix.assistant.presentation.settings.OmnixGroupDivider
@@ -126,14 +128,17 @@ fun AutomationsScreen(
         if (state.rules.isEmpty()) {
             OmnixHint(stringResource(R.string.omnix_voice_automations_empty))
         } else {
-            state.rules.forEachIndexed { index, rule ->
-                if (index > 0) Spacer(Modifier.height(spacing.sm))
-                AutomationCard(
-                    rule = rule,
-                    onToggle = { enabled -> viewModel.toggleRule(rule.ruleId, enabled) },
-                    onTest = { viewModel.testRule(rule.ruleId) },
-                    onDelete = { deleteArmedRuleId = rule.ruleId }
-                )
+            Column(Modifier.omnixListSize(), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                state.rules.forEach { rule ->
+                    key(rule.ruleId) {
+                        AutomationCard(
+                            rule = rule,
+                            onToggle = { enabled -> viewModel.toggleRule(rule.ruleId, enabled) },
+                            onTest = { viewModel.testRule(rule.ruleId) },
+                            onDelete = { deleteArmedRuleId = rule.ruleId }
+                        )
+                    }
+                }
             }
         }
 
@@ -347,9 +352,8 @@ private fun ExampleChips(examples: List<String>, onPick: (String) -> Unit) {
                 style = OmnixTheme.typography.caption,
                 color = colors.textPrimary,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .omnixTap(RoundedCornerShape(12.dp), pressedScale = 0.95f, role = Role.Button) { onPick(example) }
                     .border(BorderStroke(1.dp, colors.border), RoundedCornerShape(12.dp))
-                    .clickable(role = Role.Button) { onPick(example) }
                     .padding(horizontal = 10.dp, vertical = 7.dp)
             )
         }
@@ -471,11 +475,12 @@ private fun NewAutomationSheet(
         }
         // Wi-Fi, заряд и проводные наушники Android сообщает только работающей службе
         // прослушивания — форма предупреждает так же, как голосовой путь (аудит 13.12).
-        when (draft.trigger) {
+        val triggerHint = when (draft.trigger) {
             DraftTrigger.WIFI, DraftTrigger.BATTERY_LOW -> R.string.omnix_automations_hint_needs_listening
             DraftTrigger.HEADPHONES_ON, DraftTrigger.HEADPHONES_OFF -> R.string.omnix_automations_hint_wired
             DraftTrigger.TIME -> null
-        }?.let { OmnixHint(stringResource(it)) }
+        }
+        OmnixPresence(triggerHint) { OmnixHint(stringResource(it)) }
 
         OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_automations_new_do))
         OmnixSettingsGroup(Modifier.selectableGroup()) {

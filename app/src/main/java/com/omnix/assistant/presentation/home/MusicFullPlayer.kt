@@ -2,22 +2,25 @@ package com.omnix.assistant.presentation.home
 
 import android.util.LruCache
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,7 +36,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -51,6 +53,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -69,9 +72,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -91,12 +96,18 @@ import com.omnix.assistant.agent.media.hinlen.HlTrack
 import com.omnix.assistant.agent.media.hinlen.MusicScreenRequest
 import com.omnix.assistant.presentation.components.OmnixChevronDownLineIcon
 import com.omnix.assistant.presentation.components.OmnixCloseLineIcon
+import com.omnix.assistant.presentation.components.OmnixMorph
 import com.omnix.assistant.presentation.components.OmnixNextFilledIcon
 import com.omnix.assistant.presentation.components.OmnixPauseFilledIcon
 import com.omnix.assistant.presentation.components.OmnixPlayFilledIcon
 import com.omnix.assistant.presentation.components.OmnixPreviousFilledIcon
+import com.omnix.assistant.presentation.components.OmnixSwapIcon
+import com.omnix.assistant.presentation.components.omnixPressScale
+import com.omnix.assistant.presentation.components.omnixTap
+import com.omnix.assistant.presentation.components.sheetShouldClose
 import com.omnix.assistant.presentation.design.OmnixMono
 import com.omnix.assistant.presentation.design.OmnixSans
+import com.omnix.assistant.presentation.design.OmnixSpring
 import com.omnix.assistant.presentation.design.OmnixTheme
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -119,11 +130,11 @@ fun MusicFullPlayerHost() {
     LaunchedEffect(state.active) { if (!state.active) MusicScreenRequest.dismiss() }
     val visible = requested && state.active
     BackHandler(enabled = visible) { MusicScreenRequest.dismiss() }
+    val motion = OmnixTheme.motion
     AnimatedVisibility(
         visible = visible,
-        enter = slideInVertically(spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)) { it } +
-            fadeIn(tween(OmnixTheme.motion.contentFadeMs)),
-        exit = slideOutVertically(tween(280)) { it } + fadeOut(tween(OmnixTheme.motion.contentFadeMs))
+        enter = slideInVertically(motion.sheet.spec(IntOffset.VisibilityThreshold)) { it } + fadeIn(tween(motion.contentFadeMs)),
+        exit = slideOutVertically(motion.smooth.spec(IntOffset.VisibilityThreshold)) { it } + fadeOut(tween(motion.stateTransitionMs))
     ) {
         MusicFullPlayer(
             state = state,
@@ -134,7 +145,8 @@ fun MusicFullPlayerHost() {
             onSeek = viewModel::seekTo,
             onPlayAt = viewModel::playAt,
             onStop = viewModel::stop,
-            onCollapse = MusicScreenRequest::dismiss
+            onCollapse = MusicScreenRequest::dismiss,
+            open = visible
         )
     }
 }
@@ -149,19 +161,24 @@ fun MusicFullPlayer(
     onSeek: (Long) -> Unit,
     onPlayAt: (Int) -> Unit,
     onStop: () -> Unit,
-    onCollapse: () -> Unit
+    onCollapse: () -> Unit,
+    open: Boolean = true
 ) {
     val colors = OmnixTheme.colors
     val cover = remember(state.cover) { state.cover?.asImageBitmap() }
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    // Свайп вниз уводит экран вслед за пальцем; отпустили ниже порога — плеер сворачивается.
+    // Свайп вниз уводит экран вслед за пальцем; дальше он уезжает с той же скоростью или возвращается.
     val dragOffset = remember { Animatable(0f) }
-    val dismissPx = with(density) { DISMISS_DRAG.toPx() }
+    var height by remember { mutableIntStateOf(0) }
+    val back = OmnixTheme.motion.sheet
+    // Открыли снова, пока плеер ещё уезжал вслед за пальцем: он возвращается на место.
+    LaunchedEffect(open) { if (open) dragOffset.animateTo(0f, back.spec()) }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .onSizeChanged { height = it.height }
             .offset { IntOffset(0, dragOffset.value.roundToInt()) }
             .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
             .background(colors.background)
@@ -172,12 +189,11 @@ fun MusicFullPlayer(
                 state = rememberDraggableState { delta ->
                     scope.launch { dragOffset.snapTo((dragOffset.value + delta).coerceAtLeast(0f)) }
                 },
-                onDragStopped = {
-                    if (dragOffset.value > dismissPx) {
+                onDragStopped = { velocity ->
+                    if (sheetShouldClose(dragOffset.value, height.toFloat(), velocity)) {
                         onCollapse()
-                        dragOffset.snapTo(0f)
                     } else {
-                        dragOffset.animateTo(0f, spring(dampingRatio = 0.8f))
+                        dragOffset.animateTo(0f, back.spec(), velocity)
                     }
                 }
             )
@@ -209,7 +225,27 @@ fun MusicFullPlayer(
                         .padding(vertical = COVER_GAP),
                     contentAlignment = Alignment.Center
                 ) {
-                    BigCover(cover = cover, playing = state.playing && !state.loading, size = minOf(maxWidth, maxHeight))
+                    val coverSize = minOf(maxWidth, maxHeight)
+                    val playing = state.playing && !state.loading
+                    val slide = OmnixTheme.motion.smooth.spec(IntOffset.VisibilityThreshold)
+                    val fade = tween<Float>(OmnixTheme.motion.screenEnterMs)
+                    val still = OmnixTheme.reducedMotion
+                    // Следующий трек приезжает справа, предыдущий — слева, как переворачивают пластинки. Обложки
+                    // не просвечивают: полупрозрачному слою Android срезает тень прямоугольником.
+                    AnimatedContent(
+                        targetState = Playing(state.track?.id, state.index, cover),
+                        contentKey = { it.track },
+                        transitionSpec = {
+                            val side = if (targetState.index < initialState.index) -1 else 1
+                            val change =
+                                if (still) fadeIn(fade) togetherWith fadeOut(fade)
+                                else slideInHorizontally(slide) { it * 3 / 2 * side } togetherWith
+                                    slideOutHorizontally(slide) { -it * 3 / 2 * side } + scaleOut(targetScale = COVER_LEAVES)
+                            change using SizeTransform(clip = false)
+                        },
+                        contentAlignment = Alignment.Center,
+                        label = "coverSwap"
+                    ) { shown -> BigCover(cover = shown.cover, playing = playing, size = coverSize) }
                 }
                 TrackTitle(state = state)
                 Spacer(Modifier.height(18.dp))
@@ -218,40 +254,50 @@ fun MusicFullPlayer(
                 Transport(playing = state.playing, onPrevious = onPrevious, onToggle = onToggle, onNext = onNext)
                 Spacer(Modifier.height(BOTTOM_GAP))
                 // Играет — следующие треки; на паузе — подсказка, как свернуть (макет 13.12).
-                if (upNext.isNotEmpty() && state.playing) {
-                    UpNext(tracks = upNext, firstIndex = state.index + 1, onPlayAt = onPlayAt)
-                    Spacer(Modifier.height(12.dp))
-                } else {
-                    SwipeHint()
-                    Spacer(Modifier.height(16.dp))
+                OmnixMorph(upNext.isNotEmpty() && state.playing) { queue ->
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (queue) {
+                            UpNext(tracks = upNext, firstIndex = state.index + 1, onPlayAt = onPlayAt)
+                            Spacer(Modifier.height(12.dp))
+                        } else {
+                            SwipeHint()
+                            Spacer(Modifier.height(16.dp))
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+/** Что стоит в центре плеера: по [track] видно, что трек сменился, по [index] — в какую сторону. */
+private data class Playing(val track: Long?, val index: Int, val cover: ImageBitmap?)
+
 /** Фон в цветах альбома: огромная размытая обложка под вуалью цвета экрана; без обложки — фирменное свечение. */
 @Composable
 private fun PlayerBackdrop(cover: ImageBitmap?) {
     val colors = OmnixTheme.colors
     Box(Modifier.fillMaxSize()) {
-        if (cover != null) {
-            Image(
-                bitmap = cover,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .scale(1.3f)
-                    .blur(90.dp)
-                    .alpha(0.95f)
-            )
-        } else {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Brush.radialGradient(listOf(colors.accentBrandSoft, Color.Transparent), radius = 1400f))
-            )
+        // Цвета прошлого альбома перетекают в цвета нового.
+        Crossfade(cover, animationSpec = tween(OmnixTheme.motion.stateTransitionMs), label = "backdrop") { art ->
+            if (art != null) {
+                Image(
+                    bitmap = art,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scale(1.3f)
+                        .blur(90.dp)
+                        .alpha(0.95f)
+                )
+            } else {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Brush.radialGradient(listOf(colors.accentBrandSoft, Color.Transparent), radius = 1400f))
+                )
+            }
         }
         Box(
             Modifier
@@ -301,20 +347,25 @@ private fun TopBar(paused: Boolean, onCollapse: () -> Unit, onStop: () -> Unit) 
 @Composable
 private fun BigCover(cover: ImageBitmap?, playing: Boolean, size: Dp) {
     val colors = OmnixTheme.colors
-    val scale by animateFloatAsState(
+    val scale = animateFloatAsState(
         targetValue = if (playing || OmnixTheme.reducedMotion) 1f else 0.86f,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessLow),
+        animationSpec = (if (OmnixTheme.reducedMotion) OmnixSpring.Still else CoverBreath).spec(),
         label = "coverScale"
     )
-    val elevation by animateDpAsState(if (playing) 36.dp else 14.dp, label = "coverShadow")
-    val dim by animateFloatAsState(if (playing) 1f else 0.85f, label = "coverDim")
+    val lift = animateFloatAsState(if (playing) 1f else 0f, OmnixTheme.motion.smooth.spec(), label = "coverLift")
     Box(
         modifier = Modifier
             .size(size)
-            .scale(scale)
-            .alpha(dim)
-            .shadow(elevation, BigCoverShape, ambientColor = Color.Black, spotColor = Color.Black)
-            .clip(BigCoverShape)
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+                alpha = 0.85f + 0.15f * lift.value
+                shadowElevation = (14.dp + 22.dp * lift.value).toPx()
+                shape = BigCoverShape
+                clip = true
+                ambientShadowColor = Color.Black
+                spotShadowColor = Color.Black
+            }
             .background(colors.surfaceElevated)
             .border(1.dp, Color.White.copy(alpha = 0.10f), BigCoverShape),
         contentAlignment = Alignment.Center
@@ -344,54 +395,34 @@ private fun TrackTitle(state: HlPlayerState) {
     val track = state.track
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
     Column(modifier = Modifier.weight(1f)) {
-        Text(
-            text = track?.title ?: stringResource(R.string.music_notif_loading),
-            fontFamily = OmnixSans,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 24.sp,
-            lineHeight = 29.sp,
-            color = colors.textPrimary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = if (state.loading) stringResource(R.string.music_notif_loading) else track?.artistLine.orEmpty(),
-            fontFamily = OmnixSans,
-            fontSize = 16.sp,
-            color = colors.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-    if (state.playing && !state.loading && !OmnixTheme.reducedMotion) {
-        Spacer(Modifier.width(12.dp))
-        Equalizer(modifier = Modifier.padding(bottom = 4.dp))
-    }
-    }
-}
-
-/** Три столбика «эквалайзера» прыгают, пока играет музыка. */
-@Composable
-private fun Equalizer(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "eq")
-    val color = OmnixTheme.colors.textPrimary
-    Row(modifier = modifier.height(18.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
-        EQ_PERIODS_MS.forEach { period ->
-            val h by transition.animateFloat(
-                initialValue = 0.3f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(tween(period), RepeatMode.Reverse),
-                label = "eqBar"
-            )
-            Box(
-                Modifier
-                    .width(3.dp)
-                    .fillMaxHeight(h)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(color)
+        // Название и исполнитель перетекают вместе с обложкой, а не меняются рывком.
+        OmnixMorph(track?.title ?: stringResource(R.string.music_notif_loading)) { title ->
+            Text(
+                text = title,
+                fontFamily = OmnixSans,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 24.sp,
+                lineHeight = 29.sp,
+                color = colors.textPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
+        Spacer(Modifier.height(4.dp))
+        OmnixMorph(if (state.loading) stringResource(R.string.music_notif_loading) else track?.artistLine.orEmpty()) { artist ->
+            Text(
+                text = artist,
+                fontFamily = OmnixSans,
+                fontSize = 16.sp,
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+    if (!OmnixTheme.reducedMotion) {
+        Box(Modifier.padding(start = 12.dp, bottom = 4.dp)) { EqualizerBars(playing = state.playing && !state.loading, barHeight = 18.dp) }
+    }
     }
 }
 
@@ -515,20 +546,22 @@ private fun Transport(playing: Boolean, onPrevious: () -> Unit, onToggle: () -> 
     ) {
         TransportButton(OmnixPreviousFilledIcon, stringResource(R.string.music_action_previous), onPrevious)
         val label = stringResource(if (playing) R.string.music_action_pause else R.string.music_action_play)
+        val touch = remember { MutableInteractionSource() }
         Box(
             modifier = Modifier
+                .omnixPressScale(touch, 0.9f)
                 .size(84.dp)
                 .shadow(18.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
                 .clip(CircleShape)
                 .background(colors.textPrimary)
-                .clickable(role = Role.Button, onClickLabel = label, onClick = onToggle),
+                .clickable(touch, LocalIndication.current, role = Role.Button, onClickLabel = label, onClick = onToggle),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = if (playing) OmnixPauseFilledIcon else OmnixPlayFilledIcon,
-                contentDescription = label,
+            OmnixSwapIcon(
+                icon = if (playing) OmnixPauseFilledIcon else OmnixPlayFilledIcon,
                 tint = colors.background,
-                modifier = Modifier.size(38.dp)
+                size = 38.dp,
+                contentDescription = label
             )
         }
         TransportButton(OmnixNextFilledIcon, stringResource(R.string.music_action_next), onNext)
@@ -539,9 +572,8 @@ private fun Transport(playing: Boolean, onPrevious: () -> Unit, onToggle: () -> 
 private fun TransportButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .size(64.dp)
-            .clip(CircleShape)
-            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
+            .omnixTap(pressedScale = 0.82f, role = Role.Button, onClickLabel = label, onClick = onClick)
+            .size(64.dp),
         contentAlignment = Alignment.Center
     ) {
         Icon(imageVector = icon, contentDescription = label, tint = OmnixTheme.colors.textPrimary, modifier = Modifier.size(34.dp))
@@ -675,11 +707,10 @@ private fun GlassButton(icon: ImageVector, label: String, onClick: () -> Unit, i
     val colors = OmnixTheme.colors
     Box(
         modifier = Modifier
+            .omnixTap(pressedScale = 0.86f, role = Role.Button, onClickLabel = label, onClick = onClick)
             .size(42.dp)
-            .clip(CircleShape)
             .background(colors.textPrimary.copy(alpha = 0.08f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
-            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
+            .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Icon(imageVector = icon, contentDescription = label, tint = colors.textPrimary, modifier = Modifier.size(iconSize))
@@ -693,7 +724,10 @@ internal fun formatTime(ms: Long): String {
 
 private val BigCoverShape = RoundedCornerShape(28.dp)
 private val UpNextShape = RoundedCornerShape(22.dp)
-private val DISMISS_DRAG = 140.dp
+private const val COVER_LEAVES = 0.88f
+
+/** Обложка дышит медленнее кнопок: это большой предмет, а не отклик на палец. */
+private val CoverBreath = OmnixSpring(0.7f, 0.68f)
 private val COVER_GAP = 16.dp
 private val BOTTOM_GAP = 16.dp
 private val QUEUE_THUMB = 40.dp
@@ -712,4 +746,3 @@ private fun queueHeight(rows: Int, fontScale: Float) =
     if (rows == 0) 44.dp * fontScale else (43.dp + 52.dp * rows) * fontScale + 12.dp
 private const val POSITION_TICK_MS = 500L
 private val BUBBLE_HALF = 26.dp
-private val EQ_PERIODS_MS = listOf(420, 560, 360)

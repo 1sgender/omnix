@@ -32,6 +32,7 @@ import com.omnix.assistant.presentation.components.OmnixIconButton
 import com.omnix.assistant.presentation.components.OmnixMicLineIcon
 import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
 import com.omnix.assistant.presentation.components.OmnixPill
+import com.omnix.assistant.presentation.components.OmnixPresence
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixProgressBar
 import com.omnix.assistant.presentation.components.OmnixStatusCard
@@ -307,7 +308,7 @@ private fun PartRow(
             }
         }
     )
-    percent?.let { OmnixProgressBar(it / PERCENT, Modifier.padding(start = 62.dp, end = 14.dp, bottom = 14.dp)) }
+    OmnixPresence(percent) { OmnixProgressBar(it / PERCENT, Modifier.padding(start = 62.dp, end = 14.dp, bottom = 14.dp)) }
 }
 
 private const val PERCENT = 100f

@@ -1,6 +1,38 @@
 package com.omnix.assistant.presentation.chat
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.State
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.omnix.assistant.presentation.components.OmnixMorph
+import com.omnix.assistant.presentation.components.OmnixPresence
+import com.omnix.assistant.presentation.components.OmnixSwapIcon
+import com.omnix.assistant.presentation.components.omnixArrive
+import com.omnix.assistant.presentation.components.omnixBreathe
+import com.omnix.assistant.presentation.components.omnixDimmed
+import com.omnix.assistant.presentation.components.omnixPressScale
+import com.omnix.assistant.presentation.components.omnixTap
+import com.omnix.assistant.presentation.components.pop
+import com.omnix.assistant.presentation.components.unpop
 import java.util.Locale
 import com.omnix.assistant.presentation.design.OmnixMonoLabelStyle
 import com.omnix.assistant.presentation.firstrun.OmnixRingMark
@@ -18,10 +50,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -215,7 +245,10 @@ fun OmnixChatScreen(
     }
     var modelSheetOpen by remember { mutableStateOf(false) }
 
-    Box(modifier = modifier) {
+    // Список чатов выезжает слева, и лента уступает ему место: видно, что она осталась под ним.
+    val motion = OmnixTheme.motion
+    val drawer = animateFloatAsState(if (state.showHistory) 1f else 0f, motion.smooth.spec(), label = "omnixDrawer")
+    Box(modifier = modifier.graphicsLayer { translationX = drawer.value * DRAWER_PUSH.toPx() }) {
         ChatThread(
             state = state,
             isOnline = isOnline,
@@ -267,8 +300,8 @@ fun OmnixChatScreen(
     BackHandler(enabled = state.showHistory, onBack = onCloseHistory)
     AnimatedVisibility(
         visible = state.showHistory,
-        enter = fadeIn(tween(HISTORY_ANIM_MS)),
-        exit = fadeOut(tween(HISTORY_ANIM_MS))
+        enter = fadeIn(tween(motion.screenEnterMs)),
+        exit = fadeOut(tween(motion.screenExitMs))
     ) {
         Box(
             modifier = Modifier
@@ -283,8 +316,8 @@ fun OmnixChatScreen(
     }
     AnimatedVisibility(
         visible = state.showHistory,
-        enter = slideInHorizontally(tween(HISTORY_ANIM_MS)) { -it },
-        exit = slideOutHorizontally(tween(HISTORY_ANIM_MS)) { -it }
+        enter = slideInHorizontally(motion.smooth.spec(IntOffset.VisibilityThreshold)) { -it },
+        exit = slideOutHorizontally(motion.smooth.spec(IntOffset.VisibilityThreshold)) { -it }
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val panelShape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
@@ -394,6 +427,9 @@ private fun ChatThread(
     val threadId = state.messages.firstOrNull()?.conversationId
     val lastMessage = state.messages.lastOrNull()
     val earlierRows = if (state.hasEarlier) 1 else 0
+    val fresh = remember { FreshMessages() }
+    fresh.observe(threadId, lastMessage?.id ?: 0L, state.isSending)
+    val motion = OmnixTheme.motion
     val answerPeekPx = with(LocalDensity.current) { ANSWER_PEEK.roundToPx() }
     LaunchedEffect(threadId, lastMessage?.id, showThinking, localOnly) {
         if (rowCount == 0) return@LaunchedEffect
@@ -504,7 +540,11 @@ private fun ChatThread(
                     }
                     itemsIndexed(state.messages, key = { _, message -> "msg-${message.id}" }) { index, message ->
                         val previous = state.messages.getOrNull(index - 1)
-                        Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                        val arrived = remember { fresh.claim(message.id) }
+                        Column(
+                            modifier = Modifier.omnixArrive(arrived, origin = if (message.role == MessageRole.USER) MineOrigin else TheirsOrigin),
+                            verticalArrangement = Arrangement.spacedBy(20.dp)
+                        ) {
                             // Чат один и длинный: дни разделяет дата.
                             if (previous == null || !sameDay(previous.timestamp, message.timestamp)) {
                                 DayLabel(message.timestamp)
@@ -526,13 +566,10 @@ private fun ChatThread(
                                     tier = state.answeredTiers[message.id],
                                     onSwitchToFlash = if (message.id in state.proQuotaIds) onSwitchToFlash else null,
                                     threadWidth = threadWidth,
-                                    onRepeat = if (repeat != null && !state.isSending) {
-                                        { onResend(repeat.question, repeat.replaceIds) }
-                                    } else {
-                                        null
-                                    },
+                                    onRepeat = repeat?.let { { onResend(it.question, it.replaceIds) } },
                                     editing = message.id == state.editingMessageId,
-                                    onEdit = if (state.isSending) null else { { onEditMessage(message.id) } },
+                                    onEdit = { onEditMessage(message.id) },
+                                    busy = state.isSending,
                                     onOpenMenu = { menuFor = message }
                                 )
                             }
@@ -541,36 +578,31 @@ private fun ChatThread(
                     // Не хранится в истории (чтение экрана): только в ленте.
                     if (localOnly != null) {
                         item(key = "omnix-local-only") {
-                            MessageRow(
-                                message = Message(
-                                    role = MessageRole.ASSISTANT,
-                                    text = localOnly,
-                                    timestamp = 0L
-                                ),
-                                fromCloud = false,
-                                threadWidth = threadWidth
-                            )
+                            val arrived = remember(localOnly) { fresh.claimNote(localOnly) }
+                            Box(Modifier.omnixArrive(arrived, origin = TheirsOrigin)) {
+                                MessageRow(
+                                    message = Message(
+                                        role = MessageRole.ASSISTANT,
+                                        text = localOnly,
+                                        timestamp = 0L
+                                    ),
+                                    fromCloud = false,
+                                    threadWidth = threadWidth
+                                )
+                            }
                         }
                     }
                     if (showThinking) {
                         item(key = "omnix-thinking") { ThinkingRow() }
                     }
                 }
-                if (farFromEnd) {
-                    JumpToEndButton(
-                        onClick = {
-                            scope.launch {
-                                val total = listState.layoutInfo.totalItemsCount
-                                if (total > 0) listState.scrollToItem(total - 1)
-                                // Последний ответ бывает длиннее экрана: до самого конца.
-                                listState.scrollBy(SCROLL_TO_END_PX)
-                            }
-                        },
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 10.dp)
-                    )
-                }
+                JumpToEndButton(
+                    visible = farFromEnd,
+                    onClick = { scope.launch { listState.glideToEnd(motion.smooth.spec()) } },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 10.dp)
+                )
             }
         }
 
@@ -612,6 +644,16 @@ private fun ChatThread(
             onDismiss = { menuFor = null }
         )
     }
+}
+
+/** Плавно в самый конец: последний ответ бывает длиннее экрана, поэтому после него — ещё и его хвост. */
+private suspend fun LazyListState.glideToEnd(spec: FiniteAnimationSpec<Float>) {
+    val last = layoutInfo.totalItemsCount - 1
+    if (last < 0) return
+    if (layoutInfo.visibleItemsInfo.lastOrNull()?.index != last) animateScrollToItem(last)
+    val info = layoutInfo
+    val tail = info.visibleItemsInfo.lastOrNull()?.let { it.offset + it.size + info.afterContentPadding - info.viewportEndOffset } ?: 0
+    if (tail > 0) animateScrollBy(tail.toFloat(), spec)
 }
 
 /** «Показать более ранние» над длинным чатом. */
@@ -657,23 +699,24 @@ internal fun chatDayLabel(timestamp: Long, now: Long, today: String, yesterday: 
 
 /** Круглая кнопка «вниз»: появляется, когда лента отмотана от конца. */
 @Composable
-private fun JumpToEndButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun JumpToEndButton(visible: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = OmnixTheme.colors
     val label = stringResource(R.string.omnix_chat_jump_down)
-    Box(
-        modifier = modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .background(colors.surfaceElevated)
-            .border(BorderStroke(1.dp, colors.border), CircleShape)
-            .clickable(onClick = onClick)
-            .clearAndSetSemantics {
-                contentDescription = label
-                role = Role.Button
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(OmnixChevronDownLineIcon, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+    AnimatedVisibility(visible, modifier, enter = OmnixTheme.motion.pop(), exit = OmnixTheme.motion.unpop()) {
+        Box(
+            modifier = Modifier
+                .omnixTap(onClick = onClick)
+                .size(44.dp)
+                .background(colors.surfaceElevated)
+                .border(BorderStroke(1.dp, colors.border), CircleShape)
+                .clearAndSetSemantics {
+                    contentDescription = label
+                    role = Role.Button
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(OmnixChevronDownLineIcon, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+        }
     }
 }
 
@@ -746,9 +789,8 @@ private fun ChatHeader(
 private fun HeaderIconButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
+            .omnixTap(pressedScale = 0.86f, onClick = onClick)
             .size(48.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick)
             .clearAndSetSemantics {
                 contentDescription = label
                 role = Role.Button
@@ -783,14 +825,17 @@ private fun EmptyChat(modifier: Modifier, onSuggestion: (String) -> Unit) {
                     text = stringResource(R.string.omnix_chat_empty_title),
                     style = TextStyle(fontFamily = OmnixSans, fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 31.sp),
                     color = colors.textPrimary,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.omnixArrive()
                 )
                 Text(
                     text = stringResource(R.string.omnix_chat_empty_hint),
                     style = TextStyle(fontFamily = OmnixSans, fontSize = 14.sp, lineHeight = 20.sp),
                     color = colors.textSecondary,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 12.dp)
+                    modifier = Modifier
+                        .omnixArrive(delayMs = ARRIVE_STEP_MS)
+                        .padding(top = 12.dp)
                 )
             }
         }
@@ -801,7 +846,7 @@ private fun EmptyChat(modifier: Modifier, onSuggestion: (String) -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            suggestions.forEach { text ->
+            suggestions.forEachIndexed { index, text ->
                 Text(
                     text = text,
                     style = TextStyle(fontFamily = OmnixSans, fontSize = 14.sp, lineHeight = 19.sp),
@@ -809,10 +854,10 @@ private fun EmptyChat(modifier: Modifier, onSuggestion: (String) -> Unit) {
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
+                        .omnixArrive(delayMs = ARRIVE_STEP_MS * (index + 2))
+                        .omnixTap(SuggestionShape, pressedScale = 0.95f) { onSuggestion(text) }
                         .widthIn(max = 220.dp)
-                        .clip(SuggestionShape)
                         .border(BorderStroke(1.dp, colors.border), SuggestionShape)
-                        .clickable { onSuggestion(text) }
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                 )
             }
@@ -838,6 +883,8 @@ private fun MessageRow(
     onRepeat: (() -> Unit)? = null,
     editing: Boolean = false,
     onEdit: (() -> Unit)? = null,
+    /** Ответ ещё идёт: менять и повторять вопрос нельзя. Кнопки гаснут, но место держат — соседние не прыгают. */
+    busy: Boolean = false,
     onOpenMenu: (() -> Unit)? = null
 ) {
     val colors = OmnixTheme.colors
@@ -914,6 +961,7 @@ private fun MessageRow(
                                 SmallIconButton(
                                     icon = Icons.Outlined.Edit,
                                     label = stringResource(R.string.omnix_chat_edit),
+                                    enabled = !busy,
                                     onClick = onEdit
                                 )
                             }
@@ -955,10 +1003,11 @@ private fun MessageRow(
                     color = colors.textSecondary,
                     modifier = Modifier.semantics { contentDescription = description }
                 )
-                if (onRepeat != null || onSwitchToFlash != null) {
+                val retry = onRepeat.takeIf { !busy }
+                if (retry != null || onSwitchToFlash != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (onRepeat != null) {
-                            ErrorAction(text = stringResource(R.string.omnix_chat_retry), onClick = onRepeat)
+                        if (retry != null) {
+                            ErrorAction(text = stringResource(R.string.omnix_chat_retry), onClick = retry)
                         }
                         // Кончился лимит Pro: одно нажатие — и дальше отвечает Flash.
                         if (onSwitchToFlash != null) {
@@ -1020,8 +1069,8 @@ private fun MessageRow(
                     style = TextStyle(fontFamily = OmnixSans, fontSize = 12.sp),
                     color = colors.textSecondary,
                     modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable(onClick = onRepeat)
+                        .omnixTap(enabled = !busy, onClick = onRepeat)
+                        .omnixDimmed(busy)
                         .padding(horizontal = 10.dp, vertical = 8.dp)
                 )
             }
@@ -1063,6 +1112,7 @@ private fun UserBubble(text: String, key: Long, editing: Boolean, modifier: Modi
             .background(colors.actionPrimary)
             .then(if (editing) Modifier.border(BorderStroke(2.dp, colors.accentBrand), UserBubbleShape) else Modifier)
             .then(clickModifier)
+            .animateContentSize(OmnixTheme.motion.smooth.spec(IntSize.VisibilityThreshold))
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
         Text(
@@ -1089,15 +1139,16 @@ private fun UserBubble(text: String, key: Long, editing: Boolean, modifier: Modi
 
 /** Маленькая кнопка под сообщением: 32dp, как «Скопировать». */
 @Composable
-private fun SmallIconButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun SmallIconButton(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         modifier = Modifier
+            .omnixTap(pressedScale = 0.86f, enabled = enabled, onClick = onClick)
             .size(32.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick)
+            .omnixDimmed(!enabled)
             .clearAndSetSemantics {
                 contentDescription = label
                 role = Role.Button
+                if (!enabled) disabled()
             },
         contentAlignment = Alignment.Center
     ) {
@@ -1133,68 +1184,69 @@ internal fun CopyButton(text: String, size: Dp = 32.dp) {
     val label = stringResource(if (copied) R.string.omnix_chat_copied else R.string.omnix_chat_copy)
     Box(
         modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .clickable {
+            .omnixTap(pressedScale = 0.86f) {
                 clipboard.setText(AnnotatedString(text))
                 copied = true
             }
+            .size(size)
             .clearAndSetSemantics {
                 contentDescription = label
                 role = Role.Button
             },
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = if (copied) OmnixCheckLineIcon else OmnixCopyLineIcon,
-            contentDescription = null,
-            tint = colors.textSecondary,
-            modifier = Modifier.size(16.dp)
-        )
+        OmnixSwapIcon(if (copied) OmnixCheckLineIcon else OmnixCopyLineIcon, tint = colors.textSecondary, size = 16.dp)
     }
 }
 
-/** Пауза между отправкой и ответом: три точки, по которым бежит волна яркости. */
+/**
+ * Пауза между отправкой и ответом: по трём точкам бежит волна — точка подпрыгивает и светлеет.
+ * Волну читает только слой каждой точки: экран не пересобирается на каждый кадр.
+ */
 @Composable
 private fun ThinkingRow() {
-    val colors = OmnixTheme.colors
-    val reduced = LocalReducedMotion.current
+    val color = OmnixTheme.colors.textPrimary
     val label = stringResource(R.string.omnix_chat_thinking)
-
-    val transition = rememberInfiniteTransition(label = "omnixThinking")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            // В режиме уменьшенного движения цикл равен 0, а нулевая длительность
-            // даёт деление на ноль в VectorizedInfiniteRepeatableSpec.
-            tween((OmnixTheme.motion.executingCycleMs * 2).coerceAtLeast(1), easing = LinearEasing)
-        ),
-        label = "omnixThinkingPhase"
-    )
+    // Без движения волны нет вовсе: бесконечный цикл нулевой длины роняет приложение (деление на ноль).
+    val phase = if (LocalReducedMotion.current) null else thinkingPhase()
     Row(
         modifier = Modifier
+            .omnixArrive(origin = TheirsOrigin)
             .padding(vertical = 8.dp)
             .clearAndSetSemantics { contentDescription = label },
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         repeat(THINKING_DOTS) { index ->
-            val wave = if (reduced) {
-                0.6f
-            } else {
-                0.25f + 0.75f * ((sin((phase - index / THINKING_DOTS.toFloat()) * 2 * PI) + 1) / 2).toFloat()
-            }
             Box(
                 modifier = Modifier
                     .size(8.dp)
-                    .clip(CircleShape)
-                    .background(colors.textPrimary.copy(alpha = wave))
+                    .graphicsLayer {
+                        val wave = phase?.let { (sin((it.value - index * DOT_LAG) * 2 * PI).toFloat() + 1f) / 2f } ?: STILL_WAVE
+                        alpha = DOT_DIM + (1f - DOT_DIM) * wave
+                        if (phase != null) translationY = -DOT_HOP.toPx() * wave
+                    }
+                    .background(color, CircleShape)
             )
         }
     }
 }
 
+@Composable
+private fun thinkingPhase(): State<Float> = rememberInfiniteTransition(label = "omnixThinking").animateFloat(
+    initialValue = 0f,
+    targetValue = 1f,
+    animationSpec = infiniteRepeatable(tween(OmnixTheme.motion.thinkingPulseMs.coerceAtLeast(1), easing = LinearEasing)),
+    label = "omnixThinkingPhase"
+)
+
 private const val THINKING_DOTS = 3
+private const val DOT_LAG = 0.16f
+private const val DOT_DIM = 0.3f
+private const val STILL_WAVE = 0.5f
+private val DOT_HOP = 4.dp
+private const val ARRIVE_STEP_MS = 50
+private val MineOrigin = TransformOrigin(1f, 1f)
+private val TheirsOrigin = TransformOrigin(0f, 0f)
 
 /**
  * Consent first, privacy badge under it: the badge is a warning about text
@@ -1204,42 +1256,24 @@ private const val THINKING_DOTS = 3
  */
 @Composable
 private fun ConsentAndBadge(state: ChatUiState, onAllowCloud: () -> Unit, onKeepLocal: () -> Unit) {
-    val consent = state.pendingCloudConsent
-    var lastConsent by remember { mutableStateOf<PendingCloudConsentUi?>(null) }
-    LaunchedEffect(consent) {
-        if (consent != null) lastConsent = consent
-    }
-    val badgeLevel = state.privacyClassification.level
-    val showBadge = state.inputText.isNotBlank() &&
-        (badgeLevel == PrivacyLevel.PRIVATE || badgeLevel == PrivacyLevel.SENSITIVE)
-    val fade = OmnixTheme.motion.contentFadeMs
-
+    val level = state.privacyClassification.level
+    val showBadge = state.inputText.isNotBlank() && (level == PrivacyLevel.PRIVATE || level == PrivacyLevel.SENSITIVE)
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        AnimatedVisibility(
-            visible = consent != null,
-            enter = fadeIn(tween(fade)) + expandVertically(),
-            exit = fadeOut(tween(fade)) + shrinkVertically()
-        ) {
-            lastConsent?.let { pending ->
-                CloudConsentCard(
-                    promptMessage = pending.promptMessage,
-                    onAllow = onAllowCloud,
-                    onKeepLocal = onKeepLocal
-                )
-            }
+        OmnixPresence(state.pendingCloudConsent) { pending ->
+            CloudConsentCard(
+                promptMessage = pending.promptMessage,
+                onAllow = onAllowCloud,
+                onKeepLocal = onKeepLocal
+            )
         }
-        AnimatedVisibility(
-            visible = showBadge,
-            enter = fadeIn(tween(fade)) + expandVertically(),
-            exit = fadeOut(tween(fade)) + shrinkVertically()
-        ) {
+        OmnixPresence(level.takeIf { showBadge }) { shown ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.End
             ) {
-                PrivacyBadge(level = badgeLevel)
+                PrivacyBadge(level = shown)
             }
         }
     }
@@ -1362,16 +1396,16 @@ private fun ChatComposer(
     val hasText = text.isNotBlank() || attachment != null || imageId != null
     var attachMenuOpen by remember { mutableStateOf(false) }
     val attachLabel = stringResource(R.string.omnix_chat_attach)
-    val sendLabel = stringResource(R.string.omnix_chat_send)
-    val stopLabel = stringResource(R.string.omnix_chat_stop)
     val dictationLabel = stringResource(
         if (isDictating) R.string.omnix_chat_dictation_stop else R.string.omnix_chat_dictation_start
     )
 
     Column(modifier = Modifier.fillMaxWidth()) {
-    if (editingMessageId != null) EditingStrip(onCancel = onCancelEditing)
-    ImageStrip(imageId, imageProcessing, imageError, onClearImage)
-    AttachmentStrip(attachment, attachmentError, attachmentProcessing, onClearAttachment)
+    OmnixPresence(editingMessageId) { EditingStrip(onCancel = onCancelEditing) }
+    OmnixMorph(Triple(imageId, imageProcessing, imageError)) { (id, processing, error) -> ImageStrip(id, processing, error, onClearImage) }
+    OmnixMorph(Triple(attachment, attachmentError, attachmentProcessing)) { (file, error, processing) ->
+        AttachmentStrip(file, error, processing, onClearAttachment)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1427,9 +1461,8 @@ private fun ChatComposer(
         // Скрепка: меню «Файл / Фото из галереи / Снимок»; выбранное уйдёт со следующим сообщением.
         Box(
             modifier = Modifier
+                .omnixTap(pressedScale = 0.86f) { attachMenuOpen = true }
                 .size(40.dp)
-                .clip(CircleShape)
-                .clickable { attachMenuOpen = true }
                 .clearAndSetSemantics {
                     contentDescription = attachLabel
                     role = Role.Button
@@ -1474,12 +1507,15 @@ private fun ChatComposer(
         }
 
         // Диктовка: текст дописывается в поле, отправляет пользователь.
+        val change = tween<Color>(OmnixTheme.motion.contentFadeMs)
+        val micFill by animateColorAsState(if (isDictating) colors.accentBrandSoft else colors.actionPrimary, change, label = "omnixMicFill")
+        val micInk by animateColorAsState(if (isDictating) colors.accentBrand else colors.onActionPrimary, change, label = "omnixMicInk")
         Box(
             modifier = Modifier
+                .omnixBreathe(isDictating)
+                .omnixTap(onClick = onToggleDictation)
                 .size(40.dp)
-                .clip(CircleShape)
-                .background(if (isDictating) colors.accentBrandSoft else colors.actionPrimary)
-                .clickable(onClick = onToggleDictation)
+                .drawBehind { drawRect(micFill) }
                 .clearAndSetSemantics {
                     contentDescription = dictationLabel
                     role = Role.Button
@@ -1489,41 +1525,70 @@ private fun ChatComposer(
             Icon(
                 imageVector = OmnixMicLineIcon,
                 contentDescription = null,
-                tint = if (isDictating) colors.accentBrand else colors.onActionPrimary,
+                tint = micInk,
                 modifier = Modifier.size(20.dp)
             )
         }
 
-        // Без анимаций появления и пружины нажатия: краш-отчёты 2026-11-02
-        // показали падение (divide by zero) именно здесь, при появлении кнопки.
-        // Пока OMNIX отвечает, на этом же месте «Остановить».
-        if (hasText || isSending) {
-            Box(
-                modifier = Modifier
-                    .padding(start = 4.dp)
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(if (isSending) colors.surfaceElevated else colors.textPrimary)
-                    .clickable(onClick = if (isSending) onStop else onSend)
-                    .clearAndSetSemantics {
-                        contentDescription = if (isSending) stopLabel else sendLabel
-                        role = Role.Button
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                if (isSending) {
-                    Box(Modifier.size(13.dp).clip(RoundedCornerShape(3.dp)).background(colors.textPrimary))
+        SendButton(
+            visible = hasText || isSending,
+            sending = isSending,
+            onClick = if (isSending) onStop else onSend
+        )
+    }
+    }
+}
+
+/**
+ * «Отправить», а пока OMNIX отвечает — «Остановить». Кнопка вырастает, когда есть что отправить, и
+ * поле уступает ей место; после отправки стрелка улетает вверх, на её месте остаётся квадрат.
+ */
+@Composable
+private fun RowScope.SendButton(visible: Boolean, sending: Boolean, onClick: () -> Unit) {
+    val colors = OmnixTheme.colors
+    val motion = OmnixTheme.motion
+    val label = stringResource(if (sending) R.string.omnix_chat_stop else R.string.omnix_chat_send)
+    val fill by animateColorAsState(
+        if (sending) colors.surfaceElevated else colors.textPrimary,
+        tween(motion.contentFadeMs),
+        label = "omnixSendFill"
+    )
+    val room = motion.snappy.spec(IntSize.VisibilityThreshold)
+    AnimatedVisibility(
+        visible = visible,
+        enter = motion.pop() + expandHorizontally(room, clip = false),
+        exit = motion.unpop() + shrinkHorizontally(room, clip = false)
+    ) {
+        AnimatedContent(
+            targetState = sending,
+            modifier = Modifier
+                .padding(start = 4.dp)
+                .omnixTap(enabled = visible, onClick = onClick)
+                .size(40.dp)
+                .drawBehind { drawRect(fill) }
+                .clearAndSetSemantics {
+                    contentDescription = label
+                    role = Role.Button
+                },
+            transitionSpec = {
+                val leave = if (targetState) {
+                    fadeOut(tween(motion.contentFadeMs)) + slideOutVertically(motion.snappy.spec(IntOffset.VisibilityThreshold)) { -it }
                 } else {
-                    Icon(
-                        imageVector = OmnixSendLineIcon,
-                        contentDescription = null,
-                        tint = colors.background,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    motion.unpop()
+                }
+                motion.pop() togetherWith leave
+            },
+            contentAlignment = Alignment.Center,
+            label = "omnixSend"
+        ) { stop ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                if (stop) {
+                    Box(Modifier.size(13.dp).background(colors.textPrimary, RoundedCornerShape(3.dp)))
+                } else {
+                    Icon(OmnixSendLineIcon, contentDescription = null, tint = colors.background, modifier = Modifier.size(20.dp))
                 }
             }
         }
-    }
     }
 }
 
@@ -1548,9 +1613,8 @@ private fun EditingStrip(onCancel: () -> Unit) {
         )
         Box(
             modifier = Modifier
+                .omnixTap(pressedScale = 0.86f, onClick = onCancel)
                 .size(40.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onCancel)
                 .clearAndSetSemantics {
                     contentDescription = cancelLabel
                     role = Role.Button
@@ -1573,63 +1637,64 @@ private fun AttachmentStrip(
     val colors = OmnixTheme.colors
     if (attachment != null) {
         val removeLabel = stringResource(R.string.omnix_chat_attach_remove)
-        Row(
-            modifier = Modifier
-                .padding(start = 16.dp, end = 16.dp, top = 6.dp)
-                .clip(CircleShape)
-                .background(colors.surfaceElevated)
-                .padding(start = 12.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = fileKindIcon(attachment.kind),
-                contentDescription = null,
-                tint = colors.textSecondary,
-                modifier = Modifier.size(18.dp)
-            )
-            androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = attachment.name,
-                style = FieldText,
-                color = colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 200.dp)
-            )
-            fileSizeLabel(attachment.sizeBytes)?.let { size ->
-                Text(
-                    text = " · $size",
-                    style = FieldText,
-                    color = colors.textTertiary,
-                    maxLines = 1
-                )
-            }
-            Box(
+        Column {
+            Row(
                 modifier = Modifier
-                    .size(36.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp)
                     .clip(CircleShape)
-                    .clickable(onClick = onClear)
-                    .clearAndSetSemantics {
-                        contentDescription = removeLabel
-                        role = Role.Button
-                    },
-                contentAlignment = Alignment.Center
+                    .background(colors.surfaceElevated)
+                    .padding(start = 12.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Close,
+                    imageVector = fileKindIcon(attachment.kind),
                     contentDescription = null,
                     tint = colors.textSecondary,
                     modifier = Modifier.size(18.dp)
                 )
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = attachment.name,
+                    style = FieldText,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 200.dp)
+                )
+                fileSizeLabel(attachment.sizeBytes)?.let { size ->
+                    Text(
+                        text = " · $size",
+                        style = FieldText,
+                        color = colors.textTertiary,
+                        maxLines = 1
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .omnixTap(pressedScale = 0.86f, onClick = onClear)
+                        .size(36.dp)
+                        .clearAndSetSemantics {
+                            contentDescription = removeLabel
+                            role = Role.Button
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = null,
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
-        }
-        if (attachment.truncated) {
-            Text(
-                text = stringResource(R.string.omnix_chat_attach_truncated),
-                style = FieldText,
-                color = colors.textTertiary,
-                modifier = Modifier.padding(start = 20.dp, top = 2.dp)
-            )
+            if (attachment.truncated) {
+                Text(
+                    text = stringResource(R.string.omnix_chat_attach_truncated),
+                    style = FieldText,
+                    color = colors.textTertiary,
+                    modifier = Modifier.padding(start = 20.dp, top = 2.dp)
+                )
+            }
         }
     } else if (processing != null) {
         Text(
@@ -1683,10 +1748,9 @@ private const val LONG_ANSWER_CHARS = 700
 private val ANSWER_PEEK = 64.dp
 
 /** Заведомо больше любого сообщения: прокрутка упирается в конец ленты. */
-private const val SCROLL_TO_END_PX = 1_000_000f
 
 private const val HISTORY_PANEL_FRACTION = 0.5f
-private const val HISTORY_ANIM_MS = 220
+private val DRAWER_PUSH = 56.dp
 private val HISTORY_PANEL_MIN_WIDTH = 280.dp
 private val BubbleText = TextStyle(fontFamily = OmnixSans, fontSize = 16.sp, lineHeight = 24.sp)
 private val FieldText = TextStyle(fontFamily = OmnixSans, fontSize = 16.sp, lineHeight = 22.sp)
@@ -1700,10 +1764,11 @@ private val CardShape = RoundedCornerShape(20.dp)
 @Composable
 private fun ErrorAction(text: String, onClick: () -> Unit) {
     val colors = OmnixTheme.colors
+    val touch = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(touch, indication = null, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -1711,7 +1776,9 @@ private fun ErrorAction(text: String, onClick: () -> Unit) {
             style = TextStyle(fontFamily = OmnixSans, fontWeight = FontWeight.Medium, fontSize = 13.sp),
             color = colors.textPrimary,
             modifier = Modifier
+                .omnixPressScale(touch, 0.94f)
                 .clip(CircleShape)
+                .indication(touch, LocalIndication.current)
                 .border(BorderStroke(1.dp, colors.border), CircleShape)
                 .padding(horizontal = 14.dp, vertical = 8.dp)
         )
@@ -1738,21 +1805,24 @@ private fun ChatImageThumb(imageId: String, size: Dp) {
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center
     ) {
-        val loaded = bitmap
-        if (loaded != null) {
-            androidx.compose.foundation.Image(
-                bitmap = loaded.asImageBitmap(),
-                contentDescription = null,
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            Icon(
-                imageVector = Icons.Outlined.Image,
-                contentDescription = null,
-                tint = colors.textTertiary,
-                modifier = Modifier.size(28.dp)
-            )
+        Crossfade(bitmap, animationSpec = tween(OmnixTheme.motion.contentFadeMs), label = "omnixThumb") { loaded ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                if (loaded != null) {
+                    androidx.compose.foundation.Image(
+                        bitmap = loaded.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.Image,
+                        contentDescription = null,
+                        tint = colors.textTertiary,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -1807,6 +1877,7 @@ private fun ChatPicture(imageId: String, menuLabel: String, onOpenMenu: (() -> U
                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                     modifier = Modifier
                         .fillMaxSize()
+                        .omnixArrive(fromScale = 0.88f)
                         .graphicsLayer(scaleX = scale, scaleY = scale, translationX = shift.x, translationY = shift.y)
                 )
             }
@@ -1830,10 +1901,9 @@ private fun ImageStrip(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
+                    .omnixTap(pressedScale = 0.86f, onClick = onClear)
                     .size(28.dp)
-                    .clip(CircleShape)
                     .background(colors.surface)
-                    .clickable(onClick = onClear)
                     .clearAndSetSemantics {
                         contentDescription = removeLabel
                         role = Role.Button
