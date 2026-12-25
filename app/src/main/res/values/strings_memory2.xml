@@ -17,7 +17,6 @@
     <string name="omnix_mem2_semantic_delete">Delete the meaning search model?</string>
     <string name="omnix_mem2_semantic_delete_body">It takes 135 MB. Your memories stay, but they will be found by words only. Turning it on again means downloading the model again.</string>
     <string name="omnix_mem2_semantic_retry">Retry</string>
-    <string name="omnix_mem2_last_backup">Last copy: %1$s</string>
     <string name="omnix_mem2_password_title">Copy password</string>
     <string name="omnix_mem2_password">Password</string>
     <string name="omnix_mem2_password_repeat">Repeat password</string>

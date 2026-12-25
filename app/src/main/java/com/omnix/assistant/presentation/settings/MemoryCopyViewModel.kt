@@ -22,7 +22,7 @@ import java.io.FileNotFoundException
 import java.io.IOException
 import javax.inject.Inject
 
-/** Итог нажатия на экране «Копия памяти». */
+/** Итог нажатия на экране «Сохранение памяти». */
 sealed interface CopyMessage {
     data class Made(val outcome: MemoryCopies.Outcome) : CopyMessage
     data class Restored(val result: BackupMessage) : CopyMessage
@@ -36,7 +36,7 @@ sealed interface BackupMessage {
     data class Failed(val kind: MemoryBackupException.Kind?) : BackupMessage
 }
 
-/** «Копия памяти»: экран и строка в «Я» для каждого, предложение вернуть память на главной. */
+/** «Сохранение памяти»: экран и строка в «Я» для каждого, предложение вернуть память на главной. */
 @HiltViewModel
 class MemoryCopyViewModel @Inject constructor(
     @ApplicationContext private val context: Context,

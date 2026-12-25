@@ -14,7 +14,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
 
-/** Что показать на экране «Копия памяти», в списке «Я» и — новому приложению — на главной. */
+/** Что показать на экране «Сохранение памяти», в списке «Я» и — новому приложению — на главной. */
 data class MemoryCopyState(
     val enabled: Boolean = true,
     val phoneAt: Long = 0,

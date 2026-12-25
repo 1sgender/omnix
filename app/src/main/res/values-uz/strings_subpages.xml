@@ -6,11 +6,7 @@
     <string name="omnix_ai_personality_example">Masalan: qisqa javob ber va menga ismim bilan murojaat qil</string>
     <string name="omnix_automations_new_body">Roʻyxatdan tanlang: qachon va nima qilish kerak</string>
     <string name="omnix_automations_new_manual">Qoʻlda tuzish</string>
-    <string name="omnix_copy_choose">Tanlash</string>
-    <string name="omnix_copy_places">Qayerda saqlanadi</string>
     <string name="omnix_copy_state_none">Hozircha nusxa yoʻq</string>
-    <string name="omnix_copy_state_off">Tungi nusxa oʻchirilgan</string>
-    <string name="omnix_copy_state_ok">Nusxa bor</string>
     <string name="omnix_diag_status_fail">Ishlamayapti</string>
     <string name="omnix_diag_status_na">Mavjud emas</string>
     <string name="omnix_diag_status_ok">Ishlayapti</string>

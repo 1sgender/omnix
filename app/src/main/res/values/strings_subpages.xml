@@ -7,11 +7,7 @@
     <string name="omnix_ai_personality_example">For example: answer briefly and call me by name</string>
     <string name="omnix_automations_new_body">Pick from a list: when and what to do</string>
     <string name="omnix_automations_new_manual">Set it up by hand</string>
-    <string name="omnix_copy_choose">Choose</string>
-    <string name="omnix_copy_places">Where it is kept</string>
     <string name="omnix_copy_state_none">No copy yet</string>
-    <string name="omnix_copy_state_off">Nightly copy is off</string>
-    <string name="omnix_copy_state_ok">The copy is ready</string>
     <string name="omnix_diag_status_fail">Not working</string>
     <string name="omnix_diag_status_na">Not available</string>
     <string name="omnix_diag_status_ok">Works</string>
