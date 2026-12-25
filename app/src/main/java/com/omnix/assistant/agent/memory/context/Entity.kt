@@ -76,11 +76,9 @@ data class ConversationEntity(
  * Маппинг слотов контекста в типизированные сущности.
  */
 fun ContextSlot.toEntity(displayName: String): Entity? = when (this) {
-    ContextSlot.PERSON -> PersonEntity(displayName)
     ContextSlot.CONTACT -> PersonEntity(displayName, isContact = true)
     ContextSlot.APP -> ApplicationEntity(displayName)
     ContextSlot.LOCATION -> LocationEntity(displayName)
     ContextSlot.FILE -> ObjectEntity(displayName)
-    ContextSlot.TOPIC -> ObjectEntity(displayName)
     ContextSlot.CONVERSATION -> ConversationEntity(displayName)
 }

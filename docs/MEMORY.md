@@ -28,7 +28,7 @@ Long-term Memory         OmniMemoryManager: Room memories/facts/preferences,
 | Уровень | Реализация | Как попадает в LLM | Ограничитель |
 |---|---|---|---|
 | Conversation | `MessageRepository.getRecentMessages(limit=10)` (SendPromptUseCase) | `ExecutionRequest.history` → `AIRepository` → `messages[]` | окно 10, не вся история |
-| Session | `WorkingMemory` ( WorkingMemory.kt): `resolveContextualQuery` (анофора ДО модели), `getWorkingContextSummary()` | сводка слотов внутри retrieval-блока | слоты, LRU-128, TTL 30 мин |
+| Session | `WorkingMemory` ( WorkingMemory.kt): `getWorkingContextSummary()`; вопрос уходит к ИИ дословно, `resolveContextualQuery` подставляет имя только в «напиши ему» сразу после звонка | сводка слотов внутри retrieval-блока | слоты, LRU-128, TTL 30 мин |
 | Long-term | `OmniMemoryManager.recall()` | `buildPromptMemoryContext(query)` → `ExecutionRequest.memoryContext` | top-3, бюджет ~180 слов / ≤800 симв. |
 
 ## Retrieval-стадия (главный фикс)
@@ -40,7 +40,7 @@ Long-term Memory         OmniMemoryManager: Room memories/facts/preferences,
 
 ```
 SendPromptUseCase:
-  resolvedPrompt ──► memoryManager.buildPromptMemoryContext(query)
+  FollowUp.searchText(вопрос, история) ──► memoryManager.buildMemoryContexts(about)
                          │  top-3 по гибридному скору; пусто = пусто (не заглушка)
                          ▼
   ExecutionRequest.memoryContext (≤1600 символов: факты до 800 + цитаты прошлых разговоров)

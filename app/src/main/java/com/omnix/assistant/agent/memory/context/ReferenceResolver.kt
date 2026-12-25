@@ -1,148 +1,46 @@
 package com.omnix.assistant.agent.memory.context
 
-
 /**
- * Разрешение отсылок в диалоге поверх [ConversationContext].
+ * «Напиши ему», «какая там погода»: подставляет имя или место, чтобы команду понял сам телефон.
  *
- * Осознанное ограничение v0.2: мы не пытаемся решить кореференцию русского
- * языка набором regex-замен. Regex используется только чтобы **обнаружить**
- * тип ссылки; дальше решение принимается по структурированным слотам, а при
- * отсутствии подходящего слота агент задаёт уточняющий вопрос.
+ * Только то, что OMNIX сделал сам: кому звонил или писал, про какое место показывал погоду. О ком и
+ * о чём речь в разговоре, решает ИИ по истории. Раньше тема угадывалась по самому длинному слову с
+ * большой буквы, и «а это долго?» после рецепта уходило к ИИ как «а Сначала долго?» (25.12).
  *
- * Падежная форма подстановки («ей» → «маме», а не «мама») делегируется
- * [MorphologyResolver] — отдельному NLP-модулю. В v0.2 это честная
- * минимальная реализация [BasicMorphologyResolver].
- *
- * Hilt-привязка — через @Provides в HiltModules (конструктор с дефолтом
- * удобен для unit-тестов).
+ * Падеж подстановки («ей» → «маме») — дело [MorphologyResolver].
  */
 class ReferenceResolver(
     private val morphology: MorphologyResolver = BasicMorphologyResolver()
 ) {
 
-    fun detectReference(query: String): ReferenceKind? {
-        val q = " ${query.lowercase().replace('ё', 'е').trim()} "
-
-        // Адресат действия: "напиши ему", "позвони ей", "отправь им"
-        if (RECIPIENT_VERBS.any { q.contains(" $it ") } && RECIPIENT_PRONOUNS.any { q.contains(" $it ") }) {
-            return ReferenceKind.ANIMATE_RECIPIENT
-        }
-        if (PLACE_PRONOUNS.any { q.contains(" $it ") }) return ReferenceKind.PLACE
-        if (SUBJECT_PRONOUNS.any { q.contains(" $it ") }) return ReferenceKind.SUBJECT
-        if (OBJECT_PRONOUNS.any { q.contains(" $it ") }) return ReferenceKind.OBJECT
-        return null
-    }
-
-    /**
-     * Пытается разрешить ссылку. Если нужного слота нет — возвращает
-     * [ReferenceResolution.NeedsClarification], а не подставляет случайное значение.
-     */
-    fun resolve(query: String, context: ConversationContext): ReferenceResolution {
-        val kind = detectReference(query) ?: return ReferenceResolution.NoReference
-
-        return when (kind) {
-            ReferenceKind.ANIMATE_RECIPIENT -> {
-                val recipient = context.lastContact ?: context.lastPerson
-                if (recipient != null) {
-                    ReferenceResolution.Resolved(
-                        slot = if (context.lastContact != null) ContextSlot.CONTACT else ContextSlot.PERSON,
-                        value = recipient,
-                        rewrittenQuery = substitute(
-                            query,
-                            RECIPIENT_PRONOUNS,
-                            morphology.dative(recipient)
-                        )
-                    )
-                } else {
-                    // «Открой Telegram» → «Напиши ему сообщение»: без известного
-                    // контакта адресатом может быть приложение-канал (чат в Telegram).
-                    val channel = context.lastApp
-                    if (channel != null && isMessagingVerb(query)) {
-                        ReferenceResolution.Resolved(
-                            slot = ContextSlot.APP,
-                            value = channel,
-                            rewrittenQuery = substitute(query, RECIPIENT_PRONOUNS, "в $channel")
-                        )
-                    } else {
-                        ReferenceResolution.NeedsClarification(kind, "Кому именно?")
-                    }
-                }
-            }
-
-            ReferenceKind.SUBJECT -> {
-                val subject = context.lastPerson ?: context.lastTopic ?: context.lastContact
-                if (subject != null) {
-                    ReferenceResolution.Resolved(
-                        slot = ContextSlot.PERSON,
-                        value = subject,
-                        rewrittenQuery = substitute(query, SUBJECT_PRONOUNS + RECIPIENT_PRONOUNS, subject)
-                    )
-                } else {
-                    ReferenceResolution.NeedsClarification(kind, "О ком именно речь?")
-                }
-            }
-
-            ReferenceKind.PLACE -> {
-                val place = context.lastLocation
-                if (place != null) {
-                    ReferenceResolution.Resolved(
-                        slot = ContextSlot.LOCATION,
-                        value = place,
-                        rewrittenQuery = substitute(query, PLACE_PRONOUNS, "в $place")
-                    )
-                } else {
-                    ReferenceResolution.NeedsClarification(kind, "Какое место вы имеете в виду?")
-                }
-            }
-
-            ReferenceKind.OBJECT -> {
-                val obj = context.lastFile ?: context.lastTopic ?: context.lastApp
-                if (obj != null) {
-                    ReferenceResolution.Resolved(
-                        slot = when {
-                            context.lastFile != null -> ContextSlot.FILE
-                            context.lastTopic != null -> ContextSlot.TOPIC
-                            else -> ContextSlot.APP
-                        },
-                        value = obj,
-                        rewrittenQuery = substitute(query, OBJECT_PRONOUNS, obj)
-                    )
-                } else {
-                    ReferenceResolution.NeedsClarification(kind, "Что именно вы имеете в виду?")
-                }
-            }
+    /** Фраза с подставленным именем или местом; нечего подставить — без изменений. */
+    fun rewrite(query: String, context: ConversationContext): String {
+        val words = query.lowercase().split(NOT_LETTERS).toSet()
+        val contact = context.lastContact
+        val place = context.lastLocation
+        return when {
+            contact != null && words.any { it in RECIPIENT_VERBS } && words.any { it in RECIPIENT_PRONOUNS } ->
+                substitute(query, RECIPIENT_PRONOUNS, morphology.dative(contact))
+            place != null && PLACE_PRONOUN in words && words.any { word -> PLACE_TOPICS.any(word::startsWith) } ->
+                substitute(query, setOf(PLACE_PRONOUN), "в $place")
+            else -> query
         }
     }
 
-    private fun isMessagingVerb(query: String): Boolean {
-        val q = query.lowercase()
-        return listOf("напиши", "написать", "отправь", "отправить", "скинь", "сообщи").any { q.contains(it) }
-    }
-
-    private fun substitute(query: String, pronouns: List<String>, replacement: String): String {
-        var result = query
-        for (pronoun in pronouns.sortedByDescending { it.length }) {
-            result = result.replace(
-                Regex("(?iu)(?<![\\p{L}])$pronoun(?![\\p{L}])"),
-                replacement
-            )
+    private fun substitute(query: String, pronouns: Set<String>, replacement: String): String =
+        query.split(' ').joinToString(" ") { part ->
+            val word = part.trim { !it.isLetter() }
+            if (word.lowercase() in pronouns) part.replace(word, replacement) else part
         }
-        return result.replace(Regex("\\s+"), " ").trim()
-    }
 
     private companion object {
-        val RECIPIENT_VERBS = listOf(
+        val NOT_LETTERS = Regex("[^\\p{L}]+")
+        val RECIPIENT_VERBS = setOf(
             "напиши", "напишите", "позвони", "позвоните", "набери", "отправь",
             "отправьте", "перезвони", "скинь", "сообщи"
         )
-        val RECIPIENT_PRONOUNS = listOf("ему", "ей", "им", "ним", "нему", "ней")
-        // Дательный падеж ("сколько ЕМУ лет") — тоже отсылка к субъекту,
-        // если рядом нет глагола-адресата ("напиши ему").
-        val SUBJECT_PRONOUNS = listOf(
-            "он", "она", "они", "оно", "его", "ее", "их",
-            "нем", "нее", "них", "ему", "ей", "им"
-        )
-        val PLACE_PRONOUNS = listOf("там", "туда", "оттуда")
-        val OBJECT_PRONOUNS = listOf("это", "этот", "эту", "эти", "этого", "той", "тот")
+        val RECIPIENT_PRONOUNS = setOf("ему", "ей", "им")
+        const val PLACE_PRONOUN = "там"
+        val PLACE_TOPICS = listOf("погод", "температур", "градус", "дожд", "снег", "ветер", "ветрен", "тепло", "холодно", "жарко")
     }
 }

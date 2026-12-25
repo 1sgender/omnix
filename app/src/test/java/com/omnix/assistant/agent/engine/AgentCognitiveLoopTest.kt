@@ -6,7 +6,6 @@ import com.omnix.assistant.agent.core.ToolCategory
 import com.omnix.assistant.agent.discovery.ToolDiscoveryEngine
 import com.omnix.assistant.agent.executor.ToolExecutor
 import com.omnix.assistant.agent.memory.WorkingMemory
-import com.omnix.assistant.agent.memory.context.AnaphoraContextEngine
 import com.omnix.assistant.agent.memory.context.ReferenceResolver
 import com.omnix.assistant.agent.memory.semantic.SemanticTextMatcher
 import com.omnix.assistant.agent.model.ToolCall
@@ -93,7 +92,7 @@ class AgentCognitiveLoopTest {
     ): AgentCognitiveLoop {
         val registry = ToolRegistry(tools, ToolDiscoveryEngine(SemanticTextMatcher()))
         val executor = ToolExecutor(registry, ToolPermissionManager(FakeCapabilityRegistry.create()))
-        val workingMemory = WorkingMemory(AnaphoraContextEngine(), ReferenceResolver())
+        val workingMemory = WorkingMemory(ReferenceResolver())
         return AgentCognitiveLoop(planner, executor, AgentObservationEngine(workingMemory), continuation)
     }
 

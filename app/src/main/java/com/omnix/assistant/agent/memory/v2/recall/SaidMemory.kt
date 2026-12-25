@@ -104,11 +104,14 @@ class SaidMemory(
         index.search(text, meaning.closeness(text, index.segments))
     }
 
-    /** @param skip реплики, которые модель и так видит: сам вопрос и последние сообщения чата. */
-    suspend fun recall(question: String, skip: Set<Long>, cloud: RecallBudget, local: RecallBudget): SaidExcerpts {
+    /**
+     * @param skip реплики, которые модель и так видит: сам вопрос и последние сообщения чата.
+     * @param about по чему искать: для «а где он жил раньше?» — вместе с прошлым вопросом.
+     */
+    suspend fun recall(question: String, skip: Set<Long>, cloud: RecallBudget, local: RecallBudget, about: String = question): SaidExcerpts {
         val asked = RecallQuestion.of(question).asksToRecall
         val floor = if (asked) ASKED_RELEVANCE else HINT_RELEVANCE
-        val found = search(question).asSequence().filter { it.segment.turn.id !in skip && it.relevance >= floor }.take(BEST).toList()
+        val found = search(about).asSequence().filter { it.segment.turn.id !in skip && it.relevance >= floor }.take(BEST).toList()
         if (found.isEmpty()) return SaidExcerpts()
         val (secret, open) = found.partition { sensitive(it.segment.text) }
         fun text(list: List<FoundSegment>, budget: RecallBudget) =
