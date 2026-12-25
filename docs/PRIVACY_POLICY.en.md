@@ -1,6 +1,6 @@
 # OMNIX Privacy Policy
 
-Version 1.3. Effective date: 24 December 2026. The Russian text is the primary version; this is a faithful translation.
+Version 1.4. Effective date: 26 December 2026. The Russian text is the primary version; this is a faithful translation.
 
 OMNIX is a voice AI assistant for OMNIX earbuds: an Android app plus our server. This document describes what data is actually processed, why, who receives it and how long it is kept. It is written from the product code; if the code differs from what is said here, that is a defect, and you can report it at {{CONTACT_EMAIL}}.
 
@@ -73,12 +73,12 @@ Server logs contain the same technical fields (request identifier, privacy level
 
 We use external providers as processors to obtain model answers:
 
-- Google (Gemini models): receives the request text and context if the request is routed to Gemini.
-- Anthropic (Claude models): receives the request text and context when the Pro tier is selected; it may also be used as a fallback.
+- Google (Gemini models): receives the request text and context if the request is routed to Gemini. The free plan is answered mainly through it, using Google's free access. Under Google's terms such requests may be used to improve its products and may be read by people who check quality. On the free plan, do not write anything you are not ready to share.
+- Anthropic (Claude models): receives the request text and context on the paid plans, both for everyday questions and for the Pro tier; it may also be used as a fallback.
 - Groq: receives the request text and context if the request is routed to Groq, and speech audio for server-side recognition (Whisper).
 - OpenRouter: an intermediary through which a request to a third-party model may be served; receives the request text and context.
 
-Which provider answers a particular request is decided by the server based on availability, cost and load; you choose only the tier (Flash or Pro). For Flash, Gemini, Groq and OpenRouter are possible; for Pro, Claude first, and if it is unavailable another provider may serve the request, in which case it is not counted as Pro. Each provider processes data under its own terms; we do not control how long they keep it.
+Which provider answers a particular request is decided by the server based on availability, cost and load; you choose only the tier (Flash or Pro). On the free plan the answers come from Gemini, Groq and OpenRouter. On the paid plans Claude answers first: a simpler model for everyday questions, a stronger one for the Pro tier. If Claude is unavailable, another provider may serve the request, in which case it is not counted as Pro. When the monthly limit of a paid plan is used up, further answers come from Gemini and Groq through their free access, under the same conditions as on the free plan. Phone commands ("turn on the flashlight") are checked by Groq and Gemini on every plan. Each provider processes data under its own terms; we do not control how long they keep it.
 
 Web search goes through our server: the search phrase is sent to Brave Search or, if it is unavailable, to another connected search provider (Google Gemini or Serper). The server writes only the length of the phrase to its database, not the text. The phrase and the answer found are kept in the server's memory for up to 12 hours so that the same search is not repeated.
 
