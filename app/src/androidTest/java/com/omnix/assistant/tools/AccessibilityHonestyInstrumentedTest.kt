@@ -2,10 +2,12 @@ package com.omnix.assistant.tools
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.omnix.assistant.OmnixApplication
 import com.omnix.assistant.agent.model.ToolExecutionStatus
 import com.omnix.assistant.agent.tools.accessibility.ScreenReaderTool
 import com.omnix.assistant.agent.tools.accessibility.UiClickTool
 import com.omnix.assistant.agent.tools.accessibility.UiTypeTextTool
+import com.omnix.assistant.screen.screenHands
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -43,7 +45,7 @@ class AccessibilityHonestyInstrumentedTest {
 
     @Test
     fun uiClickWithoutEnabledServiceReturnsUserActionRequired() = runBlocking {
-        val tool = UiClickTool(context)
+        val tool = UiClickTool(screenHands(context.applicationContext as OmnixApplication))
 
         val result = tool.execute(buildJsonObject { put("target_text", "Отправить") })
 
@@ -65,7 +67,7 @@ class AccessibilityHonestyInstrumentedTest {
 
     @Test
     fun uiClickWithEmptyTargetReturnsFailure() = runBlocking {
-        val tool = UiClickTool(context)
+        val tool = UiClickTool(screenHands(context.applicationContext as OmnixApplication))
 
         val result = tool.execute(emptyArgs)
 

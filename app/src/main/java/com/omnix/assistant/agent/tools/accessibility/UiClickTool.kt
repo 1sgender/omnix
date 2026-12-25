@@ -56,7 +56,7 @@ class UiClickTool @Inject constructor(private val hands: ScreenHands) : Capabili
     }
 
     override suspend fun execute(arguments: JsonObject): ToolExecutionResult {
-        val step = stepOf(arguments) ?: return ToolExecutionResult.failure("Не понял, что нажать.", "INVALID_ACTION")
+        val step = stepOf(arguments) ?: return ToolExecutionResult.failure("Не понял, что нажать.", "MISSING_TARGET_TEXT")
         return hands.run(listOf(step))
     }
 
