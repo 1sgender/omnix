@@ -3,9 +3,11 @@ package com.omnix.assistant.presentation.settings
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.omnix.assistant.R
+import com.omnix.assistant.presentation.components.OmnixLayersLineIcon
 import com.omnix.assistant.presentation.components.OmnixMicLineIcon
 import com.omnix.assistant.presentation.components.OmnixSegments
 import com.omnix.assistant.presentation.components.OmnixSpeedLineIcon
@@ -27,10 +29,13 @@ fun VoiceSettingsScreen(
     haptics: Boolean,
     modifier: Modifier = Modifier,
     wakeWordEnabled: Boolean = false,
+    capsuleEnabled: Boolean = true,
+    canShowOverApps: Boolean = true,
     onBack: (() -> Unit)? = null,
     onSpeechRateChange: (Float) -> Unit = {},
     onWakeSensitivityChange: (Float) -> Unit = {},
     onWakeWordEnabledChange: (Boolean) -> Unit = {},
+    onCapsuleEnabledChange: (Boolean) -> Unit = {},
     onListeningChange: (Boolean) -> Unit = {},
     onHapticsChange: (Boolean) -> Unit = {}
 ) {
@@ -51,6 +56,8 @@ fun VoiceSettingsScreen(
             OmnixSettingRow(title = stringResource(R.string.omnix_voice_speaking_speed), icon = OmnixSpeedLineIcon)
             SpeedSegments(rate = speechRate, onSelect = onSpeechRateChange)
             OmnixGroupDivider(afterIcon = true)
+            CapsuleRow(capsuleEnabled, canShowOverApps, onCapsuleEnabledChange)
+            OmnixGroupDivider(afterIcon = true)
             OmnixToggleRow(
                 title = stringResource(R.string.omnix_voice_haptics),
                 subtitle = stringResource(R.string.omnix_voice_haptics_body),
@@ -60,6 +67,22 @@ fun VoiceSettingsScreen(
             )
         }
     }
+}
+
+/** Капсула поверх приложений. Без разрешения Android её не показать — тогда нажатие открывает это разрешение. */
+@Composable
+private fun CapsuleRow(enabled: Boolean, allowed: Boolean, onChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    OmnixToggleRow(
+        title = stringResource(R.string.omnix_voice_capsule),
+        subtitle = stringResource(if (allowed) R.string.omnix_voice_capsule_body else R.string.omnix_voice_capsule_access),
+        icon = OmnixLayersLineIcon,
+        checked = enabled && allowed,
+        onCheckedChange = { on ->
+            onChange(on)
+            if (on && !allowed) openOverlaySettings(context)
+        }
+    )
 }
 
 /**

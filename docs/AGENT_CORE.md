@@ -14,8 +14,8 @@ FastCommandRouter (<10 мс, rule-based)          ← P1: Tool, не Agent
    «привет» → готовая реплика
    Unknown ↓
 CognitivePlanner.planForGoal(text, null)        ← P2 (детерминированный AGENT)
-   Сценарий 0: «открой X и найди Y» → 4 шага
-     open_app → ui_click(поиск) → type_text → screen_reader(verify)
+   Сценарий 0: «открой X и найди Y» → один accessibility.screen_steps
+     [{open: X, search: Y}] — шаги на экране ведёт ScreenRunner
    Сценарии 1–10 («я ухожу», «режим сна», …) → 2–4 шага
    plan == null ↓
 Local AI (Gemma / WorkflowExecutor, офлайн)     ← P3

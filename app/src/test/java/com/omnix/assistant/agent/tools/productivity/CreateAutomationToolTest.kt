@@ -80,6 +80,7 @@ class CreateAutomationToolTest {
         val none = JsonObject(emptyMap())
         assertTrue(CreateAutomationTool.problemWith("device.wifi", none, emptyList())!!.contains("Wi-Fi"))
         assertTrue(CreateAutomationTool.problemWith("accessibility.ui_click", none, listOf("action")) != null)
+        assertTrue(CreateAutomationTool.problemWith("accessibility.screen_steps", none, listOf("steps")) != null)
         assertTrue(CreateAutomationTool.problemWith("memory.forget", none, listOf("target")) != null)
         assertTrue(CreateAutomationTool.problemWith("made.up_tool", none, null)!!.startsWith("Такого действия"))
     }

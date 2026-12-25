@@ -331,15 +331,22 @@ SUCCESS?
 `verifyScreenContains` — тогда после выполнения агент читает экран
 (`accessibility.screen_reader`) и проверяет наличие ожидаемого текста.
 
-Пример — «Открой YouTube и найди UFC» (сценарий планировщика):
+### Действия в чужом приложении (`accessibility.screen_steps`)
 
-```
-1. device.open_app(youtube)
-2. accessibility.ui_click("поиск")      — найти поле поиска
-3. accessibility.type_text("UFC")       — ввести запрос (ACTION_SET_TEXT)
-4. accessibility.screen_reader          — VERIFY: «UFC» на экране?
-                                          └─ нет → REPLAN (честно: цель не подтверждена)
-```
+«Открой ютуб, найди котов и включи первое» — одна просьба и один вызов инструмента
+со списком шагов: `[{"open":"YouTube","search":"коты"},{"pick":1}]`. ИИ составляет
+список за один ответ, дальше телефон идёт по шагам сам (`ScreenRunner`):
+
+- следующий шаг начинается, как только экран изменился, а не после паузы
+  (`OmnixAccessibilityService.awaitScreenChange`);
+- кнопка ищется по надписи на нескольких языках, по описанию значка и по его имени
+  в приложении, с учётом окончаний и опечаток (`ScreenMatcher`);
+- содержимое экрана не покидает телефон: в облако уходит только сама просьба;
+- пока OMNIX работает, поверх приложения видна капсула с текущим шагом и «Стоп»
+  (`presentation/overlay`); касание экрана тоже останавливает его;
+- не нашёл кнопку или поле — называет, что именно не нашёл, и сколько шагов сделал.
+
+Подтверждения — docs/ACTION_POLICY.md, правило 4.
 
 `accessibility.type_text` — инструмент ввода текста через Accessibility
 (ACTION_SET_TEXT в сфокусированное/первое редактируемое поле). Если служба
@@ -366,7 +373,7 @@ Lock screen / Settings / Play / GMS → заблокированы, НИКОГД
 
 - `SCREEN_BLOCKED_BY_PRIVACY_POLICY` (screen_reader) — контент не извлечён,
   в AI не уходит;
-- `APP_BLOCKED_BY_PRIVACY_POLICY` (ui_click / type_text) — действие не выполнено;
+- `APP_BLOCKED_BY_PRIVACY_POLICY` (ui_click / screen_steps / type_text) — действие не выполнено;
 - `PASSWORD_FIELD_USER_INPUT_REQUIRED` (type_text) — пароль, продиктованный
   голосом, остался бы в логах STT, поэтому ввод только вручную.
 

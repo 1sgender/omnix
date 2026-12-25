@@ -31,6 +31,7 @@ import com.omnix.assistant.core.locale.OwnAppLocale
 import com.omnix.assistant.core.notification.OmnixNotificationStyle.omnix
 import com.omnix.assistant.data.preferences.SettingsDataStore
 import com.omnix.assistant.presentation.MainActivity
+import com.omnix.assistant.presentation.overlay.CapsuleOverlay
 import com.omnix.assistant.voice.audio.BluetoothAudioRouter
 import com.omnix.assistant.voice.orchestrator.OrchestratorMode
 import com.omnix.assistant.voice.orchestrator.VoiceInteractionOrchestrator
@@ -70,6 +71,9 @@ class OmnixVoiceService : Service() {
 
     @Inject
     lateinit var bluetoothAudioRouter: BluetoothAudioRouter
+
+    @Inject
+    lateinit var capsule: CapsuleOverlay
 
     private val systemEventReceiver = SystemEventReceiver()
     private val receiverRegistered = AtomicBoolean(false)
@@ -222,6 +226,7 @@ class OmnixVoiceService : Service() {
         registerSystemReceivers()
         initWorkingMemoryDefaults()
         observeOrchestrator()
+        capsule.start()
         started.set(true)
         isRunning = true
     }

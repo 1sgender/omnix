@@ -19,6 +19,8 @@ import com.omnix.assistant.agent.decision.RequestSource
 import com.omnix.assistant.agent.metrics.VoiceLatencyMetrics
 import com.omnix.assistant.agent.executor.ConfirmationOwner
 import com.omnix.assistant.agent.executor.ToolExecutor
+import com.omnix.assistant.agent.fast.CommandPace
+import com.omnix.assistant.agent.fast.FastCommandRouter
 import com.omnix.assistant.agent.model.ToolCall
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.translator.LiveEarSession
@@ -95,7 +97,9 @@ class VoiceInteractionOrchestrator @Inject constructor(
         com.omnix.assistant.agent.decision.VoiceHeadsetGate.OPEN,
     /** Идёт ли переписка вместо пользователя: «стоп» тогда заканчивает её. */
     private val autoChat: com.omnix.assistant.agent.messages.autochat.AutoChatState =
-        com.omnix.assistant.agent.messages.autochat.AutoChatState()
+        com.omnix.assistant.agent.messages.autochat.AutoChatState(),
+    /** Законченную команду выполняем быстрее, чем фразу, которую ещё могут продолжить. */
+    private val commandPace: CommandPace = CommandPace(FastCommandRouter())
 ) {
     companion object {
         private const val TAG = "VoiceOrchestrator"
@@ -104,11 +108,8 @@ class VoiceInteractionOrchestrator @Inject constructor(
         private const val HEADSET_RECHECK_MS = 3_000L
         private const val HEADSET_RECHECK_ATTEMPTS = 40
         
-        /**
-         * Сколько ждать новых слов после последнего промежуточного результата, прежде чем
-         * считать фразу законченной. Было 1,2 с и обрезало речь на паузе-раздумье.
-         */
-        private const val SILENCE_AFTER_PARTIAL_MS = 2_400L
+        /** Слова не меняются столько — спрашиваем ИИ о команде, не дожидаясь конца паузы. */
+        private const val EARLY_CHECK_AFTER_MS = 200L
 
         /** Перевод в ухо чуть быстрее обычной речи, чтобы не отставать от собеседника. */
         private const val LIVE_SPEECH_RATE = 1.15f
@@ -227,6 +228,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
     private var toneGenerator: ToneGenerator? = null
     private var aiJob: Job? = null
     private var silenceJob: Job? = null
+    private var earlyCheckJob: Job? = null
     private var followUpWindowJob: Job? = null
     private val standbyMediaRoute = com.omnix.assistant.voice.audio.StandbyMediaRoute()
     private var mediaRouteJob: Job? = null
@@ -1117,8 +1119,10 @@ class VoiceInteractionOrchestrator @Inject constructor(
                             _lastQuery.value = cleaned
 
                             silenceJob?.cancel()
+                            val readiness = commandPace.readiness(cleaned)
+                            checkEarly(cleaned, readiness)
                             silenceJob = scope.launch {
-                                delay(SILENCE_AFTER_PARTIAL_MS)
+                                delay(readiness.silenceMs)
                                 val current = _currentMode.value
                                 val listening = current == OrchestratorMode.LISTENING_USER_QUERY ||
                                     current == OrchestratorMode.CONTINUOUS_CONVERSATION
@@ -1286,6 +1290,16 @@ class VoiceInteractionOrchestrator @Inject constructor(
                     else -> Unit
                 }
             }
+        }
+    }
+
+    /** Пока идёт пауза, ИИ уже проверяет команду. Сказали что-то ещё — вопрос устарел и отменяется. */
+    private fun checkEarly(phrase: String, readiness: CommandPace.Readiness) {
+        earlyCheckJob?.cancel()
+        if (readiness == CommandPace.Readiness.OPEN || BargeInPhrases.isCancel(phrase)) return
+        earlyCheckJob = scope.launch {
+            delay(EARLY_CHECK_AFTER_MS)
+            sendPromptUseCase.checkEarly(phrase)
         }
     }
 
@@ -2319,6 +2333,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
         interactionFocus.release()
         disarmBargeIn()
         silenceJob?.cancel()
+        earlyCheckJob?.cancel()
         followUpWindowJob?.cancel()
         confirmationTimeoutJob?.cancel()
         confirmationTimeoutJob = null

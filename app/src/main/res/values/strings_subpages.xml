@@ -84,7 +84,18 @@
     <string name="omnix_access_contacts_why">To find a person by name</string>
     <string name="omnix_access_sms_why">“Text Murat that I am on my way”</string>
     <string name="omnix_access_location_why">Weather and places nearby</string>
-    <string name="omnix_access_overlay_why">To open apps while OMNIX is minimised</string>
+    <string name="omnix_access_overlay_why">To show over other apps and open them while OMNIX is minimised</string>
     <string name="omnix_access_accessibility_why">To read the screen and tap for you</string>
     <string name="omnix_access_bluetooth" translatable="false">Bluetooth</string>
+    <string name="omnix_accessibility_description">OMNIX taps buttons, types text and scrolls in other apps when you ask it to, by voice or in the chat. It looks at the screen only for your request. OMNIX does not touch banks, passwords or the lock screen.</string>
+    <string name="omnix_capsule_open">Opening %1$s</string>
+    <string name="omnix_capsule_find">Searching: %1$s</string>
+    <string name="omnix_capsule_tap">Tapping “%1$s”</string>
+    <string name="omnix_capsule_pick">Opening item %1$d</string>
+    <string name="omnix_capsule_type">Typing</string>
+    <string name="omnix_capsule_scroll">Scrolling</string>
+    <string name="omnix_capsule_go">Moving on</string>
+    <string name="omnix_voice_capsule">Show over other apps</string>
+    <string name="omnix_voice_capsule_body">A strip at the top: what OMNIX hears and does, and a stop button.</string>
+    <string name="omnix_voice_capsule_access">Android permission is needed: tap to turn it on.</string>
 </resources>

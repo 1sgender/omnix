@@ -2,10 +2,13 @@ package com.omnix.assistant.agent.planner
 
 import com.omnix.assistant.agent.model.ToolCall
 import com.omnix.assistant.agent.parser.ToolCallParser
+import com.omnix.assistant.agent.tools.accessibility.screen.ScreenStepsTool
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -34,10 +37,8 @@ open class CognitivePlanner @Inject constructor(
         // СЦЕНАРИЙ 0: «Открой <приложение> и найди/поищи <запрос>»
         // YouTube и Chrome сюда не доходят: у них есть ссылка на поиск (AppSearch).
         //
-        // Полноценная UI-цепочка вместо «открыл приложение = задача решена»:
-        //   OpenApp(app) → click(поле поиска) → type(query) → verify(query на экране)
-        // Последний шаг несёт verifyScreenContains — цикл OBSERVE→VERIFY подтвердит,
-        // что результат реально появился, иначе REPLAN.
+        // Одно действие на экране вместо цепочки «открыть → нажать → ввести → прочитать»: шаги идут
+        // подряд без пауз, а экран не читается и никуда не отправляется.
         // =========================================================================
         val openSearchMatch = Regex(
             """(?:открой|запусти|включи|откр)\s+(.+?)\s+(?:и\s+)?(?:найди|поищи|ищи|найти|поиск)\s+(.+)""",
@@ -57,44 +58,20 @@ open class CognitivePlanner @Inject constructor(
             if (app != null && query.isNotEmpty()) {
                 return ExecutionPlan(
                     goal = "Открыть $app и найти «$query»",
-                    explanation = "UI-цепочка: открыть приложение, найти поле поиска, ввести запрос, проверить результат на экране",
+                    explanation = "Открыть приложение и ввести запрос в его строку поиска",
                     steps = listOf(
                         PlanStep(
                             toolCall = ToolCall(
-                                toolId = "device.open_app",
-                                arguments = buildJsonObject { put("app_name", app) }
+                                toolId = ScreenStepsTool.TOOL_ID,
+                                arguments = buildJsonObject {
+                                    putJsonArray("steps") {
+                                        add(buildJsonObject { put("open", app); put("search", query) })
+                                    }
+                                }
                             ),
-                            description = "Открыть $app",
+                            description = "Найти «$query» в $app",
                             condition = PlanCondition.Always,
                             isCritical = true
-                        ),
-                        PlanStep(
-                            toolCall = ToolCall(
-                                toolId = "accessibility.ui_click",
-                                arguments = buildJsonObject { put("target_text", "поиск") }
-                            ),
-                            description = "Найти и нажать поле поиска в $app",
-                            condition = PlanCondition.Always,
-                            isCritical = false
-                        ),
-                        PlanStep(
-                            toolCall = ToolCall(
-                                toolId = "accessibility.type_text",
-                                arguments = buildJsonObject { put("text", query) }
-                            ),
-                            description = "Ввести запрос «$query» в поле поиска",
-                            condition = PlanCondition.Always,
-                            isCritical = false
-                        ),
-                        PlanStep(
-                            toolCall = ToolCall(
-                                toolId = "accessibility.screen_reader",
-                                arguments = buildJsonObject { }
-                            ),
-                            description = "Проверить, что результаты поиска по «$query» появились на экране",
-                            condition = PlanCondition.Always,
-                            isCritical = true,
-                            verifyScreenContains = query
                         )
                     )
                 )
@@ -249,18 +226,6 @@ open class CognitivePlanner @Inject constructor(
             }
             
             // Accessibility
-            "accessibility.ui_click" -> {
-                val target = args["target_text"]?.jsonPrimitive?.contentOrNull ?: return null
-                PlanStep(
-                    toolCall = ToolCall(
-                        toolId = "accessibility.screen_reader",
-                        arguments = buildJsonObject { }
-                    ),
-                    description = "Чтение экрана для поиска '$target'",
-                    condition = PlanCondition.Always,
-                    isCritical = false
-                )
-            }
             "accessibility.type_text" -> {
                 // Ввод не удался (нет редактируемого поля) — читаем экран,
                 // чтобы понять, что на нём реально есть.

@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.os.LocaleList
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -27,6 +28,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.omnix.assistant.agent.memory.copy.MemoryCopyState
 import com.omnix.assistant.agent.memory.v2.FactCategory
 import com.omnix.assistant.agent.memory.v2.FactStatus
+import com.omnix.assistant.agent.tools.accessibility.screen.ScreenRunStep
+import com.omnix.assistant.agent.tools.accessibility.screen.ScreenStep
 import com.omnix.assistant.agent.translator.TranslationLanguages
 import com.omnix.assistant.core.license.PlanEntitlements
 import com.omnix.assistant.core.payments.ManualOrder
@@ -51,6 +54,10 @@ import com.omnix.assistant.presentation.gate.EarbudsGateStep
 import com.omnix.assistant.presentation.gate.EarbudsGateUiState
 import com.omnix.assistant.presentation.home.HomeNotice
 import com.omnix.assistant.presentation.home.HomeScreen
+import com.omnix.assistant.presentation.home.MarkMode
+import com.omnix.assistant.presentation.overlay.Capsule
+import com.omnix.assistant.presentation.overlay.CapsuleState
+import com.omnix.assistant.presentation.overlay.CapsuleText
 import com.omnix.assistant.presentation.localmodel.OfflinePackDialog
 import com.omnix.assistant.presentation.permission.PermissionSettingsDialog
 import com.omnix.assistant.presentation.reminders.RemindersScreen
@@ -265,8 +272,26 @@ class ScreenTourTest {
             PermissionsScreen(setOf(AccessItem.MICROPHONE, AccessItem.CALLS), Modifier.systemBarsPadding(), onBack = {})
         },
         Shot("41_home") { Home() },
-        Shot("42_home_message") { Home(HomeNotice("Уже пользовались OMNIX? Верните память из копии.", "Вернуть", onAction = {}, onDismiss = {})) }
+        Shot("42_home_message") { Home(HomeNotice("Уже пользовались OMNIX? Верните память из копии.", "Вернуть", onAction = {}, onDismiss = {})) },
+        Shot("43_capsule") { Capsules() },
+        Shot("43_capsule_light", light = true) { Capsules() }
     )
+
+    /** Капсула поверх приложений во всех видах; само окно рисует служба, здесь — его содержимое. */
+    @Composable
+    private fun Capsules() {
+        Column(Modifier.systemBarsPadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            listOf(
+                CapsuleState(MarkMode.LISTEN, CapsuleText.Listening),
+                CapsuleState(MarkMode.LISTEN, CapsuleText.Words("открой ютуб найди смешных котов и включи первое видео")),
+                CapsuleState(MarkMode.THINK, CapsuleText.Thinking),
+                CapsuleState(MarkMode.THINK, CapsuleText.Step(ScreenRunStep(1, 2, ScreenStep.Open("YouTube", "смешные коты")))),
+                CapsuleState(MarkMode.THINK, CapsuleText.Step(ScreenRunStep(2, 2, ScreenStep.Pick(1)))),
+                CapsuleState(MarkMode.SPEAK, CapsuleText.Words("Завтра в Ашхабаде до двенадцати градусов тепла, без дождя.")),
+                CapsuleState(MarkMode.LISTEN, CapsuleText.Words("Нажать «Отправить»? Подтвердите."), asksPermission = true)
+            ).forEach { Capsule(it, level = 0.4f, onStop = {}, onConfirm = {}, onCancel = {}) }
+        }
+    }
 
     /** Главная с местом под нижние вкладки: плитки обязаны поместиться целиком и рядом с карточкой. */
     @Composable

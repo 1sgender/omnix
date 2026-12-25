@@ -2,13 +2,28 @@ package com.omnix.assistant
 
 import android.app.Application
 import android.content.Context
+import com.omnix.assistant.agent.tools.accessibility.screen.ScreenProgress
 import com.omnix.assistant.core.crash.CrashCapture
 import com.omnix.assistant.core.locale.OwnAppLocale
 import com.omnix.assistant.core.permission.AppVisibility
+import com.omnix.assistant.presentation.overlay.CapsuleOverlay
+import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @HiltAndroidApp
 class OmnixApplication : Application() {
+    @Inject
+    lateinit var screenProgress: ScreenProgress
+
+    @Inject
+    lateinit var capsule: Lazy<CapsuleOverlay>
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(OwnAppLocale.wrap(newBase))
     }
@@ -20,6 +35,7 @@ class OmnixApplication : Application() {
         CrashCapture.install(this)
         super.onCreate()
         AppVisibility.attach(this)
+        showCapsuleForScreenWork()
         // H-06: автоматический reconcile на холодный старт убран.
         //
         // Раньше здесь дёргался AutomationScheduleReceiver напрямую — это
@@ -31,5 +47,13 @@ class OmnixApplication : Application() {
         //   2. При MY_PACKAGE_REPLACED / TIME_CHANGED / TIMEZONE_CHANGED напрямую
         //      в AutomationScheduleReceiver;
         //   3. По расписанию (ACTION_TRIGGER от AlarmManager).
+    }
+
+    /** Просьбу из чата OMNIX выполняет и при выключенной службе голоса: капсула с «Стоп» нужна и тогда. */
+    private fun showCapsuleForScreenWork() {
+        CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
+            screenProgress.step.first { it != null }
+            capsule.get().start()
+        }
     }
 }

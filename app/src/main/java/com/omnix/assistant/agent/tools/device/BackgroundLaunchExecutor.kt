@@ -11,8 +11,8 @@ import com.omnix.assistant.agent.tools.device.BackgroundLaunchPolicy.Route
 import com.omnix.assistant.agent.tools.device.BackgroundLaunchPolicy.Step
 import com.omnix.assistant.agent.tools.device.BackgroundLaunchPolicy.Verification
 import com.omnix.assistant.core.permission.AppVisibility
+import com.omnix.assistant.core.permission.OmnixOverlay
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
@@ -68,7 +68,11 @@ internal class BackgroundLaunchExecutor(private val context: Context) {
             it.startActivity(intent)
             true
         } ?: false
-        Route.OVERLAY -> withContext(Dispatchers.Main) {
+        // Капсула уже на экране — второе окно ради запуска не нужно.
+        Route.OVERLAY -> if (OmnixOverlay.allowsLaunch) {
+            context.startActivity(intent)
+            true
+        } else withContext(Dispatchers.Main) {
             val overlay = LaunchOverlay(context)
             val visible = overlay.showAndAwaitVisible(context.getString(R.string.omnix_launch_overlay_opening, label))
             if (!visible) {
@@ -90,18 +94,12 @@ internal class BackgroundLaunchExecutor(private val context: Context) {
      */
     private suspend fun verify(targetPackage: String?, accessibilityConnected: Boolean): Verification {
         if (!accessibilityConnected || targetPackage == null) return Verification.UNKNOWN
-        var waited = 0L
-        while (waited < VERIFY_TIMEOUT_MS) {
-            val active = OmnixAccessibilityService.instance?.rootInActiveWindow?.packageName?.toString()
-            if (active == targetPackage) return Verification.CONFIRMED
-            delay(VERIFY_POLL_MS)
-            waited += VERIFY_POLL_MS
-        }
-        return Verification.NOT_CONFIRMED
+        return OmnixAccessibilityService.awaitOnScreen(VERIFY_TIMEOUT_MS) {
+            Verification.CONFIRMED.takeIf { OmnixAccessibilityService.activePackage() == targetPackage }
+        } ?: Verification.NOT_CONFIRMED
     }
 
     private companion object {
         const val VERIFY_TIMEOUT_MS = 2_000L
-        const val VERIFY_POLL_MS = 200L
     }
 }

@@ -1,5 +1,7 @@
 package com.omnix.assistant.agent
 
+import com.omnix.assistant.agent.tools.accessibility.screen.ScreenStep
+import com.omnix.assistant.agent.tools.accessibility.screen.ScreenStepsTool
 import com.omnix.assistant.agent.parser.ToolCallParser
 import com.omnix.assistant.agent.planner.CognitivePlanner
 import kotlinx.serialization.json.Json
@@ -99,20 +101,16 @@ class CognitivePlannerTest {
     // ===========================================
     
     @Test
-    fun `open app and search scenario builds UI chain with verify step`() {
+    fun `open app and search is one request to the screen`() {
         val plan = planner.planForGoal("открой Telegram и найди UFC")
 
         assertNotNull(plan)
         assertEquals("Открыть telegram и найти «ufc»", plan!!.goal)
-        assertEquals(4, plan.steps.size)
-
-        assertEquals("device.open_app", plan.steps[0].toolCall.toolId)
-        assertEquals("accessibility.ui_click", plan.steps[1].toolCall.toolId)
-        assertEquals("accessibility.type_text", plan.steps[2].toolCall.toolId)
-        assertEquals("accessibility.screen_reader", plan.steps[3].toolCall.toolId)
-
-        // VERIFY-фаза: последний шаг проверяет, что результат реально на экране.
-        assertEquals("ufc", plan.steps[3].verifyScreenContains)
+        // Поле поиска, ввод и проверку шагов берёт на себя один инструмент, а не цепочка вызовов.
+        assertEquals(
+            listOf(ScreenStep.Open("telegram", "ufc")),
+            ScreenStepsTool.stepsOf(plan.steps.single().toolCall)
+        )
     }
 
     @Test

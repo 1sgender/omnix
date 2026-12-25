@@ -37,6 +37,7 @@ class ClientPlanGate @Inject constructor(
         private val BOOLEAN_GATES: Map<String, PlanEntitlements.() -> Boolean> = mapOf(
             "accessibility.screen_reader" to { screenReading },
             "accessibility.ui_click" to { uiControl },
+            "accessibility.screen_steps" to { uiControl },
             "accessibility.type_text" to { uiControl }
         )
 

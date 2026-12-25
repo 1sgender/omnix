@@ -15,6 +15,7 @@ import com.omnix.assistant.agent.core.ToolCategory
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.model.ToolRisk
 import com.omnix.assistant.agent.tools.accessibility.OmnixAccessibilityService
+import com.omnix.assistant.core.permission.OmnixOverlay
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.json.*
 import javax.inject.Inject
@@ -96,7 +97,7 @@ class ScreenshotTool @Inject constructor(
 
         // 3. Реальное выполнение. performGlobalAction возвращает false, если
         //    система отклонила действие — это НЕ успех.
-        val taken = OmnixAccessibilityService.takeSystemScreenshot()
+        val taken = OmnixOverlay.outOfScreenshot { OmnixAccessibilityService.takeSystemScreenshot() }
         return if (taken) {
             ToolExecutionResult.success(
                 summary = "Снимок экрана сделан и сохранён в галерею",

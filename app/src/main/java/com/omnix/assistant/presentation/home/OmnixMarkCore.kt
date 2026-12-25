@@ -195,7 +195,7 @@ private fun DrawScope.drawIdle(weight: Float, t: Float, unit: Float, color: Colo
  * The stencil mark in its 108-unit logo grid, centred: the top half shifted
  * up-left by [sep], the bottom down-right, both opened vertically by [mouth].
  */
-private fun DrawScope.drawMark(color: Color, unit: Float, sep: Float, mouth: Float) {
+internal fun DrawScope.drawMark(color: Color, unit: Float, sep: Float, mouth: Float) {
     val stroke = Stroke(width = MARK_STROKE * unit, cap = StrokeCap.Butt)
     val arcSize = Size(MARK_RADIUS * 2f * unit, MARK_RADIUS * 2f * unit)
     translate(-sep * unit, (-sep * 1.2f - mouth) * unit) {

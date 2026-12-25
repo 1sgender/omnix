@@ -10,7 +10,8 @@ import java.net.URLEncoder
  */
 internal object AppSearch {
 
-    data class Request(val app: String, val query: String)
+    /** [pick] — какой по счёту результат сразу открыть; null — только показать найденное. */
+    data class Request(val app: String, val query: String, val pick: Int? = null)
 
     private val LINKS = mapOf(
         "com.google.android.youtube" to "https://www.youtube.com/results?search_query=",
@@ -30,6 +31,12 @@ internal object AppSearch {
     /** «найди котиков на ютубе» */
     private val FIND_THEN_APP = Regex("^(?:$FIND|включи)\\s+(?:мне\\s+)?(.+?)\\s+(?:в|на|on|in)\\s+$APP$")
 
+    /** «… и включи первое видео» */
+    private val THEN_PICK = Regex(
+        "^(.+?)\\s*,?\\s+(?:и\\s+|and\\s+)?(?:включи|открой|запусти|поставь|нажми(?:\\s+на)?|play|open)\\s+(?:там\\s+|the\\s+)?" +
+            "(сам\\p{L}+\\s+перв|перв|втор|трет|first|second|third)\\p{L}*(?:\\s+(?:видео|ролик|видос\\p{L}*|результат|попавш\\p{L}*|video|one|result))?$"
+    )
+
     /** Просьба найти что-то в приложении со ссылкой на поиск; [q] — строчными буквами. */
     fun parse(q: String): Request? {
         (OPEN_AND_FIND.find(q) ?: FIND_IN_APP.find(q))?.let { return request(it.groupValues[1], it.groupValues[2]) }
@@ -42,6 +49,16 @@ internal object AppSearch {
 
     private fun request(app: String, query: String): Request? {
         val said = query.trim().takeIf { it.isNotEmpty() } ?: return null
-        return Request(if (VoiceAppCommand.mentionsYoutube(app)) "youtube" else if ("хром" in app || "chrome" in app) "chrome" else return null, said)
+        if (VoiceAppCommand.mentionsYoutube(app)) {
+            val pick = THEN_PICK.find(said) ?: return Request("youtube", said)
+            return Request("youtube", pick.groupValues[1].trim(), numberOf(pick.groupValues[2]))
+        }
+        return if ("хром" in app || "chrome" in app) Request("chrome", said) else null
+    }
+
+    private fun numberOf(ordinal: String): Int = when {
+        ordinal.startsWith("втор") || ordinal == "second" -> 2
+        ordinal.startsWith("трет") || ordinal == "third" -> 3
+        else -> 1
     }
 }

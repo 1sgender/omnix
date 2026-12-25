@@ -74,7 +74,7 @@ class FastCommandRouter @Inject constructor() {
         // 0.1 «Открой ютуб и найди котиков», «найди на ютубе котиков».
         AppSearch.parse(q)?.let { search ->
             return FastRouteResult.HandledLocally(
-                toolCall = ToolCall(
+                toolCall = search.pick?.let { ScreenVoiceCommand.openFindAndPick(search.app, search.query, it) } ?: ToolCall(
                     toolId = "device.open_app",
                     arguments = buildJsonObject {
                         put("app_name", search.app)
@@ -542,39 +542,9 @@ class FastCommandRouter @Inject constructor() {
             )
         }
 
-        // 8.2 Нажатие на кнопки и UI навигация ("Нажми на Отправить", "Кликни Войти", "Прокрути вниз")
-        if (q.startsWith("нажми на") || q.startsWith("кликни на") || q.startsWith("нажми") || q.startsWith("тапни по") || q.startsWith("кликни")) {
-            val target = q.replace(Regex("^(нажми на|кликни на|нажми|тапни по|кликни)\\s*"), "").trim()
-            if (target.isNotEmpty()) {
-                return FastRouteResult.HandledLocally(
-                    toolCall = ToolCall(
-                        toolId = "accessibility.ui_click",
-                        arguments = buildJsonObject {
-                            put("action", "click")
-                            put("target_text", target)
-                        }
-                    ),
-                    immediateVoiceResponse = "Нажимаю на \"$target\"."
-                )
-            }
-        }
-        if (q.contains("прокрути вниз") || q.contains("листай вниз") || q.contains("вниз страницу") || q == "скролл вниз") {
-            return FastRouteResult.HandledLocally(
-                toolCall = ToolCall(
-                    toolId = "accessibility.ui_click",
-                    arguments = buildJsonObject { put("action", "scroll_down") }
-                ),
-                immediateVoiceResponse = "Прокручиваю вниз."
-            )
-        }
-        if (q.contains("прокрути вверх") || q.contains("листай вверх") || q.contains("вверх страницу") || q == "скролл вверх") {
-            return FastRouteResult.HandledLocally(
-                toolCall = ToolCall(
-                    toolId = "accessibility.ui_click",
-                    arguments = buildJsonObject { put("action", "scroll_up") }
-                ),
-                immediateVoiceResponse = "Прокручиваю вверх."
-            )
+        // 8.2 Действия на экране («нажми на войти», «листай вниз», «вернись назад»)
+        ScreenVoiceCommand.parse(q)?.let { request ->
+            return FastRouteResult.HandledLocally(toolCall = request.call, immediateVoiceResponse = request.reply)
         }
 
         // 9. Режим «Не беспокоить» (DND)

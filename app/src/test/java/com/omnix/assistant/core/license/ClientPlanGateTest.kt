@@ -81,6 +81,7 @@ class ClientPlanGateTest {
         val gate = gate()
         assertFalse(gate.isToolAllowed("accessibility.screen_reader"))
         assertFalse(gate.isToolAllowed("accessibility.ui_click"))
+        assertFalse(gate.isToolAllowed("accessibility.screen_steps"))
         assertFalse(gate.isToolAllowed("accessibility.type_text"))
         // Остальные tools гейтов не имеют.
         assertTrue(gate.isToolAllowed("intelligence.web_search"))
@@ -93,6 +94,7 @@ class ClientPlanGateTest {
         val gate = gate(paid)
         assertTrue(gate.isToolAllowed("accessibility.screen_reader"))
         assertTrue(gate.isToolAllowed("accessibility.ui_click"))
+        assertTrue(gate.isToolAllowed("accessibility.screen_steps"))
         assertTrue(gate.isToolAllowed("accessibility.type_text"))
     }
 

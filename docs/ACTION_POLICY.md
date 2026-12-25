@@ -45,8 +45,21 @@ Confirmation?
 3. **DELETE-инструменты** (`*delete*`, `*wipe*`, `*clear*`) — всегда
    («Действие необратимо»). Память OMNIX не удаляется ни сама, ни голосом,
    ни через ИИ: только вручную на экране.
-4. **ACCESSIBILITY-запись** (`accessibility.type_text`, `ui_click`) — всегда;
-   чтение экрана (`screen_reader`) — разрешено без подтверждения.
+4. **Действия на экране** (`accessibility.ui_click`, `screen_steps`, `type_text`):
+   - человек сам попросил, и среди нажатий нет опасных (открыть, найти, листать,
+     выбрать из списка, ввести запрос в поиск) → выполняются без вопроса;
+   - есть опасное нажатие (отправить, удалить, оплатить, разрешить, выйти…, а также
+     «Ввод» в чате) → подтверждение всегда, в вопросе названа сама кнопка. Слова на
+     русском, английском, туркменском, турецком, узбекском, казахском — `ScreenRisk`;
+   - `type_text` и любые нажатия из протокола (AUTOMATION) → подтверждение всегда.
+
+   Второй рубеж — в момент нажатия (`ScreenRunner.guard`): OMNIX смотрит на настоящую
+   надпись кнопки на экране. Если она опасная, а человек с ней не соглашался, OMNIX
+   останавливается и оставляет нажатие человеку. То же с «ОК»/«Да» под вопросом
+   «Удалить?». Пароли, банки, кошельки и настройки Android не трогаются никогда
+   (`AccessibilityPrivacyPolicy`). Касание экрана человеком прерывает работу.
+
+   Чтение экрана (`screen_reader`) разрешено без подтверждения.
 5. **AUTOMATION + CALL/MESSAGE** — подтверждение всегда, даже при NEVER-политике
    и доверенном контакте: триггер-событие не имеет права звонить/писать
    самостоятельно (находка S-3 аудита: prompt injection через данные правила).
@@ -73,7 +86,8 @@ Confirmation?
 | APP_LAUNCH | device.open_app | Allow |
 | DEVICE_MUTATION | device.*, media.* | Allow |
 | ACCESSIBILITY_READ | accessibility.screen_reader | Allow |
-| ACCESSIBILITY_WRITE | accessibility.type_text, ui_click | **forced confirm** |
+| ACCESSIBILITY_WRITE | accessibility.ui_click, screen_steps | Allow; опасное нажатие или протокол — **forced confirm** |
+| ACCESSIBILITY_WRITE | accessibility.type_text | **forced confirm** |
 | CALL | communication.call | по политике звонков |
 | MESSAGE | communication.sms, communication.telegram | по политике сообщений (+деньги форс) |
 | PAYMENT | *pay*, *transfer* | **forced confirm** |

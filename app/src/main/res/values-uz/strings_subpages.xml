@@ -83,6 +83,17 @@
     <string name="omnix_access_contacts_why">Odamni ismi boʻyicha topish uchun</string>
     <string name="omnix_access_sms_why">«Muratga yoʻldaligimni yoz»</string>
     <string name="omnix_access_location_why">Ob-havo va yaqin joylar</string>
-    <string name="omnix_access_overlay_why">OMNIX yigʻilganda ilovalarni ochish uchun</string>
+    <string name="omnix_access_overlay_why">OMNIX ilovalar ustida koʻrinishi va yigʻilganda ham ilovalarni ochishi uchun</string>
     <string name="omnix_access_accessibility_why">Ekranni oʻqish va siz uchun bosish uchun</string>
+    <string name="omnix_accessibility_description">OMNIX siz ovoz bilan yoki chatda soʻraganingizda boshqa ilovalarda tugmalarni bosadi, matn kiritadi va ekranni varaqlaydi. Ekranga faqat sizning soʻrovingiz boʻyicha qaraydi. OMNIX banklarga, parollarga va qulf ekraniga tegmaydi.</string>
+    <string name="omnix_capsule_open">%1$s ochilmoqda</string>
+    <string name="omnix_capsule_find">Qidirilmoqda: %1$s</string>
+    <string name="omnix_capsule_tap">«%1$s» bosilmoqda</string>
+    <string name="omnix_capsule_pick">%1$d-band ochilmoqda</string>
+    <string name="omnix_capsule_type">Matn kiritilmoqda</string>
+    <string name="omnix_capsule_scroll">Varaqlanmoqda</string>
+    <string name="omnix_capsule_go">Oʻtilmoqda</string>
+    <string name="omnix_voice_capsule">Ilovalar ustida koʻrsatish</string>
+    <string name="omnix_voice_capsule_body">Yuqorida tasma: OMNIX nimani eshitadi va qiladi hamda toʻxtatish tugmasi.</string>
+    <string name="omnix_voice_capsule_access">Android ruxsati kerak: yoqish uchun bosing.</string>
 </resources>
