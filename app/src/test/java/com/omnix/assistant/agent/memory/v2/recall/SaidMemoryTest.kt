@@ -60,6 +60,44 @@ class SaidMemoryTest {
         assertTrue(found.cloud, found.cloud.contains("Мары"))
     }
 
+    private suspend fun told(question: String, before: String? = null) =
+        memory.told(question, if (before == null) question else "$before\n$question").map { it.text }
+
+    /** Аудит 25.12: про переезд брата рассказали в чате, а без связи «где живёт мой брат» отвечало ошибкой. */
+    @Test
+    fun `without the cloud the person's own words answer`() = runTest {
+        say("Мой брат Мурад переехал из Мары в Ашхабад")
+        say("Хорошо, запомнил: брат живёт в Ашхабаде", byUser = false)
+        say("где живёт мой брат")
+        say("Моя мама живёт в Теджене")
+        say("Мой брат переехал в Туркменабад на прошлой неделе")
+        assertEquals(listOf("Мой брат переехал в Туркменабад на прошлой неделе"), told("где живёт мой брат"))
+        assertEquals(
+            listOf("Мой брат Мурад переехал из Мары в Ашхабад", "Мой брат переехал в Туркменабад на прошлой неделе"),
+            told("а где он жил раньше", before = "где живёт мой брат")
+        )
+        assertEquals(listOf("Моя мама живёт в Теджене"), told("Где живёт моя мама?"))
+
+        say("Мой друг Мерген живёт в Мары")
+        assertEquals("другой человек", emptyList<String>(), told("где живёт мой друг Аман"))
+        assertEquals(listOf("Мой друг Мерген живёт в Мары"), told("где живёт мой друг Мерген"))
+    }
+
+    /** Модели, которая отсеяла бы лишнее, нет: лучше промолчать, чем ответить невпопад. */
+    @Test
+    fun `without the cloud nothing is quoted by theme alone`() = runTest {
+        say("Мой брат переехал в Мары")
+        say("Люблю готовить плов по выходным")
+        say("Моя зарплата 14 тысяч манат")
+        say("Моей собаке восемь лет")
+        listOf(
+            "где живёт моя сестра", "как приготовить плов", "как мне приготовить плов", "где живёт президент", "а где он жил раньше",
+            "сколько лет моему брату", "какая у меня зарплата", "какая столица Австралии?", "позвони брату", "кто такой Илон Маск"
+        ).forEach { assertEquals(it, emptyList<String>(), told(it)) }
+        assertEquals(emptyList<String>(), told("сколько ему лет", before = "кто такой Илон Маск"))
+        assertEquals(listOf("Моей собаке восемь лет"), told("сколько лет моей собаке?"))
+    }
+
     @Test
     fun `a follow-up about money is not answered with the same quote again`() = runTest {
         say("Моя зарплата 14 тысяч манат")

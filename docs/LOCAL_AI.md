@@ -155,6 +155,12 @@ Wake → STT → Router → AI → Tool → TTS
 [litert-community/Qwen2.5-0.5B-Instruct](https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct)
 (замеры на Samsung S24 Ultra, multi-prefill).
 
+**Что помещается в 1280 токенов (25.12).** Это вопрос и ответ вместе. Общий `IDENTITY_PROMPT` вырос и вместе с
+правилами и памятью занимал почти всё, поэтому у модели на телефоне свой, короткий (`IDENTITY_PROMPT_SHORT`), а весь
+промпт ограничен 2700 знаками (`OmniLocalPromptBuilder`). Прошлые вопрос и ответ (по 200 знаков) добавляются, только
+когда новый вопрос на них опирается: «а чем он занимается?», «почему?» (`FollowUp.continues`). Записи памяти идут
+целиком, сколько поместится. Точный размер в токенах пишется в logcat: `LocalAI prompt | chars=… | tokens=…`.
+
 **Почему Qwen2.5-0.5B, а не Gemma 3 1B.** Изначально планировалась Gemma 3 1B
 IT (529 МБ), но она распространяется через gated-репозиторий с обязательным
 click-through лицензии Gemma Terms of Use — приложение не может скачать её

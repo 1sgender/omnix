@@ -1,6 +1,7 @@
 package com.omnix.assistant.agent.memory.v2.recall
 
 import com.omnix.assistant.agent.memory.v2.MemoryPrivacy
+import com.omnix.assistant.agent.memory.v2.MemoryText
 import com.omnix.assistant.agent.memory.v2.Predicates
 import com.omnix.assistant.agent.memory.v2.Sensitivity
 import kotlinx.coroutines.sync.Mutex
@@ -122,11 +123,28 @@ class SaidMemory(
         return SaidExcerpts(text(open, cloud), text(secret, local), quote)
     }
 
+    /**
+     * Что человек сам говорил об этом: ответ его же словами, когда облако молчит (аудит 25.12: про
+     * переезд брата рассказали в чате, а «где живёт мой брат» без связи отвечало ошибкой).
+     * Последнее сказанное; на вопрос о прошлом — два последних раза. Старое впереди.
+     */
+    suspend fun told(question: String, about: String = question): List<SaidSegment> {
+        val asked = DirectQuestion(question, about)
+        if (!asked.isAnswerable || !asked.isPersonal) return emptyList()
+        return mutex.withLock { current().index.search(asked.topic) }.asSequence().take(BEST).map { it.segment }
+            .filter { it.turn.byUser && !RecallQuestion.startsAsQuestion(it.text) && asked.isAnsweredByWords(it.text) && !sensitive(it.text) }
+            .sortedWith(compareByDescending<SaidSegment> { it.turn.atMs }.thenByDescending { it.turn.id })
+            .distinctBy { MemoryText.normalize(it.text) }
+            .take(if (asked.asksAboutPast) TOLD_ABOUT_PAST else 1)
+            .toList().asReversed()
+    }
+
     companion object {
         fun sensitive(text: String): Boolean = MemoryPrivacy.classify(Predicates.NOTE, text, "") == Sensitivity.SENSITIVE
 
         /** Больше в самый большой объём всё равно не поместится. */
         private const val BEST = 80
+        private const val TOLD_ABOUT_PAST = 2
         private const val ASKED_RELEVANCE = 0.05f
         private const val HINT_RELEVANCE = 0.5f
         private const val QUOTE_RELEVANCE = 0.6f

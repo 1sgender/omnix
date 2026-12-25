@@ -250,8 +250,8 @@ class OmniMemoryManager @Inject constructor(
     }
 
     /** Что память может ответить сама, когда облако недоступно; null — ей сказать нечего. */
-    suspend fun answerOffline(text: String): OfflineAnswer? = withContext(Dispatchers.IO) {
-        v2()?.let { memory -> guarded(null) { memory.answerOffline(text) } }
+    suspend fun answerOffline(text: String, about: String = text): OfflineAnswer? = withContext(Dispatchers.IO) {
+        v2()?.let { memory -> guarded(null) { memory.answerOffline(text, about) } }
     }
 
     /**

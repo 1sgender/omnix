@@ -17,6 +17,7 @@ import com.omnix.assistant.agent.messages.mail.MailSpeech
 import com.omnix.assistant.agent.messages.sms.SmsInbox
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.model.ToolRisk
+import com.omnix.assistant.agent.tools.accessibility.OmnixAccessibilityService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -36,6 +37,9 @@ interface NotificationAccess {
 
     /** Стоит ли мессенджер на телефоне. */
     fun isInstalled(app: MessengerApp): Boolean = true
+
+    /** Открыт ли он сейчас на экране. */
+    fun isOpen(app: MessengerApp): Boolean = false
 }
 
 @Singleton
@@ -46,6 +50,7 @@ class AndroidNotificationAccess @Inject constructor(
     override fun openSettings(): Boolean = OmnixNotificationListener.openSettings(context)
     override fun isInstalled(app: MessengerApp): Boolean =
         app.packages.any { runCatching { context.packageManager.getPackageInfo(it, 0) }.isSuccess }
+    override fun isOpen(app: MessengerApp): Boolean = OmnixAccessibilityService.activePackage() in app.packages
 }
 
 internal object MessengerToolText {
@@ -71,8 +76,15 @@ internal object MessengerToolText {
     /** Кому ответить, не нашлось; для названного мессенджера — почему нельзя написать первым. */
     fun noTarget(app: MessengerApp?): String =
         if (app == null || app !in CHATS || app == MessengerApp.TELEGRAM) NO_TARGET
-        else "В ${app.label} я могу только ответить на новое сообщение, написать первым не умею. " +
-            "Такого сообщения сейчас нет. Могу отправить SMS или написать в Telegram."
+        else "${onlyReplies(app)} Такого сообщения сейчас нет. $OTHER_WAYS"
+
+    /** Написать первым просят там, где OMNIX умеет только отвечать. */
+    fun cannotStart(app: MessengerApp): String = "${onlyReplies(app)} $OTHER_WAYS"
+
+    private fun onlyReplies(app: MessengerApp) = "В ${app.label} я могу только ответить на новое сообщение, написать первым не умею."
+    private const val OTHER_WAYS = "Могу отправить SMS или написать в Telegram."
+
+    fun isChat(app: MessengerApp): Boolean = app in CHATS
 
     fun accessNeeded(access: NotificationAccess): ToolExecutionResult = ToolExecutionResult.userActionRequired(
         summary = if (access.openSettings()) ACCESS_NEEDED else ACCESS_NEEDED_NO_SCREEN,
@@ -85,6 +97,35 @@ internal object MessengerToolText {
     fun app(arguments: JsonObject): MessengerApp? = string(arguments, MessengerVoiceCommand.ARG_APP)?.let { raw ->
         MessengerApp.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) || it.label.equals(raw, ignoreCase = true) }
             ?: MessengerApp.fromSpoken(raw)
+    }
+}
+
+/** Просьбу написать в мессенджер ИИ понял как «ввести текст в активное поле»: объясняет, почему так не выйдет. */
+fun interface MessengerWriteCheck {
+    /** Ответ человеку вместо этих действий; null — пусть выполняются. */
+    fun refusal(phrase: String, toolIds: List<String>): String?
+
+    companion object {
+        val NONE = MessengerWriteCheck { _, _ -> null }
+    }
+}
+
+/**
+ * «Напиши в ватсап Давуту привет» без WhatsApp на телефоне предлагало «ввести в активное поле текст
+ * „привет“» (Alcatel, 25.12). Печатать есть куда, только когда сам мессенджер уже открыт.
+ */
+@Singleton
+class OpenMessengerWriteCheck @Inject constructor(private val access: NotificationAccess) : MessengerWriteCheck {
+
+    override fun refusal(phrase: String, toolIds: List<String>): String? {
+        if (toolIds.firstOrNull() != TYPE_TEXT) return null
+        val app = MessengerApp.fromSpoken(phrase)?.takeIf { MessengerToolText.isChat(it) } ?: return null
+        MessengerToolText.notInstalled(app, access)?.let { return "${it.summary}." }
+        return if (access.isOpen(app)) null else MessengerToolText.cannotStart(app)
+    }
+
+    private companion object {
+        const val TYPE_TEXT = "accessibility.type_text"
     }
 }
 

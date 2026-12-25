@@ -13,6 +13,7 @@
     <string name="music_action_stop">Stop</string>
     <string name="music_not_found">Couldn’t find «%1$s»</string>
     <string name="music_unavailable">Music isn’t reachable right now, try again later</string>
+    <string name="music_unavailable_vpn">Music isn\'t opening, most likely because of the VPN. Turn the VPN off and try again.</string>
 
     <string name="music_now_playing_label">Now playing</string>
     <string name="music_up_next">Up next</string>

@@ -3,6 +3,7 @@ package com.omnix.assistant.screen
 import android.app.UiAutomation
 import android.content.ComponentName
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.WindowInsets
@@ -26,6 +27,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -82,9 +84,11 @@ class OverAppsTest {
         val run = async(Dispatchers.Default) {
             hands.run(listOf(ScreenStep.Open(DEMO, "коты"), ScreenStep.Pick(1)))
         }
-        waitFor("капсула не появилась") { OmnixOverlay.bounds != null && sees("Главная") }
-        assertTrue("капсула закрыла часы", (OmnixOverlay.bounds?.top ?: 0) >= statusBarHeight())
-        delay(ANIMATION_MS)
+        // Только капсула: пока проверка читает чужой экран, OMNIX успевает пройти оба шага.
+        var capsule: Rect? = null
+        waitFor("капсула не появилась") { OmnixOverlay.bounds.also { capsule = it } != null }
+        assertTrue("капсула закрыла часы", (capsule?.top ?: 0) >= statusBarHeight())
+        delay(OPENING_MS)
         save("44_over_app_working")
 
         val result = run.await()
@@ -112,7 +116,9 @@ class OverAppsTest {
 
         assertEquals(result.summary, ToolExecutionStatus.USER_ACTION_REQUIRED, result.status)
         assertEquals("SCREEN_NEEDS_PERSON", result.error)
-        assertTrue("удаление нажато", sees("Главная"))
+        // Окно приложения становится активным чуть позже, чем OMNIX его прочитал.
+        waitFor("приложения нет на экране") { sees("Главная") || sees("Удалено") }
+        assertFalse("удаление нажато", sees("Удалено"))
     }
 
     @Test
@@ -181,7 +187,9 @@ class OverAppsTest {
     private companion object {
         /** Название приложения из манифеста тестов. */
         const val DEMO = "Пробный каталог"
-        const val ANIMATION_MS = 250L
+
+        /** Капсула появляется раньше приложения; для снимка нужны оба. */
+        const val OPENING_MS = 900L
         const val POLL_MS = 50L
         const val WAIT_MS = 15_000L
 

@@ -14,9 +14,10 @@ class IdentityCapabilitiesTest {
 
     @Test
     fun `identity prompt names every messenger OMNIX reads`() {
-        val prompt = AppConstants.IDENTITY_PROMPT
-        MessengerApp.entries.forEach { app ->
-            assertTrue("нет ${app.label} в списке умений", prompt.contains(app.label))
+        for (prompt in listOf(AppConstants.IDENTITY_PROMPT, AppConstants.IDENTITY_PROMPT_SHORT)) {
+            MessengerApp.entries.forEach { app ->
+                assertTrue("нет ${app.label} в списке умений", prompt.contains(app.label))
+            }
         }
     }
 
@@ -25,6 +26,7 @@ class IdentityCapabilitiesTest {
         val prompt = AppConstants.IDENTITY_PROMPT
         listOf("НЕ удаляешь", "«Конфиденциальность»", "Никогда не говори, что удалил").forEach { rule ->
             assertTrue("нет правила «$rule»", prompt.contains(rule))
+            assertTrue("модель на телефоне: нет правила «$rule»", AppConstants.IDENTITY_PROMPT_SHORT.contains(rule))
         }
     }
 

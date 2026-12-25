@@ -47,6 +47,9 @@ interface TalkMemory {
     suspend fun context(question: String, facts: Pair<String, String>, skip: Set<Long>, about: String = question): TalkContext =
         TalkContext(facts.first, facts.second)
 
+    /** Что человек сам говорил об этом: облако молчит, отвечают его же слова. Старое впереди. */
+    suspend fun told(question: String, about: String = question): List<SaidTurn> = emptyList()
+
     /** Ответ из облака пришёл — можно доразобрать просьбы, принятые без интернета. */
     fun onCloudAnswered() = Unit
 
@@ -106,6 +109,10 @@ class OmnixTalkMemory @Inject constructor(
         val search = background.async { said.recall(question, skip, cloud, RecallBudget(LOCAL_ASKED, HINT_CHARS), about) }
         val excerpts = withTimeoutOrNull(if (asked) WAIT_ASKED_MS else WAIT_HINT_MS) { search.await() } ?: SaidExcerpts()
         TalkContext(join(known, excerpts.cloud), join(facts.second, excerpts.localOnly), excerpts.quote?.let { it.turn.copy(text = it.text) })
+    }
+
+    override suspend fun told(question: String, about: String): List<SaidTurn> = withContext(Dispatchers.Default) {
+        if (!settings.current().enabled) emptyList() else said.told(question, about).map { it.turn.copy(text = it.text) }
     }
 
     override fun onCloudAnswered() {

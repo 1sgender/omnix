@@ -4,6 +4,8 @@ import com.omnix.assistant.agent.decision.ExecutionRequest
 import com.omnix.assistant.agent.decision.PrivacyLevel
 import com.omnix.assistant.agent.decision.RequestSource
 import com.omnix.assistant.core.dispatcher.CoroutineDispatchers
+import com.omnix.assistant.domain.models.Message
+import com.omnix.assistant.domain.models.MessageRole
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicBoolean
@@ -368,6 +371,37 @@ class OnDeviceLocalAiTest {
     }
 
     /** Инференс не должен идти на Main-потоке. */
+    private val musk = listOf(
+        Message(role = MessageRole.USER, text = "кто такой Илон Маск"),
+        Message(role = MessageRole.ASSISTANT, text = "Илон Маск — предприниматель, глава Tesla и SpaceX.")
+    )
+
+    /** Владелец 25.12: «а локал ии понимает?» Модель на телефоне прошлых реплик не видела. */
+    @Test
+    fun `the phone model sees the previous exchange when the question leans on it`() {
+        fun prompt(text: String, history: List<Message> = musk) = OmniLocalPromptBuilder().build(request(text).copy(history = history))
+
+        for (followUp in listOf("а чем он занимается?", "почему?", "а подробнее")) {
+            val built = prompt(followUp)
+            assertTrue(followUp, built.indexOf("кто такой Илон Маск") in 0 until built.indexOf("глава Tesla"))
+            assertTrue(followUp, built.indexOf("глава Tesla") < built.lastIndexOf(followUp))
+        }
+        assertFalse("отдельный вопрос", prompt("посоветуй книгу на вечер").contains("Илон Маск"))
+        assertFalse("ответа ещё не было", prompt("а чем он занимается?", musk.take(1)).contains("Илон Маск"))
+    }
+
+    @Test
+    fun `the prompt leaves room for the answer`() {
+        val memory = (1..30).joinToString("\n") { "- запись номер $it: любит гулять вечером у моря" }
+        val long = musk.map { it.copy(text = it.text.repeat(20)) }
+        for (history in listOf(emptyList(), long)) {
+            val built = OmniLocalPromptBuilder().build(request("а что он любит?").copy(history = history, memoryContext = memory))
+            assertTrue("${built.length}", built.length <= 2800)
+            assertTrue("первая запись на месте", built.contains("запись номер 1: любит гулять вечером у моря"))
+            assertFalse("последняя не поместилась", built.contains("запись номер 30"))
+        }
+    }
+
     @Test
     fun `inference does not run on main dispatcher`() = runBlocking {
         val threadNames = mutableListOf<String>()

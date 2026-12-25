@@ -19,6 +19,7 @@ import com.omnix.assistant.agent.media.hinlen.HlTrack
 import com.omnix.assistant.agent.media.hinlen.MusicFailure
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.model.ToolRisk
+import com.omnix.assistant.core.network.isVpnOn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -131,7 +132,7 @@ class MusicSearchTool @Inject constructor(
                 context.getString(R.string.music_not_found, style?.spokenRu ?: query), "MUSIC_NOT_FOUND"
             )
             MusicFailure.UNAVAILABLE -> ToolExecutionResult.failure(
-                context.getString(R.string.music_unavailable), "MUSIC_UNAVAILABLE"
+                musicUnavailable(context), "MUSIC_UNAVAILABLE"
             )
         }
     }
@@ -172,3 +173,7 @@ class MusicSearchTool @Inject constructor(
         }
     }
 }
+
+/** Почему музыка не открылась: с включённым VPN дело почти всегда в нём. */
+internal fun musicUnavailable(context: Context): String =
+    context.getString(if (context.isVpnOn()) R.string.music_unavailable_vpn else R.string.music_unavailable)

@@ -2,6 +2,7 @@ package com.omnix.assistant.agent.decision
 
 import com.omnix.assistant.agent.journal.JournalStorage
 import com.omnix.assistant.agent.journal.JournalStore
+import com.omnix.assistant.agent.tools.communication.MessengerWriteCheck
 import com.omnix.assistant.agent.tools.productivity.JournalTool
 import com.omnix.assistant.agent.tools.productivity.ReminderTool
 import com.omnix.assistant.agent.messages.IncomingMessageStore
@@ -36,6 +37,8 @@ import com.omnix.assistant.agent.model.ToolCall
 import com.omnix.assistant.agent.registry.ToolRegistry
 import com.omnix.assistant.agent.safety.ToolPermissionManager
 import com.omnix.assistant.core.result.Resource
+import com.omnix.assistant.domain.models.Message
+import com.omnix.assistant.domain.models.MessageRole
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -174,7 +177,8 @@ class ExecutionDecisionEngineTest {
         config: ExecutionDecisionConfig = ExecutionDecisionConfig(),
         autoChat: AutoChatState = AutoChatState(),
         pc: PcCommands = PcCommands.NONE,
-        phoneMemory: PhoneMemory = PhoneMemory.NONE
+        phoneMemory: PhoneMemory = PhoneMemory.NONE,
+        messengerCheck: MessengerWriteCheck = MessengerWriteCheck.NONE
     ): ExecutionDecisionEngine {
         val registry = ToolRegistry(tools, ToolDiscoveryEngine(SemanticTextMatcher()))
         val toolExecutor = ToolExecutor(registry, ToolPermissionManager(FakeCapabilityRegistry.create()))
@@ -195,7 +199,8 @@ class ExecutionDecisionEngineTest {
             journal = journal,
             autoChat = autoChat,
             pc = pc,
-            phoneMemory = phoneMemory
+            phoneMemory = phoneMemory,
+            messengerCheck = messengerCheck
         )
     }
 
@@ -1414,7 +1419,7 @@ class ExecutionDecisionEngineTest {
 
     // ------------------------------------------------ облако молчит, а ответ записан (аудит 24.12)
 
-    private val brother = PhoneMemory { if ("брат" in it) "ПАМЯТЬ" else null }
+    private val brother = PhoneMemory { question, _ -> if ("брат" in question) "ПАМЯТЬ" else null }
 
     @Test
     fun `memory answers while the cloud is silent, before the phone model`() = runBlocking {
@@ -1440,9 +1445,36 @@ class ExecutionDecisionEngineTest {
         }
     }
 
+    /** ИИ понял «напиши в ватсап Давуту» как «ввести текст в активное поле» (аудит 25.12). */
+    @Test
+    fun `typing instead of a message is replaced by an explanation`() = runBlocking {
+        val plan = ExecutionPlan(
+            goal = "написать",
+            explanation = "",
+            steps = listOf(PlanStep("ввод", ToolCall("accessibility.type_text", buildJsonObject { put("text", "привет") })))
+        )
+        val check = MessengerWriteCheck { phrase, tools ->
+            assertEquals(listOf("accessibility.type_text"), tools)
+            if ("ватсап" in phrase) "WhatsApp не установлен на этом телефоне." else null
+        }
+        val result = buildEngine(agent = FakeAgent(planForLlmOutput = plan), messengerCheck = check).execute(request("напиши в ватсап Давуту привет"))
+        assertEquals("WhatsApp не установлен на этом телефоне.", (result as ExecutionResult.Success).text)
+    }
+
+    /** «А где он жил раньше?» без прошлого вопроса отвечало про чужие ключи (аудит 25.12). */
+    @Test
+    fun `a follow-up reaches the memory together with the question before it`() = runBlocking {
+        var seen: Pair<String, String>? = null
+        val memory = PhoneMemory { question, about -> "ПАМЯТЬ".also { seen = question to about } }
+        val history = listOf(Message(role = MessageRole.USER, text = "где живёт мой брат"), Message(role = MessageRole.ASSISTANT, text = "В Ашхабаде"))
+        buildEngine(cloudAi = FakeCloudAi(available = false), phoneMemory = memory)
+            .execute(request("а где он жил раньше").copy(history = history))
+        assertEquals("а где он жил раньше" to "где живёт мой брат\nа где он жил раньше", seen)
+    }
+
     @Test
     fun `memory does not replace a working cloud, a refusal or an action`() = runBlocking {
-        val always = PhoneMemory { "ПАМЯТЬ" }
+        val always = PhoneMemory { _, _ -> "ПАМЯТЬ" }
         val answered = buildEngine(cloudAi = SlowCloudAi(delayMs = 10L), config = quickSilence, phoneMemory = always)
             .execute(request("где живёт мой брат?"))
         assertEquals("Облачный ответ", (answered as ExecutionResult.Success).text)

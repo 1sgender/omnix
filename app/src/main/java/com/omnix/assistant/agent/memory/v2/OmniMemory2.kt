@@ -105,10 +105,12 @@ class OmniMemory2(
     /**
      * Облако не отвечает: «запомни …» выполняется и без него, а на вопрос о записанном отвечает сама
      * запись (аудит 24.12: без сервера на обе просьбы звучало только «нет соединения»).
+     *
+     * @param about вопрос вместе с прошлым, если этот на него ссылается («а где он жил раньше?»).
      */
-    suspend fun answerOffline(text: String): OfflineAnswer? {
+    suspend fun answerOffline(text: String, about: String = text): OfflineAnswer? {
         if (!preferences().enabled) return null
-        val told = MemoryExtractionEngine.rememberTarget(text) ?: return OfflineMemory(search, retriever).answer(text)
+        val told = MemoryExtractionEngine.rememberTarget(text) ?: return OfflineMemory(search, retriever).answer(text, about)
         rememberExplicit(told)
         return OfflineAnswer.Remembered(told)
     }

@@ -13,10 +13,10 @@ class OfflineAnswerTest {
     private val memory = OmniMemory2(InMemoryMemoryStore(), nowMs = { now })
 
     private fun say(text: String) = runBlocking { memory.processTurn(text, emptyList()); now += 60_000 }
-    private fun answer(text: String) = runBlocking { memory.answerOffline(text) }
+    private fun answer(text: String, before: String? = null) = runBlocking { memory.answerOffline(text, if (before == null) text else "$before\n$text") }
 
-    private fun known(question: String, vararg expected: String, past: Boolean = false) {
-        val answer = answer(question)
+    private fun known(question: String, vararg expected: String, past: Boolean = false, before: String? = null) {
+        val answer = answer(question, before)
         assertTrue("$question → $answer", answer is OfflineAnswer.Known)
         val all = (answer as OfflineAnswer.Known).facts.joinToString("; ").lowercase()
         for (part in expected) assertTrue("$question → $all", part.lowercase() in all)
@@ -85,6 +85,34 @@ class OfflineAnswerTest {
             "Какая столица Франции?", "Что такое фотосинтез?", "Расскажи анекдот", "Где находится Эйфелева башня?",
             "Сколько стоит дача в Ашхабаде?", "Когда мой день рождения?", "Спасибо"
         ).forEach { assertNull("$it → ${answer(it)}", answer(it)) }
+    }
+
+    /** Аудит 25.12: на «как приготовить плов» звучало «любит зелёный чай», на «где он жил раньше» — про ключи. */
+    @Test
+    fun `a shared theme is not an answer`() {
+        say("Я люблю зелёный чай")
+        say("Я каждый день в 9 утра пью витамины")
+        answer("запомни, что запасные ключи от дома у Мурата")
+        answer("запомни, что моя машина стоит на парковке у рынка")
+        listOf(
+            "как приготовить плов", "Как мне приготовить чай?", "что поесть на ужин?", "сколько стоит машина", "а где он жил раньше",
+            "где купить дом?", "какая столица Австралии?", "как пить витамины?"
+        ).forEach { assertNull("$it → ${answer(it)}", answer(it)) }
+        assertNull(answer("а где он жил раньше", before = "где живёт мой брат"))
+        assertNull(answer("а сколько ему лет?", before = "где запасные ключи"))
+
+        known("у кого запасные ключи", "Мурат")
+        known("где стоит моя машина?", "парковке")
+    }
+
+    /** Признак из прошлого вопроса на этот не переносится: «он» — не я, а «где» — не «как зовут». */
+    @Test
+    fun `a follow-up is about the same thing but not the same question`() {
+        say("Я живу в Мары")
+        answer("запомни, что моего брата зовут Мурад")
+        assertNull(answer("а где он живёт?", before = "Где я живу?"))
+        assertNull(answer("а где он живёт?", before = "Как зовут моего брата?"))
+        known("а где они лежат?".also { answer("запомни, что ключи от дачи лежат под ковриком") }, "ковриком", before = "где ключи от дачи")
     }
 
     @Test

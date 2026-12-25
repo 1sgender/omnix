@@ -112,7 +112,12 @@ object MemoryText {
     private fun matchesConcept(token: String, pattern: String): Boolean =
         if (pattern.startsWith("=")) token == pattern.substring(1) else token.startsWith(pattern)
 
+    /** Одна основа у двух слов: совпадает или одно — начало другого (не короче четырёх букв). */
+    fun sameStem(a: String, b: String): Boolean =
+        a == b || (a.length >= MIN_COMMON && b.length >= MIN_COMMON && (a.startsWith(b) || b.startsWith(a)))
+
     private const val MIN_STEM = 3
+    private const val MIN_COMMON = 4
 
     val STOP_WORDS: Set<String> = setOf(
         // ru
