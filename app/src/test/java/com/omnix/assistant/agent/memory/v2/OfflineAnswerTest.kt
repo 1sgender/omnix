@@ -59,6 +59,23 @@ class OfflineAnswerTest {
         known("Где я жил раньше?", "Мары", past = true)
     }
 
+    /** Ответить городом самого человека на вопрос о другом — хуже, чем промолчать. */
+    @Test
+    fun `a question about someone else is never answered with facts about the person`() {
+        say("Я живу в Мары")
+        say("Я переехал в Ашхабад")
+        listOf(
+            "Где он живёт?", "А где он жил раньше?", "Где живёт мой брат?", "Где она живёт?", "Где живёт Мурад?",
+            "Where does he live?", "Where does my brother live?", "Ol nirede ýaşaýar?", "O nerede yaşıyor?"
+        ).forEach { assertNull("$it → ${answer(it)}", answer(it)) }
+
+        answer("Запомни, что моего брата зовут Мурад и он живёт в Туркменабаде")
+        say("Мой брат переехал в Мары")
+        known("Где живёт мой брат?", "Туркменабад")
+        known("Как зовут моего брата?", "Мурад")
+        known("Где я живу?", "Ашхабад")
+    }
+
     @Test
     fun `unrelated questions and plain talk get no answer`() {
         say("Меня зовут Аман")
