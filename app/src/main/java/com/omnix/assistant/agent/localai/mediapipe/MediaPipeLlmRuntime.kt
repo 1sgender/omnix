@@ -144,6 +144,7 @@ class MediaPipeLlmRuntime(
         activeSession.set(session)
 
         try {
+            Log.i(TAG, "prompt | chars=${prompt.length} | tokens=${engine.sizeInTokens(prompt)}")
             session.addQueryChunk(prompt)
 
             val text = suspendCancellableCoroutine { continuation ->

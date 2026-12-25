@@ -246,6 +246,7 @@ abstract class SecurityAndNetworkBindingModule {
     @Binds @IntoSet abstract fun bindPcPowerTool(tool: com.omnix.assistant.agent.pc.PcPowerTool): OmniTool
     @Binds @IntoSet abstract fun bindAutoChatStopTool(tool: com.omnix.assistant.agent.tools.communication.AutoChatStopTool): OmniTool
     @Binds abstract fun bindNotificationAccess(impl: AndroidNotificationAccess): NotificationAccess
+    @Binds abstract fun bindMessengerWriteCheck(impl: OpenMessengerWriteCheck): MessengerWriteCheck
     // Весь ящик SMS телефона (READ_SMS) и почта по IMAP с паролем приложения.
     // Журнал фраз, которые быстрый разбор не понял (только на телефоне).
     @Binds abstract fun bindRouterMissLog(

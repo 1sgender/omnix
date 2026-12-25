@@ -2,6 +2,9 @@ package com.omnix.assistant.agent.tools.media
 
 import android.content.Context
 import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.media.hinlen.HinlenClient
 import com.omnix.assistant.agent.media.hinlen.HinlenPlayer
@@ -37,6 +40,7 @@ class MediaControlToolTest {
         every { ctx.getSystemService(Context.AUDIO_SERVICE) } returns audio
         every { ctx.getString(R.string.music_now_playing, *anyVararg()) } returns "PLAYING"
         every { ctx.getString(R.string.music_unavailable) } returns "UNAVAILABLE"
+        every { ctx.getString(R.string.music_unavailable_vpn) } returns "VPN"
     }
     private val client = mockk<HinlenClient>()
     private val player = mockk<HinlenPlayer>(relaxed = true)
@@ -67,6 +71,21 @@ class MediaControlToolTest {
         assertFalse(result.isSuccess)
         assertEquals("UNAVAILABLE", result.summary)
         coVerify(exactly = 0) { player.play(any()) }
+    }
+
+    /** Музыка отвечает только внутри страны: «попробуй позже» с включённым VPN не помогает (аудит 25.12). */
+    @Test
+    fun `with a VPN on the answer names the VPN`() {
+        val network = mockk<Network>()
+        val connectivity = mockk<ConnectivityManager> {
+            every { activeNetwork } returns network
+            every { getNetworkCapabilities(network) } returns mockk { every { hasTransport(NetworkCapabilities.TRANSPORT_VPN) } returns true }
+        }
+        every { context.getSystemService(Context.CONNECTIVITY_SERVICE) } returns connectivity
+        every { player.isActive } returns false
+        coEvery { client.top() } returns HlResult.Unavailable
+
+        assertEquals("VPN", control("play").summary)
     }
 
     @Test

@@ -13,6 +13,7 @@
     <string name="music_action_stop">Тоқтату</string>
     <string name="music_not_found">«%1$s» табылмады</string>
     <string name="music_unavailable">Музыка қазір қолжетімсіз, кейінірек көріңіз</string>
+    <string name="music_unavailable_vpn">Музыка ашылмай тұр, VPN кедергі жасап тұрған болуы мүмкін. VPN-ді өшіріп, қайталап көріңіз.</string>
 
     <string name="music_now_playing_label">Қазір ойнап тұр</string>
     <string name="music_up_next">Кезекте</string>

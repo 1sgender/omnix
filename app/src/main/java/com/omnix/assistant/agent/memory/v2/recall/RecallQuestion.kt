@@ -64,7 +64,15 @@ data class RecallQuestion(val topic: String, val asksToRecall: Boolean, val shap
             RegexOption.IGNORE_CASE
         )
 
+        private val ASKED_FIRST = Regex(
+            "^\\s*(?:(?:а|и|ну|так|слушай|скажи|напомни|and|so)[,\\s]+)?(?:(?:у|в|во|на|о|об|с|со|до|из|от|по|за|к|для)\\s+)?" + ASKING.pattern,
+            RegexOption.IGNORE_CASE
+        )
+
         fun isQuestion(text: String): Boolean = text.trimEnd().endsWith("?") || ASKING.containsMatchIn(text)
+
+        /** Реплика сама — вопрос («где живёт мой брат»), а не рассказ, в котором есть «что» или «где». */
+        fun startsAsQuestion(text: String): Boolean = text.trimEnd().endsWith("?") || ASKED_FIRST.containsMatchIn(text)
 
         fun of(text: String): RecallQuestion {
             val topic = text.replace(TALK, " ").replace(QUESTION, " ").trim().takeIf { rest -> rest.any { it.isLetterOrDigit() } }.orEmpty()

@@ -59,6 +59,7 @@
     <!-- Прошлые разговоры и просьбы «забудь», «не запоминай», «пока не используй» -->
     <string name="omnix_memory_offline">Бұлт жауап бермейді, жадымдағыны айтамын: %1$s.</string>
     <string name="omnix_memory_offline_past">Бұлт жауап бермейді. Жадымда бұрын былай болған: %1$s.</string>
+    <string name="omnix_memory_offline_said">Бұлт жауап бермейді, сондықтан өз сөзіңізбен. %1$s</string>
     <string name="omnix_memory_quote">%1$s сіз былай дедіңіз: «%2$s»</string>
     <string name="omnix_memory_forgotten">Жақсы, мұны енді еске алмаймын және пайдаланбаймын. Жазба телефонда қалды: оны «Мен», «Жад» бөлімінде қайтаруға болады.</string>
     <string name="omnix_memory_not_kept">Жақсы, мұны есте сақтамаймын және кейін айтпаймын.</string>

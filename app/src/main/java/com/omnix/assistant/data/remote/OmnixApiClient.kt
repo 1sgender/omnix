@@ -1,6 +1,7 @@
 package com.omnix.assistant.data.remote
 
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import com.omnix.assistant.agent.decision.AiTier
 import com.omnix.assistant.agent.tools.intelligence.ServerSearchOutcome
 import com.omnix.assistant.agent.tools.intelligence.ServerSearchResult
@@ -13,6 +14,7 @@ import com.omnix.assistant.core.license.QuotaExceeded
 import com.omnix.assistant.core.license.ServerBusy
 import com.omnix.assistant.core.network.CloudProcessingMonitor
 import com.omnix.assistant.core.network.ResponseBodyTooLargeException
+import com.omnix.assistant.core.network.SpareConnection
 import com.omnix.assistant.core.network.readUtf8Bounded
 import com.omnix.assistant.core.request.RequestIds
 import com.omnix.assistant.core.result.Resource
@@ -220,6 +222,9 @@ class OmnixApiClient @Inject constructor(
          */
         const val CALL_TIMEOUT_SECONDS: Long = 30L
 
+        /** Обычно ответ приходит за 1–4 с даже через VPN; дольше — вопрос, скорее всего, застрял по дороге. */
+        private const val REPEAT_AFTER_MS = 5_000L
+
         /** Фото и файлы по медленной сети идут дольше самого ответа: чек на 40 КБ шёл через VPN 14–64 с (24.12). */
         const val UPLOAD_TIMEOUT_SECONDS: Long = 60L
 
@@ -242,6 +247,12 @@ class OmnixApiClient @Inject constructor(
         .followSslRedirects(false)
         .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
+
+    /** Застрявший в VPN вопрос повторяется по новому соединению. */
+    private val spareConnection = SpareConnection(apiHttpClient)
+
+    @VisibleForTesting
+    internal var repeatAfterMs = REPEAT_AFTER_MS
 
     /** VPN принимает фото сразу, а передаёт минуту: всё это время от сервера тишина, и она не должна обрывать запрос. */
     private val uploadHttpClient = (CALL_TIMEOUT_SECONDS + UPLOAD_TIMEOUT_SECONDS).let { seconds ->
@@ -330,6 +341,8 @@ class OmnixApiClient @Inject constructor(
 
         val hasFiles = images.isNotEmpty() || attachments.isNotEmpty() || documents.isNotEmpty()
         val waitSeconds = CALL_TIMEOUT_SECONDS + if (hasFiles) UPLOAD_TIMEOUT_SECONDS else 0L
+        // Поиск в интернете, Pro и файлы и без потерь думают дольше: повтор удвоил бы их расход зря.
+        val mayRepeat = !hasFiles && !requiresWeb && tier != AiTier.PRO && !callContext.service
 
         val request = Request.Builder()
             .url("$BASE_URL$EXECUTE_PATH")
@@ -358,32 +371,15 @@ class OmnixApiClient @Inject constructor(
             // call.cancel() → CancellationException проходит через finally).
             cloudMonitor.requestStarted()
             try {
-                suspendCancellableCoroutine<Resource<String>> { cont ->
-                    val call = (if (hasFiles) uploadHttpClient else apiHttpClient).newCall(request)
-                    cont.invokeOnCancellation { call.cancel() }
-                    call.enqueue(object : Callback {
-                        override fun onFailure(call: Call, e: IOException) {
-                            if (!cont.isActive) return
-                            Log.w(TAG, "api failure | requestId=$effectiveRequestId | type=${e.javaClass.simpleName}")
-                            cont.resume(exceptionToResource(e, effectiveRequestId))
-                        }
-
-                        override fun onResponse(call: Call, response: Response) {
-                            if (!cont.isActive) {
-                                response.close()
-                                return
-                            }
-                            try {
-                                response.use { resp ->
-                                    val body = resp.body?.readUtf8Bounded(MAX_RESPONSE_BYTES).orEmpty()
-                                    Log.i(TAG, "api response | requestId=$effectiveRequestId | http=${resp.code}")
-                                    cont.resume(parseHttpResponse(resp, body, callContext))
-                                }
-                            } catch (t: Throwable) {
-                                if (cont.isActive) cont.resumeWithException(t) else throw t
-                            }
-                        }
-                    })
+                if (mayRepeat) {
+                    val startedAt = System.nanoTime()
+                    spareConnection.ask(repeatAfterMs, ::isFinal) { client ->
+                        // Срок у вопроса один: повтор получает то, что от него осталось.
+                        val spentMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt)
+                        send(client.newCall(request), callContext, TimeUnit.SECONDS.toMillis(CALL_TIMEOUT_SECONDS) - spentMs)
+                    }
+                } else {
+                    send((if (hasFiles) uploadHttpClient else apiHttpClient).newCall(request), callContext)
                 }
             } finally {
                 cloudMonitor.requestFinished()
@@ -396,6 +392,42 @@ class OmnixApiClient @Inject constructor(
             Resource.Error(e, errorTexts.local(ApiErrorTexts.Local.REQUEST_FAILED))
         }
     }
+
+    /** Обрыв связи и перегрузка — не ответ: второе соединение ещё может его принести. */
+    private fun isFinal(result: Resource<String>): Boolean {
+        val problem = (result as? Resource.Error)?.exception ?: return true
+        return problem !is IOException && (problem as? OmnixApiException)?.code !in ServerBusy.CODES
+    }
+
+    /** Отправляет готовый запрос; отмена корутины отменяет и его. */
+    private suspend fun send(call: Call, context: CallContext, timeoutMs: Long? = null): Resource<String> =
+        suspendCancellableCoroutine { cont ->
+            timeoutMs?.let { call.timeout().timeout(it, TimeUnit.MILLISECONDS) }
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (!cont.isActive) return
+                    Log.w(TAG, "api failure | requestId=${context.requestId} | type=${e.javaClass.simpleName}")
+                    cont.resume(exceptionToResource(e, context.requestId))
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    if (!cont.isActive) {
+                        response.close()
+                        return
+                    }
+                    try {
+                        response.use { resp ->
+                            val body = resp.body?.readUtf8Bounded(MAX_RESPONSE_BYTES).orEmpty()
+                            Log.i(TAG, "api response | requestId=${context.requestId} | http=${resp.code}")
+                            cont.resume(parseHttpResponse(resp, body, context))
+                        }
+                    } catch (t: Throwable) {
+                        if (cont.isActive) cont.resumeWithException(t) else throw t
+                    }
+                }
+            })
+        }
 
     /**
      * Распознавание одной фразы на сервере (Whisper): текст и язык. Нужно

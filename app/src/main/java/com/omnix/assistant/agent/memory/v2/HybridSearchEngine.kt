@@ -182,7 +182,7 @@ class LexicalProfile private constructor(val stems: Set<String>, val concepts: S
     /** 0..1: доля слов запроса, найденных в факте, или общие понятия между языками. */
     fun similarity(query: LexicalProfile): Float {
         if (query.stems.isEmpty() && query.concepts.isEmpty()) return 0f
-        val stemHits = query.stems.count { q -> stems.any { f -> sameStem(q, f) } }
+        val stemHits = query.stems.count { q -> stems.any { f -> MemoryText.sameStem(q, f) } }
         val stemScore = if (query.stems.isEmpty()) 0f else stemHits.toFloat() / query.stems.size
         val conceptHits = query.concepts.count { it in concepts }
         val conceptScore = if (query.concepts.isEmpty()) 0f else conceptHits.toFloat() / query.concepts.size
@@ -191,11 +191,7 @@ class LexicalProfile private constructor(val stems: Set<String>, val concepts: S
 
     companion object {
         private const val CONCEPT_WEIGHT = 0.8f
-        private const val MIN_PREFIX = 4
 
         fun of(text: String): LexicalProfile = LexicalProfile(MemoryText.stems(text).toSet(), MemoryText.concepts(text))
-
-        private fun sameStem(a: String, b: String): Boolean =
-            a == b || (a.length >= MIN_PREFIX && b.length >= MIN_PREFIX && (a.startsWith(b) || b.startsWith(a)))
     }
 }

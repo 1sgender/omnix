@@ -122,6 +122,7 @@ data class ServerBusy(val retryAfterSeconds: Int?, val aiOverloaded: Boolean) {
     companion object {
         const val CODE_SERVER_BUSY = "SERVER_BUSY"
         const val CODE_PROVIDERS = "ALL_PROVIDERS_UNAVAILABLE"
+        val CODES = setOf(CODE_SERVER_BUSY, CODE_PROVIDERS)
         const val CODE_PROVIDER = "PROVIDER_UNAVAILABLE"
         private const val DEFAULT_WAIT_SECONDS = 5
         private const val MAX_WAIT_SECONDS = 120

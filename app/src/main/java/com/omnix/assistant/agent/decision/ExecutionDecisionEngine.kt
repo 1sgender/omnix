@@ -30,6 +30,7 @@ import com.omnix.assistant.agent.pc.PcCommand
 import com.omnix.assistant.agent.pc.PcCommands
 import com.omnix.assistant.agent.pc.PcPowerTool
 import com.omnix.assistant.agent.tools.communication.AutoChatTool
+import com.omnix.assistant.agent.tools.communication.MessengerWriteCheck
 import com.omnix.assistant.agent.model.ToolExecutionStatus
 import com.omnix.assistant.agent.tools.productivity.ReminderTool
 import com.omnix.assistant.core.result.Resource
@@ -37,6 +38,7 @@ import com.omnix.assistant.voice.bargein.BargeInPhrases
 import com.omnix.assistant.agent.localai.LocalReplyGuard
 import com.omnix.assistant.data.remote.ApiErrorTexts
 import com.omnix.assistant.data.remote.NetworkErrorMessages
+import com.omnix.assistant.domain.chat.FollowUp
 import com.omnix.assistant.domain.files.ChatAttachmentCodec
 import com.omnix.assistant.domain.files.ChatImageCodec
 import kotlinx.coroutines.CancellationException
@@ -124,7 +126,9 @@ class ExecutionDecisionEngine @Inject constructor(
     // Компьютер в домашней сети и Claude Code на нём.
     private val pc: PcCommands = PcCommands.NONE,
     // Память на телефоне: облако молчит, а ответ записан.
-    private val phoneMemory: PhoneMemory = PhoneMemory.NONE
+    private val phoneMemory: PhoneMemory = PhoneMemory.NONE,
+    // «Напиши в ватсап …», а мессенджера нет или он закрыт.
+    private val messengerCheck: MessengerWriteCheck = MessengerWriteCheck.NONE
 ) {
 
     private val commandGate = CommandCheckGate { latency.nowMs() }
@@ -1117,6 +1121,10 @@ class ExecutionDecisionEngine @Inject constructor(
                     Log.i(TAG, "route=BLOCKED reason=MEMORY_IS_NOT_DELETED")
                     return messengerText(request, MEMORY_IS_NOT_DELETED)
                 }
+                llmPlan?.let { plan -> messengerCheck.refusal(request.text, plan.steps.map { it.toolCall.toolId }) }?.let { why ->
+                    Log.i(TAG, "route=BLOCKED reason=TYPING_WITHOUT_MESSENGER")
+                    return messengerText(request, why)
+                }
                 // «Сделай ярче экран на компьютере»: ИИ знает только инструменты телефона (23.12).
                 if (llmPlan != null && PcCommand.isAboutPc(request.text) &&
                     llmPlan.steps.any { step -> PHONE_TOOLS.any { step.toolCall.toolId.startsWith(it) } }
@@ -1314,7 +1322,7 @@ class ExecutionDecisionEngine @Inject constructor(
     private suspend fun memoryAnswer(request: ExecutionRequest): ExecutionResult.Success? {
         if (cloudOnlyTask(request) != null) return null
         val text = try {
-            phoneMemory.answer(request.text)
+            phoneMemory.answer(request.text, FollowUp.searchText(request.text, request.history))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

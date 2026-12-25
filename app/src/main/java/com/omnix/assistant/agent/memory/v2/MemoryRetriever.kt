@@ -45,11 +45,13 @@ object MemoryIntentDetector {
             "|what do you (?:know|remember) about me|what do you remember|tell me about (?:me|myself)" +
             "|men hakda name bil|meni name bil)"
     )
-    private val FIRST_PERSON = re("$B(я|мне|меня|мной|мой|моя|мое|моё|мои|моих|моим|моему|у меня|men|menin|mana|mende|meni|i|me|my|mine|myself)(?![\\p{L}\\p{N}])")
+    private val FIRST_PERSON = re("$B(я|мне|меня|мной|мой|моя|мое|моё|мои|моих|моим|моими|моему|моего|моем|моей|мою|у меня|men|menin|mana|mende|meni|i|me|my|mine|myself)(?![\\p{L}\\p{N}])")
     private val REMEMBER = re("$B(помнишь|напомни|ты знаешь|remember|do you know|yadyňda|yadynda)")
     /** Просьба о совете — про самого пользователя, даже без «мне»: «посоветуй, как высыпаться». */
     private val ADVICE = re("$B(посоветуй|подскажи|помоги|порекомендуй|advise|recommend|suggest|help me|maslahat ber|kömek et|komek et)")
     private val FAMILY_WORD = re("$B(мам|пап|жен|муж|сын|доч|брат|сестр|бабушк|дедушк|ejem|kakam|ayalym|adamym|oglum|gyzym|mom|dad|wife|husband|son|daughter|brother|sister)")
+
+    private val NAME_WORD = re("(зовут|имя|name|ady)")
 
     private data class Cue(val pattern: Regex, val predicates: Set<String>, val subject: String? = null)
 
@@ -92,6 +94,14 @@ object MemoryIntentDetector {
         "car" to setOf(FactCategory.POSSESSION, FactCategory.GOAL)
     )
 
+    /** Спрашивают о своей жизни: «мой», «у меня», «помнишь» или кто-то из семьи. */
+    fun isPersonal(query: String): Boolean = TypoFix.apply(MemoryText.fold(MemoryText.normalize(query))).let { n ->
+        FIRST_PERSON.containsMatchIn(n) || REMEMBER.containsMatchIn(n) || FAMILY_WORD.containsMatchIn(n)
+    }
+
+    /** «Как зовут …»: спрашивают имя. */
+    fun asksName(query: String): Boolean = NAME_WORD.containsMatchIn(TypoFix.apply(MemoryText.fold(MemoryText.normalize(query))))
+
     /**
      * @param projects субъект → имя проекта, как его называет пользователь.
      */
@@ -125,7 +135,7 @@ object MemoryIntentDetector {
             }
         }
         // «Как зовут мою маму?» — имя человека из семьи.
-        if (Regex("(зовут|имя|name|ady)").containsMatchIn(n)) {
+        if (NAME_WORD.containsMatchIn(n)) {
             val role = ROLE_CUES.entries.firstOrNull { it.value.containsMatchIn(n) }?.key
             if (role != null) {
                 return MemoryIntent(MemoryIntentKind.SELF_FACT, predicates = setOf(Predicates.NAME), subjects = setOf(Subjects.person(role)), maxFacts = 2)

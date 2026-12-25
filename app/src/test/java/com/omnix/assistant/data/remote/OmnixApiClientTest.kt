@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
@@ -441,6 +442,65 @@ class OmnixApiClientTest {
         assertTrue(result is Resource.Error)
         assertFalse(cloudMonitor.active.first())
         assertEquals(0, server.requestCount)
+    }
+
+    // ------------------------------------------------ вопрос застрял в VPN (Alcatel, 25.12)
+
+    private val answer = MockResponse().setBody("""{"success":true,"text":"Канберра","executionType":"CLOUD_AI","requestId":"r"}""")
+    private val stuck = MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)
+
+    private fun ask(requiresWeb: Boolean = false, tier: AiTier = AiTier.FLASH, source: String = "CHAT") = runBlocking {
+        withTimeoutOrNull(5_000) { client.execute("столица Австралии", source, "NORMAL", requiresWeb, tier = tier, requestId = "omx_1") }
+    }
+
+    @Test
+    fun `a stuck question is asked again on a new connection and the next one stays there`() {
+        client.repeatAfterMs = 200
+        listOf(stuck, answer, answer).forEach(server::enqueue)
+
+        assertEquals(Resource.Success("Канберра"), ask())
+        val (first, second) = server.takeRequest() to server.takeRequest()
+        assertEquals("новое соединение", 0, second.sequenceNumber)
+        assertEquals("тот же вопрос", first.body.readUtf8(), second.body.readUtf8())
+        assertEquals("срок у вопроса один", first.getHeader("X-Request-Deadline"), second.getHeader("X-Request-Deadline"))
+
+        assertEquals(Resource.Success("Канберра"), ask())
+        assertEquals("следующий вопрос — по живому соединению", 1, server.takeRequest().sequenceNumber)
+    }
+
+    @Test
+    fun `a slow answer still counts when the repeat breaks`() {
+        client.repeatAfterMs = 200
+        server.enqueue(answer.clone().setHeadersDelay(900, TimeUnit.MILLISECONDS))
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+
+        assertEquals(Resource.Success("Канберра"), ask())
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun `a refusal to the repeat is final`() {
+        client.repeatAfterMs = 200
+        server.enqueue(stuck)
+        server.enqueue(MockResponse().setResponseCode(429).setBody("""{"success":false,"error":{"code":"QUOTA_EXCEEDED"}}"""))
+
+        assertEquals("QUOTA_EXCEEDED", ((ask() as Resource.Error).exception as OmnixApiException).code)
+    }
+
+    @Test
+    fun `quick answers, web search, Pro and command checks are asked once`() {
+        client.repeatAfterMs = 200
+        server.enqueue(answer)
+        ask()
+        Thread.sleep(400)
+        assertEquals(1, server.requestCount)
+
+        val slow = answer.clone().setHeadersDelay(700, TimeUnit.MILLISECONDS)
+        repeat(3) { server.enqueue(slow) }
+        ask(requiresWeb = true)
+        ask(tier = AiTier.PRO)
+        ask(source = OmnixApiClient.SOURCE_COMMAND)
+        assertEquals(4, server.requestCount)
     }
 
     // ------------------------------------------------ уровни Flash / Pro

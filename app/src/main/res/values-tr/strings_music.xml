@@ -13,6 +13,7 @@
     <string name="music_action_stop">Durdur</string>
     <string name="music_not_found">«%1$s» bulunamadı</string>
     <string name="music_unavailable">Müzik şu anda kullanılamıyor, daha sonra deneyin</string>
+    <string name="music_unavailable_vpn">Müzik açılmıyor, büyük ihtimalle VPN engelliyor. VPN\'i kapatıp yeniden deneyin.</string>
 
     <string name="music_now_playing_label">Şimdi çalıyor</string>
     <string name="music_up_next">Sıradaki</string>

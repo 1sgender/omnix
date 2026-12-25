@@ -186,7 +186,7 @@ class MediaControlTool @Inject constructor(
             HlResult.NoResults, HlResult.Unavailable -> null
         }
         if (played !is HlPlayResult.Started) {
-            return ToolExecutionResult.failure(context.getString(R.string.music_unavailable), "MUSIC_UNAVAILABLE")
+            return ToolExecutionResult.failure(musicUnavailable(context), "MUSIC_UNAVAILABLE")
         }
         val track = played.track
         val summary = if (track.artists.isEmpty()) {

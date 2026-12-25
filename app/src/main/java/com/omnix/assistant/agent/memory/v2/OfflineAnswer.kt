@@ -1,6 +1,6 @@
 package com.omnix.assistant.agent.memory.v2
 
-import com.omnix.assistant.agent.memory.v2.recall.RecallQuestion
+import com.omnix.assistant.agent.memory.v2.recall.DirectQuestion
 
 /** Что память говорит сама, когда облако не отвечает. */
 sealed interface OfflineAnswer {
@@ -13,19 +13,21 @@ sealed interface OfflineAnswer {
 }
 
 /**
- * Ответ на вопрос прямо из записей, без модели. Порог выше, чем у подсказок для ИИ: там лишний факт
- * безвреден, а здесь он сам был бы ответом. Не нашлось ясного совпадения — null, и человек увидит
- * честную ошибку связи.
+ * Ответ на вопрос прямо из записей, без модели. Требования строже, чем у подсказок для ИИ: там лишний
+ * факт безвреден, а здесь он сам был бы ответом ([DirectQuestion]). Не нашлось ясного совпадения —
+ * null, и человек увидит честную ошибку связи.
  */
 internal class OfflineMemory(private val search: HybridSearchEngine, private val retriever: MemoryRetriever) {
 
-    suspend fun answer(question: String): OfflineAnswer.Known? {
-        if (!RecallQuestion.isQuestion(question)) return null
-        val intent = MemoryIntentDetector.detect(question)
+    /** [about] — вопрос вместе с прошлым, если этот на него ссылается. */
+    suspend fun answer(question: String, about: String = question): OfflineAnswer.Known? {
+        val asked = DirectQuestion(question, about)
+        if (!asked.isAnswerable) return null
+        val intent = intentOf(question, about, asked)
         val facts = if (intent.kind == MemoryIntentKind.OVERVIEW) {
             retriever.retrieve(question).facts.take(OVERVIEW_FACTS)
         } else {
-            matching(question, intent)
+            matching(asked, intent)
         }
         val before = facts.filter { it.status == FactStatus.HISTORICAL || it.status == FactStatus.SUPERSEDED }
         val past = intent.includePast && before.isNotEmpty()
@@ -33,34 +35,44 @@ internal class OfflineMemory(private val search: HybridSearchEngine, private val
         return if (texts.isEmpty()) null else OfflineAnswer.Known(texts, past)
     }
 
-    private suspend fun matching(question: String, intent: MemoryIntent): List<MemoryFact> {
+    /**
+     * В «а где он жил раньше?» после «где я живу?» речь не о самом человеке, а после «как зовут моего
+     * брата?» спрашивают уже не имя: признак из прошлого вопроса на этот не переносится.
+     */
+    private fun intentOf(question: String, about: String, asked: DirectQuestion): MemoryIntent {
+        val intent = MemoryIntentDetector.detect(about)
+        if (!asked.refersBack || intent.predicates.isEmpty()) return intent
+        val sameName = MemoryIntentDetector.asksName(question) && intent.subjects.any { it != Subjects.USER }
+        return if (sameName) intent else intent.copy(predicates = emptySet(), subjects = emptySet())
+    }
+
+    private suspend fun matching(asked: DirectQuestion, intent: MemoryIntent): List<MemoryFact> {
         // «Где я живу» — про самого человека: город брата тут не ответ.
         val subjects = intent.subjects.ifEmpty { if (intent.predicates.isEmpty()) emptySet() else setOf(Subjects.USER) }
         return search.search(
             SearchQuery(
-                text = question,
+                text = asked.topic,
                 statuses = if (intent.includePast) MemoryStore.CURRENT_AND_DISPUTED + MemoryStore.PAST else MemoryStore.CURRENT_AND_DISPUTED,
                 predicates = intent.predicates,
                 subjects = subjects,
-                limit = MAX_FACTS,
-                minRelevance = CLEAR_WORDS,
+                limit = CANDIDATES,
                 preferPast = intent.kind == MemoryIntentKind.PAST
             )
         ).filter { found ->
             if (intent.predicates.isNotEmpty()) {
                 found.fact.predicate in intent.predicates
             } else {
-                found.signals.lexical >= CLEAR_WORDS || found.signals.semantic >= CLEAR_MEANING
+                asked.isAnsweredBy(found.fact.text + " " + found.fact.obj) || (!asked.refersBack && found.signals.semantic >= CLEAR_MEANING)
             }
-        }.map { it.fact }
+        }.take(MAX_FACTS).map { it.fact }
     }
 
     private companion object {
         const val MAX_FACTS = 3
         const val OVERVIEW_FACTS = 8
 
-        /** Не меньше двух третей слов вопроса есть в записи. */
-        const val CLEAR_WORDS = 0.66f
+        /** Столько лучших записей проверяется на совпадение слов. */
+        const val CANDIDATES = 12
         const val CLEAR_MEANING = 0.85f
     }
 }

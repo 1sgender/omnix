@@ -13,6 +13,7 @@
     <string name="music_action_stop">Toʻxtatish</string>
     <string name="music_not_found">«%1$s» topilmadi</string>
     <string name="music_unavailable">Musiqa hozir mavjud emas, keyinroq urinib ko‘ring</string>
+    <string name="music_unavailable_vpn">Musiqa ochilmayapti, ehtimol VPN xalaqit beryapti. VPN\'ni o‘chirib, qayta urinib ko‘ring.</string>
 
     <string name="music_now_playing_label">Hozir ijro etilmoqda</string>
     <string name="music_up_next">Navbatda</string>
