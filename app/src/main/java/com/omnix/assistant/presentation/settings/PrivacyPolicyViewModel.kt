@@ -2,17 +2,9 @@ package com.omnix.assistant.presentation.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.omnix.assistant.agent.memory.dao.FactDao
-import com.omnix.assistant.agent.memory.dao.MemoryDao
-import com.omnix.assistant.agent.memory.dao.ProcedureDao
-import com.omnix.assistant.agent.memory.manager.OmniMemoryManager
-import com.omnix.assistant.agent.memory.model.MemoryType
-import com.omnix.assistant.agent.memory.model.MemoryTypeLabel
-import com.omnix.assistant.agent.memory.model.memoryTypeLabel
 import com.omnix.assistant.agent.policy.ActionPolicySettingsProvider
 import com.omnix.assistant.agent.policy.CallConfirmationPolicy
 import com.omnix.assistant.agent.policy.MessagingConfirmationPolicy
-import com.omnix.assistant.agent.tools.accessibility.AccessibilityPrivacyStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,69 +14,27 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Одна строка браузера памяти: содержимое, тип для подписи и ключ близнеца. */
-data class MemoryEntryUi(
-    val id: Long,
-    val content: String,
-    val typeLabel: MemoryTypeLabel,
-    /** keyName записи: связывает воспоминание с его структурированным близнецом. */
-    val keyName: String? = null
-)
-
-/** Структурированный факт (user.name → Александр). */
-data class FactEntryUi(
-    val key: String,
-    val value: String
-)
-
-data class ProcedureEntryUi(
-    val trigger: String,
-    val executions: Int
-)
-
-/**
- * Состояние рабочих органов Privacy-экрана (блоки 3–4 плана пересборки
- * фронта, 2026-09-26): политики подтверждений, доверенные контакты,
- * граница чтения экрана, браузер памяти «Что помнит OMNIX».
- */
+/** Когда OMNIX переспрашивает и кому верит без вопроса. */
 data class PrivacyPolicyUiState(
     val callPolicy: CallConfirmationPolicy = CallConfirmationPolicy.ALWAYS,
     val messagingPolicy: MessagingConfirmationPolicy = MessagingConfirmationPolicy.ALWAYS,
-    val trustedContacts: List<String> = emptyList(),
-    val allowListMode: Boolean = false,
-    val blockedPackages: List<String> = emptyList(),
-    val allowedPackages: List<String> = emptyList(),
-    val memories: List<MemoryEntryUi> = emptyList(),
-    val facts: List<FactEntryUi> = emptyList(),
-    val procedures: List<ProcedureEntryUi> = emptyList()
-)
+    val trustedContacts: List<String> = emptyList()
+) {
+    /** «Спрашивать перед звонком и сообщением»: переспрашивает хотя бы в одном случае. */
+    val asksFirst: Boolean
+        get() = callPolicy != CallConfirmationPolicy.NEVER || messagingPolicy != MessagingConfirmationPolicy.NEVER
+}
 
-/**
- * Каждая мутация — immediate-write (требование плана владельца: без
- * batch-кнопки «Сохранить»): политики и контакты пишутся в DataStore через
- * [ActionPolicySettingsProvider], граница чтения экрана — в
- * [AccessibilityPrivacyStore], который accessibility-сервис читает
- * синхронно из того же файла.
- *
- * Accessibility-стор не стримит изменения (SharedPreferences вне Hilt-графа
- * сервиса), поэтому после каждой мутации состояние перечитывается явно;
- * внешние записи (голосовые команды) подъедут при следующей мутации.
- */
+/** Каждая правка пишется сразу, без кнопки «Сохранить». */
 @HiltViewModel
 class PrivacyPolicyViewModel @Inject constructor(
-    private val policyProvider: ActionPolicySettingsProvider,
-    private val accessibilityStore: AccessibilityPrivacyStore,
-    private val memoryDao: MemoryDao,
-    private val factDao: FactDao,
-    private val procedureDao: ProcedureDao,
-    private val memoryManager: OmniMemoryManager
+    private val policyProvider: ActionPolicySettingsProvider
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PrivacyPolicyUiState())
     val uiState: StateFlow<PrivacyPolicyUiState> = _uiState.asStateFlow()
 
     init {
-        refreshAccessibility()
         viewModelScope.launch {
             policyProvider.settings.collectLatest { settings ->
                 _uiState.update {
@@ -96,46 +46,16 @@ class PrivacyPolicyViewModel @Inject constructor(
                 }
             }
         }
-        // Браузер памяти (блок 4): те же живые Room-стримы, по которым
-        // движок памяти читает воспоминания и факты.
+    }
+
+    /** Один переключатель на звонки и сообщения; деньги и удаление подтверждаются всегда. */
+    fun setAsksFirst(asks: Boolean) {
         viewModelScope.launch {
-            memoryDao.getAllMemoriesStream().collectLatest { entries ->
-                _uiState.update { state ->
-                    state.copy(
-                        memories = entries
-                            .sortedByDescending { it.createdAt }
-                            .map { memory ->
-                                MemoryEntryUi(
-                                    id = memory.id,
-                                    content = memory.content,
-                                    typeLabel = memoryTypeLabel(memory.type),
-                                    keyName = memory.keyName
-                                )
-                            }
-                    )
-                }
-            }
-        }
-        viewModelScope.launch {
-            factDao.getAllFactsStream().collectLatest { entries ->
-                _uiState.update { state ->
-                    state.copy(
-                        facts = entries
-                            .sortedBy { it.factKey }
-                            .map { fact -> FactEntryUi(key = fact.factKey, value = fact.factValue) }
-                    )
-                }
-            }
-        }
-        viewModelScope.launch {
-            procedureDao.getAllProceduresStream().collectLatest { entries ->
-                _uiState.update { state ->
-                    state.copy(
-                        procedures = entries
-                            .sortedBy { it.triggerPhrase }
-                            .map { proc -> ProcedureEntryUi(trigger = proc.triggerPhrase, executions = proc.executionCount) }
-                    )
-                }
+            policyProvider.update {
+                it.copy(
+                    callPolicy = if (asks) CallConfirmationPolicy.ALWAYS else CallConfirmationPolicy.NEVER,
+                    messagingPolicy = if (asks) MessagingConfirmationPolicy.ALWAYS else MessagingConfirmationPolicy.NEVER
+                )
             }
         }
     }
@@ -169,28 +89,6 @@ class PrivacyPolicyViewModel @Inject constructor(
             policyProvider.update { settings ->
                 settings.copy(trustedContacts = settings.trustedContacts - contact)
             }
-        }
-    }
-
-    /**
-     * «Запомнить» с экрана «Память» — тот же путь, что голосовое «запомни,
-     * что…»: дедупликация и поиск работают для записи так же.
-     */
-    fun addMemory(text: String) {
-        val clean = text.trim()
-        if (clean.isEmpty()) return
-        viewModelScope.launch {
-            memoryManager.remember(type = MemoryType.FACT, content = clean, importance = 0.8f)
-        }
-    }
-
-    private fun refreshAccessibility() {
-        _uiState.update {
-            it.copy(
-                allowListMode = accessibilityStore.isAllowListMode(),
-                blockedPackages = accessibilityStore.blockedPackages().sorted(),
-                allowedPackages = accessibilityStore.allowedPackages().sorted()
-            )
         }
     }
 }

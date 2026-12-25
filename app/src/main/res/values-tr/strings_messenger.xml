@@ -2,17 +2,15 @@
 <!-- Messengers by voice: notification access and reading new messages aloud. -->
 <resources>
     <string name="omnix_messages_title">Mesajlar ve e-posta</string>
-    <string name="omnix_messages_access">Bildirim erişimi</string>
+    <string name="omnix_messages_access">Mesajlar</string>
     <string name="omnix_messages_access_body">OMNIX Telegram, WhatsApp, imo ve Gmail mesajlarını okur ve sesle yanıtlar. Metin telefonda kalır.</string>
     <string name="omnix_messages_access_on">Açık</string>
     <string name="omnix_messages_access_off">Aç</string>
     <string name="omnix_messages_announce">Yeni mesajları sesli oku</string>
-    <string name="omnix_messages_announce_body">Yalnızca ekran kapalıyken, kulaklıkta ve OMNIX boştayken. Türkmence mesajları Türkmence okur. Sonra yanıtınızı söyleyin.</string>
+    <string name="omnix_messages_announce_body">Kulaklıkta, ekran kapalıyken.</string>
     <!-- Whole SMS inbox (READ_SMS) and mailbox over IMAP with an app password. -->
-    <string name="omnix_messages_sms">Tüm SMS</string>
-    <string name="omnix_messages_sms_body">OMNIX yalnızca yeni bildirimleri değil, tüm SMS kutunuzu sesli okur. SMS telefonda kalır.</string>
     <string name="omnix_mail_title">E-posta</string>
-    <string name="omnix_mail_body">Tüm posta kutunuz sesli: Gmail, Mail.ru, Yandex ve diğerleri, uygulama şifresiyle.</string>
+    <string name="omnix_mail_body">Gmail, Mail.ru, Yandex ve diğerleri</string>
     <string name="omnix_mail_connect">Bağla</string>
     <string name="omnix_mail_dialog_title">E-postayı bağla</string>
     <string name="omnix_mail_dialog_body">Adresinizi ve uygulama şifresini girin, normal e-posta şifrenizi değil. Gmail: myaccount.google.com/apppasswords (2 adımlı doğrulama açık olmalı). Mail.ru: Ayarlar → Güvenlik → Harici uygulama şifreleri. Yandex: id.yandex.ru → Güvenlik → Uygulama şifreleri ve posta ayarlarında IMAP özelliğini açın. Şifre yalnızca bu telefonda şifrelenmiş olarak saklanır ve yalnızca e-posta sunucunuza gönderilir. E-postalar okunmamış kalır.</string>

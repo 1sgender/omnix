@@ -192,13 +192,6 @@ fun resolveAssistantPower(serviceActive: Boolean, transition: AssistantPower?): 
 }
 
 /**
- * Выключатель «Прослушивание» на странице «Голос»: включён, когда служба
- * работает или уже поднимается; выключается сразу, как только пошла остановка.
- */
-fun listeningToggleOn(power: AssistantPower): Boolean =
-    power == AssistantPower.ON || power == AssistantPower.STARTING
-
-/**
  * Карточка «OMNIX может уснуть в фоне» на главном: ассистент включён, а
  * исключения из оптимизации батареи нет (системный вопрос задаётся один раз,
  * после отказа One UI усыпляет службу молча). «Закрыть» прячет её до

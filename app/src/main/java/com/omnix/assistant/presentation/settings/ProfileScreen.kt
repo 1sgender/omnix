@@ -5,7 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -28,8 +30,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.omnix.assistant.R
+import com.omnix.assistant.presentation.components.OmnixFolderLineIcon
 import com.omnix.assistant.presentation.components.OmnixHint
-import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
 import com.omnix.assistant.presentation.components.OmnixPill
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.design.OmnixSans
@@ -41,21 +43,20 @@ enum class ProfileLicense { ACTIVE, INACTIVE, EXPIRED }
 
 /**
  * Profile (design «Трафарет»): the initial in an inverted circle, the name
- * Omni calls you (edited in place), the subscription card in ink and the
- * phone this licence is bound to. Opened from the account card in "Me".
+ * Omni calls you (edited in place), the subscription and the saved memory.
+ * Opened from the account card in "Me".
  */
 @Composable
 fun ProfileScreen(
     userName: String,
     license: ProfileLicense,
     expiryText: String?,
-    deviceName: String,
+    planId: String,
     onSaveName: (String) -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
-    planState: MePlanState = MePlanState(),
-    aiRemaining: com.omnix.assistant.core.license.AiQuotaRemaining? = null,
-    onOpenTariffs: () -> Unit = {}
+    onOpenTariffs: () -> Unit = {},
+    onOpenCopy: () -> Unit = {}
 ) {
     val colors = OmnixTheme.colors
     val placeholder = stringResource(R.string.omnix_me_no_name)
@@ -125,19 +126,19 @@ fun ProfileScreen(
         }
 
         PlanCard(
-            state = planState,
-            onOpenTariffs = onOpenTariffs,
+            planId = planId,
             status = subscriptionStatus(license, expiryText),
-            aiRemaining = aiRemaining,
+            onOpenTariffs = onOpenTariffs,
             modifier = Modifier.padding(top = 24.dp)
         )
 
-        OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_profile_devices))
+        Spacer(Modifier.height(OmnixTheme.spacing.md))
         OmnixSettingsGroup {
             OmnixSettingRow(
-                title = deviceName,
-                subtitle = stringResource(R.string.omnix_profile_this_phone),
-                icon = OmnixOnDeviceLineIcon
+                title = stringResource(R.string.omnix_copy_title),
+                icon = OmnixFolderLineIcon,
+                chevron = true,
+                onClick = onOpenCopy
             )
         }
     }

@@ -35,9 +35,6 @@
     <string name="pay_retry">Қайталау</string>
     <string name="pay_refresh">Күйін жаңарту</string>
     <string name="plan_card_label">Тариф</string>
-    <string name="plan_card_free_sub">Негізгі жиынтық, OMNIX құлаққаптарымен беріледі</string>
-    <string name="plan_card_paid_sub">Тариф белсенді</string>
-    <string name="plan_card_meters_title">Бүгінгі лимиттер</string>
     <string name="plan_card_buy">Сатып алу</string>
     <string name="plan_card_change">Тарифті ауыстыру</string>
     <string name="plan_name_free">Free</string>
@@ -47,8 +44,6 @@
     <string name="plan_meter_search">Іздеу</string>
     <string name="plan_meter_translation">Аударма</string>
     <string name="plan_meter_ear">Брифинг, мин</string>
-    <string name="plan_meter_per_day">күніне %1$d</string>
-    <string name="plan_meter_left">%2$d ішінен %1$d</string>
     <string name="pay_compare_title">Тарифтерді салыстыру</string>
     <string name="pay_subscribe">%1$s рәсімдеу</string>
     <string name="pay_renew">%1$s ұзарту</string>

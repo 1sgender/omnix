@@ -7,27 +7,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.omnix.assistant.R
 import com.omnix.assistant.core.privacy.DeletionKind
 import com.omnix.assistant.presentation.components.ConfirmationSheet
-import com.omnix.assistant.presentation.components.OmnixCloudLineIcon
 import com.omnix.assistant.presentation.components.OmnixDocumentLineIcon
-import com.omnix.assistant.presentation.components.OmnixHint
-import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
 import com.omnix.assistant.presentation.components.OmnixTrashLineIcon
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.state.ConfirmationRequest
 
 /**
- * «Конфиденциальность»: где лежат данные, что уходит в облако, можно ли отправлять личное и как
- * всё стереть. Пишем простыми словами, без названий моделей и поставщиков, и только то, что
- * приложение действительно делает (§3, §4).
- *
- * Разрешения Android и подтверждения команд — отдельные строки в «Я»: они про то, что OMNIX можно
- * делать, а не про данные.
+ * «Приватность»: можно ли отправлять личное, вернуть скрытое и стереть всё — ровно то, что обещает
+ * политика. Что хранится на телефоне и что уходит в облако, рассказывает она сама: ссылка внизу.
  *
  * Удаление памяти и истории необратимо: сначала вопрос, а для всех, кроме администратора, это
  * просьба, которую он одобряет (решение владельца 23.12) — см. PrivacyDeletionViewModel.
@@ -45,8 +37,7 @@ fun PrivacyScreen(
     val openPolicy = rememberOpenPrivacyPolicy()
 
     SectionScaffold(stringResource(R.string.omnix_privacy_title), modifier, onBack) {
-        WhereDataLives()
-        PrivacyCloudCard()
+        memory()
         Spacer(Modifier.height(OmnixTheme.spacing.md))
         OmnixSettingsGroup {
             // Публичная политика на сервере OMNIX (адрес берётся из сборки).
@@ -58,7 +49,6 @@ fun PrivacyScreen(
                 onClick = openPolicy
             )
         }
-        memory()
 
         // Удаление — отдельной карточкой в самом низу, чтобы не задеть случайно.
         if (onDelete != null) {
@@ -132,26 +122,4 @@ private fun deletionStatusText(status: DeletionRowStatus): Int? = when (status) 
     DeletionRowStatus.WAITING -> R.string.omnix_delete_waiting
     DeletionRowStatus.REJECTED -> R.string.omnix_delete_rejected
     DeletionRowStatus.DONE -> R.string.omnix_delete_done
-}
-
-/** Где живут данные: две строки — «На телефоне» и «В облаке» — вместо двух узких колонок. */
-@Composable
-private fun WhereDataLives() {
-    OmnixSettingsGroup {
-        OmnixSettingRow(
-            title = stringResource(R.string.omnix_privacy_where_device),
-            subtitle = stringResource(R.string.omnix_privacy_where_device_body),
-            icon = OmnixOnDeviceLineIcon,
-            verticalAlignment = Alignment.Top
-        )
-        OmnixGroupDivider(afterIcon = true)
-        OmnixSettingRow(
-            title = stringResource(R.string.omnix_privacy_where_cloud),
-            subtitle = stringResource(R.string.omnix_privacy_where_cloud_body),
-            icon = OmnixCloudLineIcon,
-            verticalAlignment = Alignment.Top
-        )
-    }
-    // Согласия перед отправкой нет с 7.12 (см. PrivacyClassifier) — экран говорит об этом прямо.
-    OmnixHint(stringResource(R.string.omnix_privacy_cloud_controlled))
 }

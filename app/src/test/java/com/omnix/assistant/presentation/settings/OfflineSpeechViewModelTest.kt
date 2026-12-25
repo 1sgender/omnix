@@ -1,6 +1,7 @@
 package com.omnix.assistant.presentation.settings
 
 import com.omnix.assistant.agent.localai.LocalModelManager
+import com.omnix.assistant.core.admin.AdminModelStore
 import com.omnix.assistant.voice.offline.OfflinePack
 import com.omnix.assistant.voice.offline.OfflineSpeechModelStore
 import com.omnix.assistant.voice.offline.OfflineSpeechModels
@@ -23,11 +24,15 @@ class OfflineSpeechViewModelTest {
     private val pack = mockk<OfflinePack>(relaxed = true)
     private val localModel = mockk<LocalModelManager>(relaxed = true)
     private val store = mockk<OfflineSpeechModelStore>(relaxed = true)
-    private val viewModel = OfflineSpeechViewModel(
-        store = store,
-        pack = pack,
-        localModel = localModel
-    )
+    /** Создаётся внутри теста: ей нужен главный диспетчер, а правило подменяет его только к запуску. */
+    private val viewModel by lazy {
+        OfflineSpeechViewModel(
+            store = store,
+            pack = pack,
+            localModel = localModel,
+            adminModels = mockk<AdminModelStore>(relaxed = true)
+        )
+    }
 
     @Test
     fun `row download with wifi only does not use mobile data`() {

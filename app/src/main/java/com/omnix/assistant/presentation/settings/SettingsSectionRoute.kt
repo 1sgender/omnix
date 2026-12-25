@@ -1,6 +1,5 @@
 package com.omnix.assistant.presentation.settings
 
-import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -27,6 +25,7 @@ import com.omnix.assistant.presentation.components.OmnixHairline
 import com.omnix.assistant.presentation.components.OmnixHint
 import com.omnix.assistant.presentation.components.OmnixScreenHeader
 import com.omnix.assistant.presentation.design.OmnixTheme
+import com.omnix.assistant.presentation.navigation.OmnixDestination
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -43,36 +42,31 @@ fun SettingsSectionRoute(
     section: String,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
-    onOpenSection: (String) -> Unit = {},
-    listeningActive: Boolean = false,
-    onListeningChange: (Boolean) -> Unit = {},
+    onOpen: (OmnixDestination) -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     appearanceViewModel: AppearanceViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
     val appearanceState by appearanceViewModel.uiState.collectAsState()
+    val onOpenSection = { next: String -> onOpen(OmnixDestination.SettingsSection(next)) }
 
     when (section) {
         SECTION_MESSAGES -> MessagesRoute(modifier = modifier, onBack = onBack)
 
-        SECTION_VOICE -> VoiceSettingsScreen(
-            modifier = modifier,
-            onBack = onBack,
-            speechRate = state.speechRate,
-            wakeSensitivity = state.wakeWordSensitivity,
-            wakeWordEnabled = state.wakeWordEnabled,
-            capsuleEnabled = state.capsuleEnabled,
-            canShowOverApps = rememberCanShowOverApps(),
-            // Прослушивание — это фактическое состояние службы (OmnixViewModel).
-            listeningActive = listeningActive,
-            haptics = appearanceState.haptics,
-            onSpeechRateChange = viewModel::onSpeechRateChanged,
-            onWakeSensitivityChange = viewModel::onWakeWordSensitivityChanged,
-            onWakeWordEnabledChange = viewModel::onWakeWordEnabledChanged,
-            onCapsuleEnabledChange = viewModel::onCapsuleEnabledChanged,
-            onListeningChange = onListeningChange,
-            onHapticsChange = appearanceViewModel::setHaptics
-        )
+        SECTION_VOICE -> {
+            val policyViewModel: PrivacyPolicyViewModel = hiltViewModel()
+            val policy by policyViewModel.uiState.collectAsState()
+            VoiceSettingsScreen(
+                speechRate = state.speechRate,
+                wakeWordEnabled = state.wakeWordEnabled,
+                asksFirst = policy.asksFirst,
+                modifier = modifier,
+                onBack = onBack,
+                onSpeechRateChange = viewModel::onSpeechRateChanged,
+                onWakeWordEnabledChange = viewModel::onWakeWordEnabledChanged,
+                onAsksFirstChange = policyViewModel::setAsksFirst
+            )
+        }
 
         SECTION_ANSWER_STYLE -> AnswerStyleScreen(
             style = state.systemPrompt,
@@ -93,9 +87,7 @@ fun SettingsSectionRoute(
             modifier = modifier,
             onBack = onBack,
             appearance = appearanceState.appearance,
-            nightDimming = appearanceState.nightDimming,
-            onAppearanceChange = appearanceViewModel::setAppearance,
-            onNightDimmingChange = appearanceViewModel::setNightDimming
+            onAppearanceChange = appearanceViewModel::setAppearance
         )
 
         SECTION_ABOUT -> {
@@ -104,7 +96,6 @@ fun SettingsSectionRoute(
                 versionName = BuildConfig.VERSION_NAME,
                 modifier = modifier,
                 onBack = onBack,
-                onOpenDiagnostics = { onOpenSection(SECTION_DIAGNOSTICS) },
                 onVersionLongPress = aboutViewModel::revealDevMetrics
             )
         }
@@ -115,16 +106,10 @@ fun SettingsSectionRoute(
 
         SECTION_PROFILE -> {
             val info = state.licenseInfo
-            val planViewModel: MePlanViewModel = hiltViewModel()
-            val planState by planViewModel.state.collectAsState()
-            val quotaViewModel: AiModelViewModel = hiltViewModel()
-            val aiRemaining by quotaViewModel.remaining.collectAsState()
-            // Остатки лимитов лежат в prefs без событий: перечитываем при каждом показе.
-            LaunchedEffect(Unit) { planViewModel.refresh() }
             ProfileScreen(
-                planState = planState,
-                aiRemaining = aiRemaining,
+                planId = info?.planId.orEmpty(),
                 onOpenTariffs = { onOpenSection(SECTION_TARIFFS) },
+                onOpenCopy = { onOpenSection(SECTION_MEMORY_COPY) },
                 modifier = modifier,
                 onBack = onBack,
                 userName = state.userName,
@@ -136,9 +121,6 @@ fun SettingsSectionRoute(
                 expiryText = info?.expiryDate?.takeIf { it > 0L }?.let { millis ->
                     DateFormat.getDateInstance(DateFormat.LONG, Locale.getDefault()).format(Date(millis))
                 },
-                deviceName = listOf(Build.MANUFACTURER, Build.MODEL)
-                    .distinct()
-                    .joinToString(" ") { part -> part.replaceFirstChar { it.titlecase(Locale.getDefault()) } },
                 onSaveName = viewModel::saveUserName
             )
         }
@@ -146,7 +128,7 @@ fun SettingsSectionRoute(
         SECTION_ADVANCED -> AdminScreen(
             settings = state,
             viewModel = viewModel,
-            onOpenTraining = { onOpenSection(SECTION_WAKE_TRAINING) },
+            onOpen = onOpen,
             modifier = modifier,
             onBack = onBack
         )

@@ -209,10 +209,7 @@ class MainActivity : ComponentActivity() {
             // every cold start, because the default is resolved first.
             SideEffect { splashHeld = !appearanceState.loaded }
 
-            OmnixTheme(
-                appearance = appearanceState.appearance,
-                nightMode = appearanceState.nightDimming
-            ) {
+            OmnixTheme(appearanceState.appearance) {
                 OmnixSheetHost(Modifier.fillMaxSize()) {
                     Surface(
                         modifier = Modifier.fillMaxSize(),

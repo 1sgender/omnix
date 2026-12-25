@@ -2,17 +2,15 @@
 <!-- Messengers by voice: notification access and reading new messages aloud. -->
 <resources>
     <string name="omnix_messages_title">Сообщения и почта</string>
-    <string name="omnix_messages_access">Доступ к уведомлениям</string>
+    <string name="omnix_messages_access">Сообщения</string>
     <string name="omnix_messages_access_body">OMNIX читает сообщения из Telegram, WhatsApp, imo и Gmail и отвечает голосом. Текст остаётся на телефоне.</string>
     <string name="omnix_messages_access_on">Включён</string>
     <string name="omnix_messages_access_off">Включить</string>
     <string name="omnix_messages_announce">Читать новые сообщения вслух</string>
-    <string name="omnix_messages_announce_body">Только при выключенном экране, в наушниках и когда OMNIX свободен. Туркменские читает по-туркменски. Потом просто скажите ответ.</string>
+    <string name="omnix_messages_announce_body">В наушниках, когда экран выключен.</string>
     <!-- Whole SMS inbox (READ_SMS) and mailbox over IMAP with an app password. -->
-    <string name="omnix_messages_sms">Все SMS</string>
-    <string name="omnix_messages_sms_body">OMNIX читает голосом весь ящик SMS, а не только новые уведомления. SMS остаются на телефоне.</string>
     <string name="omnix_mail_title">Почта</string>
-    <string name="omnix_mail_body">Весь почтовый ящик голосом: Gmail, Mail.ru, Яндекс и другие, по паролю приложения.</string>
+    <string name="omnix_mail_body">Gmail, Mail.ru, Яндекс и другие</string>
     <string name="omnix_mail_connect">Подключить</string>
     <string name="omnix_mail_dialog_title">Подключить почту</string>
     <string name="omnix_mail_dialog_body">Введите адрес и пароль приложения, не обычный пароль от почты. Gmail: myaccount.google.com/apppasswords (нужна двухэтапная проверка). Mail.ru: Настройки → Безопасность → Пароли для внешних приложений. Яндекс: id.yandex.ru → Безопасность → Пароли приложений, и включите IMAP в настройках почты. Пароль хранится зашифрованным только на этом телефоне и отправляется только серверу вашей почты. Письма остаются непрочитанными.</string>

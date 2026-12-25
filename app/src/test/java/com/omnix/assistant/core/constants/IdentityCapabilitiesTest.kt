@@ -24,7 +24,7 @@ class IdentityCapabilitiesTest {
     @Test
     fun `identity prompt forbids claiming that the memory was deleted`() {
         val prompt = AppConstants.IDENTITY_PROMPT
-        listOf("НЕ удаляешь", "«Конфиденциальность»", "Никогда не говори, что удалил").forEach { rule ->
+        listOf("НЕ удаляешь", "«Приватность»", "Никогда не говори, что удалил").forEach { rule ->
             assertTrue("нет правила «$rule»", prompt.contains(rule))
             assertTrue("модель на телефоне: нет правила «$rule»", AppConstants.IDENTITY_PROMPT_SHORT.contains(rule))
         }

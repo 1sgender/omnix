@@ -187,7 +187,6 @@ class SettingsViewModelTest {
         mockk {
             every { nearMissCaptureFlow } returns flowOf(false)
             every { wakeWordEnabledFlow } returns flowOf(true)
-            every { capsuleEnabledFlow } returns flowOf(true)
             coEvery { setNearMissCapture(any()) } returns Unit
             coEvery { setWakeWordEnabled(any()) } returns Unit
         },

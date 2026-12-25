@@ -13,6 +13,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,34 +36,25 @@ import com.omnix.assistant.presentation.components.OmnixAccessibilityLineIcon
 import com.omnix.assistant.presentation.components.OmnixBatteryLineIcon
 import com.omnix.assistant.presentation.components.OmnixBellLineIcon
 import com.omnix.assistant.presentation.components.OmnixBluetoothLineIcon
-import com.omnix.assistant.presentation.components.OmnixCallLineIcon
-import com.omnix.assistant.presentation.components.OmnixChatBubbleLineIcon
 import com.omnix.assistant.presentation.components.OmnixLayersLineIcon
-import com.omnix.assistant.presentation.components.OmnixLocationLineIcon
 import com.omnix.assistant.presentation.components.OmnixLockLineIcon
 import com.omnix.assistant.presentation.components.OmnixMicLineIcon
-import com.omnix.assistant.presentation.components.OmnixPersonLineIcon
 import com.omnix.assistant.presentation.components.OmnixStatusCard
 import com.omnix.assistant.presentation.components.OmnixTone
-import com.omnix.assistant.presentation.components.OmnixTuneLineIcon
 import com.omnix.assistant.presentation.design.OmnixTheme
 
-/** Раздел «Я → Разрешения»: всё, что OMNIX просит у Android, на одном экране. */
+/** Раздел «Я → Разрешения»: чего OMNIX ещё не разрешили. Всё выдано — раздела в «Я» нет. */
 const val SECTION_PERMISSIONS = "permissions"
 
 /**
- * Доступ, который выдаёт человек. [needed] — без него OMNIX не работает; остальное нужно
- * отдельным командам, и без него всё прочее работает как обычно.
+ * Доступ, который выдаёт человек. [needed] — без него OMNIX не работает; остальное по желанию.
+ * Звонки, контакты, SMS и местоположение сюда не входят: о них спрашивает сама команда.
  */
 enum class AccessItem(val needed: Boolean) {
     MICROPHONE(needed = true),
     BACKGROUND(needed = true),
     NOTIFICATIONS(needed = true),
     BLUETOOTH(needed = true),
-    CALLS(needed = false),
-    CONTACTS(needed = false),
-    SMS(needed = false),
-    LOCATION(needed = false),
     OVERLAY(needed = false),
     ACCESSIBILITY(needed = false);
 
@@ -72,30 +64,31 @@ enum class AccessItem(val needed: Boolean) {
             MICROPHONE -> listOf("android.permission.RECORD_AUDIO")
             NOTIFICATIONS -> listOf("android.permission.POST_NOTIFICATIONS")
             BLUETOOTH -> listOf("android.permission.BLUETOOTH_CONNECT")
-            CALLS -> listOf("android.permission.CALL_PHONE")
-            CONTACTS -> listOf("android.permission.READ_CONTACTS")
-            SMS -> listOf("android.permission.SEND_SMS")
-            LOCATION -> listOf("android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION")
             BACKGROUND, OVERLAY, ACCESSIBILITY -> emptyList()
         }
 }
 
-/** Рисовать поверх других приложений можно и через специальные возможности, и с отдельным разрешением. */
+/** Что уже разрешено; перечитывается, когда человек вернулся из настроек Android. */
 @Composable
-internal fun rememberCanShowOverApps(): Boolean {
+internal fun rememberGrantedAccess(): Set<AccessItem> = rememberAccess().value
+
+@Composable
+private fun rememberAccess(): MutableState<Set<AccessItem>> {
     val context = LocalContext.current
-    val read = { AccessItem.OVERLAY.isGranted(context) || AccessItem.ACCESSIBILITY.isGranted(context) }
-    var allowed by remember { mutableStateOf(read()) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { allowed = read() }
-    return allowed
+    val granted = remember { mutableStateOf(grantedAccess(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted.value = grantedAccess(context) }
+    return granted
 }
+
+private fun grantedAccess(context: Context): Set<AccessItem> = AccessItem.entries.filterTo(mutableSetOf()) { it.isGranted(context) }
 
 private fun AccessItem.isGranted(context: Context): Boolean = when (this) {
     AccessItem.BACKGROUND -> BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context)
     AccessItem.NOTIFICATIONS -> NotificationManagerCompat.from(context).areNotificationsEnabled()
     // До Android 12 отдельного вопроса про Bluetooth нет.
     AccessItem.BLUETOOTH -> Build.VERSION.SDK_INT < Build.VERSION_CODES.S || permissions.any(context::isGranted)
-    AccessItem.OVERLAY -> Settings.canDrawOverlays(context)
+    // Поверх приложений можно показываться и через специальные возможности.
+    AccessItem.OVERLAY -> Settings.canDrawOverlays(context) || AccessItem.ACCESSIBILITY.isGranted(context)
     AccessItem.ACCESSIBILITY -> AccessibilityStatusReader.read(context) == AccessibilityEnablement.Status.ENABLED
     else -> permissions.any(context::isGranted)
 }
@@ -103,43 +96,34 @@ private fun AccessItem.isGranted(context: Context): Boolean = when (this) {
 @Composable
 fun PermissionsRoute(onOpenAccessibility: () -> Unit, modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
     val context = LocalContext.current
-    val read = { AccessItem.entries.filterTo(mutableSetOf()) { it.isGranted(context) } }
-    var granted by remember { mutableStateOf<Set<AccessItem>>(read()) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted = read() }
-    val request = rememberPermissionRequest { granted = read() }
+    var granted by rememberAccess()
+    val request = rememberPermissionRequest { granted = grantedAccess(context) }
 
     PermissionsScreen(
         granted = granted,
         modifier = modifier,
         onBack = onBack,
-        onOpenAll = { openAppDetails(context) },
         onOpen = { item ->
             when (item) {
                 AccessItem.ACCESSIBILITY -> onOpenAccessibility()
                 AccessItem.OVERLAY -> openOverlaySettings(context)
-                // Исключение уже есть — остаётся экран автозапуска производителя (One UI усыпляет фон и так).
-                AccessItem.BACKGROUND -> if (item in granted) {
-                    BatteryOptimizationHelper.openOemAutostartSettings(context)
-                } else {
-                    BatteryOptimizationHelper.requestIgnoreBatteryOptimizations(context)
-                }
-                else -> if (item in granted) openAppDetails(context) else request(item.permissions)
+                AccessItem.BACKGROUND -> BatteryOptimizationHelper.requestIgnoreBatteryOptimizations(context)
+                else -> request(item.permissions)
             }
         }
     )
 }
 
-/** Сверху одним взглядом: хватает ли OMNIX доступа; ниже нужное для работы и нужное отдельным командам. */
+/** Сверху — хватает ли OMNIX доступа, ниже — только то, что ещё не разрешено: сначала нужное, потом желательное. */
 @Composable
 fun PermissionsScreen(
     granted: Set<AccessItem>,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
-    onOpen: (AccessItem) -> Unit = {},
-    onOpenAll: () -> Unit = {}
+    onOpen: (AccessItem) -> Unit = {}
 ) {
-    val (needed, optional) = AccessItem.entries.partition { it.needed }
-    val missing = needed.filterNot { it in granted }.map { stringResource(it.titleRes) }
+    val left = AccessItem.entries.filterNot { it in granted }
+    val missing = left.filter { it.needed }.map { stringResource(it.titleRes) }
     SectionScaffold(stringResource(R.string.omnix_privacy_permissions), modifier, onBack) {
         OmnixStatusCard(
             icon = OmnixLockLineIcon,
@@ -148,39 +132,27 @@ fun PermissionsScreen(
             } else {
                 stringResource(R.string.omnix_access_missing, missing.joinToString(", "))
             },
-            body = stringResource(if (missing.isEmpty()) R.string.omnix_access_ready_body else R.string.omnix_access_missing_body),
+            body = when {
+                missing.isNotEmpty() -> stringResource(R.string.omnix_access_missing_body)
+                left.isNotEmpty() -> stringResource(R.string.omnix_access_ready_body)
+                else -> null
+            },
             tone = if (missing.isEmpty()) OmnixTone.READY else OmnixTone.WAITING
         )
-        OmnixSettingsSectionHeader(stringResource(R.string.omnix_access_needed))
-        AccessGroup(needed, granted, onOpen)
-        OmnixSettingsSectionHeader(stringResource(R.string.omnix_access_optional))
-        AccessGroup(optional, granted, onOpen)
-        Spacer(Modifier.height(OmnixTheme.spacing.md))
-        OmnixSettingsGroup {
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_access_all),
-                icon = OmnixTuneLineIcon,
-                chevron = true,
-                onClick = onOpenAll
-            )
-        }
-    }
-}
-
-@Composable
-private fun AccessGroup(items: List<AccessItem>, granted: Set<AccessItem>, onOpen: (AccessItem) -> Unit) {
-    OmnixSettingsGroup {
-        items.forEachIndexed { index, item ->
-            if (index > 0) OmnixGroupDivider(afterIcon = true)
-            val allowed = item in granted
-            OmnixSettingRow(
-                title = stringResource(item.titleRes),
-                subtitle = stringResource(item.whyRes),
-                icon = item.icon,
-                value = if (allowed) stringResource(R.string.omnix_voice_background_allowed) else null,
-                action = if (allowed) null else stringResource(R.string.omnix_voice_background_action),
-                onClick = { onOpen(item) }
-            )
+        if (left.isNotEmpty()) {
+            Spacer(Modifier.height(OmnixTheme.spacing.md))
+            OmnixSettingsGroup {
+                left.forEachIndexed { index, item ->
+                    if (index > 0) OmnixGroupDivider(afterIcon = true)
+                    OmnixSettingRow(
+                        title = stringResource(item.titleRes),
+                        subtitle = stringResource(item.whyRes),
+                        icon = item.icon,
+                        action = stringResource(R.string.omnix_voice_background_action),
+                        onClick = { onOpen(item) }
+                    )
+                }
+            }
         }
     }
 }
@@ -191,10 +163,6 @@ private val AccessItem.titleRes: Int
         AccessItem.BACKGROUND -> R.string.omnix_voice_background
         AccessItem.NOTIFICATIONS -> R.string.omnix_access_notifications
         AccessItem.BLUETOOTH -> R.string.omnix_access_bluetooth
-        AccessItem.CALLS -> R.string.omnix_privacy_calls
-        AccessItem.CONTACTS -> R.string.omnix_access_contacts
-        AccessItem.SMS -> R.string.omnix_access_sms
-        AccessItem.LOCATION -> R.string.omnix_access_location
         AccessItem.OVERLAY -> R.string.omnix_access_overlay
         AccessItem.ACCESSIBILITY -> R.string.omnix_a11y_title
     }
@@ -205,10 +173,6 @@ private val AccessItem.whyRes: Int
         AccessItem.BACKGROUND -> R.string.omnix_access_background_why
         AccessItem.NOTIFICATIONS -> R.string.omnix_access_notifications_why
         AccessItem.BLUETOOTH -> R.string.omnix_access_bluetooth_why
-        AccessItem.CALLS -> R.string.omnix_access_calls_why
-        AccessItem.CONTACTS -> R.string.omnix_access_contacts_why
-        AccessItem.SMS -> R.string.omnix_access_sms_why
-        AccessItem.LOCATION -> R.string.omnix_access_location_why
         AccessItem.OVERLAY -> R.string.omnix_access_overlay_why
         AccessItem.ACCESSIBILITY -> R.string.omnix_access_accessibility_why
     }
@@ -219,10 +183,6 @@ private val AccessItem.icon: ImageVector
         AccessItem.BACKGROUND -> OmnixBatteryLineIcon
         AccessItem.NOTIFICATIONS -> OmnixBellLineIcon
         AccessItem.BLUETOOTH -> OmnixBluetoothLineIcon
-        AccessItem.CALLS -> OmnixCallLineIcon
-        AccessItem.CONTACTS -> OmnixPersonLineIcon
-        AccessItem.SMS -> OmnixChatBubbleLineIcon
-        AccessItem.LOCATION -> OmnixLocationLineIcon
         AccessItem.OVERLAY -> OmnixLayersLineIcon
         AccessItem.ACCESSIBILITY -> OmnixAccessibilityLineIcon
     }

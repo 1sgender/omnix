@@ -23,7 +23,6 @@
     <string name="omnix_gate_waiting">Waiting for your earbuds…</string>
     <string name="omnix_memory_search_clear">Clear search</string>
     <string name="omnix_memory_updated">Updated %1$s</string>
-    <string name="omnix_offline_credits">Model authors</string>
     <string name="omnix_offline_left">Left to download: %1$d MB</string>
     <string name="omnix_offline_ready">Ready to work without internet</string>
     <string name="omnix_pc_not_connected">Computer is not connected</string>
@@ -39,12 +38,10 @@
     <string name="omnix_translator_hint_listen">OMNIX listens to the other person and translates into your language. Your own speech is not translated.</string>
     <string name="omnix_translator_hint_output">You hear the translation in your earbud or aloud on the phone: choose below.</string>
     <string name="omnix_translator_hint_stop">Say “stop” to finish.</string>
-    <string name="omnix_voice_answer">Voice and response</string>
     <string name="omnix_wake_training_progress">Recorded: %1$d of %2$d</string>
-    <string name="omnix_me_section_voice">Voice and earbuds</string>
     <string name="pay_compare_note">How much you get per day</string>
     <string name="omnix_diagnostics_details">Technical details</string>
-    <string name="omnix_diag_hint_wake">Turn on listening in “Voice” and say «Omni»</string>
+    <string name="omnix_diag_hint_wake">Turn OMNIX on on the home screen and say «Omni»</string>
     <string name="omnix_diag_hint_mic">Allow the microphone and check that no other app is using it</string>
     <string name="omnix_diag_hint_stt">This phone has no speech recognition service</string>
     <string name="omnix_diag_hint_local_ai">The model on the phone is not ready. See “Offline mode”</string>
@@ -55,31 +52,17 @@
     <string name="omnix_diag_hint_tts">The voice is not ready yet. Run the check again</string>
     <string name="omnix_diag_hint_network">No internet</string>
     <string name="omnix_diag_hint_battery">Low battery</string>
-    <string name="omnix_me_section_ai">AI and memory</string>
-    <string name="omnix_me_section_access">Access and privacy</string>
     <string name="omnix_ai_intro">The model itself is chosen in the chat.</string>
-    <string name="omnix_messages_intro">Ask by voice: “What did they write to me?” OMNIX reads the messages aloud and sends your answer.</string>
-    <string name="omnix_about_diagnostics_body">Checks what works and what does not</string>
     <string name="omnix_access_ready">Everything needed is allowed</string>
     <string name="omnix_access_ready_body">The rest is up to you: each one adds its own commands.</string>
     <string name="omnix_access_missing">Missing: %1$s</string>
     <string name="omnix_access_missing_body">Without this OMNIX does not work fully. Tap “Allow” in the row below.</string>
-    <string name="omnix_access_needed">Needed to work</string>
-    <string name="omnix_access_optional">For separate commands</string>
-    <string name="omnix_access_all">All permissions in Android</string>
     <string name="omnix_access_notifications">Notifications</string>
-    <string name="omnix_access_contacts">Contacts</string>
-    <string name="omnix_access_sms">Sending SMS</string>
-    <string name="omnix_access_location">Location</string>
     <string name="omnix_access_overlay">Over other apps</string>
     <string name="omnix_access_microphone_why">To hear you</string>
     <string name="omnix_access_background_why">To answer when the screen is off</string>
     <string name="omnix_access_notifications_why">To show reminders</string>
     <string name="omnix_access_bluetooth_why">To see OMNIX earbuds</string>
-    <string name="omnix_access_calls_why">“Call mom”</string>
-    <string name="omnix_access_contacts_why">To find a person by name</string>
-    <string name="omnix_access_sms_why">“Text Murat that I am on my way”</string>
-    <string name="omnix_access_location_why">Weather and places nearby</string>
     <string name="omnix_access_overlay_why">To show over other apps and open them while OMNIX is minimised</string>
     <string name="omnix_access_accessibility_why">To read the screen and tap for you</string>
     <string name="omnix_access_bluetooth" translatable="false">Bluetooth</string>
@@ -91,7 +74,8 @@
     <string name="omnix_capsule_type">Typing</string>
     <string name="omnix_capsule_scroll">Scrolling</string>
     <string name="omnix_capsule_go">Moving on</string>
-    <string name="omnix_voice_capsule">Show over other apps</string>
-    <string name="omnix_voice_capsule_body">A strip at the top: what OMNIX hears and does, and a stop button.</string>
-    <string name="omnix_voice_capsule_access">Android permission is needed: tap to turn it on.</string>
+    <string name="omnix_offline_wait_wifi">Waiting for Wi-Fi</string>
+    <string name="omnix_offline_download_any">Download without Wi-Fi · %1$d MB</string>
+    <string name="omnix_voice_ask_first">Ask before calls and messages</string>
+    <string name="omnix_voice_ask_first_body">Money and deletions are always confirmed.</string>
 </resources>

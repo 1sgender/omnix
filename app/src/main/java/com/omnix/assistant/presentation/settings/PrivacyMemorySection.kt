@@ -1,10 +1,7 @@
 package com.omnix.assistant.presentation.settings
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -16,7 +13,6 @@ import com.omnix.assistant.agent.memory.v2.recall.HiddenMemory
 import com.omnix.assistant.agent.memory.v2.recall.HiddenRequest
 import com.omnix.assistant.agent.memory.v2.store.MemorySettingsStore
 import com.omnix.assistant.presentation.components.OmnixMemoryLineIcon
-import com.omnix.assistant.presentation.design.OmnixTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -53,7 +49,6 @@ class PrivacyMemoryViewModel @Inject constructor(
 fun PrivacyMemorySection(viewModel: PrivacyMemoryViewModel = hiltViewModel()) {
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
     val hidden by viewModel.hidden.collectAsStateWithLifecycle()
-    Spacer(Modifier.height(OmnixTheme.spacing.md))
     OmnixSettingsGroup {
         OmnixToggleRow(
             title = stringResource(R.string.omnix_mem2_cloud),

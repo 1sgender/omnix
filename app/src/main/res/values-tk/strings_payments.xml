@@ -35,9 +35,6 @@
     <string name="pay_retry">Gaýtadan synanyş</string>
     <string name="pay_refresh">Ýagdaýy täzele</string>
     <string name="plan_card_label">Tarif</string>
-    <string name="plan_card_free_sub">Esasy toplum, OMNIX gulaklyklary bilen gelýär</string>
-    <string name="plan_card_paid_sub">Tarif işjeň</string>
-    <string name="plan_card_meters_title">Şu günüň çäkleri</string>
     <string name="plan_card_buy">Satyn almak</string>
     <string name="plan_card_change">Tarifi çalyşmak</string>
     <string name="plan_name_free">Free</string>
@@ -47,8 +44,6 @@
     <string name="plan_meter_search">Gözleg</string>
     <string name="plan_meter_translation">Terjime</string>
     <string name="plan_meter_ear">Brifing, min</string>
-    <string name="plan_meter_per_day">günde %1$d</string>
-    <string name="plan_meter_left">%2$d-den %1$d</string>
     <string name="pay_compare_title">Tarifleri deňeşdirmek</string>
     <string name="pay_subscribe">%1$s resmileşdirmek</string>
     <string name="pay_renew">%1$s uzaltmak</string>
