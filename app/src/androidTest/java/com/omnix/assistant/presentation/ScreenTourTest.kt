@@ -231,6 +231,8 @@ class ScreenTourTest {
         Shot("18_memory_empty") { MemoryScreen(state = MemoryUiState(), modifier = Modifier.systemBarsPadding(), onBack = {}) },
         Shot("19_copy") { Copy(MemoryCopyState(phoneAt = now, cloudChosen = true, cloudAt = now, codeSaved = true)) },
         Shot("20_copy_first") { Copy(MemoryCopyState()) },
+        Shot("20_copy_key") { Copy(MemoryCopyState(phoneAt = now), CopyScreenState(code = "ABCD-EFGH-JKLM-NPQR")) },
+        Shot("20_copy_google", light = true) { Copy(MemoryCopyState(phoneAt = now, codeSaved = true)) },
         Shot("21_devices") { Devices(ClipState.Connected("OMNIX", ClipCapability.Available(82), isSingleEarbud = false)) },
         Shot("22_devices_off") { Devices(ClipState.Disconnected()) },
         Shot("23_reminders") { Reminders() },
@@ -371,8 +373,8 @@ class ScreenTourTest {
         MemoryFactUi(id, text, category, FactStatus.ACTIVE, phoneOnly, now - id * HOUR_MS)
 
     @Composable
-    private fun Copy(state: MemoryCopyState) {
-        MemoryCopyScreen(state = state, screen = CopyScreenState(), modifier = Modifier.systemBarsPadding(), onBack = {})
+    private fun Copy(state: MemoryCopyState, screen: CopyScreenState = CopyScreenState()) {
+        MemoryCopyScreen(state = state, screen = screen, modifier = Modifier.systemBarsPadding(), onBack = {})
     }
 
     @Composable

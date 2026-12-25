@@ -6,11 +6,7 @@
     <string name="omnix_ai_personality_example">Например: отвечай коротко и зови меня по имени</string>
     <string name="omnix_automations_new_body">Выбрать из списка: когда и что сделать</string>
     <string name="omnix_automations_new_manual">Собрать вручную</string>
-    <string name="omnix_copy_choose">Выбрать</string>
-    <string name="omnix_copy_places">Где хранится</string>
     <string name="omnix_copy_state_none">Копии ещё нет</string>
-    <string name="omnix_copy_state_off">Ночная копия выключена</string>
-    <string name="omnix_copy_state_ok">Копия есть</string>
     <string name="omnix_diag_status_fail">Не работает</string>
     <string name="omnix_diag_status_na">Недоступно</string>
     <string name="omnix_diag_status_ok">Работает</string>
