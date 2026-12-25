@@ -1,5 +1,6 @@
 package com.omnix.assistant.presentation.components
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
@@ -48,6 +49,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -55,6 +57,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -63,6 +66,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import com.omnix.assistant.R
 import com.omnix.assistant.presentation.design.OmnixMotionTokens
 import com.omnix.assistant.presentation.design.OmnixTheme
@@ -83,6 +87,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 fun OmnixSheetHost(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val sheets = remember { OmnixSheets() }
     val covered = sheets.open.any { it.visible }
+    StatusIconsOverSheet(covered)
     Box(modifier.drawBehind { if (sheets.depth > 0f) drawRect(Color.Black) }, propagateMinConstraints = true) {
         Box(
             modifier = Modifier
@@ -104,6 +109,18 @@ fun OmnixSheetHost(modifier: Modifier = Modifier, content: @Composable () -> Uni
         sheets.open.forEach { sheet ->
             key(sheet) { SheetLayer(sheet, onGone = { sheets.open.remove(sheet) }) }
         }
+    }
+}
+
+/** Под шторкой верх экрана чёрный: тёмные часы и заряд светлой темы на нём пропали бы. */
+@Composable
+private fun StatusIconsOverSheet(covered: Boolean) {
+    val view = LocalView.current
+    val lightTheme = OmnixTheme.colors.background.luminance() > 0.5f
+    val window = (view.context as? Activity)?.window
+    if (!lightTheme || window == null) return
+    LaunchedEffect(window, covered) {
+        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !covered
     }
 }
 

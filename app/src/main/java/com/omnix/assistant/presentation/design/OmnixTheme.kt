@@ -16,6 +16,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -124,8 +125,10 @@ fun OmnixTheme(
     if (!view.isInEditMode) {
         SideEffect {
             (view.context as? Activity)?.window?.let { window ->
-                window.statusBarColor = colors.background.toArgb()
-                window.navigationBarColor = colors.background.toArgb()
+                // Приложение рисует до краёв экрана: закрашенные полосы отрезали бы низ шторки и верх обложки.
+                window.statusBarColor = Color.Transparent.toArgb()
+                window.navigationBarColor = Color.Transparent.toArgb()
+                window.isNavigationBarContrastEnforced = false
                 WindowCompat.getInsetsController(window, view).apply {
                     isAppearanceLightStatusBars = !useDark
                     isAppearanceLightNavigationBars = !useDark
