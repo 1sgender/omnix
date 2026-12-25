@@ -32,7 +32,7 @@ sealed class OmnixDestination(val route: String) {
 
     /**
      * Secondary: automation rules — list, toggle, delete, briefing now
-     * (gap report 2026-09-26). A row of Me.
+     * (gap report 2026-09-26). Opened from its Home tile.
      */
     data object Automations : OmnixDestination("omnix/automations")
 
@@ -45,7 +45,7 @@ sealed class OmnixDestination(val route: String) {
     /** Secondary: what OMNIX keeps and where it goes (§42, §52). */
     data object Privacy : OmnixDestination("omnix/privacy")
 
-    /** Secondary: when OMNIX asks before calling or writing. A row of Me, next to permissions. */
+    /** Secondary: when OMNIX asks before calling or writing, in full. Opened from the admin page. */
     data object Confirmations : OmnixDestination("omnix/confirmations")
 
     /** Settings sub-pages, addressed by a human concept (§42). */
@@ -85,19 +85,17 @@ sealed class OmnixDestination(val route: String) {
  * privacy, settings sections) keeps Me lit. A route that belongs to no tab
  * (first run, none) lights nothing.
  */
-fun tabForRoute(route: String?, from: String? = null): OmnixDestination? = when (route) {
-    // «Напоминания» открываются и с «Главной», и из «Я»: горит вкладка, откуда пришли.
-    OmnixDestination.Reminders.route ->
-        if (from == OmnixDestination.Me.route) OmnixDestination.Me else OmnixDestination.Home
+fun tabForRoute(route: String?): OmnixDestination? = when (route) {
     OmnixDestination.Home.route,
-    OmnixDestination.Translator.route -> OmnixDestination.Home
+    OmnixDestination.Translator.route,
+    OmnixDestination.Reminders.route,
+    OmnixDestination.Automations.route -> OmnixDestination.Home
     OmnixDestination.Chat.route -> OmnixDestination.Chat
     OmnixDestination.Me.route,
     OmnixDestination.Devices.route,
     OmnixDestination.Privacy.route,
     OmnixDestination.Confirmations.route,
-    OmnixDestination.Memory.route,
-    OmnixDestination.Automations.route -> OmnixDestination.Me
+    OmnixDestination.Memory.route -> OmnixDestination.Me
     else -> route
         ?.takeIf { it.startsWith(OmnixDestination.SettingsSection.ROUTE_PREFIX) }
         ?.let { OmnixDestination.Me }

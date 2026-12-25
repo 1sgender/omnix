@@ -30,12 +30,7 @@ internal fun LanguageSettingsScreen(modifier: Modifier = Modifier, onBack: (() -
     val context = LocalContext.current
     var selected by remember { mutableStateOf(currentAppLanguage(context)) }
 
-    SectionScaffold(
-        stringResource(R.string.omnix_language_title),
-        modifier,
-        onBack,
-        intro = stringResource(R.string.omnix_language_hint)
-    ) {
+    SectionScaffold(stringResource(R.string.omnix_language_title), modifier, onBack) {
         OmnixSettingsGroup {
             Column(Modifier.selectableGroup()) {
                 (listOf(null) + AppLanguage.entries).forEachIndexed { index, language ->

@@ -72,10 +72,7 @@ data class OmnixColorScheme(
 
     // Brand accent (onboarding welcome, mock 2026-09-24)
     val accentBrand: Color,
-    val accentBrandSoft: Color,
-
-    /** True for the dimmed night variant (§54). */
-    val isNight: Boolean
+    val accentBrandSoft: Color
 )
 
 // Design «Трафарет» (2026-11-02): strict monochrome to match the stencil mark.
@@ -128,45 +125,7 @@ val OmnixDarkColors = OmnixColorScheme(
     actionLink = Paper,
 
     accentBrand = Paper,
-    accentBrandSoft = TextSecondaryToken,
-
-    isNight = false
-)
-
-/**
- * Night scheme (§54): minimum brightness, low contrast, no bright surfaces.
- * Same tokens, dimmer values — never a second design language.
- */
-val OmnixNightColors = OmnixDarkColors.copy(
-    background = Color(0xFF050505),
-    surface = Color(0xFF0F0F0F),
-    surfaceElevated = Color(0xFF161616),
-    surfaceFilled = Color(0xFF1F1F1F),
-    border = Color(0x0DFFFFFF),
-
-    textPrimary = Color(0xD6F2F2F0),
-    textSecondary = Color(0xFF858585),
-    textTertiary = Color(0xFF808080),
-    textDisabled = Color(0x33F2F2F0),
-
-    stateIdle = Color(0xFF6B6B6B),
-    stateListening = Color(0xFFCFCFCD),
-    stateRecognizing = Color(0xFFCFCFCD),
-    stateThinking = Color(0xFFCFCFCD),
-    stateExecuting = Color(0xFFCFCFCD),
-    stateSpeaking = Color(0xFFCFCFCD),
-    stateSuccess = Color(0xFFCFCFCD),
-    stateError = Color(0xFFD1615B),
-    stateWarning = Color(0xFF858585),
-
-    errorBubble = Color(0xFF17100F),
-
-    actionPrimary = Color(0xFFCFCFCD),
-    onActionPrimary = Color(0xFF050505),
-    actionLink = Color(0xFFCFCFCD),
-    accentBrand = Color(0xFFCFCFCD),
-    accentBrandSoft = Color(0xFF858585),
-    isNight = true
+    accentBrandSoft = TextSecondaryToken
 )
 
 /**
@@ -209,7 +168,5 @@ val OmnixLightColors = OmnixColorScheme(
     actionLink = Color(0xFF0A0A0A),
 
     accentBrand = Color(0xFF0A0A0A),
-    accentBrandSoft = Color(0xFF5C5C5C),
-
-    isNight = false
+    accentBrandSoft = Color(0xFF5C5C5C)
 )

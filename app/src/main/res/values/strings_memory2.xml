@@ -61,7 +61,7 @@
     <string name="omnix_memory_offline_past">The cloud isn\'t responding. From memory, it used to be: %1$s.</string>
     <string name="omnix_memory_offline_said">The cloud isn\'t responding, so in your own words. %1$s</string>
     <string name="omnix_memory_quote">On %1$s you said: “%2$s”</string>
-    <string name="omnix_memory_forgotten">OK, I won’t bring this up or use it any more. The record stays on your phone: you can restore it in Me, Memory.</string>
+    <string name="omnix_memory_forgotten">OK, I won’t bring this up or use it any more. The record stays on your phone: you can restore it in Me, Privacy.</string>
     <string name="omnix_memory_not_kept">OK, I won’t remember this or bring it up later.</string>
     <string name="omnix_memory_on_hold">OK, I won’t use this for now. Say “you can use it again” and I’ll bring it back.</string>
     <string name="omnix_memory_released">OK, I’m using it again.</string>

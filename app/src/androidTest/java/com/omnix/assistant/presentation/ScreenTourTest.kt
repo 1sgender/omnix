@@ -68,7 +68,6 @@ import com.omnix.assistant.presentation.settings.ConfirmationsScreen
 import com.omnix.assistant.presentation.settings.CopyScreenState
 import com.omnix.assistant.presentation.settings.MailConnectDialog
 import com.omnix.assistant.presentation.settings.MailUiState
-import com.omnix.assistant.presentation.settings.MePlanState
 import com.omnix.assistant.presentation.settings.MeRoute
 import com.omnix.assistant.presentation.settings.MemoryCopyScreen
 import com.omnix.assistant.presentation.settings.MemoryFactUi
@@ -77,8 +76,6 @@ import com.omnix.assistant.presentation.settings.MemoryUiState
 import com.omnix.assistant.presentation.settings.MessagesScreen
 import com.omnix.assistant.presentation.settings.MessagesUiState
 import com.omnix.assistant.presentation.settings.PermissionsScreen
-import com.omnix.assistant.presentation.settings.PlanMeter
-import com.omnix.assistant.presentation.settings.PlanMeterKind
 import com.omnix.assistant.presentation.settings.PrivacyMemorySection
 import com.omnix.assistant.presentation.settings.PrivacyScreen
 import com.omnix.assistant.presentation.settings.ProfileLicense
@@ -204,6 +201,7 @@ class ScreenTourTest {
 
     private fun shots(): List<Shot> = listOf(
         Shot("01_me") { MeRoute(onOpen = {}, modifier = Modifier.systemBarsPadding()) },
+        Shot("01_me_light", light = true) { MeRoute(onOpen = {}, modifier = Modifier.systemBarsPadding()) },
         Shot("02_voice", content = section(SECTION_VOICE)),
         Shot("02_voice_light", light = true, content = section(SECTION_VOICE)),
         Shot("03_answer_style", content = section(SECTION_ANSWER_STYLE)),
@@ -267,6 +265,9 @@ class ScreenTourTest {
                 onBack = {}
             )
         },
+        Shot("37_messages_light", light = true) {
+            MessagesScreen(MessagesUiState(access = true, messengers = "Telegram"), Modifier.systemBarsPadding(), onBack = {})
+        },
         Shot("38_messages_off") {
             MessagesScreen(MessagesUiState(messengers = "Telegram", restrictedHint = true), Modifier.systemBarsPadding(), onBack = {})
         },
@@ -274,7 +275,7 @@ class ScreenTourTest {
             PermissionsScreen(AccessItem.entries.filter { it.needed }.toSet(), Modifier.systemBarsPadding(), onBack = {})
         },
         Shot("40_permissions_missing_light", light = true) {
-            PermissionsScreen(setOf(AccessItem.MICROPHONE, AccessItem.CALLS), Modifier.systemBarsPadding(), onBack = {})
+            PermissionsScreen(setOf(AccessItem.MICROPHONE), Modifier.systemBarsPadding(), onBack = {})
         },
         Shot("41_home") { Home() },
         Shot("42_home_message") { Home(HomeNotice("Уже пользовались OMNIX? Верните память из копии.", "Вернуть", onAction = {}, onDismiss = {})) },
@@ -310,19 +311,10 @@ class ScreenTourTest {
             userName = "Мерген",
             license = ProfileLicense.ACTIVE,
             expiryText = "24 января 2027 г.",
-            deviceName = "Samsung Galaxy",
+            planId = "pro",
             onSaveName = {},
             modifier = Modifier.systemBarsPadding(),
-            onBack = {},
-            planState = MePlanState(
-                planId = "pro",
-                meters = listOf(
-                    PlanMeter(PlanMeterKind.FLASH, limit = 100, left = 64),
-                    PlanMeter(PlanMeterKind.SEARCH, limit = 30, left = 30),
-                    PlanMeter(PlanMeterKind.TRANSLATION, limit = 200, left = 12),
-                    PlanMeter(PlanMeterKind.EAR, limit = 60, left = null)
-                )
-            )
+            onBack = {}
         )
     }
 

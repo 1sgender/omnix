@@ -24,6 +24,8 @@ import androidx.lifecycle.viewModelScope
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.localai.LocalModelManager
 import com.omnix.assistant.agent.localai.LocalModelState
+import com.omnix.assistant.core.admin.AdminModelState
+import com.omnix.assistant.core.admin.AdminModelStore
 import com.omnix.assistant.presentation.components.ConfirmationSheet
 import com.omnix.assistant.presentation.components.OmnixCheckLineIcon
 import com.omnix.assistant.presentation.components.OmnixCloseLineIcon
@@ -50,18 +52,22 @@ import com.omnix.assistant.voice.offline.OfflineSpeechModels
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** Раздел «Я → Офлайн-режим»: локальный ИИ, голос и распознавание одним пакетом. */
+/** Раздел «Я → Офлайн-режим»: локальный ИИ, голос и распознавание одним пакетом. Всё скачано — строки в «Я» нет. */
 const val SECTION_OFFLINE_SPEECH = "offline_speech"
 
 @HiltViewModel
 class OfflineSpeechViewModel @Inject constructor(
     private val store: OfflineSpeechModelStore,
     private val pack: OfflinePack,
-    private val localModel: LocalModelManager
+    private val localModel: LocalModelManager,
+    adminModels: AdminModelStore
 ) : ViewModel() {
 
     val states: StateFlow<Map<String, OfflineModelState>> = store.states
@@ -72,6 +78,14 @@ class OfflineSpeechViewModel @Inject constructor(
     /** Файл локального ИИ на телефоне (состояние NotInitialized этого не говорит). */
     val localInstalled: StateFlow<Boolean> = _localInstalled.asStateFlow()
 
+    /** Список частей с удалением нужен только тому, кто их проверяет. */
+    val admin: StateFlow<AdminModelState> = adminModels.state
+
+    /** Весь пакет на телефоне и цел; null — ещё не проверили. */
+    val ready: StateFlow<Boolean?> = combine(store.states, localModel.stateFlow) { _, local ->
+        local !is LocalModelState.Failed && pack.isInstalled()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+
     val totalSizeMb: Int get() = pack.totalSizeMb
 
     fun refresh() {
@@ -80,7 +94,11 @@ class OfflineSpeechViewModel @Inject constructor(
     }
 
     fun downloadAll(overMetered: Boolean) {
-        viewModelScope.launch { pack.downloadAll(overMetered) }
+        viewModelScope.launch {
+            // Битый файл лечится только удалением: повторная загрузка упёрлась бы в него же.
+            if (localModel.stateFlow.value is LocalModelState.Failed) localModel.deleteModel()
+            pack.downloadAll(overMetered)
+        }
     }
 
     fun downloadLocal(overMetered: Boolean) {
@@ -92,7 +110,6 @@ class OfflineSpeechViewModel @Inject constructor(
 
     fun remove(model: OfflineSpeechModel) = store.remove(model)
 
-    /** Битый файл лечится только удалением: повторная загрузка упёрлась бы в него же. */
     fun redownloadLocal(overMetered: Boolean) {
         viewModelScope.launch {
             localModel.deleteModel()
@@ -110,6 +127,7 @@ class OfflineSpeechViewModel @Inject constructor(
     }
 }
 
+/** Одна карточка: сколько осталось и одна кнопка. Части пакета по отдельности видит администратор. */
 @Composable
 internal fun OfflineSpeechScreen(
     modifier: Modifier = Modifier,
@@ -119,96 +137,86 @@ internal fun OfflineSpeechScreen(
     val states by viewModel.states.collectAsStateWithLifecycle()
     val localState by viewModel.localState.collectAsStateWithLifecycle()
     val localInstalled by viewModel.localInstalled.collectAsStateWithLifecycle()
+    val admin by viewModel.admin.collectAsStateWithLifecycle()
     // Пересчитываем при каждой смене состояния локального ИИ: загрузка могла завершиться.
     LaunchedEffect(localState) { viewModel.refresh() }
-
     var wifiOnly by rememberSaveable { mutableStateOf(true) }
 
-    val speechParts = PACK_SPEECH
-    val allInstalled = localInstalled &&
-        speechParts.filter { it.isPublished }.all { states[it.id] == OfflineModelState.Installed }
+    val localReady = localInstalled && localState !is LocalModelState.Failed
+    val missing = PACK_SPEECH.filter { it.isPublished && states[it.id] != OfflineModelState.Installed }
+    val ready = localReady && missing.isEmpty()
     // На кнопке — сколько осталось скачать, а не размер всего пакета.
-    val missingMb = (if (localInstalled) 0 else viewModel.totalSizeMb - speechMb()) +
-        speechParts.filter { it.isPublished && states[it.id] != OfflineModelState.Installed }.sumOf { it.approxSizeMb }
-    // Загрузка без связи не занята делом: «Скачать» начнёт её сразу или разрешит мобильную сеть.
-    val busy = (localState as? LocalModelState.Downloading)?.waiting == false || speechParts.any {
-        val modelState = states[it.id]
-        modelState == OfflineModelState.Installing || (modelState as? OfflineModelState.Downloading)?.waiting == false
-    }
+    val missingMb = (if (localReady) 0 else viewModel.totalSizeMb - speechMb()) + missing.sumOf { it.approxSizeMb }
+    val local = localState as? LocalModelState.Downloading
+    val speech = PACK_SPEECH.map { states[it.id] }
+    val busy = local?.waiting == false || speech.any { it == OfflineModelState.Installing || (it as? OfflineModelState.Downloading)?.waiting == false }
+    // Загрузка стоит в очереди, пока нет Wi-Fi: тогда её можно начать и по мобильной сети.
+    val waiting = !busy && (local != null || speech.any { it is OfflineModelState.Downloading })
+    val progress = packProgress(viewModel.totalSizeMb, localState, localReady, states)
+    val percent = (progress * PERCENT).toInt()
 
-    val showDownloadAll = !allInstalled && !busy
-    // «Скачать» в строке слушается того же «Только по Wi-Fi», поэтому выбор
-    // виден, пока хоть одну модель можно скачать.
-    val rowCanDownload = (speechParts + OfflineSpeechModels.RU_ASR).any {
-        val modelState = states[it.id]
-        modelState == OfflineModelState.NotInstalled || modelState is OfflineModelState.Failed ||
-            (modelState as? OfflineModelState.Downloading)?.waiting == true
+    SectionScaffold(stringResource(R.string.omnix_offline_title), modifier, onBack) {
+        OmnixStatusCard(
+            icon = if (ready) OmnixCheckLineIcon else OmnixDownloadLineIcon,
+            title = when {
+                ready -> stringResource(R.string.omnix_offline_ready)
+                busy -> stringResource(R.string.omnix_offline_state_downloading, percent)
+                waiting -> stringResource(R.string.omnix_offline_wait_wifi)
+                else -> stringResource(R.string.omnix_offline_left, missingMb)
+            },
+            body = if (ready) null else stringResource(R.string.omnix_offline_hint),
+            tone = if (ready) OmnixTone.READY else OmnixTone.WAITING,
+            progress = progress.takeUnless { ready },
+            actions = if (ready || busy) {
+                null
+            } else {
+                {
+                    OmnixPrimaryButton(
+                        text = stringResource(if (waiting) R.string.omnix_offline_download_any else R.string.omnix_offline_download_all, missingMb),
+                        onClick = { viewModel.downloadAll(overMetered = waiting || !wifiOnly) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        )
+        if (admin.isAdmin) OfflineParts(states, localState, localInstalled, viewModel, wifiOnly) { wifiOnly = it }
     }
+}
+
+/** Части пакета по отдельности: скачать, отменить, удалить. */
+@Composable
+private fun OfflineParts(
+    states: Map<String, OfflineModelState>,
+    localState: LocalModelState,
+    localInstalled: Boolean,
+    viewModel: OfflineSpeechViewModel,
+    wifiOnly: Boolean,
+    onWifiOnlyChange: (Boolean) -> Unit
+) {
     // Удаление стирает сотни мегабайт (локальный ИИ — больше гигабайта): сначала спрашиваем.
     var pendingRemove by remember { mutableStateOf<PendingRemove?>(null) }
     val onRemoveRequest: (PendingRemove) -> Unit = { pendingRemove = it }
 
-    SectionScaffold(stringResource(R.string.omnix_offline_title), modifier, onBack) {
-        OmnixStatusCard(
-            icon = if (allInstalled) OmnixCheckLineIcon else OmnixDownloadLineIcon,
-            title = if (allInstalled) {
-                stringResource(R.string.omnix_offline_ready)
-            } else {
-                stringResource(R.string.omnix_offline_left, missingMb)
-            },
-            body = stringResource(R.string.omnix_offline_hint),
-            tone = if (allInstalled) OmnixTone.READY else OmnixTone.WAITING,
-            progress = if (allInstalled) null else packProgress(viewModel.totalSizeMb, localState, localInstalled, states),
-            actions = if (showDownloadAll) {
-                {
-                    OmnixPrimaryButton(
-                        text = stringResource(R.string.omnix_offline_download_all, missingMb),
-                        onClick = { viewModel.downloadAll(overMetered = !wifiOnly) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            } else {
-                null
-            }
+    Spacer(Modifier.height(OmnixTheme.spacing.md))
+    OmnixSettingsGroup {
+        OmnixToggleRow(
+            title = stringResource(R.string.omnix_offline_download_wifi),
+            icon = OmnixWifiLineIcon,
+            checked = wifiOnly,
+            onCheckedChange = onWifiOnlyChange
         )
-        if (showDownloadAll || rowCanDownload) {
-            Spacer(Modifier.height(OmnixTheme.spacing.md))
-            OmnixSettingsGroup {
-                OmnixToggleRow(
-                    title = stringResource(R.string.omnix_offline_download_wifi),
-                    icon = OmnixWifiLineIcon,
-                    checked = wifiOnly,
-                    onCheckedChange = { wifiOnly = it }
-                )
-            }
-        }
-        OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_offline_includes))
-        OmnixSettingsGroup {
-            LocalAiRow(localState, localInstalled, viewModel, !wifiOnly, onRemoveRequest)
-            listOf(
-                Triple(R.string.omnix_offline_tk_voice, OfflineSpeechModels.TK_VOICE, OmnixVoiceLineIcon),
-                Triple(R.string.omnix_offline_ru_voice, OfflineSpeechModels.RU_VOICE, OmnixVoiceLineIcon),
-                Triple(R.string.omnix_offline_tk_asr, OfflineSpeechModels.TK_ASR, OmnixMicLineIcon)
-            ).forEach { (title, model, icon) ->
-                OmnixGroupDivider(afterIcon = true)
-                ModelRow(stringResource(title), icon, model, states[model.id], viewModel, !wifiOnly, onRemoveRequest)
-            }
+    }
+    OmnixSettingsSectionHeader(text = stringResource(R.string.omnix_offline_includes))
+    OmnixSettingsGroup {
+        LocalAiRow(localState, localInstalled, viewModel, !wifiOnly, onRemoveRequest)
+        listOf(
+            Triple(R.string.omnix_offline_tk_voice, OfflineSpeechModels.TK_VOICE, OmnixVoiceLineIcon),
+            Triple(R.string.omnix_offline_ru_voice, OfflineSpeechModels.RU_VOICE, OmnixVoiceLineIcon),
+            Triple(R.string.omnix_offline_tk_asr, OfflineSpeechModels.TK_ASR, OmnixMicLineIcon),
+            Triple(R.string.omnix_offline_ru_asr_hq, OfflineSpeechModels.RU_ASR, OmnixMicLineIcon)
+        ).forEach { (title, model, icon) ->
             OmnixGroupDivider(afterIcon = true)
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_offline_ru_asr),
-                subtitle = stringResource(R.string.omnix_offline_state_builtin),
-                icon = OmnixMicLineIcon
-            )
-            OmnixGroupDivider(afterIcon = true)
-            ModelRow(
-                title = stringResource(R.string.omnix_offline_ru_asr_hq),
-                icon = OmnixMicLineIcon,
-                model = OfflineSpeechModels.RU_ASR,
-                state = states[OfflineSpeechModels.RU_ASR.id],
-                viewModel = viewModel,
-                overMetered = !wifiOnly,
-                onRemoveRequest = onRemoveRequest
-            )
+            ModelRow(stringResource(title), icon, model, states[model.id], viewModel, !wifiOnly, onRemoveRequest)
         }
     }
 

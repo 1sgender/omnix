@@ -15,7 +15,6 @@ import com.omnix.assistant.agent.tools.accessibility.screen.ScreenRunStep
 import com.omnix.assistant.core.locale.OwnAppLocale
 import com.omnix.assistant.core.permission.AppVisibility
 import com.omnix.assistant.core.permission.OmnixOverlay
-import com.omnix.assistant.data.preferences.SettingsDataStore
 import com.omnix.assistant.presentation.design.OmnixAppearance
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.voice.orchestrator.OrchestratorMode
@@ -42,8 +41,7 @@ import javax.inject.Singleton
 class CapsuleOverlay @Inject constructor(
     @ApplicationContext private val context: Context,
     private val orchestrator: VoiceInteractionOrchestrator,
-    private val progress: ScreenProgress,
-    private val settings: SettingsDataStore
+    private val progress: ScreenProgress
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val started = AtomicBoolean(false)
@@ -85,8 +83,8 @@ class CapsuleOverlay @Inject constructor(
     ) { mode, state, spoken, question -> CapsuleInput(mode, state, spoken, question) }
 
     private fun place() = combine(
-        progress.step, AppVisibility.foreground, locked, settings.capsuleEnabledFlow, OmnixOverlay.hidden
-    ) { run, foreground, locked, enabled, hidden -> Place(run, foreground, locked, enabled && !hidden) }
+        progress.step, AppVisibility.foreground, locked, OmnixOverlay.hidden
+    ) { run, foreground, locked, hidden -> Place(run, foreground, locked, allowed = !hidden) }
 
     private suspend fun render(state: CapsuleState?) {
         if (state == null) {

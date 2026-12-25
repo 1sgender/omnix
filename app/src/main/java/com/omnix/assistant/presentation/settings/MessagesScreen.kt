@@ -1,6 +1,5 @@
 package com.omnix.assistant.presentation.settings
 
-import android.Manifest
 import android.content.Context
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -20,7 +19,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.messages.MessengerApp
 import com.omnix.assistant.agent.messages.OmnixNotificationListener
-import com.omnix.assistant.presentation.components.OmnixBellLineIcon
 import com.omnix.assistant.presentation.components.OmnixChatBubbleLineIcon
 import com.omnix.assistant.presentation.components.OmnixHeadphonesLineIcon
 import com.omnix.assistant.presentation.components.OmnixInfoLineIcon
@@ -41,18 +39,14 @@ fun MessagesRoute(
     val mail by viewModel.mail.collectAsStateWithLifecycle()
     val messengers = remember { installedMessengerNames(context) }
     var access by remember { mutableStateOf(OmnixNotificationListener.isEnabled(context)) }
-    var smsAccess by remember { mutableStateOf(context.isGranted(Manifest.permission.READ_SMS)) }
     var mailDialog by remember { mutableStateOf(false) }
     // Открывали доступ, вернулись, а он выключен: показываем, как снять ограничение Android.
     var askedAccess by rememberSaveable { mutableStateOf(false) }
     var restrictedHint by rememberSaveable { mutableStateOf(false) }
-    val refresh = {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         access = OmnixNotificationListener.isEnabled(context)
         if (askedAccess && !access) restrictedHint = true
-        smsAccess = context.isGranted(Manifest.permission.READ_SMS)
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh() }
-    val requestPermissions = rememberPermissionRequest(onResult = refresh)
 
     MessagesScreen(
         state = MessagesUiState(
@@ -60,7 +54,6 @@ fun MessagesRoute(
             messengers = messengers,
             restrictedHint = restrictedHint,
             announce = announce,
-            smsAccess = smsAccess,
             mailEmail = mail.connectedEmail
         ),
         modifier = modifier,
@@ -71,7 +64,6 @@ fun MessagesRoute(
         },
         onOpenAppInfo = { openAppDetails(context) },
         onAnnounceChange = viewModel::setAnnounce,
-        onRequestSms = { requestPermissions(listOf(Manifest.permission.READ_SMS)) },
         onOpenMail = {
             viewModel.clearMailError()
             mailDialog = true
@@ -95,11 +87,10 @@ data class MessagesUiState(
     /** Доступ открывали, а он так и не включился: Android 13+ серым прячет переключатель. */
     val restrictedHint: Boolean = false,
     val announce: Boolean = true,
-    val smsAccess: Boolean = false,
     val mailEmail: String? = null
 )
 
-/** Мессенджеры, SMS и почта голосом: у каждого канала видно, подключён он или нет. */
+/** Мессенджеры и почта голосом. Доступ к SMS спрашивает сама команда «прочитай сообщения». */
 @Composable
 fun MessagesScreen(
     state: MessagesUiState,
@@ -108,17 +99,9 @@ fun MessagesScreen(
     onOpenAccess: () -> Unit = {},
     onOpenAppInfo: () -> Unit = {},
     onAnnounceChange: (Boolean) -> Unit = {},
-    onRequestSms: () -> Unit = {},
     onOpenMail: () -> Unit = {}
 ) {
-    val on = stringResource(R.string.omnix_messages_access_on)
-    val turnOn = stringResource(R.string.omnix_messages_access_off)
-    SectionScaffold(
-        stringResource(R.string.omnix_messages_title),
-        modifier,
-        onBack,
-        intro = stringResource(R.string.omnix_messages_intro)
-    ) {
+    SectionScaffold(stringResource(R.string.omnix_messages_title), modifier, onBack) {
         OmnixSettingsGroup {
             OmnixSettingRow(
                 title = stringResource(R.string.omnix_messages_access),
@@ -127,9 +110,9 @@ fun MessagesScreen(
                     state.access -> stringResource(R.string.omnix_messages_connected_apps, state.messengers)
                     else -> stringResource(R.string.omnix_messages_found_apps, state.messengers)
                 },
-                value = if (state.access) on else null,
-                icon = OmnixBellLineIcon,
-                action = if (state.access) null else turnOn,
+                value = if (state.access) stringResource(R.string.omnix_messages_access_on) else null,
+                icon = OmnixChatBubbleLineIcon,
+                action = if (state.access) null else stringResource(R.string.omnix_messages_access_off),
                 onClick = onOpenAccess
             )
             if (!state.access && state.restrictedHint) {
@@ -155,17 +138,7 @@ fun MessagesScreen(
         }
         Spacer(Modifier.height(OmnixTheme.spacing.md))
         OmnixSettingsGroup {
-            // Весь ящик SMS (READ_SMS), а не только новые уведомления.
-            OmnixSettingRow(
-                title = stringResource(R.string.omnix_messages_sms),
-                subtitle = stringResource(R.string.omnix_messages_sms_body),
-                value = if (state.smsAccess) on else null,
-                icon = OmnixChatBubbleLineIcon,
-                action = if (state.smsAccess) null else turnOn,
-                onClick = if (state.smsAccess) null else onRequestSms
-            )
             // Весь почтовый ящик по паролю приложения (IMAP).
-            OmnixGroupDivider(afterIcon = true)
             OmnixSettingRow(
                 title = stringResource(R.string.omnix_mail_title),
                 subtitle = state.mailEmail ?: stringResource(R.string.omnix_mail_body),

@@ -35,9 +35,6 @@
     <string name="pay_retry">Qayta urinish</string>
     <string name="pay_refresh">Holatni yangilash</string>
     <string name="plan_card_label">Tarif</string>
-    <string name="plan_card_free_sub">Asosiy to‘plam, OMNIX quloqchinlari bilan beriladi</string>
-    <string name="plan_card_paid_sub">Tarif faol</string>
-    <string name="plan_card_meters_title">Bugungi limitlar</string>
     <string name="plan_card_buy">Sotib olish</string>
     <string name="plan_card_change">Tarifni almashtirish</string>
     <string name="plan_name_free">Free</string>
@@ -47,8 +44,6 @@
     <string name="plan_meter_search">Qidiruv</string>
     <string name="plan_meter_translation">Tarjima</string>
     <string name="plan_meter_ear">Brifing, daq</string>
-    <string name="plan_meter_per_day">kuniga %1$d</string>
-    <string name="plan_meter_left">%2$d dan %1$d</string>
     <string name="pay_compare_title">Tariflarni solishtirish</string>
     <string name="pay_subscribe">%1$s tarifini rasmiylashtirish</string>
     <string name="pay_renew">%1$s tarifini uzaytirish</string>

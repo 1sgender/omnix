@@ -31,10 +31,10 @@ class NavTabMappingTest {
     }
 
     @Test
-    fun `translator keeps home lit`() {
+    fun `screens opened from home tiles keep home lit`() {
         assertEquals(OmnixDestination.Home, tabForRoute(OmnixDestination.Translator.route))
         assertEquals(OmnixDestination.Home, tabForRoute(OmnixDestination.Reminders.route))
-        assertEquals(OmnixDestination.Me, tabForRoute(OmnixDestination.Reminders.route, from = OmnixDestination.Me.route))
+        assertEquals(OmnixDestination.Home, tabForRoute(OmnixDestination.Automations.route))
     }
 
     @Test
@@ -43,7 +43,6 @@ class NavTabMappingTest {
         assertEquals(OmnixDestination.Me, tabForRoute(OmnixDestination.Confirmations.route))
         assertEquals(OmnixDestination.Me, tabForRoute(OmnixDestination.Memory.route))
         assertEquals(OmnixDestination.Me, tabForRoute(OmnixDestination.Devices.route))
-        assertEquals(OmnixDestination.Me, tabForRoute(OmnixDestination.Automations.route))
         assertEquals(OmnixDestination.Me, tabForRoute("omnix/settings/voice"))
         assertEquals(OmnixDestination.Me, tabForRoute("omnix/settings/appearance"))
         assertEquals(OmnixDestination.Me, tabForRoute("omnix/settings/messages"))

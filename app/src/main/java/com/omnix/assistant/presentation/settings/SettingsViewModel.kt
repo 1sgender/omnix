@@ -39,7 +39,6 @@ data class SettingsUiState(
     val nearMissCapture: Boolean = false,
     /** Мастер-выключатель wake-word «Omni» (план пересборки фронта, блок 7). */
     val wakeWordEnabled: Boolean = false,
-    val capsuleEnabled: Boolean = true,
     val automations: List<AutomationEntity> = emptyList(),
     val licenseInfo: LicenseInfo? = null,
     val isSavedSuccess: Boolean = false
@@ -65,7 +64,6 @@ class SettingsViewModel @Inject constructor(
         observeLicense()
         observeNearMissCapture()
         observeWakeWordEnabled()
-        observeCapsuleEnabled()
     }
 
     private fun loadSettings() {
@@ -100,14 +98,6 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsDataStore.nearMissCaptureFlow.collectLatest { enabled ->
                 _uiState.update { it.copy(nearMissCapture = enabled) }
-            }
-        }
-    }
-
-    private fun observeCapsuleEnabled() {
-        viewModelScope.launch {
-            settingsDataStore.capsuleEnabledFlow.collectLatest { enabled ->
-                _uiState.update { it.copy(capsuleEnabled = enabled) }
             }
         }
     }
@@ -223,11 +213,6 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsDataStore.setWakeWordEnabled(enabled)
         }
-    }
-
-    fun onCapsuleEnabledChanged(enabled: Boolean) {
-        _uiState.update { it.copy(capsuleEnabled = enabled) }
-        viewModelScope.launch { settingsDataStore.setCapsuleEnabled(enabled) }
     }
 
     /** Удаление всех near-miss записей (privacy-выход). Возвращает число файлов. */

@@ -2,17 +2,15 @@
 <!-- Messengers by voice: notification access and reading new messages aloud. -->
 <resources>
     <string name="omnix_messages_title">Хабарламалар мен пошта</string>
-    <string name="omnix_messages_access">Хабарландыруларға рұқсат</string>
+    <string name="omnix_messages_access">Хабарламалар</string>
     <string name="omnix_messages_access_body">OMNIX Telegram, WhatsApp, imo және Gmail хабарламаларын оқып, дауыспен жауап береді. Мәтін телефонда қалады.</string>
     <string name="omnix_messages_access_on">Қосулы</string>
     <string name="omnix_messages_access_off">Қосу</string>
     <string name="omnix_messages_announce">Жаңа хабарламаларды дауыстап оқу</string>
-    <string name="omnix_messages_announce_body">Тек экран өшіп тұрғанда, құлаққапта және OMNIX бос кезде. Түрікменше хабарларды түрікменше оқиды. Содан кейін жауабыңызды айтыңыз.</string>
+    <string name="omnix_messages_announce_body">Құлаққапта, экран өшіп тұрғанда.</string>
     <!-- Whole SMS inbox (READ_SMS) and mailbox over IMAP with an app password. -->
-    <string name="omnix_messages_sms">Барлық SMS</string>
-    <string name="omnix_messages_sms_body">OMNIX жаңа хабарландыруларды ғана емес, барлық SMS-ті дауыспен оқиды. SMS телефонда қалады.</string>
     <string name="omnix_mail_title">Пошта</string>
-    <string name="omnix_mail_body">Бүкіл пошта жәшігі дауыспен: Gmail, Mail.ru, Yandex және басқалар, қолданба құпиясөзімен.</string>
+    <string name="omnix_mail_body">Gmail, Mail.ru, Yandex және басқалар</string>
     <string name="omnix_mail_connect">Қосу</string>
     <string name="omnix_mail_dialog_title">Поштаны қосу</string>
     <string name="omnix_mail_dialog_body">Мекенжайыңызды және қолданба құпиясөзін енгізіңіз, әдеттегі пошта құпиясөзі емес. Gmail: myaccount.google.com/apppasswords (екі сатылы тексеру қосулы болуы керек). Mail.ru: Баптаулар → Қауіпсіздік → Сыртқы қолданбаларға арналған құпиясөздер. Yandex: id.yandex.ru → Қауіпсіздік → Қолданба құпиясөздері, пошта баптауларында IMAP-ты қосыңыз. Құпиясөз тек осы телефонда шифрланып сақталады және тек пошта серверіңізге жіберіледі. Хаттар оқылмаған күйде қалады.</string>

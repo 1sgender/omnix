@@ -40,6 +40,9 @@ data class MemoryFactUi(
 /** Подробности записи: история значений и связанные факты. */
 data class MemoryDetailUi(val fact: MemoryFactUi, val history: List<MemoryFactUi>, val related: List<MemoryFactUi>)
 
+/** Запомненная команда: на что откликается и сколько раз выполнена. */
+data class ProcedureEntryUi(val trigger: String, val executions: Int)
+
 data class MemoryUiState(
     val state: MemoryState = MemoryState.Ready,
     val enabled: Boolean = true,
