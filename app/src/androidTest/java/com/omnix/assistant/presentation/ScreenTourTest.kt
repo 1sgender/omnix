@@ -45,6 +45,7 @@ import com.omnix.assistant.presentation.automations.AutomationsScreen
 import com.omnix.assistant.presentation.chat.ChatMessageCallbacks
 import com.omnix.assistant.presentation.chat.ChatMessageMenu
 import com.omnix.assistant.presentation.chat.ReminderCard
+import com.omnix.assistant.presentation.components.OmnixSheetHost
 import com.omnix.assistant.presentation.design.OmnixAppearance
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.devices.DevicesScreen
@@ -154,7 +155,9 @@ class ScreenTourTest {
                     shown?.let { shot ->
                         key(shot.name) {
                             OmnixTheme(if (shot.light) OmnixAppearance.Light else OmnixAppearance.Dark) {
-                                Surface(Modifier.fillMaxSize(), color = OmnixTheme.colors.background) { shot.content() }
+                                OmnixSheetHost(Modifier.fillMaxSize()) {
+                                    Surface(Modifier.fillMaxSize(), color = OmnixTheme.colors.background) { shot.content() }
+                                }
                             }
                         }
                     }

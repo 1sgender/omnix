@@ -32,11 +32,13 @@ import com.omnix.assistant.presentation.components.ConfirmationSheet
 import com.omnix.assistant.presentation.components.OmnixEditLineIcon
 import com.omnix.assistant.presentation.components.OmnixHint
 import com.omnix.assistant.presentation.components.OmnixPill
+import com.omnix.assistant.presentation.components.OmnixPresence
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixSecondaryButton
 import com.omnix.assistant.presentation.components.OmnixSheet
 import com.omnix.assistant.presentation.components.OmnixStatusCard
 import com.omnix.assistant.presentation.components.OmnixTuneLineIcon
+import com.omnix.assistant.presentation.components.omnixListSize
 import com.omnix.assistant.presentation.design.OmnixTheme
 import com.omnix.assistant.presentation.settings.OmnixGroupDivider
 import com.omnix.assistant.presentation.settings.OmnixSettingRow
@@ -76,7 +78,7 @@ fun MyEarbudsSection(
         if (state.pairs.isEmpty()) {
             OmnixHint(stringResource(R.string.omnix_pair_none_bound))
         } else {
-            OmnixSettingsGroup {
+            OmnixSettingsGroup(Modifier.omnixListSize()) {
                 state.pairs.forEachIndexed { index, pair ->
                     if (index > 0) OmnixGroupDivider(afterIcon = true)
                     PairRow(
@@ -91,7 +93,7 @@ fun MyEarbudsSection(
         state.trialUntil?.let { until ->
             OmnixHint(stringResource(R.string.omnix_pair_trial_until, formatTrialDate(until)), color = OmnixTheme.colors.textPrimary)
         }
-        state.message?.let { outcome -> OmnixHint(stringResource(outcome.messageRes)) }
+        OmnixPresence(state.message) { outcome -> OmnixHint(stringResource(outcome.messageRes)) }
 
         if (state.nameOffer != null) {
             Spacer(Modifier.height(OmnixTheme.spacing.md))
@@ -106,7 +108,7 @@ fun MyEarbudsSection(
                 )
             }
         }
-        state.nameResult?.let { ok ->
+        OmnixPresence(state.nameResult) { ok ->
             OmnixHint(stringResource(if (ok) R.string.omnix_pair_name_done else R.string.omnix_pair_name_failed))
         }
 

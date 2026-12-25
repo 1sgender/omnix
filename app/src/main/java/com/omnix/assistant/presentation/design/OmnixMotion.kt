@@ -2,8 +2,33 @@ package com.omnix.assistant.presentation.design
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Immutable
+import kotlin.math.PI
+
+/**
+ * Пружина в понятиях iOS: [response] — период в секундах (меньше — быстрее), [damping] — 1 без
+ * отскока, меньше — с отскоком. В отличие от движения по времени пружина подхватывает скорость
+ * пальца и не дёргается, если цель сменилась на полпути.
+ */
+@Immutable
+data class OmnixSpring(val response: Float, val damping: Float = 1f) {
+
+    /** Движения нет вовсе: «Убрать анимацию» в настройках телефона. */
+    val still: Boolean get() = response <= 0f
+
+    val stiffness: Float get() = (2 * PI / response).let { (it * it).toFloat() }
+
+    fun <T> spec(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
+        if (still) snap() else spring(damping, stiffness, visibilityThreshold)
+
+    companion object {
+        val Still = OmnixSpring(0f)
+    }
+}
 
 /**
  * Motion tokens (§28, §29, §58, §59).
@@ -63,6 +88,19 @@ data class OmnixMotionTokens(
     val screenExitMs: Int = 200,
     val contentFadeMs: Int = 180,
 
+    /** Ответ на палец: сжаться сразу, отпустить с лёгким отскоком. */
+    val press: OmnixSpring = OmnixSpring(0.24f, 0.7f),
+    /** Переключатели, указатель вкладки, выбранный вариант. */
+    val snappy: OmnixSpring = OmnixSpring(0.32f, 0.82f),
+    /** Большие поверхности: экраны, раскрытие блоков. Без отскока. */
+    val smooth: OmnixSpring = OmnixSpring(0.4f),
+    /** Маленькие отметки: галочка, круглая кнопка. */
+    val bouncy: OmnixSpring = OmnixSpring(0.38f, 0.66f),
+    /** Новое сообщение и другие элементы, пришедшие на глазах. */
+    val arrive: OmnixSpring = OmnixSpring(0.46f, 0.8f),
+    /** Нижняя шторка: быстро поднимается и мягко встаёт. */
+    val sheet: OmnixSpring = OmnixSpring(0.42f, 0.9f),
+
     val standard: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f),
     val gentle: Easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f),
     val linear: Easing = LinearEasing
@@ -92,7 +130,13 @@ data class OmnixMotionTokens(
         errorJerkAmplitude = 0f,
         screenEnterMs = 100,
         screenExitMs = 80,
-        contentFadeMs = 90
+        contentFadeMs = 90,
+        press = OmnixSpring.Still,
+        snappy = OmnixSpring.Still,
+        smooth = OmnixSpring.Still,
+        bouncy = OmnixSpring.Still,
+        arrive = OmnixSpring.Still,
+        sheet = OmnixSpring.Still
     )
 }
 

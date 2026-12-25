@@ -1,5 +1,6 @@
 package com.omnix.assistant.presentation.chat
 
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.omnix.assistant.R
@@ -94,6 +96,7 @@ internal fun conversationGroups(
  * чат, прошлые разговоры по датам. Нажатие открывает разговор, удержание —
  * закрепляет, переименовывает или удаляет его.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ChatDrawerContent(
     conversations: List<ConversationSummary>,
@@ -115,6 +118,8 @@ internal fun ChatDrawerContent(
         conversations.map { chat -> customTitles[chat.id]?.let { chat.copy(title = it) } ?: chat }
     }
     val groups = remember(shown, query, pinnedIds) { conversationGroups(shown, query, pinned = pinnedIds) }
+    // Закрепили, удалили или нашли поиском — остальные чаты съезжают на место, а не перескакивают.
+    val slide = OmnixTheme.motion.smooth.spec(IntOffset.VisibilityThreshold)
     var renaming by remember { mutableStateOf<ConversationSummary?>(null) }
     var renameText by remember { mutableStateOf("") }
 
@@ -146,12 +151,13 @@ internal fun ChatDrawerContent(
                 contentPadding = PaddingValues(bottom = 12.dp)
             ) {
                 groups.forEach { (group, chats) ->
-                    item(key = "group-$group") { GroupLabel(group) }
+                    item(key = "group-$group") { GroupLabel(group, Modifier.animateItemPlacement(slide)) }
                     items(chats, key = { it.id }) { conversation ->
                         DrawerRow(
                             text = conversation.title?.takeIf { it.isNotBlank() } ?: untitled,
                             selected = conversation.id == currentConversationId,
                             onClick = { onOpen(conversation.id) },
+                            modifier = Modifier.animateItemPlacement(slide),
                             onLongClick = { actionsFor = conversation }
                         )
                     }
@@ -287,7 +293,7 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
 }
 
 @Composable
-private fun GroupLabel(group: ConversationGroup) {
+private fun GroupLabel(group: ConversationGroup, modifier: Modifier = Modifier) {
     val text = stringResource(
         when (group) {
             ConversationGroup.PINNED -> R.string.omnix_chat_group_pinned
@@ -298,7 +304,7 @@ private fun GroupLabel(group: ConversationGroup) {
             ConversationGroup.OLDER -> R.string.omnix_chat_group_older
         }
     )
-    OmnixSectionLabel(text = text, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp))
+    OmnixSectionLabel(text = text, modifier = modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp))
 }
 
 @OptIn(ExperimentalFoundationApi::class)

@@ -3,7 +3,6 @@ package com.omnix.assistant.presentation.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -59,11 +57,10 @@ fun OmnixScreenHeader(
             androidx.compose.foundation.layout.Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
+                    .omnixTap(role = Role.Button, onClick = onBack)
                     .size(48.dp)
-                    .clip(CircleShape)
                     .background(colors.surface)
                     .border(BorderStroke(1.dp, colors.border), CircleShape)
-                    .clickable(role = Role.Button, onClick = onBack)
                     .semantics { contentDescription = backLabel }
             ) {
                 OmnixBackIcon(color = colors.textPrimary, size = 20.dp)
@@ -108,19 +105,14 @@ fun OmnixIconButton(
     content: @Composable () -> Unit
 ) {
     val spacing = OmnixTheme.spacing
-    androidx.compose.material3.Surface(
-        onClick = onClick,
+    androidx.compose.foundation.layout.Box(
         modifier = modifier
+            .omnixTap(pressedScale = 0.86f, role = Role.Button, onClick = onClick)
             .size(spacing.touchTarget)
-            .semantics { this.contentDescription = contentDescription },
-        shape = CircleShape,
-        color = androidx.compose.ui.graphics.Color.Transparent
+            .semantics { this.contentDescription = contentDescription }
+            .padding(spacing.xs),
+        contentAlignment = Alignment.Center
     ) {
-        androidx.compose.foundation.layout.Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(spacing.xs)
-        ) {
-            content()
-        }
+        content()
     }
 }

@@ -16,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.localai.LocalModelManager
 import com.omnix.assistant.agent.localai.LocalModelState
@@ -23,6 +24,8 @@ import com.omnix.assistant.core.license.LicenseManager
 import com.omnix.assistant.core.permission.PermissionOutcome
 import com.omnix.assistant.core.permission.PermissionPrompts
 import com.omnix.assistant.core.permission.PermissionTexts
+import com.omnix.assistant.presentation.components.OmnixSheetHost
+import com.omnix.assistant.presentation.components.omnixArrive
 import com.omnix.assistant.presentation.permission.PermissionSettingsDialog
 import com.omnix.assistant.presentation.activation.ActivationScreen
 import com.omnix.assistant.presentation.localmodel.OfflinePackDialog
@@ -210,157 +213,160 @@ class MainActivity : ComponentActivity() {
                 appearance = appearanceState.appearance,
                 nightMode = appearanceState.nightDimming
             ) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = OmnixTheme.colors.background
-                ) {
-                    // First run is driven by a persisted flag, not by the
-                    // permission state: a user who skipped the microphone
-                    // should not be sent back through onboarding forever.
-                    val onboardingCompleted by experienceStore.onboardingCompleted
-                        .collectAsState(initial = true)
-                    var firstRunDone by remember { mutableStateOf(false) }
-                    val showFirstRun = !onboardingCompleted && !firstRunDone
-                    val licenseInfo by licenseManager.licenseFlow.collectAsState(
-                        initial = licenseManager.getLicenseInfo()
-                    )
-                    // Вердикт сервера живёт в процессе (LicenseManager): новый экран
-                    // (смена языка, повторное открытие при живой голосовой службе)
-                    // не ждёт сеть заново. Не rememberSaveable: после смерти
-                    // процесса проверка снова обязательна.
-                    var serverCheckComplete by remember { mutableStateOf(licenseManager.isActivatedAndValid()) }
-                    // Сервер не ответил, а свежей успешной проверки на телефоне нет:
-                    // показываем это прямо (повторить), а не молча
-                    // отправляем человека с действующей лицензией на активацию.
-                    var serverUnreachable by remember { mutableStateOf(false) }
-                    var licenceRetry by remember { mutableIntStateOf(0) }
-
-                    LaunchedEffect(showFirstRun, licenceRetry) {
-                        if (!showFirstRun) {
-                            serverUnreachable = false
-                            // Кэш не открывает продукт сам: при любой связи решает
-                            // сервер; без связи LicenseManager применяет офлайн-льготу
-                            // по непросроченному кэшу последней успешной проверки.
-                            val result = licenseManager.refreshFromServer()
-                            serverUnreachable = licenceGateBlocks(verifiedInProcess = serverCheckComplete, result = result)
-                            if (!serverUnreachable) serverCheckComplete = true
-                        }
-                    }
-
-                    when {
-                        showFirstRun -> {
-                            FirstRunRoute(
-                                onFinished = {
-                                    firstRunDone = true
-                                    lifecycleScope.launch {
-                                        experienceStore.setOnboardingCompleted(true)
-                                    }
-                                }
-                            )
-                        }
-                        serverUnreachable -> {
-                            OmnixLaunchScreen(
-                                status = LaunchStatus.ServerUnreachable,
-                                onRetry = { licenceRetry += 1 }
-                            )
-                        }
-                        !serverCheckComplete -> {
-                            OmnixLaunchScreen(status = LaunchStatus.CheckingLicence)
-                        }
-                        !licenseInfo.isActivated || licenseInfo.isExpired -> {
-                            // Подписка закончилась: кроме кода с карточки — путь к
-                            // продлению. Тарифы открываются прямо здесь: навграф
-                            // за этим гейтом недоступен.
-                            var showRenewal by rememberSaveable { mutableStateOf(false) }
-                            if (licenseInfo.isExpired && showRenewal) {
-                                val tariffsViewModel: TariffsViewModel = hiltViewModel()
-                                val tariffsState by tariffsViewModel.state.collectAsState()
-                                val closeRenewal = {
-                                    showRenewal = false
-                                    // После оплаты перепроверка у сервера открывает приложение.
-                                    licenceRetry += 1
-                                }
-                                BackHandler(onBack = closeRenewal)
-                                TariffsScreen(
-                                    state = tariffsState,
-                                    onRequest = tariffsViewModel::request,
-                                    onRefresh = tariffsViewModel::refresh,
-                                    modifier = Modifier.systemBarsPadding(),
-                                    onBack = closeRenewal
-                                )
-                            } else {
-                                ActivationScreen(
-                                    onActivationSuccess = { serverCheckComplete = true },
-                                    onRenew = if (licenseInfo.isExpired) {
-                                        { showRenewal = true }
-                                    } else {
-                                        null
-                                    }
-                                )
-                            }
-                        }
-                        else -> {
-                            // Вопрос про офлайн-режим (локальный ИИ + голос +
-                            // распознавание): только после активации, при каждом
-                            // запуске, пока пакет не на телефоне и не качается
-                            // (решение владельца 2026-11-12). «Позже» — до
-                            // следующего запуска.
-                            val modelState by localModelManager.stateFlow.collectAsState(
-                                initial = LocalModelState.NotInitialized
-                            )
-                            val speechStates by speechModelStore.states.collectAsState()
-                            val packInstalled by produceState<Boolean?>(null, modelState, speechStates) {
-                                value = offlinePack.isInstalled()
-                            }
-                            val packMissingMb by produceState(offlinePack.totalSizeMb, modelState, speechStates) {
-                                value = offlinePack.missingSizeMb()
-                            }
-                            val packPromptDismissed by OfflinePackPrompt.dismissed.collectAsState()
-                            // Свой голос OMNIX — основной: качается сам по Wi-Fi при подходящем языке.
-                            LaunchedEffect(Unit) { offlinePack.ensurePrimaryVoice() }
-                            // Навграф не убирается, пока локальная модель грузится в
-                            // память (перезагрузка после простоя, переключение на
-                            // «На телефоне»): иначе теряются открытый экран, стек
-                            // навигации и ответ в чате. Ожидание показывает сам чат.
-                            OmnixNavGraph()
-                            // Мини-плеер «остров» и полноэкранный плеер — поверх любого экрана (главная, чат, настройки).
-                            com.omnix.assistant.presentation.home.FloatingMusicIsland()
-                            com.omnix.assistant.presentation.home.MusicFullPlayerHost()
-                            if (packInstalled == false && !packPromptDismissed &&
-                                !offlinePack.isDownloading(modelState)
-                            ) {
-                                OfflinePackDialog(
-                                    totalSizeMb = packMissingMb,
-                                    onDownloadAny = {
-                                        OfflinePackPrompt.dismiss()
-                                        lifecycleScope.launch { offlinePack.downloadAll(overMetered = true) }
-                                    },
-                                    onDownloadWifi = {
-                                        OfflinePackPrompt.dismiss()
-                                        lifecycleScope.launch { offlinePack.downloadAll(overMetered = false) }
-                                    },
-                                    onLater = OfflinePackPrompt::dismiss
-                                )
-                            }
-                            // Только с наушниками OMNIX (решение владельца 14.12): без
-                            // подключённой своей пары — заглушка поверх приложения.
-                            com.omnix.assistant.presentation.gate.EarbudsGate()
-                        }
-                    }
-                    // Самообновление staging-сборок: проверка раз за холодный
-                    // старт на ВСЕХ экранах (включая активацию и онбординг) —
-                    // иначе баг в активации лечится только ручной переустановкой.
-                    // На остальных флейворах молчит.
-                    AppUpdatePrompt(otaDownloadMonitor)
-                    if (settingsPromptPermissions.isNotEmpty()) {
-                        PermissionSettingsDialog(
-                            accessLabel = PermissionTexts.describe(this@MainActivity, settingsPromptPermissions),
-                            onOpenSettings = {
-                                settingsPromptPermissions = emptyList()
-                                openAppSettings()
-                            },
-                            onDismiss = { settingsPromptPermissions = emptyList() }
+                OmnixSheetHost(Modifier.fillMaxSize()) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = OmnixTheme.colors.background
+                    ) {
+                        // First run is driven by a persisted flag, not by the
+                        // permission state: a user who skipped the microphone
+                        // should not be sent back through onboarding forever.
+                        val onboardingCompleted by experienceStore.onboardingCompleted
+                            .collectAsState(initial = true)
+                        var firstRunDone by remember { mutableStateOf(false) }
+                        val showFirstRun = !onboardingCompleted && !firstRunDone
+                        val licenseInfo by licenseManager.licenseFlow.collectAsState(
+                            initial = licenseManager.getLicenseInfo()
                         )
+                        // Вердикт сервера живёт в процессе (LicenseManager): новый экран
+                        // (смена языка, повторное открытие при живой голосовой службе)
+                        // не ждёт сеть заново. Не rememberSaveable: после смерти
+                        // процесса проверка снова обязательна.
+                        var serverCheckComplete by remember { mutableStateOf(licenseManager.isActivatedAndValid()) }
+                        // Сервер не ответил, а свежей успешной проверки на телефоне нет:
+                        // показываем это прямо (повторить), а не молча
+                        // отправляем человека с действующей лицензией на активацию.
+                        var serverUnreachable by remember { mutableStateOf(false) }
+                        var licenceRetry by remember { mutableIntStateOf(0) }
+
+                        LaunchedEffect(showFirstRun, licenceRetry) {
+                            if (!showFirstRun) {
+                                serverUnreachable = false
+                                // Кэш не открывает продукт сам: при любой связи решает
+                                // сервер; без связи LicenseManager применяет офлайн-льготу
+                                // по непросроченному кэшу последней успешной проверки.
+                                val result = licenseManager.refreshFromServer()
+                                serverUnreachable = licenceGateBlocks(verifiedInProcess = serverCheckComplete, result = result)
+                                if (!serverUnreachable) serverCheckComplete = true
+                            }
+                        }
+
+                        when {
+                            showFirstRun -> {
+                                FirstRunRoute(
+                                    onFinished = {
+                                        firstRunDone = true
+                                        lifecycleScope.launch {
+                                            experienceStore.setOnboardingCompleted(true)
+                                        }
+                                    }
+                                )
+                            }
+                            serverUnreachable -> {
+                                OmnixLaunchScreen(
+                                    status = LaunchStatus.ServerUnreachable,
+                                    onRetry = { licenceRetry += 1 }
+                                )
+                            }
+                            !serverCheckComplete -> {
+                                OmnixLaunchScreen(status = LaunchStatus.CheckingLicence)
+                            }
+                            !licenseInfo.isActivated || licenseInfo.isExpired -> {
+                                // Подписка закончилась: кроме кода с карточки — путь к
+                                // продлению. Тарифы открываются прямо здесь: навграф
+                                // за этим гейтом недоступен.
+                                var showRenewal by rememberSaveable { mutableStateOf(false) }
+                                if (licenseInfo.isExpired && showRenewal) {
+                                    val tariffsViewModel: TariffsViewModel = hiltViewModel()
+                                    val tariffsState by tariffsViewModel.state.collectAsState()
+                                    val closeRenewal = {
+                                        showRenewal = false
+                                        // После оплаты перепроверка у сервера открывает приложение.
+                                        licenceRetry += 1
+                                    }
+                                    BackHandler(onBack = closeRenewal)
+                                    TariffsScreen(
+                                        state = tariffsState,
+                                        onRequest = tariffsViewModel::request,
+                                        onRefresh = tariffsViewModel::refresh,
+                                        modifier = Modifier.systemBarsPadding(),
+                                        onBack = closeRenewal
+                                    )
+                                } else {
+                                    ActivationScreen(
+                                        onActivationSuccess = { serverCheckComplete = true },
+                                        onRenew = if (licenseInfo.isExpired) {
+                                            { showRenewal = true }
+                                        } else {
+                                            null
+                                        }
+                                    )
+                                }
+                            }
+                            else -> {
+                                // Вопрос про офлайн-режим (локальный ИИ + голос +
+                                // распознавание): только после активации, при каждом
+                                // запуске, пока пакет не на телефоне и не качается
+                                // (решение владельца 2026-11-12). «Позже» — до
+                                // следующего запуска.
+                                val modelState by localModelManager.stateFlow.collectAsState(
+                                    initial = LocalModelState.NotInitialized
+                                )
+                                val speechStates by speechModelStore.states.collectAsState()
+                                val packInstalled by produceState<Boolean?>(null, modelState, speechStates) {
+                                    value = offlinePack.isInstalled()
+                                }
+                                val packMissingMb by produceState(offlinePack.totalSizeMb, modelState, speechStates) {
+                                    value = offlinePack.missingSizeMb()
+                                }
+                                val packPromptDismissed by OfflinePackPrompt.dismissed.collectAsState()
+                                // Свой голос OMNIX — основной: качается сам по Wi-Fi при подходящем языке.
+                                LaunchedEffect(Unit) { offlinePack.ensurePrimaryVoice() }
+                                // Навграф не убирается, пока локальная модель грузится в
+                                // память (перезагрузка после простоя, переключение на
+                                // «На телефоне»): иначе теряются открытый экран, стек
+                                // навигации и ответ в чате. Ожидание показывает сам чат.
+                                // После экрана запуска приложение проступает, а не выскакивает.
+                                OmnixNavGraph(Modifier.omnixArrive(fromScale = 0.97f, rise = 0.dp))
+                                // Мини-плеер «остров» и полноэкранный плеер — поверх любого экрана (главная, чат, настройки).
+                                com.omnix.assistant.presentation.home.FloatingMusicIsland()
+                                com.omnix.assistant.presentation.home.MusicFullPlayerHost()
+                                if (packInstalled == false && !packPromptDismissed &&
+                                    !offlinePack.isDownloading(modelState)
+                                ) {
+                                    OfflinePackDialog(
+                                        totalSizeMb = packMissingMb,
+                                        onDownloadAny = {
+                                            OfflinePackPrompt.dismiss()
+                                            lifecycleScope.launch { offlinePack.downloadAll(overMetered = true) }
+                                        },
+                                        onDownloadWifi = {
+                                            OfflinePackPrompt.dismiss()
+                                            lifecycleScope.launch { offlinePack.downloadAll(overMetered = false) }
+                                        },
+                                        onLater = OfflinePackPrompt::dismiss
+                                    )
+                                }
+                                // Только с наушниками OMNIX (решение владельца 14.12): без
+                                // подключённой своей пары — заглушка поверх приложения.
+                                com.omnix.assistant.presentation.gate.EarbudsGate()
+                            }
+                        }
+                        // Самообновление staging-сборок: проверка раз за холодный
+                        // старт на ВСЕХ экранах (включая активацию и онбординг) —
+                        // иначе баг в активации лечится только ручной переустановкой.
+                        // На остальных флейворах молчит.
+                        AppUpdatePrompt(otaDownloadMonitor)
+                        if (settingsPromptPermissions.isNotEmpty()) {
+                            PermissionSettingsDialog(
+                                accessLabel = PermissionTexts.describe(this@MainActivity, settingsPromptPermissions),
+                                onOpenSettings = {
+                                    settingsPromptPermissions = emptyList()
+                                    openAppSettings()
+                                },
+                                onDismiss = { settingsPromptPermissions = emptyList() }
+                            )
+                        }
                     }
                 }
             }

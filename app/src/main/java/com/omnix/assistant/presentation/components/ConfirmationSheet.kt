@@ -8,11 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,7 +27,6 @@ import com.omnix.assistant.presentation.state.ConfirmationRequest
  *  - the voice hint is present because the same decision can be spoken, and
  *    both paths run the same orchestrator code.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ConfirmationSheet(
     request: ConfirmationRequest,
@@ -41,25 +36,13 @@ fun ConfirmationSheet(
 ) {
     val spacing = OmnixTheme.spacing
     val colors = OmnixTheme.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
-        onDismissRequest = onCancel,
-        sheetState = sheetState,
-        containerColor = colors.surfaceElevated,
-        scrimColor = colors.scrim,
-        shape = RoundedCornerShape(
-            topStart = OmnixTheme.radius.large,
-            topEnd = OmnixTheme.radius.large
-        ),
-        windowInsets = sheetInsets,
-        modifier = modifier
-    ) {
+    OmnixSheetSurface(onDismiss = onCancel, title = request.title, modifier = modifier) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = spacing.xl)
+                .padding(top = spacing.lg)
                 .padding(bottom = spacing.xxl),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(spacing.sm)

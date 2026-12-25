@@ -2,7 +2,9 @@ package com.omnix.assistant.presentation.design
 
 import android.app.Activity
 import android.provider.Settings
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material.ripple.LocalRippleTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -188,8 +190,14 @@ fun OmnixTheme(
     ) {
         MaterialTheme(
             colorScheme = materialScheme,
-            typography = materialTypography,
-            content = content
-        )
+            typography = materialTypography
+        ) {
+            val highlight = remember(colors) { OmnixTouchHighlight(colors.textPrimary) }
+            CompositionLocalProvider(
+                LocalIndication provides highlight,
+                LocalRippleTheme provides OmnixQuietRipple,
+                content = content
+            )
+        }
     }
 }

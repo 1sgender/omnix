@@ -38,6 +38,7 @@ import com.omnix.assistant.presentation.components.OmnixCardLineIcon
 import com.omnix.assistant.presentation.components.OmnixCheckLineIcon
 import com.omnix.assistant.presentation.components.OmnixCloseLineIcon
 import com.omnix.assistant.presentation.components.OmnixInfoLineIcon
+import com.omnix.assistant.presentation.components.OmnixPresence
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixSecondaryButton
 import com.omnix.assistant.presentation.components.OmnixStatusCard
@@ -61,7 +62,7 @@ fun TariffsScreen(
     SectionScaffold(stringResource(R.string.pay_title), modifier, onBack) {
         val catalog = state.catalog
         // Ошибка заявки рисуется в карточке плана (она внизу экрана), здесь — только ошибка каталога.
-        state.failure?.takeIf { state.failedPlanId == null }?.let { failure ->
+        OmnixPresence(state.failure?.takeIf { state.failedPlanId == null }) { failure ->
             OmnixStatusCard(
                 icon = OmnixInfoLineIcon,
                 title = stringResource(failureText(failure)),
