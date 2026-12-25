@@ -4,6 +4,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.util.Log
+import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -22,6 +23,9 @@ object SoftChime {
         private set
 
     private const val CHIME_TAIL_MS = 60L
+
+    /** Плеер создаётся десятки миллисекунд: в потоке экрана от этого дёргалась анимация вызова. */
+    private val player = Executors.newSingleThreadExecutor { r -> Thread(r, "omnix-chime").apply { isDaemon = true } }
 
     /** «Слушаю»: две ноты вверх, как лёгкое прикосновение. */
     fun wake(sampleRate: Int = SAMPLE_RATE): ShortArray =
@@ -67,6 +71,10 @@ object SoftChime {
     /** Проигрывает готовый звук на канале ассистента (громкость медиа/ассистента, а не беззвучных «системных звуков»), затем освобождает плеер. */
     fun play(samples: ShortArray, sampleRate: Int = SAMPLE_RATE) {
         playingUntilMs = android.os.SystemClock.uptimeMillis() + samples.size * 1000L / sampleRate + CHIME_TAIL_MS
+        player.execute { playNow(samples, sampleRate) }
+    }
+
+    private fun playNow(samples: ShortArray, sampleRate: Int) {
         try {
             val track = AudioTrack.Builder()
                 .setAudioAttributes(

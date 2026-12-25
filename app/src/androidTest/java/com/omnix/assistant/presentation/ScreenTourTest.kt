@@ -295,7 +295,7 @@ class ScreenTourTest {
                 CapsuleState(MarkMode.THINK, CapsuleText.Step(ScreenRunStep(2, 2, ScreenStep.Pick(1)))),
                 CapsuleState(MarkMode.SPEAK, CapsuleText.Words("Завтра в Ашхабаде до двенадцати градусов тепла, без дождя.")),
                 CapsuleState(MarkMode.LISTEN, CapsuleText.Words("Нажать «Отправить»? Подтвердите."), asksPermission = true)
-            ).forEach { Capsule(it, level = 0.4f, onStop = {}, onConfirm = {}, onCancel = {}) }
+            ).forEach { Capsule(it, level = { 0.4f }, onStop = {}, onConfirm = {}, onCancel = {}) }
         }
     }
 

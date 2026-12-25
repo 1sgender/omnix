@@ -1,21 +1,25 @@
 package com.omnix.assistant.voice.stt
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.util.Log
 import com.omnix.assistant.core.result.Resource
 import com.omnix.assistant.data.remote.OmnixApiClient
 import com.omnix.assistant.voice.audio.MicEffects
 import com.omnix.assistant.voice.audio.SpeechEnhancer
-import com.omnix.assistant.voice.conversation.PcmWav
+import com.omnix.assistant.voice.audio.SpeechUpload
 import com.omnix.assistant.voice.conversation.UtteranceSegmenter
 import com.omnix.assistant.voice.offline.LocalSpeechRecognizer
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -27,12 +31,13 @@ import javax.inject.Singleton
 import kotlin.math.sqrt
 
 /**
- * Одна фраза с микрофона, распознанная на сервере (Whisper). Нужна для языков,
- * которых нет у распознавателя Android: туркменский (решение владельца: 6 языков).
- * Конец фразы определяет [UtteranceSegmenter] по паузе, как в переводчике.
+ * Одна фраза со своего микрофона, без распознавателя Android и его бипа: её разбирает модель на
+ * телефоне (русский, туркменский), а если модели нет — сервер. Конец фразы определяет
+ * [UtteranceSegmenter] по паузе, как в переводчике.
  */
 @Singleton
 class ServerSpeechCapture @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val api: OmnixApiClient,
     private val local: LocalSpeechRecognizer,
     /** Язык фразы по звуку: человек мог сказать её не на языке интерфейса. */
@@ -59,6 +64,7 @@ class ServerSpeechCapture @Inject constructor(
      * @param languageHint код языка для Whisper, например «tk».
      * @param prompt подсказка Whisper (слово вызова, названия функций); без личных данных.
      * @param onLevel громкость 0..1 для индикатора на экране.
+     * @param onWords слова, пока человек ещё говорит (русский, если есть улучшенная модель).
      * @param audioSource канал со звуком (PCM 16 кГц, моно) вместо своего микрофона: фраза,
      *  которой перебили OMNIX, — микрофон уже держит слушатель перебивания. Канал закрывает вызывающий.
      */
@@ -68,35 +74,77 @@ class ServerSpeechCapture @Inject constructor(
         waitForSpeechMs: Long = WAIT_FOR_SPEECH_MS,
         prompt: String? = null,
         onLevel: (Float) -> Unit = {},
+        onWords: (String) -> Unit = {},
         audioSource: ParcelFileDescriptor? = null
     ): Outcome = withContext(Dispatchers.IO) {
         prewarm(languageHint)
-        val captured = if (audioSource != null) {
-            // Поток из дескриптора не закрываем: дескриптор закрывает вызывающий.
-            val reader = PcmFrameReader(FileInputStream(audioSource.fileDescriptor))
-            segment(waitForSpeechMs, onLevel) { frame -> reader.read(frame) }
-        } else {
-            record(waitForSpeechMs, onLevel)
+        coroutineScope {
+            val words = if (hasBestRussian(languageHint)) {
+                LiveWords(this, { local.transcribe(enhance(it), languageHint) }, SystemClock::elapsedRealtime, onWords)
+            } else {
+                null
+            }
+            try {
+                if (audioSource != null) {
+                    // Поток из дескриптора не закрываем: дескриптор закрывает вызывающий.
+                    val reader = PcmFrameReader(FileInputStream(audioSource.fileDescriptor))
+                    hear(waitForSpeechMs, onLevel, words, languageHint, prompt) { frame -> reader.read(frame) }
+                } else {
+                    record { read -> hearDespiteNoise(waitForSpeechMs, onLevel, words, languageHint, prompt, read) }
+                }
+            } finally {
+                words?.stop()
+            }
         }
-        when (captured) {
-            Captured.Busy -> Outcome.MicrophoneBusy
-            Captured.Quiet -> Outcome.Silence
-            is Captured.Speech -> recognizeOnPhoneThenServer(enhance(captured.samples), languageHint, prompt)
+    }
+
+    /** Улучшенная русская модель точнее серверной, и слова из неё видны сразу. */
+    private fun hasBestRussian(language: String): Boolean =
+        language == RecognitionRouting.LANG_RU && local.gigaAmReady()
+
+    /** Хлопок двери или кашель вместо слов — слушаем дальше, пока не вышло время ожидания. */
+    private suspend fun hearDespiteNoise(
+        waitForSpeechMs: Long,
+        onLevel: (Float) -> Unit,
+        words: LiveWords?,
+        languageHint: String,
+        prompt: String?,
+        readFrame: (ShortArray) -> Int
+    ): Outcome {
+        val until = SystemClock.elapsedRealtime() + waitForSpeechMs
+        while (true) {
+            val left = until - SystemClock.elapsedRealtime()
+            val outcome = hear(left.coerceAtLeast(0), onLevel, words, languageHint, prompt, readFrame)
+            if (outcome != Outcome.Silence || SystemClock.elapsedRealtime() >= until) return outcome
         }
+    }
+
+    private suspend fun hear(
+        waitForSpeechMs: Long,
+        onLevel: (Float) -> Unit,
+        words: LiveWords?,
+        languageHint: String,
+        prompt: String?,
+        readFrame: (ShortArray) -> Int
+    ): Outcome = when (val captured = segment(waitForSpeechMs, onLevel, words, readFrame)) {
+        Captured.Busy -> Outcome.MicrophoneBusy
+        Captured.Quiet -> Outcome.Silence
+        is Captured.Speech ->
+            recognizeOnPhoneThenServer(enhance(captured.samples), languageHint, prompt, ready = captured.text)
     }
 
     /** Модели грузятся, пока человек говорит; listen их не ждёт (тишина не задерживается). */
     private val warmScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /**
-     * Определитель языка (выгружается после 2 минут без фраз) и модель языка интерфейса
+     * Модель языка интерфейса и определитель языка (выгружается после 2 минут без фраз)
      * грузятся параллельно с записью, а не после конца фразы — раньше первая команда после
-     * паузы ждала их ещё 1–3 с.
+     * паузы ждала их ещё 1–3 с. Для коротких русских фраз определитель не нужен вовсе.
      */
     private fun prewarm(languageHint: String) {
         warmScope.launch {
-            runCatching { languageDetector.prewarm() }
             runCatching { local.prewarm(languageHint) }
+            if (languageHint != RecognitionRouting.LANG_RU) runCatching { languageDetector.prewarm() }
         }
     }
 
@@ -109,11 +157,13 @@ class ServerSpeechCapture @Inject constructor(
         samples: ShortArray,
         languageHint: String,
         prompt: String?,
-        detectLanguage: Boolean = true
+        detectLanguage: Boolean = true,
+        ready: String? = null
     ): Outcome {
         val durationMs = samples.size * 1000L / SAMPLE_RATE
         // Сказал по-туркменски при русском интерфейсе (или наоборот) — распознаём на языке фразы.
-        val detected = if (detectLanguage) runCatching { languageDetector.detect(samples, SAMPLE_RATE) }.getOrNull() else null
+        val canTell = detectLanguage && RecognitionRouting.canTellLanguage(languageHint, durationMs)
+        val detected = if (canTell) runCatching { languageDetector.detect(samples, SAMPLE_RATE) }.getOrNull() else null
         val hint = RecognitionRouting.effectiveLanguage(languageHint, detected)
         if (hint != languageHint) Log.i(TAG, "phrase language $detected -> recognizing as $hint")
 
@@ -125,6 +175,12 @@ class ServerSpeechCapture @Inject constructor(
             // Язык определился сам, а интерфейс другой — распознаём на языке интерфейса, как раньше.
             if (languageHint == hint) return Outcome.OnDeviceModelMissing
             return recognizeOnPhoneThenServer(samples, languageHint, prompt, detectLanguage = false)
+        }
+
+        // Своя русская модель точнее серверной: шум сервер превращает в выдуманные фразы.
+        if (hasBestRussian(hint)) {
+            return ready?.trim()?.takeIf { hint == languageHint && it.length >= MIN_TEXT_CHARS }?.let { Outcome.Heard(it) }
+                ?: recognizeOnPhoneOnly(samples, hint)
         }
 
         var localText: String? = null
@@ -141,7 +197,7 @@ class ServerSpeechCapture @Inject constructor(
         // отдаём то, что услышал телефон.
         val fallback = localText?.takeIf { it.length >= MIN_TEXT_CHARS }?.let { Outcome.Heard(it) }
         pairAccess.blockedMessage(com.omnix.assistant.agent.decision.CloudUse.FULL)?.let { return fallback ?: Outcome.Failed(it) }
-        return when (val stt = api.transcribe(PcmWav.encode(samples, SAMPLE_RATE), hint, prompt)) {
+        return when (val stt = api.transcribe(SpeechUpload.encode(samples, SAMPLE_RATE, context.cacheDir), hint, prompt)) {
             is Resource.Success -> {
                 val text = stt.data.text.trim()
                 if (text.length < MIN_TEXT_CHARS) fallback ?: Outcome.Silence else Outcome.Heard(text)
@@ -157,13 +213,14 @@ class ServerSpeechCapture @Inject constructor(
     }
 
     private sealed interface Captured {
-        data class Speech(val samples: ShortArray) : Captured
+        /** [text] — уже прочитанный текст фразы, если модель успела за человеком. */
+        class Speech(val samples: ShortArray, val text: String?) : Captured
         data object Quiet : Captured
         data object Busy : Captured
     }
 
     @SuppressLint("MissingPermission")
-    private suspend fun record(waitForSpeechMs: Long, onLevel: (Float) -> Unit): Captured {
+    private suspend fun record(hear: suspend (readFrame: (ShortArray) -> Int) -> Outcome): Outcome {
         val minBuffer = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val record = try {
             AudioRecord(
@@ -171,20 +228,21 @@ class ServerSpeechCapture @Inject constructor(
                 SAMPLE_RATE,
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,
-                maxOf(minBuffer, FRAME * 2 * 8)
+                // Пока телефон разбирает фразу, микрофон не читают: запас, чтобы не потерять следующие слова.
+                maxOf(minBuffer, SAMPLE_RATE * 2 * MIC_BUFFER_SECONDS)
             )
         } catch (e: Exception) {
             Log.w(TAG, "microphone unavailable: ${e.javaClass.simpleName}")
-            return Captured.Busy
+            return Outcome.MicrophoneBusy
         }
         if (record.state != AudioRecord.STATE_INITIALIZED) {
             record.release()
-            return Captured.Busy
+            return Outcome.MicrophoneBusy
         }
         val effects = MicEffects.attach(record.audioSessionId)
         try {
             record.startRecording()
-            return segment(waitForSpeechMs, onLevel) { frame -> record.read(frame, 0, FRAME) }
+            return hear { frame -> record.read(frame, 0, FRAME) }
         } finally {
             runCatching { record.stop() }
             effects.release()
@@ -199,9 +257,17 @@ class ServerSpeechCapture @Inject constructor(
     private suspend fun segment(
         waitForSpeechMs: Long,
         onLevel: (Float) -> Unit,
+        words: LiveWords?,
         readFrame: (ShortArray) -> Int
     ): Captured {
-        val segmenter = UtteranceSegmenter(SAMPLE_RATE, endSilenceMs = END_OF_PHRASE_SILENCE_MS)
+        words?.reset()
+        val segmenter = UtteranceSegmenter(
+            SAMPLE_RATE,
+            // Слова видны сразу, и законченную команду выполняют раньше ([CommandPace]) — думать вслух можно дольше.
+            endSilenceMs = if (words != null) SpeechRecognizerManager.COMPLETE_SILENCE_MS.toInt() else END_OF_PHRASE_SILENCE_MS,
+            // Начал говорить сразу после «Омни» — первые слова не должны сойти за фоновый шум.
+            floorWindowMs = NOISE_WINDOW_MS
+        )
         val frame = ShortArray(FRAME)
         var waitedSamples = 0L
         val waitLimit = SAMPLE_RATE * waitForSpeechMs / 1000
@@ -219,8 +285,10 @@ class ServerSpeechCapture @Inject constructor(
             failures.onSuccess()
             val chunk = if (read == FRAME) frame.copyOf() else frame.copyOf(read)
             onLevel(level(chunk))
+            val spoken = segmenter.spokenSamples
             val utterance = segmenter.accept(chunk)
-            if (utterance != null) return Captured.Speech(utterance)
+            if (utterance != null) return Captured.Speech(utterance, words?.whole(spoken))
+            words?.follow(segmenter)
             if (!segmenter.isCapturing) {
                 waitedSamples += read
                 if (waitedSamples >= waitLimit) return Captured.Quiet
@@ -251,6 +319,8 @@ class ServerSpeechCapture @Inject constructor(
          * речь, когда человек задумывается; 1,6 с терпимо по задержке и не обрезает.
          */
         const val END_OF_PHRASE_SILENCE_MS = 1_600
+        const val NOISE_WINDOW_MS = 3_000
+        const val MIC_BUFFER_SECONDS = 2
         const val MIN_TEXT_CHARS = 2
         const val LEVEL_LOUD = 6_000.0
     }

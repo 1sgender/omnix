@@ -59,7 +59,7 @@ import kotlin.math.sin
 @Composable
 fun Capsule(
     state: CapsuleState,
-    level: Float,
+    level: () -> Float,
     onStop: () -> Unit,
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
@@ -157,7 +157,7 @@ private fun stepText(run: ScreenRunStep): String = when (val step = run.step) {
 
 /** Знак «Трафарет» без диска и лучей: в капсуле он размером с букву, и живут только его половинки. */
 @Composable
-private fun CapsuleMark(mode: MarkMode, level: Float, color: Color, modifier: Modifier = Modifier) {
+private fun CapsuleMark(mode: MarkMode, level: () -> Float, color: Color, modifier: Modifier = Modifier) {
     val currentLevel by rememberUpdatedState(level)
     val still = OmnixTheme.reducedMotion
     var time by remember { mutableFloatStateOf(0f) }
@@ -168,7 +168,7 @@ private fun CapsuleMark(mode: MarkMode, level: Float, color: Color, modifier: Mo
         while (true) {
             withFrameNanos { now ->
                 time = (now - start) / NANOS_PER_SECOND
-                smooth += (currentLevel.coerceIn(0f, 1f) - smooth) * LEVEL_SMOOTHING
+                smooth += (currentLevel().coerceIn(0f, 1f) - smooth) * LEVEL_SMOOTHING
             }
         }
     }

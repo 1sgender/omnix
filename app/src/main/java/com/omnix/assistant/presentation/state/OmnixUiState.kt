@@ -45,8 +45,12 @@ data class OmnixUiState(
     /** Почему последнее включение не удалось; null — ошибки нет. */
     val assistantPowerError: AssistantPowerError? = null,
 
-    /** Normalised live microphone amplitude 0..1 from the real audio source. */
-    val audioLevel: Float = 0f,
+    /**
+     * Громкость микрофона 0..1 прямо сейчас. Функция, а не число: уровень меняется десятки раз в
+     * секунду, и с числом весь главный экран пересобирался на каждый кадр — OMNIX подтормаживал
+     * ровно в момент вызова (25.12). Читать только при рисовании.
+     */
+    val audioLevel: () -> Float = { 0f },
 
     /** The action OMNIX is performing or has just finished (§16, §61). */
     val action: ActionSnapshot? = null,

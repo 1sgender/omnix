@@ -183,13 +183,14 @@ class SpeechRecognizerManager @Inject constructor(
             currentLanguageTag = languageTag
             audioSourceProvider = audioSource
 
-            // Туркменского у распознавателя Android нет: фраза уходит на сервер (Whisper).
+            // Туркменского у распознавателя Android нет, а русскую речь своя модель понимает не
+            // хуже и без бипа: такие фразы слушает OMNIX.
             // Явно заданный другой язык (речь собеседника в синхронном переводе) слушает Android:
             // серверный путь не даёт промежуточного текста.
             if (RecognitionRouting.ownCapture(
                     languageTag = languageTag,
                     appTag = SpeechLanguage.recognitionTag(),
-                    usesOwnRecognizer = SpeechLanguage.usesServerRecognition(online = isOnline()),
+                    usesOwnRecognizer = SpeechLanguage.usesServerRecognition(russianModel = local.gigaAmReady(), online = ::isOnline),
                     hasAudioSource = audioSource != null,
                     continuous = continuous
                 )
@@ -282,6 +283,7 @@ class SpeechRecognizerManager @Inject constructor(
                 languageHint,
                 prompt = AsrContextHints.serverPrompt(),
                 onLevel = { if (isCurrentSession(session)) _audioLevel.value = it },
+                onWords = { if (isCurrentSession(session)) _speechState.value = SpeechRecognitionEvent.PartialResult(corrected(it)) },
                 audioSource = audioSource
             )
             if (!isCurrentSession(session)) return@launch
@@ -491,14 +493,13 @@ class SpeechRecognizerManager @Inject constructor(
      * здесь он проходит пост-коррекцию [AsrPostProcessor]. Её результат читают и
      * оркестратор голосового ассистента, и диктовка в чате.
      */
-    private fun finalResult(text: String): SpeechRecognitionEvent.FinalResult =
-        SpeechRecognitionEvent.FinalResult(
-            AsrHintCorrector.correct(
-                AsrPostProcessor.process(text),
-                hints.cachedContactNames(),
-                AsrContextHints.APP_WORDS
-            )
-        )
+    private fun finalResult(text: String) = SpeechRecognitionEvent.FinalResult(corrected(text))
+
+    private fun corrected(text: String): String = AsrHintCorrector.correct(
+        AsrPostProcessor.process(text),
+        hints.cachedContactNames(),
+        AsrContextHints.APP_WORDS
+    )
 
     private fun isNetworkError(error: Int): Boolean =
         error == SpeechRecognizer.ERROR_NETWORK ||

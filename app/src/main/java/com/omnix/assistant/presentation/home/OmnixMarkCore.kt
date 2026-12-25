@@ -45,7 +45,7 @@ enum class MarkMode { LISTEN, THINK, SPEAK, IDLE }
 @Composable
 fun OmnixMarkCore(
     mode: MarkMode,
-    level: Float,
+    level: () -> Float,
     markColor: Color,
     discColor: Color,
     modifier: Modifier = Modifier,
@@ -62,7 +62,7 @@ fun OmnixMarkCore(
         val start = withFrameNanos { it }
         while (true) {
             val settled = weights[currentMode.ordinal] > SETTLED
-            val pause = markFramePauseMs(currentMode, settled, max(currentLevel, smoothed))
+            val pause = markFramePauseMs(currentMode, settled, max(currentLevel(), smoothed))
             if (pause > 0) delay(pause)
             withFrameNanos { now ->
                 time = (now - start) / NANOS_PER_SECOND
@@ -70,7 +70,7 @@ fun OmnixMarkCore(
                     val target = if (m == currentMode) 1f else 0f
                     weights[m.ordinal] += (target - weights[m.ordinal]) * CROSSFADE
                 }
-                smoothed += (currentLevel.coerceIn(0f, 1f) - smoothed) * LEVEL_SMOOTHING
+                smoothed += (currentLevel().coerceIn(0f, 1f) - smoothed) * LEVEL_SMOOTHING
             }
         }
     }
