@@ -4,12 +4,15 @@
     <string name="omnix_reminder_label">Напоминание</string>
     <string name="omnix_reminder_today">сегодня</string>
     <string name="omnix_reminder_tomorrow">завтра</string>
+    <string name="omnix_reminder_every_day">каждый день %1$s</string>
     <string name="omnix_reminder_edit">Изменить</string>
     <string name="omnix_reminder_cancel">Отменить</string>
     <string name="omnix_reminder_done">Готово</string>
     <string name="omnix_reminder_snooze">Отложить на 10 мин</string>
     <string name="omnix_reminder_status_cancelled">Отменено</string>
     <string name="omnix_reminder_set">Напомню %1$s: %2$s</string>
+    <string name="omnix_reminder_daily_phrase">Напоминаю: %1$s</string>
+    <string name="omnix_reminder_warn_once">повторять по дням недели я пока не умею, поставил один раз</string>
     <string name="omnix_reminder_warn_inexact">точное время не гарантируется: разрешите точные будильники в настройках</string>
     <string name="omnix_reminder_warn_notifications">уведомления выключены, напоминание только прозвучит</string>
     <string name="omnix_reminder_warn_fullscreen">экран не включится сам: разрешите полноэкранные уведомления в настройках</string>
@@ -17,6 +20,7 @@
     <string name="omnix_reminder_no_text">О чём напомнить?</string>
     <string name="omnix_reminder_voice">Напоминаю: %1$s</string>
     <string name="omnix_reminder_voice_none">Нет активного напоминания</string>
+    <string name="omnix_reminder_voice_list">Напоминания: %1$s</string>
     <string name="omnix_reminder_voice_cancelled">Отменил напоминание: %1$s</string>
     <string name="omnix_reminder_voice_which">Какое отменить? %1$s</string>
     <string name="omnix_reminder_voice_not_found">Такого напоминания нет. Есть: %1$s</string>

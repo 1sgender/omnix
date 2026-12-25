@@ -4,12 +4,15 @@
     <string name="omnix_reminder_label">Hatırlatma</string>
     <string name="omnix_reminder_today">bugün</string>
     <string name="omnix_reminder_tomorrow">yarın</string>
+    <string name="omnix_reminder_every_day">her gün %1$s</string>
     <string name="omnix_reminder_edit">Değiştir</string>
     <string name="omnix_reminder_cancel">İptal</string>
     <string name="omnix_reminder_done">Tamam</string>
     <string name="omnix_reminder_snooze">10 dk ertele</string>
     <string name="omnix_reminder_status_cancelled">İptal edildi</string>
     <string name="omnix_reminder_set">%1$s hatırlatacağım: %2$s</string>
+    <string name="omnix_reminder_daily_phrase">Hatırlatıyorum: %1$s</string>
+    <string name="omnix_reminder_warn_once">haftanın günlerine göre tekrarlayamıyorum, bir kez kurdum</string>
     <string name="omnix_reminder_warn_inexact">tam zaman garanti edilmez: ayarlarda tam alarmlara izin verin</string>
     <string name="omnix_reminder_warn_notifications">bildirimler kapalı, hatırlatma yalnızca sesle çalacak</string>
     <string name="omnix_reminder_warn_fullscreen">ekran kendiliğinden açılmaz: ayarlarda tam ekran bildirimlere izin verin</string>
@@ -17,6 +20,7 @@
     <string name="omnix_reminder_no_text">Ne hakkında hatırlatayım?</string>
     <string name="omnix_reminder_voice">Hatırlatıyorum: %1$s</string>
     <string name="omnix_reminder_voice_none">Etkin hatırlatma yok</string>
+    <string name="omnix_reminder_voice_list">Hatırlatmalar: %1$s</string>
     <string name="omnix_reminder_voice_cancelled">Hatırlatmayı iptal ettim: %1$s</string>
     <string name="omnix_reminder_voice_which">Hangisini iptal edeyim? %1$s</string>
     <string name="omnix_reminder_voice_not_found">Böyle bir hatırlatma yok. Olanlar: %1$s</string>

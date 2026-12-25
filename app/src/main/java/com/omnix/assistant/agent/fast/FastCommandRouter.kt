@@ -1,5 +1,6 @@
 package com.omnix.assistant.agent.fast
 
+import com.omnix.assistant.agent.apps.AppSearch
 import com.omnix.assistant.agent.media.MediaIntent
 import com.omnix.assistant.agent.media.MediaIntentParser
 import com.omnix.assistant.agent.media.MusicRequestParser
@@ -70,7 +71,21 @@ class FastCommandRouter @Inject constructor() {
             )
         }
 
-        // 0.8 Ответ на сработавшее напоминание: «готово», «отложи на 10 минут».
+        // 0.1 «Открой ютуб и найди котиков», «найди на ютубе котиков».
+        AppSearch.parse(q)?.let { search ->
+            return FastRouteResult.HandledLocally(
+                toolCall = ToolCall(
+                    toolId = "device.open_app",
+                    arguments = buildJsonObject {
+                        put("app_name", search.app)
+                        put("search", search.query)
+                    }
+                ),
+                immediateVoiceResponse = "Ищу."
+            )
+        }
+
+        // 0.8 Ответ на сработавшее напоминание: «готово», «отложи на 10 минут» — и «какие у меня напоминания».
         //     Только фраза целиком; есть ли что отмечать, решает инструмент
         //     («нет активного напоминания»). Раньше правила 0.9: «напомни позже».
         ReminderVoiceCommand.parse(q)?.let { command ->
@@ -78,6 +93,7 @@ class FastCommandRouter @Inject constructor() {
                 ReminderVoiceCommand.Command.Done -> ReminderVoiceCommand.ACTION_DONE
                 is ReminderVoiceCommand.Command.Snooze -> ReminderVoiceCommand.ACTION_SNOOZE
                 is ReminderVoiceCommand.Command.Cancel -> ReminderVoiceCommand.ACTION_CANCEL
+                ReminderVoiceCommand.Command.ShowAll -> ReminderVoiceCommand.ACTION_LIST
             }
             return FastRouteResult.HandledLocally(
                 toolCall = ToolCall(

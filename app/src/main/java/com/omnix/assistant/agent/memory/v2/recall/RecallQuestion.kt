@@ -56,6 +56,16 @@ data class RecallQuestion(val topic: String, val asksToRecall: Boolean, val shap
             RegexOption.IGNORE_CASE
         )
 
+        /** Вопросительное слово: без него фраза — рассказ или просьба, а не вопрос. */
+        private val ASKING = Regex(
+            "$B(?:где|когда|кто|кого|кому|кем|что|чем|сколько|куда|откуда|почему|зачем|как|как(?:ой|ая|ое|ие|ого|их|ую|им|ом)|чей|чья|чь[её]|чьи|" +
+                "помнишь|знаешь|where|when|who|whose|what|which|how|do you (?:know|remember)|" +
+                "nire(?:de|den|ä)|ha[çc]an|kim\\p{L}*|n[äa]me|n[äa][çc]e|haýsy|nerede|ne zaman|qayerda|qachon|nima|қайда|қашан|кім\\p{L}*|қандай)$E",
+            RegexOption.IGNORE_CASE
+        )
+
+        fun isQuestion(text: String): Boolean = text.trimEnd().endsWith("?") || ASKING.containsMatchIn(text)
+
         fun of(text: String): RecallQuestion {
             val topic = text.replace(TALK, " ").replace(QUESTION, " ").trim().takeIf { rest -> rest.any { it.isLetterOrDigit() } }.orEmpty()
             return RecallQuestion(

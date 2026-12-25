@@ -25,12 +25,17 @@ import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.memory.WorkingMemory
+import com.omnix.assistant.core.admin.AdminModelStore
 import com.omnix.assistant.core.crash.CrashCapture
 import com.omnix.assistant.core.locale.OwnAppLocale
 import com.omnix.assistant.core.notification.OmnixNotificationStyle.omnix
+import com.omnix.assistant.data.preferences.SettingsDataStore
 import com.omnix.assistant.presentation.MainActivity
+import com.omnix.assistant.voice.audio.BluetoothAudioRouter
 import com.omnix.assistant.voice.orchestrator.OrchestratorMode
 import com.omnix.assistant.voice.orchestrator.VoiceInteractionOrchestrator
+import com.omnix.assistant.voice.wakeword.WakeListening
+import com.omnix.assistant.voice.wakeword.wakeListening
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +44,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.Executors
@@ -58,6 +65,12 @@ class OmnixVoiceService : Service() {
     @Inject
     lateinit var workingMemory: WorkingMemory
 
+    @Inject
+    lateinit var settings: SettingsDataStore
+
+    @Inject
+    lateinit var bluetoothAudioRouter: BluetoothAudioRouter
+
     private val systemEventReceiver = SystemEventReceiver()
     private val receiverRegistered = AtomicBoolean(false)
 
@@ -70,6 +83,7 @@ class OmnixVoiceService : Service() {
     )
 
     /** Защита от петли «служба поднимается и роняет приложение» (см. VoiceStartGuard). */
+    private var headsetLock: PowerManager.WakeLock? = null
     private val startGuard by lazy { VoiceStartGuard(File(filesDir, "voice/start_marker")) }
 
     private var wakeLock: PowerManager.WakeLock? = null
@@ -94,7 +108,13 @@ class OmnixVoiceService : Service() {
         const val NOTIFICATION_ID = 1001
 
         private const val TAG = "OmnixVoiceService"
-        private const val WAKELOCK_TIMEOUT_MS = 8 * 60 * 60 * 1000L
+
+        /** Блокировка сна короткая и продлевается, пока нужна: зависшая служба не посадит батарею. */
+        private const val WAKELOCK_TIMEOUT_MS = 30 * 60 * 1000L
+        private const val WAKELOCK_RENEW_MS = 20 * 60 * 1000L
+
+        /** Столько оркестратор перепроверяет подключённые наушники. */
+        private const val HEADSET_SETTLE_MS = 2 * 60 * 1000L
 
         const val ACTION_START = "com.omnix.action.START_SERVICE"
         const val ACTION_STOP = "com.omnix.action.STOP_SERVICE"
@@ -197,7 +217,7 @@ class OmnixVoiceService : Service() {
             return
         }
         AssistantRearmReceiver.dismiss(this)
-        acquireWakeLock()
+        holdWakeLockWhileNeeded()
         registerTelephonyListener()
         registerSystemReceivers()
         initWorkingMemoryDefaults()
@@ -424,26 +444,44 @@ class OmnixVoiceService : Service() {
         }
     }
 
-    @SuppressLint("WakelockTimeout")
-    private fun acquireWakeLock() {
-        val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
-        wakeLock = powerManager?.newWakeLock(
-            PowerManager.PARTIAL_WAKE_LOCK,
-            "OMNIX:BackgroundVoiceWakeLock"
-        )?.apply {
-            acquire(WAKELOCK_TIMEOUT_MS)
+    private fun holdWakeLockWhileNeeded() {
+        val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+        val lock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "OMNIX:BackgroundVoiceWakeLock")
+        // Продление не копит захваты: один release отпускает всё.
+        lock.setReferenceCounted(false)
+        wakeLock = lock
+        // Наушники подключили при погашенном экране: пара узнаётся не сразу, телефон ждёт её не засыпая.
+        val settling = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "OMNIX:HeadsetCheck")
+        settling.setReferenceCounted(false)
+        headsetLock = settling
+        serviceScope.launch {
+            bluetoothAudioRouter.isHeadsetPlugged.collect { if (it) settling.acquire(HEADSET_SETTLE_MS) }
+        }
+        serviceScope.launch {
+            combine(orchestrator.currentMode, settings.wakeWordEnabledFlow) { mode, enabled ->
+                mode.needsCpu(wakeListening(enabled, AdminModelStore.isAdmin(this@OmnixVoiceService)) != WakeListening.OFF)
+            }.distinctUntilChanged().collectLatest { needed ->
+                Log.i(TAG, "keep the phone awake: $needed")
+                if (!needed) {
+                    if (lock.isHeld) lock.release()
+                    return@collectLatest
+                }
+                while (true) {
+                    lock.acquire(WAKELOCK_TIMEOUT_MS)
+                    delay(WAKELOCK_RENEW_MS)
+                }
+            }
         }
     }
 
     private fun releaseWakeLock() {
         try {
-            if (wakeLock?.isHeld == true) {
-                wakeLock?.release()
-            }
+            listOfNotNull(wakeLock, headsetLock).filter { it.isHeld }.forEach { it.release() }
         } catch (e: Exception) {
             Log.e(TAG, "releaseWakeLock: не удалось освободить wake lock", e)
         }
         wakeLock = null
+        headsetLock = null
     }
 
     private fun createNotificationChannel() {

@@ -39,7 +39,7 @@ class VoiceServiceLifecycleInstrumentedTest {
     }
 
     @Test
-    fun foregroundStartAcquiresWakeLockAndStopReleasesResources() {
+    fun foregroundStartSurvivesThePipelineAndStopReleasesResources() {
         // Grant the microphone through the shell: without it this test used to
         // be skipped in CI, so the real pipeline start was never exercised.
         instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.RECORD_AUDIO)
@@ -74,8 +74,9 @@ class VoiceServiceLifecycleInstrumentedTest {
                 shell("dumpsys activity services ${context.packageName}")
                     .contains(OmnixVoiceService::class.java.name)
             )
-            val held = eventually { activeWakeLocks().contains(WAKE_LOCK_TAG) }
-            assertTrue("partial wake lock not observed while service is active: " + activeWakeLocks(), held)
+            // No earbuds here, so voice is closed and nothing listens: the phone may sleep.
+            // Which modes keep it awake is covered by StayAwakeTest.
+            assertFalse("the phone is kept awake for nothing: " + activeWakeLocks(), activeWakeLocks().contains(WAKE_LOCK_TAG))
 
             OmnixVoiceService.stop(context)
             assertTrue(

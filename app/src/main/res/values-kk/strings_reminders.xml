@@ -4,12 +4,15 @@
     <string name="omnix_reminder_label">Еске салу</string>
     <string name="omnix_reminder_today">бүгін</string>
     <string name="omnix_reminder_tomorrow">ертең</string>
+    <string name="omnix_reminder_every_day">күн сайын %1$s</string>
     <string name="omnix_reminder_edit">Өзгерту</string>
     <string name="omnix_reminder_cancel">Бас тарту</string>
     <string name="omnix_reminder_done">Дайын</string>
     <string name="omnix_reminder_snooze">10 минутқа кейінге қалдыру</string>
     <string name="omnix_reminder_status_cancelled">Бас тартылды</string>
     <string name="omnix_reminder_set">%1$s еске саламын: %2$s</string>
+    <string name="omnix_reminder_daily_phrase">Еске саламын: %1$s</string>
+    <string name="omnix_reminder_warn_once">апта күндері бойынша қайталай алмаймын, бір рет қойдым</string>
     <string name="omnix_reminder_warn_inexact">нақты уақыт кепілдендірілмейді: баптауларда нақты оятқыштарға рұқсат беріңіз</string>
     <string name="omnix_reminder_warn_notifications">хабарландырулар өшірулі, еске салу тек дыбыспен шығады</string>
     <string name="omnix_reminder_warn_fullscreen">экран өзі қосылмайды: баптауларда толық экран хабарландыруларына рұқсат беріңіз</string>
@@ -17,6 +20,7 @@
     <string name="omnix_reminder_no_text">Не туралы еске салайын?</string>
     <string name="omnix_reminder_voice">Еске салам: %1$s</string>
     <string name="omnix_reminder_voice_none">Белсенді еске салу жоқ</string>
+    <string name="omnix_reminder_voice_list">Еске салулар: %1$s</string>
     <string name="omnix_reminder_voice_cancelled">Еске салуды болдырмадым: %1$s</string>
     <string name="omnix_reminder_voice_which">Қайсысын болдырмайын? %1$s</string>
     <string name="omnix_reminder_voice_not_found">Мұндай еске салу жоқ. Барлары: %1$s</string>

@@ -4,7 +4,9 @@ import android.util.Log
 import com.omnix.assistant.agent.executor.ToolExecutor
 import com.omnix.assistant.agent.fast.CommandFuzzy
 import com.omnix.assistant.agent.fast.CommandText
+import com.omnix.assistant.agent.fast.CompoundCommand
 import com.omnix.assistant.agent.fast.FastCommandRouter
+import com.omnix.assistant.agent.fast.FastRouteResult
 import com.omnix.assistant.agent.fast.MEMORY_IS_NOT_DELETED
 import com.omnix.assistant.agent.fast.SmsDialogManager
 import com.omnix.assistant.agent.journal.JournalStorage
@@ -118,7 +120,9 @@ class ExecutionDecisionEngine @Inject constructor(
     // Переписка вместо пользователя: «стоп» и ответ на «где переписываться?».
     private val autoChat: AutoChatState = AutoChatState(),
     // Компьютер в домашней сети и Claude Code на нём.
-    private val pc: PcCommands = PcCommands.NONE
+    private val pc: PcCommands = PcCommands.NONE,
+    // Память на телефоне: облако молчит, а ответ записан.
+    private val phoneMemory: PhoneMemory = PhoneMemory.NONE
 ) {
 
     private val commandGate = CommandCheckGate { latency.nowMs() }
@@ -212,7 +216,7 @@ class ExecutionDecisionEngine @Inject constructor(
         }
 
         return try {
-            decide(request)
+            decideCompound(request) ?: decide(request)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -225,6 +229,44 @@ class ExecutionDecisionEngine @Inject constructor(
                 reason = DecisionReason.UNEXPECTED_ERROR
             )
         }
+    }
+
+    /** «Включи фонарик и поставь громкость на 0»: команды идут по очереди, ответ один на всех. */
+    private suspend fun decideCompound(request: ExecutionRequest): ExecutionResult? {
+        val text = CommandText.normalize(request.text)
+        if (PcCommand.isAboutPc(text) || PcCommand.parse(text) != null) return null
+        val parts = CompoundCommand.split(text) { part ->
+            (fastCommandRouter.route(part) as? FastRouteResult.HandledLocally)?.toolCall?.toolId
+        }
+        if (parts.size < 2) return null
+        Log.i(TAG, "compound command | parts=${parts.size}")
+        val said = mutableListOf<String>()
+        val done = mutableListOf<ExecutionResult.Success>()
+        var failed: ExecutionResult.Error? = null
+        for (part in parts) {
+            when (val result = decide(request.copy(text = part))) {
+                is ExecutionResult.Success -> {
+                    said += withFinalStop(result.text)
+                    done += result
+                }
+                is ExecutionResult.Error -> {
+                    said += withFinalStop(result.message)
+                    failed = result
+                }
+                // Вопрос человеку: сделанное до него названо, остальное — после ответа.
+                is ExecutionResult.ClarificationRequired ->
+                    return result.copy(promptMessage = (said + result.promptMessage).joinToString(" "))
+                is ExecutionResult.ConfirmationRequired ->
+                    return result.copy(promptMessage = (said + result.promptMessage).joinToString(" "))
+            }
+        }
+        val answer = said.joinToString(" ")
+        val last = done.lastOrNull() ?: return failed?.copy(message = answer)
+        return last.copy(
+            text = answer,
+            containsScreenContent = done.any { it.containsScreenContent },
+            metadata = done.fold(emptyMap()) { all, one -> all + one.metadata }
+        )
     }
 
     /** Минимальные команды без объекта нельзя безопасно «додумывать». */
@@ -970,6 +1012,7 @@ class ExecutionDecisionEngine @Inject constructor(
             // Сеть есть, но нет подключённой пары OMNIX — своё сообщение.
             val blocked = cloudAi.unavailableMessage(request.source)
             if (blocked == null) {
+                memoryAnswer(request)?.let { return it }
                 phoneAnswer(request)?.let {
                     Log.i(TAG, "route=LOCAL_AI reason=OFFLINE")
                     return phoneAnswerResult(request, it)
@@ -1004,7 +1047,7 @@ class ExecutionDecisionEngine @Inject constructor(
                 )
                 return phoneAnswerResult(request, answer.text)
             }
-            is SilenceOutcome.Command -> return answer.result
+            is SilenceOutcome.Ready -> return answer.result
         }
         latency.record(
             VoiceLatencyMetrics.VoiceStage.AI,
@@ -1128,8 +1171,8 @@ class ExecutionDecisionEngine @Inject constructor(
     private sealed interface SilenceOutcome {
         data class Cloud(val result: Resource<String>) : SilenceOutcome
         data class Local(val text: String) : SilenceOutcome
-        /** Сервер недоступен, а фраза — команда с опечаткой: выполнена по исправленной. */
-        data class Command(val result: ExecutionResult) : SilenceOutcome
+        /** Обошлись без облака: ответила память или выполнена команда с исправленной опечаткой. */
+        data class Ready(val result: ExecutionResult) : SilenceOutcome
     }
 
     /**
@@ -1170,10 +1213,12 @@ class ExecutionDecisionEngine @Inject constructor(
         val cloud = async { askCloud(request) }
         val early = withTimeoutOrNull(silenceMs) { cloud.await() }
         if (early != null) return@coroutineScope localIfUnreachable(request, early)
-        Log.w(TAG, "route=CLOUD_AI silent > ${silenceMs}ms — пробую модель на телефоне")
-        repairedCommand(request.copy(text = CommandText.normalize(request.text)), latency.nowMs())?.let {
+        Log.w(TAG, "route=CLOUD_AI silent > ${silenceMs}ms — пробую память и модель на телефоне")
+        val ready = memoryAnswer(request)
+            ?: repairedCommand(request.copy(text = CommandText.normalize(request.text)), latency.nowMs())
+        if (ready != null) {
             cloud.cancel()
-            return@coroutineScope SilenceOutcome.Command(it)
+            return@coroutineScope SilenceOutcome.Ready(ready)
         }
         val local = phoneAnswer(request)
         if (local != null) {
@@ -1208,14 +1253,37 @@ class ExecutionDecisionEngine @Inject constructor(
     private suspend fun localIfUnreachable(request: ExecutionRequest, result: Resource<String>): SilenceOutcome {
         if (result !is Resource.Error || !NetworkErrorMessages.isUnreachable(result.exception)) return SilenceOutcome.Cloud(result)
         Log.w(TAG, "route=CLOUD_AI unreachable (${result.exception.javaClass.simpleName}) — пробую модель на телефоне")
-        repairedCommand(request.copy(text = CommandText.normalize(request.text)), latency.nowMs())?.let {
-            return SilenceOutcome.Command(it)
-        }
+        val ready = memoryAnswer(request)
+            ?: repairedCommand(request.copy(text = CommandText.normalize(request.text)), latency.nowMs())
+        if (ready != null) return SilenceOutcome.Ready(ready)
         // Flash и Pro — только облако: без связи честная ошибка, а не ответ модели на телефоне.
         if (modelChoice.current().cloudOnly) return SilenceOutcome.Cloud(result)
         val local = phoneAnswer(request) ?: return SilenceOutcome.Cloud(result)
         Log.i(TAG, "route=LOCAL_AI reason=CLOUD_UNREACHABLE")
         return SilenceOutcome.Local(local)
+    }
+
+    /**
+     * Своё записанное человек получает и без облака, при любой выбранной модели: это не догадка
+     * модели на телефоне, а его же слова (аудит 24.12: VPN завис, «где живёт мой брат» → ошибка через 34 с).
+     */
+    private suspend fun memoryAnswer(request: ExecutionRequest): ExecutionResult.Success? {
+        if (cloudOnlyTask(request) != null) return null
+        val text = try {
+            phoneMemory.answer(request.text)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "phone memory failed: ${e.javaClass.simpleName}")
+            null
+        } ?: return null
+        Log.i(TAG, "route=LOCAL_AI reason=PHONE_MEMORY")
+        metrics.noteLocalHandled()
+        return ExecutionResult.Success(
+            text = text,
+            executionType = ExecutionType.LOCAL_AI,
+            metadata = mapOf("reason" to DecisionReason.LOCAL_AI_HANDLED.name, "request_id" to request.requestId)
+        )
     }
 
     /**

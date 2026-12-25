@@ -32,6 +32,7 @@ open class CognitivePlanner @Inject constructor(
 
         // =========================================================================
         // СЦЕНАРИЙ 0: «Открой <приложение> и найди/поищи <запрос>»
+        // YouTube и Chrome сюда не доходят: у них есть ссылка на поиск (AppSearch).
         //
         // Полноценная UI-цепочка вместо «открыл приложение = задача решена»:
         //   OpenApp(app) → click(поле поиска) → type(query) → verify(query на экране)
@@ -48,9 +49,7 @@ open class CognitivePlanner @Inject constructor(
 
             val app = when {
                 appRaw.contains("телеграм") || appRaw.contains("telegram") || appRaw.contains("тг") || appRaw.contains("tg") -> "telegram"
-                appRaw.contains("ютуб") || appRaw.contains("youtube") || appRaw.contains("ют") -> "youtube"
                 appRaw.contains("ватсап") || appRaw.contains("whatsapp") || appRaw.contains("вацап") -> "whatsapp"
-                appRaw.contains("хром") || appRaw.contains("chrome") || appRaw.contains("браузер") -> "chrome"
                 appRaw.contains("спотифай") || appRaw.contains("spotify") -> "spotify"
                 else -> null
             }

@@ -4,12 +4,15 @@
     <string name="omnix_reminder_label">Reminder</string>
     <string name="omnix_reminder_today">today</string>
     <string name="omnix_reminder_tomorrow">tomorrow</string>
+    <string name="omnix_reminder_every_day">every day at %1$s</string>
     <string name="omnix_reminder_edit">Edit</string>
     <string name="omnix_reminder_cancel">Cancel</string>
     <string name="omnix_reminder_done">Done</string>
     <string name="omnix_reminder_snooze">Snooze 10 min</string>
     <string name="omnix_reminder_status_cancelled">Cancelled</string>
     <string name="omnix_reminder_set">Reminder set for %1$s: %2$s</string>
+    <string name="omnix_reminder_daily_phrase">Reminder: %1$s</string>
+    <string name="omnix_reminder_warn_once">I can\'t repeat by weekday yet, so this is set once</string>
     <string name="omnix_reminder_warn_inexact">exact time is not guaranteed: allow exact alarms in settings</string>
     <string name="omnix_reminder_warn_notifications">notifications are off, the reminder will only sound</string>
     <string name="omnix_reminder_warn_fullscreen">the screen will not wake: allow full-screen notifications in settings</string>
@@ -17,6 +20,7 @@
     <string name="omnix_reminder_no_text">What should I remind you about?</string>
     <string name="omnix_reminder_voice">Reminding you: %1$s</string>
     <string name="omnix_reminder_voice_none">No active reminder</string>
+    <string name="omnix_reminder_voice_list">Reminders: %1$s</string>
     <string name="omnix_reminder_voice_cancelled">Cancelled the reminder: %1$s</string>
     <string name="omnix_reminder_voice_which">Which one should I cancel? %1$s</string>
     <string name="omnix_reminder_voice_not_found">There is no such reminder. Active ones: %1$s</string>

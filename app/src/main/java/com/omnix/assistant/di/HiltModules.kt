@@ -434,6 +434,11 @@ abstract class ExecutionDecisionModule {
     @Singleton
     abstract fun bindAiModelChoiceSource(impl: com.omnix.assistant.data.preferences.AiModelChoiceStore): com.omnix.assistant.agent.decision.AiModelChoiceSource
 
+    /** Записанное на телефоне отвечает вместо молчащего облака. */
+    @Binds
+    @Singleton
+    abstract fun bindPhoneMemory(impl: com.omnix.assistant.agent.decision.OmniPhoneMemory): com.omnix.assistant.agent.decision.PhoneMemory
+
     /** Уровень облачного ответа (Flash/Pro) — по тому же выбору и тарифу. */
     @Binds
     @Singleton
