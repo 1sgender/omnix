@@ -2,8 +2,8 @@
 <resources>
     <!-- Подэкраны «Я» в едином стиле: состояние сверху, подсказки по шагам (24.12). -->
     <string name="omnix_a11y_help">Not working?</string>
-    <string name="omnix_a11y_off">Service is off</string>
-    <string name="omnix_a11y_on">Service is on</string>
+    <string name="omnix_a11y_off">OMNIX cannot tap for you yet</string>
+    <string name="omnix_a11y_on">OMNIX can tap for you</string>
     <string name="omnix_ai_personality_example">For example: answer briefly and call me by name</string>
     <string name="omnix_copy_state_none">No copy yet</string>
     <string name="omnix_diag_status_fail">Not working</string>
@@ -36,7 +36,6 @@
     <string name="omnix_translator_hint_output">You hear the translation in your earbud or aloud on the phone: choose below.</string>
     <string name="omnix_translator_hint_stop">Say “stop” to finish.</string>
     <string name="omnix_wake_training_progress">Recorded: %1$d of %2$d</string>
-    <string name="pay_compare_note">How much you get per day</string>
     <string name="omnix_diagnostics_details">Technical details</string>
     <string name="omnix_diag_hint_wake">Switch OMNIX on from the home screen and say «Omni»</string>
     <string name="omnix_diag_hint_mic">Allow the microphone and check that no other app is using it</string>

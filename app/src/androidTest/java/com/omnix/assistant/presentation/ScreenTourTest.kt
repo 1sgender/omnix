@@ -226,6 +226,8 @@ class ScreenTourTest {
         Shot("12_about", content = section(SECTION_ABOUT)),
         Shot("13_profile") { Profile() },
         Shot("14_tariffs") { Tariffs() },
+        Shot("14_tariffs_waiting") { Tariffs(waiting = true) },
+        Shot("14_tariffs_light", light = true) { Tariffs() },
         Shot("15_privacy") {
             PrivacyScreen(
                 modifier = Modifier.systemBarsPadding(),
@@ -346,8 +348,9 @@ class ScreenTourTest {
         )
     }
 
+    /** [waiting] — заявка уже ждёт оплаты. */
     @Composable
-    private fun Tariffs() {
+    private fun Tariffs(waiting: Boolean = false) {
         TariffsScreen(
             state = TariffsUiState(
                 loading = false,
@@ -357,7 +360,10 @@ class ScreenTourTest {
                         TariffPlan("free", "OMNIX Free", 0, "TMT", 30),
                         TariffPlan(
                             "pro", "OMNIX Pro", 5_000, "TMT", 30,
-                            PlanEntitlements(dailyBaseAi = 100, dailyWebSearch = 30, maxAutomations = 20, screenReading = true)
+                            PlanEntitlements(
+                                dailyBaseAi = 150, dailyVoiceAi = 150, dailyWebSearch = 30, maxAutomations = Int.MAX_VALUE,
+                                uiControl = true, dailyProAi = 15, monthlyProAi = 150
+                            )
                         ),
                         TariffPlan(
                             "omnix", "OMNIX", 49_900, "TMT", 30,
@@ -365,7 +371,11 @@ class ScreenTourTest {
                         )
                     ),
                     contacts = listOf(PaymentContact("PHONE", "+993 00 000000", "Касса")),
-                    orders = listOf(ManualOrder("1", "A-1042", "pro", ManualOrderStatus.PENDING, 5_000, "TMT", "2026-12-31T12:00:00Z"))
+                    orders = if (waiting) {
+                        listOf(ManualOrder("1", "A-1042", "pro", ManualOrderStatus.PENDING, 5_000, "TMT", "2026-12-31T12:00:00Z"))
+                    } else {
+                        emptyList()
+                    }
                 )
             ),
             onRequest = {},

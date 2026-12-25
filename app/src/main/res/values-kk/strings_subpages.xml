@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="omnix_a11y_help">Болмай жатыр ма?</string>
-    <string name="omnix_a11y_off">Қызмет өшірулі</string>
-    <string name="omnix_a11y_on">Қызмет қосулы</string>
+    <string name="omnix_a11y_off">OMNIX әзірге сіз үшін баса алмайды</string>
+    <string name="omnix_a11y_on">OMNIX сіз үшін баса алады</string>
     <string name="omnix_ai_personality_example">Мысалы: қысқа жауап бер және мені атыммен ата</string>
     <string name="omnix_copy_state_none">Көшірме әлі жоқ</string>
     <string name="omnix_diag_status_fail">Жұмыс істемейді</string>
@@ -35,7 +35,6 @@
     <string name="omnix_translator_hint_output">Аударма құлаққапта немесе телефоннан дауыстап естіледі: төменнен таңдаңыз.</string>
     <string name="omnix_translator_hint_stop">Аяқтау үшін «стоп» деңіз.</string>
     <string name="omnix_wake_training_progress">Жазылды: %1$d / %2$d</string>
-    <string name="pay_compare_note">Күніне қанша қолжетімді</string>
     <string name="omnix_diagnostics_details">Техникалық деректер</string>
     <string name="omnix_diag_hint_wake">Басты экранда OMNIX-ті қосып, «Омни» деңіз</string>
     <string name="omnix_diag_hint_mic">Микрофонға рұқсат беріп, оны басқа қолданба пайдаланбай тұрғанын тексеріңіз</string>

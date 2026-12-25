@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="omnix_a11y_help">Ishlamayaptimi?</string>
-    <string name="omnix_a11y_off">Xizmat oʻchiq</string>
-    <string name="omnix_a11y_on">Xizmat yoqilgan</string>
+    <string name="omnix_a11y_off">OMNIX hozircha siz uchun bosa olmaydi</string>
+    <string name="omnix_a11y_on">OMNIX siz uchun bosa oladi</string>
     <string name="omnix_ai_personality_example">Masalan: qisqa javob ber va menga ismim bilan murojaat qil</string>
     <string name="omnix_copy_state_none">Hozircha nusxa yoʻq</string>
     <string name="omnix_diag_status_fail">Ishlamayapti</string>
@@ -35,7 +35,6 @@
     <string name="omnix_translator_hint_output">Tarjima quloqchinda yoki telefondan ovoz chiqarib eshitiladi: pastda tanlang.</string>
     <string name="omnix_translator_hint_stop">Tugatish uchun «stop» deng.</string>
     <string name="omnix_wake_training_progress">Yozildi: %1$d / %2$d</string>
-    <string name="pay_compare_note">Bir kunda qancha mumkin</string>
     <string name="omnix_diagnostics_details">Texnik maʼlumotlar</string>
     <string name="omnix_diag_hint_wake">Bosh ekranda OMNIXni yoqing va «Omni» deng</string>
     <string name="omnix_diag_hint_mic">Mikrofonga ruxsat bering va uni boshqa ilova band qilmaganini tekshiring</string>
