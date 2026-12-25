@@ -35,7 +35,6 @@
     <string name="omnix_translator_hint_output">Перевод звучит в наушнике или вслух с телефона: выберите ниже.</string>
     <string name="omnix_translator_hint_stop">Чтобы закончить, скажите «стоп».</string>
     <string name="omnix_wake_training_progress">Записано: %1$d из %2$d</string>
-    <string name="pay_compare_note">Сколько доступно в день</string>
     <string name="omnix_diagnostics_details">Технические данные</string>
     <string name="omnix_diag_hint_wake">Включите OMNIX на главном экране и скажите «Омни»</string>
     <string name="omnix_diag_hint_mic">Разрешите доступ к микрофону и проверьте, не занят ли он другим приложением</string>

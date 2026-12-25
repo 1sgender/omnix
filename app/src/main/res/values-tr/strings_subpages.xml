@@ -35,7 +35,6 @@
     <string name="omnix_translator_hint_output">Çeviri kulaklıkta ya da telefondan sesli duyulur: aşağıdan seçin.</string>
     <string name="omnix_translator_hint_stop">Bitirmek için «stop» deyin.</string>
     <string name="omnix_wake_training_progress">Kaydedildi: %1$d / %2$d</string>
-    <string name="pay_compare_note">Günlük kullanım hakkı</string>
     <string name="omnix_diagnostics_details">Teknik bilgiler</string>
     <string name="omnix_diag_hint_wake">Ana ekranda OMNIX’i açın ve «Omni» deyin</string>
     <string name="omnix_diag_hint_mic">Mikrofona izin verin ve başka bir uygulamanın kullanmadığını kontrol edin</string>

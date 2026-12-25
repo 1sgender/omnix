@@ -35,7 +35,6 @@
     <string name="omnix_translator_hint_output">Terjime gulaklykda ýa-da telefondan sesli eşidilýär: aşakda saýlaň.</string>
     <string name="omnix_translator_hint_stop">Gutarmak üçin «bes» diýiň.</string>
     <string name="omnix_wake_training_progress">Ýazyldy: %1$d / %2$d</string>
-    <string name="pay_compare_note">Bir günde näçe elýeterli</string>
     <string name="omnix_diagnostics_details">Tehniki maglumatlar</string>
     <string name="omnix_diag_hint_wake">Baş ekranda OMNIX-i açyň we «Omni» diýiň</string>
     <string name="omnix_diag_hint_mic">Mikrofona rugsat beriň we ony başga programma ulanmaýandygyny barlaň</string>

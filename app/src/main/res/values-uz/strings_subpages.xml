@@ -35,7 +35,6 @@
     <string name="omnix_translator_hint_output">Tarjima quloqchinda yoki telefondan ovoz chiqarib eshitiladi: pastda tanlang.</string>
     <string name="omnix_translator_hint_stop">Tugatish uchun «stop» deng.</string>
     <string name="omnix_wake_training_progress">Yozildi: %1$d / %2$d</string>
-    <string name="pay_compare_note">Bir kunda qancha mumkin</string>
     <string name="omnix_diagnostics_details">Texnik maʼlumotlar</string>
     <string name="omnix_diag_hint_wake">Bosh ekranda OMNIXni yoqing va «Omni» deng</string>
     <string name="omnix_diag_hint_mic">Mikrofonga ruxsat bering va uni boshqa ilova band qilmaganini tekshiring</string>
