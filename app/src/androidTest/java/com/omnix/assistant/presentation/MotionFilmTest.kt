@@ -39,7 +39,6 @@ import com.omnix.assistant.presentation.design.LocalReducedMotion
 import com.omnix.assistant.presentation.design.OmnixAppearance
 import com.omnix.assistant.presentation.design.OmnixMotion
 import com.omnix.assistant.presentation.design.OmnixTheme
-import com.omnix.assistant.presentation.home.HomeNotice
 import com.omnix.assistant.presentation.home.HomeScreen
 import com.omnix.assistant.presentation.home.MusicFullPlayer
 import com.omnix.assistant.presentation.navigation.OmnixDestination
@@ -144,15 +143,15 @@ class MotionFilmTest {
     @Test
     fun switchAndNoticeMove() {
         var on by mutableStateOf(false)
-        var notice by mutableStateOf<HomeNotice?>(null)
+        var notice by mutableStateOf(false)
         show {
             Column(Modifier.fillMaxSize()) {
                 OmnixToggleRow(title = "Слушать в фоне", checked = on, onCheckedChange = {})
-                HomeScreen(state = OmnixUiState(), modifier = Modifier.weight(1f).padding(bottom = 80.dp), notice = notice)
+                HomeScreen(state = OmnixUiState(), modifier = Modifier.weight(1f).padding(bottom = 80.dp), backgroundRestricted = notice)
             }
         }
         film("switch") { on = true }
-        film("home_notice") { notice = HomeNotice("Верните память из копии.", "Вернуть", onAction = {}, onDismiss = {}) }
+        film("home_notice") { notice = true }
     }
 
     @Test

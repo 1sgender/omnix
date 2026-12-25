@@ -16,10 +16,7 @@
     <string name="omnix_mem2_semantic_delete">Maʼno boʻyicha qidiruv modeli oʻchirilsinmi?</string>
     <string name="omnix_mem2_semantic_delete_body">U 135 MB joy egallaydi. Xotiralar qoladi, lekin faqat soʻzlar boʻyicha topiladi. Qayta yoqish uchun modelni yana yuklab olish kerak.</string>
     <string name="omnix_mem2_semantic_retry">Qayta urinish</string>
-    <string name="omnix_mem2_password_title">Nusxa paroli</string>
     <string name="omnix_mem2_password">Parol</string>
-    <string name="omnix_mem2_password_repeat">Parolni takrorlang</string>
-    <string name="omnix_mem2_password_mismatch">Parollar mos kelmadi</string>
     <string name="omnix_mem2_continue">Davom etish</string>
     <string name="omnix_mem2_import_done">Qo‘shildi: %1$d · avval bor edi: %2$d</string>
     <string name="omnix_mem2_error_password">Parol noto‘g‘ri yoki fayl o‘zgartirilgan</string>

@@ -28,7 +28,8 @@ sealed interface CopyMessage {
     data class Restored(val result: BackupMessage) : CopyMessage
 }
 
-data class CopyScreenState(val busy: Boolean = false, val message: CopyMessage? = null, val code: String? = null)
+/** [locked] — файл с телефона ключом аккаунта не открылся: нужен прежний код. */
+data class CopyScreenState(val busy: Boolean = false, val message: CopyMessage? = null, val locked: Uri? = null)
 
 /** Итог операции с копией — экран показывает его строкой. */
 sealed interface BackupMessage {
@@ -36,7 +37,7 @@ sealed interface BackupMessage {
     data class Failed(val kind: MemoryBackupException.Kind?) : BackupMessage
 }
 
-/** «Сохранение памяти»: экран и строка в «Я» для каждого, предложение вернуть память на главной. */
+/** «Сохранение памяти»: экран и строка в «Я» для каждого. */
 @HiltViewModel
 class MemoryCopyViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -54,40 +55,28 @@ class MemoryCopyViewModel @Inject constructor(
         }
     }
 
-    fun setEnabled(enabled: Boolean) = quietly { copies.setEnabled(enabled) }
-    fun showCode() = quietly { copies.code().let { code -> _screen.update { it.copy(code = code) } } }
-    fun hideCode() = _screen.update { it.copy(code = null) }
-    fun codeWrittenDown() = quietly {
-        copies.codeWrittenDown()
-        hideCode()
+    fun setEnabled(enabled: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) { copies.setEnabled(enabled) }
     }
-    fun closeOffer() = quietly { copies.closeOffer() }
-    fun disconnectCloud() = quietly { copies.setCloud(null) }
+
+    fun closeLocked() = _screen.update { it.copy(locked = null) }
     fun clearMessage() = _screen.update { it.copy(message = null) }
 
     fun makeNow() = busy { CopyMessage.Made(copies.make()) }
 
-    fun setPassword(password: CharArray) = busy {
-        copies.setPassword(password.concatToString())
-        hideCode()
-        null
-    }
-
-    fun chooseCloud(uri: Uri) = busy {
-        context.keepAccess(uri)
-        CopyMessage.Made(copies.setCloud(uri.toString()))
-    }
-
-    fun restore(uri: Uri, typed: CharArray) = busy {
-        CopyMessage.Restored(orFailed { copies.restoreFrom(context, uri, typed.concatToString()) })
-    }
-
-    private fun quietly(action: suspend () -> Unit) {
-        viewModelScope.launch(Dispatchers.IO) { action() }
+    /** Сначала файл открывается ключом аккаунта; код спрашиваем, только если он не подошёл. */
+    fun restore(uri: Uri, typed: CharArray?) = busy {
+        val result = orFailed { copies.restoreFrom(context, uri, typed?.concatToString()) }
+        if (typed == null && result == BackupMessage.Failed(MemoryBackupException.Kind.WRONG_PASSWORD)) {
+            _screen.update { it.copy(locked = uri) }
+            null
+        } else {
+            CopyMessage.Restored(result)
+        }
     }
 
     private fun busy(action: suspend () -> CopyMessage?) {
-        _screen.update { it.copy(busy = true, message = null) }
+        _screen.update { it.copy(busy = true, message = null, locked = null) }
         viewModelScope.launch {
             val message = withContext(Dispatchers.IO) { action() }
             _screen.update { it.copy(busy = false, message = message) }
@@ -96,7 +85,7 @@ class MemoryCopyViewModel @Inject constructor(
 }
 
 /** Вернуть память из файла, который выбрал человек. */
-internal suspend fun MemoryCopies.restoreFrom(context: Context, uri: Uri, typed: String): BackupMessage {
+internal suspend fun MemoryCopies.restoreFrom(context: Context, uri: Uri, typed: String?): BackupMessage {
     context.keepAccess(uri)
     val open = { context.contentResolver.openInputStream(uri) ?: throw FileNotFoundException("no stream") }
     val report = restore(uri.toString(), open, typed) ?: return BackupMessage.Failed(null)

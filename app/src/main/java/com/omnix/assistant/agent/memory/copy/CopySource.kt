@@ -21,9 +21,6 @@ interface CopySource {
 
     /** null — память недоступна. */
     suspend fun restore(payload: BackupPayload): MemoryBackupService.ImportReport?
-
-    /** Здесь ещё ничего не говорили и не записывали. */
-    suspend fun isNew(): Boolean
 }
 
 class OmnixCopySource @Inject constructor(
@@ -31,7 +28,6 @@ class OmnixCopySource @Inject constructor(
     private val settings: MemorySettingsStore,
     private val journal: JournalStore,
     private val hidden: HiddenMemory,
-    private val messages: MessageDao,
     private val chat: RoomChatCopy
 ) : CopySource {
 
@@ -48,8 +44,6 @@ class OmnixCopySource @Inject constructor(
         payload.journal?.let(journal::merge)
         return report
     }
-
-    override suspend fun isNew(): Boolean = messages.getHistoryMark().total == 0 && runtime.factsAsTurns().isEmpty()
 }
 
 /** История чата в базе телефона. */

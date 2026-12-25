@@ -27,7 +27,7 @@ import com.omnix.assistant.presentation.navigation.OmnixDestination
 /**
  * Список «Я». Строка здесь есть, только если это настоящий выбор человека или OMNIX сейчас что-то
  * от него нужно: сделанное пропадает само. Служебное — на странице администратора, а «Переводчик»,
- * «Напоминания» и «Протоколы» открываются плитками с «Главной» (решение владельца 25.12.2026).
+ * «Напоминания» и «Сценарии» открываются плитками с «Главной» (решение владельца 25.12.2026).
  */
 @Composable
 fun MeRoute(
@@ -69,9 +69,9 @@ fun MeRoute(
                     value = if (AccessItem.entries.any { it.needed && it !in granted }) stringResource(R.string.omnix_voice_background_action) else ""
                 ).takeIf { granted.size < AccessItem.entries.size },
                 sectionRow(OmnixOnDeviceLineIcon, R.string.omnix_offline_title, SECTION_OFFLINE_SPEECH).takeIf { offlineReady == false },
-                // Без ключа копию не открыть, поэтому строка просит его записать.
-                sectionRow(OmnixFolderLineIcon, R.string.omnix_copy_title, SECTION_MEMORY_COPY, stringResource(R.string.omnix_copy_me_code))
-                    .takeIf { copy.askToSaveCode }
+                // Память давно не сохраняется в аккаунт: нужно войти ещё раз.
+                sectionRow(OmnixFolderLineIcon, R.string.omnix_copy_title, SECTION_MEMORY_COPY, stringResource(R.string.omnix_copy_me_check))
+                    .takeIf { copy.accountLate }
             ),
             listOf(
                 MeRow(OmnixHeadphonesLineIcon, stringResource(R.string.omnix_nav_headphones), "", OmnixDestination.Devices),

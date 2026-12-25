@@ -15,6 +15,7 @@ import com.omnix.assistant.agent.memory.v2.recall.RequestKind
 import com.omnix.assistant.agent.memory.v2.recall.SaidLog
 import com.omnix.assistant.agent.memory.v2.recall.SaidMemory
 import com.omnix.assistant.agent.memory.v2.recall.SaidTurn
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,16 +33,15 @@ class MemoryCopiesTest {
     private class Notes : CopyNotes {
         override var enabled = true
         override var code: String? = null
-        override var codeSaved = false
-        override var cloud: String? = null
-        override var cloudFailed = false
+        override var account: String? = null
+        override val phoneId = "phone"
+        override var accountFailed = false
         override var opened: Set<String> = emptySet()
         override var phoneAt = 0L
-        override var cloudAt = 0L
+        override var accountAt = 0L
         override var phonePrint: String? = null
-        override var cloudPrint: String? = null
+        override var accountPrint: String? = null
         override var eraseDue = false
-        override var offerClosed = false
     }
 
     private class Place(var works: Boolean = true) : CopyPlace {
@@ -51,6 +51,26 @@ class MemoryCopiesTest {
             return works
         }
         override suspend fun erase(): Boolean = works.also { if (it) files.clear() }
+    }
+
+    /** Скрытая папка одного аккаунта, общая для всех его телефонов. */
+    private class Account {
+        val files = LinkedHashMap<String, ByteArray>()
+        var key: String? = null
+        var online = true
+        fun checked() { if (!online) throw IOException("offline") }
+
+        fun seenFrom(phone: String) = object : AccountFolder {
+            override suspend fun key(): String? { checked(); return key }
+            override suspend fun putKey(key: String) { checked(); this@Account.key = key }
+            override suspend fun others(): List<PhoneMemory> {
+                checked()
+                return files.filterKeys { it != phone }.map { (name, bytes) -> PhoneMemory(name) { bytes } }
+            }
+            override suspend fun kept() = !online || phone in files
+            override suspend fun put(file: File): Boolean = online.also { if (it) files[phone] = file.readBytes() }
+            override suspend fun erase(): Boolean = online.also { if (it) files.clear() }
+        }
     }
 
     private class Storage : HiddenStorage {
@@ -79,45 +99,131 @@ class MemoryCopiesTest {
     }
 
     /** Телефон: память, чат, скрытое и копии. */
-    private class Phone(vararg said: CopiedMessage) : CopySource {
+    private class Phone(vararg said: CopiedMessage, val google: Account = Account(), val name: String = "S24") : CopySource {
         val store = InMemoryMemoryStore()
         val chat = Chat(*said)
         val hidden = HiddenMemory(Storage())
         val notes = Notes()
         val downloads = Place()
-        val drive = Place()
         var now = 1_000L
-        val copies = MemoryCopies(this, notes, downloads, drive, { dir }, ITERATIONS) { now }
+        val copies = MemoryCopies(this, notes, downloads, { google.seenFrom(name) }, { dir }, ITERATIONS) { now }
         val past = SaidMemory(chat, hidden)
         override suspend fun content(): BackupPayload? = MemoryBackupService(store, chat)
             .snapshot(null, MemoryPreferences(), null, hidden.factsToCopy()!!, hidden.talksToCopy()!!)
         override suspend fun restore(payload: BackupPayload) = MemoryBackupService(store, chat).restore(payload, hidden)
-        override suspend fun isNew() = chat.list.isEmpty()
-        suspend fun restore(file: ByteArray, typed: String) = copies.restore("file", { file.inputStream() }, typed)
+        suspend fun restore(file: ByteArray, typed: String? = null) = copies.restore("file", { file.inputStream() }, typed)
     }
 
     private fun user(id: Long, text: String) = CopiedMessage(id, "user", id * 10, 1, text)
 
     @Test
-    fun `a new install works by itself and the code opens the copy on another phone`() = runBlocking {
-        val old = Phone(user(1, "мою собаку зовут Рекс"), user(2, "я живу на улице Навои дом пять"))
+    fun `a new phone knows the person as soon as they sign in`() = runBlocking {
+        val google = Account()
+        val old = Phone(user(1, "мою собаку зовут Рекс"), user(2, "я живу на улице Навои дом пять"), google = google)
+        assertEquals(MemoryCopies.Welcome(0, 0, 0), old.copies.signIn(ME))
         assertEquals(MemoryCopies.Outcome.DONE, old.copies.make())
-        val code = old.notes.code!!
-        assertTrue(old.copies.state.value.askToSaveCode)
-        old.copies.codeWrittenDown()
-        assertFalse(old.copies.state.value.askToSaveCode)
+        assertEquals(ME, old.copies.state.value.account)
 
-        val fresh = Phone()
-        fresh.copies.refresh()
-        assertTrue(fresh.copies.state.value.offerRestore)
-        val typed = code.lowercase().replace("-", " ")
-        assertEquals(2, fresh.restore(old.downloads.files.single(), typed)!!.messages)
+        val fresh = Phone(google = google, name = "новый")
+        assertNull(fresh.copies.state.value.account)
+        assertEquals(2, fresh.copies.signIn(ME)!!.messages)
         assertEquals(old.chat.list.map { it.text }, fresh.chat.list.map { it.text })
-        assertFalse(fresh.copies.state.value.offerRestore)
-        // Второй раз записывать код не нужно: новые копии открываются тем же.
-        assertEquals(code, fresh.notes.code)
-        assertTrue(fresh.notes.codeSaved)
-        assertEquals(0, fresh.restore(old.downloads.files.single(), code)!!.messages)
+        // Ключ один на аккаунт: копию нового телефона открывает и старый.
+        assertEquals(old.notes.code, fresh.notes.code)
+    }
+
+    @Test
+    fun `two phones of one person never overwrite each other`() = runBlocking {
+        val google = Account()
+        val first = Phone(user(1, "мою собаку зовут Рекс"), google = google, name = "первый")
+        val second = Phone(user(1, "ключи у соседа"), google = google, name = "второй")
+        for (phone in listOf(first, second)) {
+            phone.copies.signIn(ME)
+            phone.copies.make()
+        }
+        assertEquals(setOf("первый", "второй"), google.files.keys)
+        val third = Phone(google = google, name = "третий")
+        third.copies.signIn(ME)
+        assertEquals(setOf("мою собаку зовут Рекс", "ключи у соседа"), third.chat.list.map { it.text }.toSet())
+    }
+
+    @Test
+    fun `without google nobody is signed in and nothing is lost`() = runBlocking {
+        val google = Account().apply { online = false }
+        val phone = Phone(user(1, "мою собаку зовут Рекс"), google = google)
+        assertTrue(runCatching { phone.copies.signIn(ME) }.exceptionOrNull() is IOException)
+        assertNull(phone.copies.state.value.account)
+        assertEquals(1, phone.chat.list.size)
+        google.online = true
+        phone.copies.signIn(ME)
+        assertEquals(MemoryCopies.Outcome.DONE, phone.copies.make())
+        assertEquals(1, google.files.size)
+    }
+
+    @Test
+    fun `one broken copy does not close the door`() = runBlocking {
+        val google = Account()
+        Phone(user(1, "мою собаку зовут Рекс"), google = google, name = "целый").copies.run { signIn(ME); make() }
+        google.files["испорченный"] = ByteArray(200) { 7 }
+        val welcome = Phone(google = google, name = "новый").copies.signIn(ME)!!
+        assertEquals(1, welcome.messages)
+        assertEquals(1, welcome.unread)
+    }
+
+    @Test
+    fun `signing in again does not bring back what was deleted since the last copy`() = runBlocking {
+        val phone = Phone(user(1, "мою собаку зовут Рекс"), user(2, "лишнее"))
+        phone.copies.signIn(ME)
+        phone.copies.make()
+        phone.chat.list.removeAll { it.text == "лишнее" }
+        phone.copies.signIn(ME)
+        assertEquals(listOf("мою собаку зовут Рекс"), phone.chat.list.map { it.text })
+    }
+
+    @Test
+    fun `a copy wiped from another phone is put back together with the key`() = runBlocking {
+        val google = Account()
+        val phone = Phone(user(1, "мою собаку зовут Рекс"), google = google)
+        phone.copies.signIn(ME)
+        phone.copies.make()
+        google.files.clear()
+        google.key = null
+        assertEquals(MemoryCopies.Outcome.DONE, phone.copies.make())
+        assertEquals(1, Phone(google = google, name = "новый").copies.signIn(ME)!!.messages)
+    }
+
+    @Test
+    fun `one night offline is not a problem, several days are`() = runBlocking {
+        val google = Account()
+        val phone = Phone(user(1, "мою собаку зовут Рекс"), google = google)
+        phone.copies.signIn(ME)
+        phone.copies.make()
+        google.online = false
+        phone.chat.list += user(2, "ещё у меня есть кот")
+        phone.now += Duration.ofHours(24).toMillis()
+        assertEquals(MemoryCopies.Outcome.FAILED, phone.copies.make())
+        assertFalse(phone.copies.state.value.accountLate)
+        phone.now += Duration.ofHours(48).toMillis()
+        phone.copies.make()
+        assertTrue(phone.copies.state.value.accountLate)
+        google.online = true
+        phone.copies.make()
+        assertFalse(phone.copies.state.value.accountLate)
+    }
+
+    @Test
+    fun `a file from the phone opens with the account key or with its old code`() = runBlocking {
+        val google = Account()
+        val before = Phone(user(1, "мою собаку зовут Рекс"))
+        before.copies.make()
+        val old = before.downloads.files.single()
+        val phone = Phone(google = google, name = "новый")
+        phone.copies.signIn(ME)
+        val wrong = runCatching { phone.restore(old) }.exceptionOrNull()
+        assertEquals(MemoryBackupException.Kind.WRONG_PASSWORD, (wrong as MemoryBackupException).kind)
+        assertEquals(1, phone.restore(old, before.notes.code!!.lowercase().replace("-", " "))!!.messages)
+        phone.copies.make()
+        assertEquals(0, phone.restore(phone.downloads.files.last())!!.messages)
     }
 
     @Test
@@ -155,21 +261,23 @@ class MemoryCopiesTest {
     }
 
     @Test
-    fun `erased memory disappears from the copies too, even if the cloud was unreachable`() = runBlocking {
-        val phone = Phone(user(1, "мою собаку зовут Рекс"))
-        phone.copies.setCloud("drive")
-        assertEquals(1, phone.drive.files.size)
+    fun `erased memory disappears from every copy, even if google was unreachable`() = runBlocking {
+        val google = Account()
+        Phone(user(1, "мою собаку зовут Рекс"), google = google, name = "второй").copies.run { signIn(ME); make() }
+        val phone = Phone(user(1, "мою собаку зовут Рекс"), google = google)
+        phone.copies.signIn(ME)
+        phone.copies.make()
 
         phone.chat.list.clear()
-        phone.drive.works = false
+        google.online = false
         phone.copies.eraseOld()
         assertTrue(phone.downloads.files.isEmpty())
         assertTrue(phone.notes.eraseDue)
 
-        phone.drive.works = true
+        google.online = true
         assertEquals(MemoryCopies.Outcome.DONE, phone.copies.make())
         assertFalse(phone.notes.eraseDue)
-        val left = MemoryBackupCodec.read(phone.drive.files.last().inputStream(), phone.notes.code!!.toCharArray())
+        val left = MemoryBackupCodec.read(google.files.values.single().inputStream(), phone.notes.code!!.toCharArray())
         assertTrue(left.isEmpty)
     }
 
@@ -195,18 +303,6 @@ class MemoryCopiesTest {
     }
 
     @Test
-    fun `an own password replaces the code for new copies`() = runBlocking {
-        val phone = Phone(user(1, "мою собаку зовут Рекс"))
-        phone.copies.make()
-        phone.copies.setPassword("моя собака 2026")
-        assertEquals(2, phone.downloads.files.size)
-        assertFalse(phone.copies.state.value.askToSaveCode)
-        assertEquals(1, Phone().restore(phone.downloads.files.last(), "моя собака 2026")!!.messages)
-        val wrong = runCatching { Phone().restore(phone.downloads.files.last(), "не тот пароль") }.exceptionOrNull()
-        assertEquals(MemoryBackupException.Kind.WRONG_PASSWORD, (wrong as MemoryBackupException).kind)
-    }
-
-    @Test
     fun `a code is read however it is typed and an own password is left alone`() {
         val code = CopyCode.create()
         assertEquals(code, CopyCode.normalize(" " + code.lowercase().replace("-", "") + " "))
@@ -221,6 +317,8 @@ class MemoryCopiesTest {
     }
 
     private companion object {
+        const val ME = "mergen@example.com"
+
         /** Меньше кодек не принимает; с рабочими 600 000 прогон шёл бы минуты. */
         const val ITERATIONS = 100_000
         val dir: File = Files.createTempDirectory("omnix-copy").toFile().apply { deleteOnExit() }

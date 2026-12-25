@@ -16,10 +16,7 @@
     <string name="omnix_mem2_semantic_delete">Anlama göre arama modeli silinsin mi?</string>
     <string name="omnix_mem2_semantic_delete_body">135 MB yer kaplıyor. Hatıralar kalır ama yalnızca kelimelere göre bulunur. Yeniden açmak için modeli tekrar indirmek gerekir.</string>
     <string name="omnix_mem2_semantic_retry">Yeniden dene</string>
-    <string name="omnix_mem2_password_title">Yedek parolü</string>
     <string name="omnix_mem2_password">Parola</string>
-    <string name="omnix_mem2_password_repeat">Parolayı tekrarlayın</string>
-    <string name="omnix_mem2_password_mismatch">Parolalar eşleşmiyor</string>
     <string name="omnix_mem2_continue">Devam</string>
     <string name="omnix_mem2_import_done">Eklendi: %1$d · zaten vardı: %2$d</string>
     <string name="omnix_mem2_error_password">Parola yanlış veya dosya değiştirilmiş</string>

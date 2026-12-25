@@ -20,10 +20,12 @@ import androidx.compose.ui.unit.dp
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.localai.LocalModelManager
 import com.omnix.assistant.agent.localai.LocalModelState
+import com.omnix.assistant.agent.memory.copy.MemoryCopies
 import com.omnix.assistant.core.license.LicenseManager
 import com.omnix.assistant.core.permission.PermissionOutcome
 import com.omnix.assistant.core.permission.PermissionPrompts
 import com.omnix.assistant.core.permission.PermissionTexts
+import com.omnix.assistant.presentation.account.SignInRoute
 import com.omnix.assistant.presentation.components.OmnixSheetHost
 import com.omnix.assistant.presentation.components.omnixArrive
 import com.omnix.assistant.presentation.permission.PermissionSettingsDialog
@@ -63,6 +65,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var licenseManager: LicenseManager
+
+    @Inject
+    lateinit var memoryCopies: MemoryCopies
 
     @Inject
     lateinit var experienceStore: OmnixExperienceStore
@@ -248,7 +253,11 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
+                        // Вход в Google — самое первое: дальше OMNIX уже знает человека.
+                        var signingIn by remember { mutableStateOf(memoryCopies.state.value.account == null) }
+
                         when {
+                            signingIn -> SignInRoute(onFinished = { signingIn = false })
                             showFirstRun -> {
                                 FirstRunRoute(
                                     onFinished = {

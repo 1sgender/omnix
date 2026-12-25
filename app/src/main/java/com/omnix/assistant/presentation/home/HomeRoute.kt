@@ -18,19 +18,15 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.omnix.assistant.R
 import com.omnix.assistant.core.battery.BatteryOptimizationHelper
 import com.omnix.assistant.presentation.chat.ChatModelSheet
 import com.omnix.assistant.presentation.chat.collectModelPickerState
 import com.omnix.assistant.presentation.navigation.OmnixDestination
 import com.omnix.assistant.presentation.settings.AiModelViewModel
-import com.omnix.assistant.presentation.settings.MemoryCopyViewModel
-import com.omnix.assistant.presentation.settings.SECTION_MEMORY_COPY
 import com.omnix.assistant.presentation.state.AssistantPowerError
 import com.omnix.assistant.presentation.state.OmnixUiState
 import com.omnix.assistant.presentation.state.OmnixViewModel
@@ -131,8 +127,7 @@ fun HomeRoute(
             dismissed = backgroundCardDismissed
         ),
         onAllowBackground = { BatteryOptimizationHelper.requestIgnoreBatteryOptimizations(context) },
-        onDismissBackground = { backgroundCardDismissed = true },
-        notice = restoreNotice(onOpen)
+        onDismissBackground = { backgroundCardDismissed = true }
     )
 
     if (modelSheetOpen) {
@@ -143,21 +138,4 @@ fun HomeRoute(
             onDismiss = { modelSheetOpen = false }
         )
     }
-}
-
-/**
- * Только что установленному приложению — предложение вернуть память из копии.
- * Просьба записать код живёт в «Я»: главная ради неё не меняется (владелец 25.12).
- */
-@Composable
-private fun restoreNotice(onOpen: (OmnixDestination) -> Unit): HomeNotice? {
-    val viewModel: MemoryCopyViewModel = hiltViewModel()
-    val copy by viewModel.state.collectAsStateWithLifecycle()
-    if (!copy.offerRestore) return null
-    return HomeNotice(
-        message = stringResource(R.string.omnix_copy_home_restore),
-        action = stringResource(R.string.omnix_copy_home_restore_action),
-        onAction = { onOpen(OmnixDestination.SettingsSection(SECTION_MEMORY_COPY)) },
-        onDismiss = viewModel::closeOffer
-    )
 }

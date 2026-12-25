@@ -301,7 +301,7 @@ private fun errorText(error: AssistantPowerError): Int = when (error) {
 
 /** Visual in the middle, title and body under it, actions at the bottom. */
 @Composable
-private fun StepBody(
+internal fun StepBody(
     visual: @Composable () -> Unit,
     title: String,
     body: String,
@@ -343,7 +343,7 @@ private fun StepBody(
 }
 
 @Composable
-private fun SetupButton(text: String, filled: Boolean, onClick: () -> Unit) {
+internal fun SetupButton(text: String, filled: Boolean, onClick: () -> Unit) {
     val colors = OmnixTheme.colors
     Box(
         modifier = Modifier
