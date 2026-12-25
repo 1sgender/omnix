@@ -77,20 +77,16 @@ class MemoryExtractionEngine(
         (forgetTarget(text) ?: match(KEEP_OUT, text))?.let { return ExtractionResult.Forget(it) }
 
         explicitBody(text)?.let { body ->
-            val facts = runRules(body, MemoryText.language(body), explicit = true)
-            if (facts.isNotEmpty()) return ExtractionResult.Facts(facts, 1)
-            val note = cleanObject(body)
-            if (note != null) {
-                return ExtractionResult.Facts(
-                    listOf(FactCandidate(Subjects.USER, Predicates.NOTE, note, language, 1.0f, source = FactSource.USER_EXPLICIT)),
-                    1
-                )
-            }
-            return ExtractionResult.Nothing
+            val run = runRules(body, MemoryText.language(body), explicit = true)
+            // Просьба «запомни» выполняется целиком: чего правила не разобрали, остаётся записью как сказано.
+            val said = if (run.facts.isEmpty()) cleanObject(body) else body.trimEnd('.', '!', ' ').takeIf { run.missed && it.length <= MAX_OBJECT }
+            val note = said?.let { FactCandidate(Subjects.USER, Predicates.NOTE, it, language, 1.0f, source = FactSource.USER_EXPLICIT) }
+            val facts = run.facts + listOfNotNull(note)
+            return if (facts.isEmpty()) ExtractionResult.Nothing else ExtractionResult.Facts(facts, 1)
         }
 
         if (isQuestion(text, language) || isHypothetical(text)) return ExtractionResult.Nothing
-        val facts = runRules(text, language, explicit = false)
+        val facts = runRules(text, language, explicit = false).facts
         return if (facts.isEmpty()) ExtractionResult.Nothing else ExtractionResult.Facts(facts, 1)
     }
 
@@ -101,6 +97,8 @@ class MemoryExtractionEngine(
         val text = rawText.trim()
         val language = MemoryText.language(text)
         if (!looksPersonal(text, language) || isQuestion(text, language) || text.length > MAX_LLM_LENGTH) return fast
+        // Модель любой факт приписывает самому пользователю: рассказ о другом ей не отдаётся.
+        if (clauses(text, language).any { WhoseFact.of(it.text, language)?.own == false }) return fast
         val facts = try {
             localExtractor.extract(text, language)
         } catch (e: CancellationException) {
@@ -118,20 +116,32 @@ class MemoryExtractionEngine(
 
     // ---------------------------------------------------------------- правила
 
-    private fun runRules(text: String, language: String, explicit: Boolean): List<FactCandidate> {
+    /** @property missed в какой-то части фразы правила не нашли ничего. */
+    private class RuleRun(val facts: List<FactCandidate>, val missed: Boolean)
+
+    private fun runRules(text: String, language: String, explicit: Boolean): RuleRun {
         val now = nowMs()
         val eventTime = TimeExpressions.eventTime(text, now)
         val result = ArrayList<FactCandidate>()
         // «Кажется, я живу в Ашхабаде»: неуверенность относится ко всей фразе, а не к первой части.
         val hedged = HEDGE.containsMatchIn(MemoryText.normalize(text))
+        var missed = false
+        var whose: WhoseFact? = null
         clauses(text, language).forEachIndexed { index, clause ->
             // «Я живу в Мары. Какая погода?» — вопрос не мешает факту из соседней части.
             // Вопросительное слово в начале считается только у первой части: «…, что не люблю…» — союз.
             val question = clause.question || (index == 0 && isQuestion(clause.text, language))
             if (!explicit && (question || isHypothetical(clause.text))) return@forEachIndexed
-            result += rulesOnClause(clause.text, language, explicit, now, eventTime, hedged)
+            val facts = rulesOnClause(clause.text, language, explicit, now, eventTime, hedged, whose)
+            if (facts.isEmpty()) missed = missed || MemoryText.words(clause.text).size >= MIN_CLAUSE_WORDS
+            result += facts
+            whose = WhoseFact.of(clause.text, language) ?: when {
+                facts.isEmpty() -> whose
+                facts.all { Subjects.isPerson(it.subject) } -> WhoseFact.OTHER
+                else -> WhoseFact.SELF
+            }
         }
-        return result.distinctBy { "${it.subject}|${it.predicate}|${MemoryText.key(it.obj)}|${it.change}" }
+        return RuleRun(result.distinctBy { "${it.subject}|${it.predicate}|${MemoryText.key(it.obj)}|${it.change}" }, missed)
     }
 
     private fun rulesOnClause(
@@ -140,7 +150,8 @@ class MemoryExtractionEngine(
         explicit: Boolean,
         now: Long,
         eventTime: Long?,
-        hedged: Boolean
+        hedged: Boolean,
+        previous: WhoseFact?
     ): List<FactCandidate> {
         val normalized = MemoryText.normalize(text)
         val folded = MemoryText.fold(normalized)
@@ -154,6 +165,7 @@ class MemoryExtractionEngine(
             if (rule.group == EVENT_GROUP && result.isNotEmpty()) continue
             val haystack = if (rule.folded) folded else normalized
             val match = rule.pattern.find(haystack) ?: continue
+            if (rule.anyone && aboutSomeoneElse(rule, match, ctx, previous)) continue
             // «Я НЕ работаю в выходные», «больше не работаю в Belet»: отрицание прямо перед
             // совпадением. «больше не / no longer» — прежнее значение закрывается, просто «не» — ничего не запоминаем.
             val before = haystack.substring(0, match.range.first).trimEnd()
@@ -179,6 +191,20 @@ class MemoryExtractionEngine(
             }
         }
         return result
+    }
+
+    /** Глагол сам не говорит, чей это факт: подлежащее ищется перед ним, внутри и в предыдущей части. */
+    private fun aboutSomeoneElse(rule: Rule, match: MatchResult, ctx: Ctx, previous: WhoseFact?): Boolean {
+        val said = if (ctx.original.length == ctx.normalized.length) ctx.original else ctx.normalized
+        val matched = said.substring(match.range)
+        val verb = WhoseFact.verbGender(matched)
+        // «Чай каждый день пью» — о себе, «Мурад каждый день бегает» и «каждый день брат звонит» — нет.
+        val habit = rule.group == HABIT_GROUP
+        val whose = WhoseFact.named(matched)
+            ?: WhoseFact.before(said.substring(0, match.range.first), verb, ctx.language, names = !habit || WhoseFact.isThirdPerson(matched))
+            ?: (if (habit) WhoseFact.of(matched, ctx.language) else null)
+            ?: previous?.takeIf { it.fits(verb) }
+        return whose?.own == false
     }
 
     /** Часть фразы и был ли после неё знак вопроса. */
@@ -230,12 +256,16 @@ class MemoryExtractionEngine(
         val pattern: Regex,
         /** Искать по тексту без туркменских диакритик (STT пишет «yasayaryn» и «ýaşaýaryn»). */
         val folded: Boolean = false,
+        /** Так говорят и о себе, и о других («переехал», «решил»): прежде чем записать, выясняется, о ком речь. */
+        val anyone: Boolean = false,
         val build: (MatchResult, Ctx) -> List<FactCandidate>
     )
 
     companion object {
         private const val MIN_LENGTH = 4
+        private const val MIN_CLAUSE_WORDS = 3
         private const val EVENT_GROUP = "event"
+        private const val HABIT_GROUP = "habit"
         /** Отрицание сразу перед правилом (последние слова перед совпадением). */
         private val NEGATION_BEFORE = Regex("(?:^|\\s)(не|ни|not|don't|doesn't|didn't|never|no longer|däl|dal)$")
         private val STOPPED_BEFORE = Regex("(?:^|\\s)(больше не|уже не|no longer|не\\s+больше)$")
@@ -518,7 +548,7 @@ class MemoryExtractionEngine(
             },
 
             // ============ МЕСТО ЖИТЕЛЬСТВА: переезд, отрицание, прошлое, теперь, сейчас
-            Rule("location", re("$B(?:я\\s+)?(?:недавно\\s+)?переех(?:ал|ала|али)\\s+(?:из\\s+(.+?)\\s+)?(?:в|во|на)\\s+(.+)")) { m, c ->
+            Rule("location", re("$B(?:я\\s+)?(?:недавно\\s+)?переех(?:ал|ала|али)\\s+(?:из\\s+(.+?)\\s+)?(?:в|во|на)\\s+(.+)"), anyone = true) { m, c ->
                 listOfNotNull(c.user(Predicates.LIVES_IN, place(c.raw(m, 2), c.language, 'l'), change = ChangeKind.CHANGE, previous = place(c.raw(m, 1), c.language, 'g')))
             },
             Rule("location", re("$B(?:i|we)(?:'ve| have)?\\s+(?:just\\s+|recently\\s+)?moved\\s+(?:from\\s+(.+?)\\s+)?to\\s+(.+)")) { m, c ->
@@ -536,7 +566,7 @@ class MemoryExtractionEngine(
             Rule("location", re("$B(?:men\\s+)?(?:indi\\s+)?(\\p{L}+?)(?:da|de|ta|te)\\s+(?:indi\\s+)?(?:yasamok|yasamayaryn)"), folded = true) { m, c ->
                 listOfNotNull(c.user(Predicates.LIVES_IN, tkPlace(c.raw(m, 1), c.language), change = ChangeKind.NEGATION))
             },
-            Rule("location", re("$B(?:я\\s+)?(?:раньше\\s+|когда-то\\s+|прежде\\s+|до этого\\s+)?(?:я\\s+)?жил(?:а|и)?\\s+(?:в|во|на)\\s+(.+)")) { m, c ->
+            Rule("location", re("$B(?:я\\s+)?(?:раньше\\s+|когда-то\\s+|прежде\\s+|до этого\\s+)?(?:я\\s+)?жил(?:а|и)?\\s+(?:в|во|на)\\s+(.+)"), anyone = true) { m, c ->
                 listOfNotNull(c.user(Predicates.LIVES_IN, place(c.raw(m, 1), c.language, 'l'), change = ChangeKind.PAST))
             },
             Rule("location", re("${B}i\\s+(?:used to live|lived)\\s+in\\s+(.+)")) { m, c ->
@@ -564,7 +594,7 @@ class MemoryExtractionEngine(
             Rule("location", re("${B}(?:(?:i|we)\\s+(?:currently\\s+)?live\\s+in|(?:i'm|i am|we're|we are|i've been|i have been|we've been)\\s+(?:currently\\s+)?living\\s+in|my\\s+home\\s+is\\s+in|my\\s+city\\s+is)\\s+(.+)")) { m, c ->
                 listOfNotNull(c.user(Predicates.LIVES_IN, place(c.raw(m, 1), c.language)))
             },
-            Rule("location", re("$B(?:men\\s+)?(\\p{L}+?)(?:da|de|ta|te)\\s+yasa(?:yaryn|yan|yas)"), folded = true) { m, c ->
+            Rule("location", re("$B(?:men\\s+)?(\\p{L}+?)(?:da|de|ta|te)\\s+yasa(?:yaryn|yan(?!\\s+(?:${ROLES_TK.keys.joinToString("|")})(?!\\p{L}))|yas)"), folded = true) { m, c ->
                 listOfNotNull(c.user(Predicates.LIVES_IN, tkPlace(c.raw(m, 1), c.language)))
             },
             Rule("location", re("$B(?:menin\\s+)?oyum\\s+(\\p{L}+?)(?:da|de|ta|te)$E"), folded = true) { m, c ->
@@ -594,7 +624,10 @@ class MemoryExtractionEngine(
             Rule("work_as", re("$B(?:я\\s+)?работаю\\s+(\\p{L}+(?:ом|ем|ой|ей))$E")) { m, c ->
                 listOfNotNull(c.user(Predicates.WORKS_AS, c.raw(m, 1)?.let { RuCase.instrumentalToNominative(it) }))
             },
-            Rule("work_as", re("$B(?:я\\s+)?(?:по\\s+профессии|моя\\s+профессия\\s*[—:-]?)\\s+(.+)")) { m, c ->
+            Rule("work_as", re("$B(?:я\\s+)?по\\s+профессии\\s+(.+)"), anyone = true) { m, c ->
+                listOfNotNull(c.user(Predicates.WORKS_AS, c.obj(m, 1)))
+            },
+            Rule("work_as", re("${B}моя\\s+профессия\\s*[—:-]?\\s+(.+)")) { m, c ->
                 listOfNotNull(c.user(Predicates.WORKS_AS, c.obj(m, 1)))
             },
             Rule("work_as", re("${B}я\\s+(программист|разработчик|врач|учитель|учительница|инженер|дизайнер|студент|студентка|менеджер|бухгалтер|водитель|юрист|предприниматель|фрилансер|строитель|продавец|повар|медсестра|школьник|школьница)$E")) { m, c ->
@@ -614,7 +647,7 @@ class MemoryExtractionEngine(
             },
 
             // ============ РАБОТА: место
-            Rule("work_at", re("$B(?:я\\s+)?(?:уволился|уволилась|ушел с работы|ушла с работы|quit my job|i quit)$E")) { _, c ->
+            Rule("work_at", re("$B(?:я\\s+)?(?:уволился|уволилась|ушел с работы|ушла с работы|quit my job|i quit)$E"), anyone = true) { _, c ->
                 listOfNotNull(c.user(Predicates.WORKS_AT, ANY, change = ChangeKind.NEGATION))
             },
             Rule("work_at", re("$B(?:я\\s+)?(?:теперь|сейчас)\\s+работаю\\s+(?:в|во|на)\\s+(?:компании\\s+)?(.+)")) { m, c ->
@@ -740,13 +773,13 @@ class MemoryExtractionEngine(
             },
 
             // ============ ПРИВЫЧКИ
-            Rule("habit", re("$B(?:я\\s+)?(каждое утро|каждый день|каждый вечер|по утрам|по вечерам|каждую неделю|по выходным)\\s+(?:я\\s+)?(.+)")) { m, c ->
+            Rule("habit", re("$B(?:я\\s+)?(каждое утро|каждый день|каждый вечер|по утрам|по вечерам|каждую неделю|по выходным)\\s+(?:я\\s+)?(.+)"), anyone = true) { m, c ->
                 listOfNotNull(c.user(Predicates.HABIT, c.obj(m, 2)?.let { "${m.groupValues[1]} $it" }))
             },
             Rule("habit", re("$B(every morning|every day|every evening|every week|on weekends),?\\s+i\\s+(.+)")) { m, c ->
                 listOfNotNull(c.user(Predicates.HABIT, c.obj(m, 2)?.let { "${m.groupValues[1]} $it" }))
             },
-            Rule("habit", re("$B(her gun|her irden|her agsam|her hepde)\\s+(?:men\\s+)?(.+)"), folded = true) { m, c ->
+            Rule("habit", re("$B(her gun|her irden|her agsam|her hepde)\\s+(?:men\\s+)?(.+)"), folded = true, anyone = true) { m, c ->
                 listOfNotNull(c.user(Predicates.HABIT, c.obj(m, 2)?.let { "${c.raw(m, 1)} $it" }))
             },
 
@@ -763,7 +796,10 @@ class MemoryExtractionEngine(
             Rule("goal", re("$B(?:моя\\s+цель|my\\s+goal\\s+is)\\s*[—:-]?\\s*(?:to\\s+)?(.+)")) { m, c ->
                 listOfNotNull(c.user(Predicates.GOAL, c.obj(m, 1)))
             },
-            Rule("goal", re("$B(?:я\\s+)?(?:собираюсь|намерен|намерена)\\s+(.+)")) { m, c ->
+            Rule("goal", re("$B(?:я\\s+)?собираюсь\\s+(.+)")) { m, c ->
+                listOfNotNull(c.user(Predicates.GOAL, c.obj(m, 1), WEAK_CONFIDENCE))
+            },
+            Rule("goal", re("$B(?:я\\s+)?намерена?\\s+(.+)"), anyone = true) { m, c ->
                 listOfNotNull(c.user(Predicates.GOAL, c.obj(m, 1), WEAK_CONFIDENCE))
             },
             Rule("goal", re("$B(?:я\\s+)?(?:учу|изучаю)\\s+(.+)")) { m, c ->
@@ -846,7 +882,7 @@ class MemoryExtractionEngine(
             },
 
             // ============ РЕШЕНИЯ
-            Rule("decision", re("$B(?:я\\s+|мы\\s+)?(?:твердо\\s+)?решил[аи]?\\s+(?!отказаться)(.+)")) { m, c ->
+            Rule("decision", re("$B(?:я\\s+|мы\\s+)?(?:твердо\\s+)?решил[аи]?\\s+(?!отказаться)(.+)"), anyone = true) { m, c ->
                 listOfNotNull(c.user(Predicates.DECISION, c.obj(m, 1)))
             },
             Rule("decision", re("$B(?:i|we)\\s+(?:have\\s+)?decided\\s+(?:to\\s+)?(?!drop|abandon|stop using)(.+)")) { m, c ->
