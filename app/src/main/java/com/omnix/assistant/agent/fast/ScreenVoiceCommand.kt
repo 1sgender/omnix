@@ -4,9 +4,15 @@ import com.omnix.assistant.agent.model.ToolCall
 import com.omnix.assistant.agent.tools.accessibility.UiClickTool
 import com.omnix.assistant.agent.tools.accessibility.screen.ScreenStep
 import com.omnix.assistant.agent.tools.accessibility.screen.ScreenStepsTool
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
@@ -29,18 +35,67 @@ internal object ScreenVoiceCommand {
     )
     private val RECENTS = setOf("недавние приложения", "покажи недавние приложения", "открой недавние приложения", "recent apps")
 
+    private val FIND = Regex("^(?:найди|поищи)\\s+(.+)$")
+    private val JOINT = Regex("\\s*,\\s*(?:(?:а|и|потом|затем)\\s+)*|\\s+(?:(?:а|и)\\s+)?(?:и|потом|затем)\\s+")
+    private val POLITE = setOf("пожалуйста", "давай", "ну")
+
     /** [q] — строчными буквами и без знаков в конце; null — это не действие на экране. */
     fun parse(q: String): Request? {
         CLICK.find(q)?.let { return click(it.groupValues[1].trim()) }
         SEARCH.find(q)?.let { return search(it.groupValues[1].trim()) }
+        // «Открой письмо и листай вниз» — не одно «листай»: половину просьбы выполнять нельзя.
+        val whole = partsOf(q).size < 2
         return when {
-            DOWN.containsMatchIn(q) -> one("scroll_down", "Листаю вниз.")
-            UP.containsMatchIn(q) -> one("scroll_up", "Листаю вверх.")
+            whole && DOWN.containsMatchIn(q) -> one("scroll_down", "Листаю вниз.")
+            whole && UP.containsMatchIn(q) -> one("scroll_up", "Листаю вверх.")
             q in BACK -> one("back", "Назад.")
             q in HOME -> one("home", "На главный экран.")
             q in RECENTS -> one("recents", "Недавние приложения.")
             else -> null
         }
+    }
+
+    /**
+     * «Открой настройки, листай вниз и вернись назад» — все шаги одной командой, без ИИ и без сети.
+     * Понятна должна быть каждая часть, иначе null: фразу целиком разберёт ИИ.
+     *
+     * @param appOf какое приложение открывает часть фразы; null — никакое.
+     */
+    fun chain(q: String, appOf: (String) -> String?): Request? {
+        val parts = partsOf(q)
+        if (parts.size < 2) return null
+        val steps = mutableListOf<JsonObject>()
+        for (part in parts) {
+            val app = appOf(part)
+            val query = FIND.find(part)?.groupValues?.get(1)?.trim()
+            val last = steps.lastOrNull()
+            when {
+                app != null -> steps += buildJsonObject { put("open", app) }
+                query != null && last != null && "open" in last && "search" !in last ->
+                    steps[steps.lastIndex] = JsonObject(last + ("search" to JsonPrimitive(query)))
+                else -> steps += stepsOf(parse(part)?.call ?: return null) ?: return null
+            }
+        }
+        // Одни запуски приложений — не действия на экране: их разбирают другие правила.
+        if (steps.all { "open" in it } || steps.size > ScreenStep.MAX_STEPS) return null
+        return Request(ToolCall(ScreenStepsTool.TOOL_ID, buildJsonObject { put("steps", JsonArray(steps)) }), "Делаю.")
+    }
+
+    private fun partsOf(q: String): List<String> = q.split(JOINT).map { it.trim() }.filter { it.isNotEmpty() && it !in POLITE }
+
+    /** Одно действие из [parse] — теми же словами, какими шаги описывает ИИ. */
+    private fun stepsOf(call: ToolCall): List<JsonObject>? {
+        if (call.toolId == ScreenStepsTool.TOOL_ID) return (call.arguments["steps"] as? JsonArray)?.map { it.jsonObject }
+        val step = when (call.arguments["action"]?.jsonPrimitive?.contentOrNull) {
+            "click" -> buildJsonObject { put("tap", call.arguments.getValue("target_text")) }
+            "scroll_down" -> buildJsonObject { put("scroll", "down") }
+            "scroll_up" -> buildJsonObject { put("scroll", "up") }
+            "back" -> buildJsonObject { put("back", true) }
+            "home" -> buildJsonObject { put("home", true) }
+            "recents" -> buildJsonObject { put("recents", true) }
+            else -> return null
+        }
+        return listOf(step)
     }
 
     /** «Открой ютуб, найди котов и включи первое». */

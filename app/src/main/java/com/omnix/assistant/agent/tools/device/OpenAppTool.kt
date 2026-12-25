@@ -125,16 +125,19 @@ class OpenAppTool @Inject constructor(
         // Системные экраны (настройки, камера) открываются через action, а не launch intent.
         appResolver.systemActions[resolution.packageName]?.let { action ->
             val intent = Intent(action).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-            if (intent.resolveActivity(context.packageManager) == null) {
-                return ToolExecutionResult.failure(
+            val screen = intent.resolveActivity(context.packageManager)
+                ?: return ToolExecutionResult.failure(
                     summary = "Системный экран «$rawName» недоступен на этом устройстве",
                     error = "SYSTEM_SCREEN_UNAVAILABLE"
                 )
-            }
             return when (executor.launch(intent, rawName)) {
                 BackgroundLaunchExecutor.Result.Started -> ToolExecutionResult.success(
                     summary = "Открываю $rawName",
-                    data = buildJsonObject { put("action", action) }
+                    data = buildJsonObject {
+                        put("action", action)
+                        // По нему следующий шаг ждёт, пока экран откроется, а не листает прежний.
+                        put("package", screen.packageName)
+                    }
                 )
                 BackgroundLaunchExecutor.Result.Blocked -> launcher.blocked(rawName, intent)
                 BackgroundLaunchExecutor.Result.NotFound ->

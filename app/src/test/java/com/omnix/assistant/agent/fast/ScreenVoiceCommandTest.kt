@@ -39,6 +39,31 @@ class ScreenVoiceCommandTest {
     }
 
     @Test
+    fun `several actions in one phrase keep every step`() {
+        assertEquals(
+            listOf(ScreenStep.Open("settings"), ScreenStep.Scroll(down = true), ScreenStep.Back),
+            steps("открой настройки телефона, листай вниз и вернись назад")
+        )
+        assertEquals(
+            listOf(ScreenStep.Tap(listOf("войти")), ScreenStep.Scroll(down = false), ScreenStep.Home),
+            steps("Нажми на войти, потом листай вверх и выйди на главный экран.")
+        )
+        assertEquals(
+            listOf(ScreenStep.Open("youtube", "смешных котов"), ScreenStep.Scroll(down = true)),
+            steps("открой ютуб, найди смешных котов и листай вниз")
+        )
+        assertEquals(listOf(ScreenStep.Scroll(down = true)), steps("пожалуйста, листай вниз"))
+    }
+
+    @Test
+    fun `half of a request is never done`() {
+        // Непонятную часть разберёт ИИ вместе со всей фразой.
+        listOf("открой письмо от Давута и листай вниз", "прочитай новость, листай вниз и вернись назад")
+            .forEach { assertEquals(it, null, steps(it)) }
+        assertEquals(listOf(ScreenStep.Tap(listOf("сохранить и выйти"))), steps("нажми сохранить и выйти"))
+    }
+
+    @Test
     fun `ordinary talk is not a gesture`() {
         listOf("назад в будущее фильм", "вернись ко мне песня", "что такое главный экран", "неделю назад я был в Мары")
             .forEach { assertEquals(it, null, steps(it)) }
