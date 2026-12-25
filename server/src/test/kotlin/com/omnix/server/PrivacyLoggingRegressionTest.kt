@@ -30,7 +30,12 @@ class PrivacyLoggingRegressionTest {
         assertTrue(loop.contains("screenChars="))
 
         assertFalse(accessibility.contains("target='${'$'}targetText'"))
-        assertTrue(accessibility.contains("targetChars="))
+        // Нажатия живут в screen/: в журнал идут счётчики, а не надписи с чужого экрана.
+        val screenLogs = logLines(root, "app/src/main/java/com/omnix/assistant/agent/tools/accessibility/screen")
+        assertTrue(screenLogs.any { it.contains("screen run stopped") })
+        for (line in screenLogs) for (forbidden in listOf("label", "text", "summary", "{result.reason}", "{steps}", "${'$'}steps")) {
+            assertFalse("$forbidden: $line", line.contains(forbidden))
+        }
 
         assertFalse(automation.contains("Rule '${'$'}{rule.name}'"))
         assertFalse(automation.contains("${'$'}{failed?.error"))
@@ -49,6 +54,10 @@ class PrivacyLoggingRegressionTest {
         assertFalse(router.contains("\"prompt\" to request.text"))
         assertTrue(router.contains("LogSanitizer.describeText(request.text)"))
         assertFalse(provider.contains("request.prompt" + ".take"))
+    }
+
+    private fun logLines(root: Path, folder: String): List<String> = Files.list(root.resolve(folder)).use { files ->
+        files.toList().flatMap(Files::readAllLines).filter { "Log." in it }
     }
 
     private fun read(root: Path, relative: String): String = Files.readString(root.resolve(relative))
