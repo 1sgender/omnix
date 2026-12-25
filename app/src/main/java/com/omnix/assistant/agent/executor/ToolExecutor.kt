@@ -64,6 +64,8 @@ class ToolExecutor @Inject constructor(
 
         /** Предел ожидающих подтверждения вызовов — защита от переполнения. */
         const val MAX_PENDING_CONFIRMATIONS = 8
+
+        const val UNKNOWN_TOOL = "Этого я пока не умею. Попробуйте попросить иначе."
     }
 
     /**
@@ -381,15 +383,18 @@ class ToolExecutor @Inject constructor(
         return result
     }
 
+    /** ИИ назвал инструмент, которого нет. Имя нужно в журнале, человеку — обычные слова. */
+    private fun unknownTool(call: ToolCall): ToolExecutionResult {
+        Log.w(TAG, "unknown tool | tool=${call.toolId}")
+        return ToolExecutionResult.failure(summary = UNKNOWN_TOOL, error = "TOOL_NOT_FOUND")
+    }
+
     private suspend fun executeChecked(
         call: ToolCall,
         origin: ActionOrigin
     ): ToolExecutionResult = withContext(Dispatchers.IO) {
         val tool = registry.getTool(call.toolId)
-            ?: return@withContext ToolExecutionResult.failure(
-                summary = "Инструмент '${call.toolId}' не зарегистрирован в системе",
-                error = "TOOL_NOT_FOUND"
-            )
+            ?: return@withContext unknownTool(call)
         // Гейт тарифа (часть 2): чтение экрана / управление UI — только на
         // платных тарифах. Fail-fast до permission-префлайта и подтверждений.
         // planGate==null только в JVM-тестах — там гейты пропускаются.
@@ -466,10 +471,7 @@ class ToolExecutor @Inject constructor(
         }
 
         val tool = registry.getTool(call.toolId)
-            ?: return@withContext ToolExecutionResult.failure(
-                summary = "Инструмент '${call.toolId}' не найден",
-                error = "TOOL_NOT_FOUND"
-            )
+            ?: return@withContext unknownTool(call)
 
         // Между показом prompt и ответом пользователя состояние устройства
         // могло измениться. Повторяем capability-часть preflight; валидный

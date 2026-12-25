@@ -32,6 +32,29 @@ class MessengerWriteCheckTest {
         assertEquals("В WhatsApp я могу только ответить на новое сообщение, написать первым не умею. Могу отправить SMS или написать в Telegram.", answer)
     }
 
+    /** ИИ придумал инструмент по образцу Telegram, человек увидел его служебное имя (Alcatel, 987). */
+    @Test
+    fun `an invented messenger tool gets the same explanation`() {
+        val invented = listOf("communication.whatsapp")
+        assertEquals("WhatsApp не установлен на этом телефоне.", refusal("напиши в ватсап Давуту привет", tools = invented))
+        assertEquals("Viber не установлен на этом телефоне.", refusal("напиши Давуту привет", tools = listOf("communication.viber_send")))
+        assertEquals(
+            "imo не установлен на этом телефоне.",
+            refusal("напиши Давуту в имо привет", tools = listOf("communication.contacts", "communication.imo"))
+        )
+        val open = Phone(installed = whatsapp, open = MessengerApp.WHATSAPP)
+        assertEquals(MessengerToolText.cannotStart(MessengerApp.WHATSAPP), refusal("напиши в ватсап Давуту привет", open, invented))
+    }
+
+    @Test
+    fun `real communication tools are not taken for invented ones`() {
+        val real = listOf(
+            "communication.telegram", "communication.sms", "communication.call", "communication.contacts", "communication.share",
+            "communication.auto_chat", "communication.auto_chat_stop", "communication.messenger_read", "communication.messenger_reply"
+        )
+        real.forEach { assertNull(it, refusal("напиши в ватсап Давуту привет", tools = listOf(it))) }
+    }
+
     @Test
     fun `typing into an open chat, other actions and other phrases are left alone`() {
         assertNull(refusal("напиши в ватсап привет", Phone(installed = whatsapp, open = MessengerApp.WHATSAPP)))

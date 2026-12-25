@@ -192,6 +192,16 @@ class ToolExecutorBehaviorTest {
         assertTrue(result.actionRequiresUser)
     }
 
+    /** На Alcatel человек прочитал «Инструмент 'communication.whatsapp' не зарегистрирован в системе». */
+    @Test
+    fun `a tool that does not exist is refused in plain words`() = runBlocking {
+        val result = executor().execute(call("communication.fax"))
+
+        assertEquals(ToolExecutionStatus.FAILURE, result.status)
+        assertEquals("TOOL_NOT_FOUND", result.error)
+        assertEquals(ToolExecutor.UNKNOWN_TOOL, result.summary)
+    }
+
     @Test
     fun `automation origin forces confirmation for messaging even when user policy allows`() = runBlocking {
         val sms = ScriptedTool("communication.sms", riskLevelForPolicy = ToolRisk.CONFIRMATION_REQUIRED) {

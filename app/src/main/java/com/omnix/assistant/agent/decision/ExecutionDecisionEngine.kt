@@ -1122,7 +1122,7 @@ class ExecutionDecisionEngine @Inject constructor(
                     return messengerText(request, MEMORY_IS_NOT_DELETED)
                 }
                 llmPlan?.let { plan -> messengerCheck.refusal(request.text, plan.steps.map { it.toolCall.toolId }) }?.let { why ->
-                    Log.i(TAG, "route=BLOCKED reason=TYPING_WITHOUT_MESSENGER")
+                    Log.i(TAG, "route=BLOCKED reason=MESSENGER_CANNOT_WRITE")
                     return messengerText(request, why)
                 }
                 // «Сделай ярче экран на компьютере»: ИИ знает только инструменты телефона (23.12).

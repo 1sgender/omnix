@@ -86,6 +86,17 @@ internal object MessengerToolText {
 
     fun isChat(app: MessengerApp): Boolean = app in CHATS
 
+    /**
+     * Мессенджер из инструмента, которого нет: `communication.whatsapp`, `communication.viber_send`.
+     * ИИ придумывает его по образцу настоящего `communication.telegram`.
+     */
+    fun inventedTool(toolId: String): MessengerApp? =
+        if (!toolId.startsWith(TOOL_PREFIX)) null
+        else MessengerApp.fromSpoken(toolId.removePrefix(TOOL_PREFIX).replace('_', ' '))
+            ?.takeIf { it in CHATS && it != MessengerApp.TELEGRAM }
+
+    private const val TOOL_PREFIX = "communication."
+
     fun accessNeeded(access: NotificationAccess): ToolExecutionResult = ToolExecutionResult.userActionRequired(
         summary = if (access.openSettings()) ACCESS_NEEDED else ACCESS_NEEDED_NO_SCREEN,
         reason = "NOTIFICATION_ACCESS_REQUIRED"
@@ -100,7 +111,7 @@ internal object MessengerToolText {
     }
 }
 
-/** Просьбу написать в мессенджер ИИ понял как «ввести текст в активное поле»: объясняет, почему так не выйдет. */
+/** Просьбу написать в мессенджер ИИ понял как действие, которое не сработает: объясняет, почему так не выйдет. */
 fun interface MessengerWriteCheck {
     /** Ответ человеку вместо этих действий; null — пусть выполняются. */
     fun refusal(phrase: String, toolIds: List<String>): String?
@@ -113,11 +124,17 @@ fun interface MessengerWriteCheck {
 /**
  * «Напиши в ватсап Давуту привет» без WhatsApp на телефоне предлагало «ввести в активное поле текст
  * „привет“» (Alcatel, 25.12). Печатать есть куда, только когда сам мессенджер уже открыт.
+ *
+ * В другой раз на ту же просьбу ИИ придумал инструмент `communication.whatsapp`, и человек увидел
+ * «Инструмент … не зарегистрирован в системе».
  */
 @Singleton
 class OpenMessengerWriteCheck @Inject constructor(private val access: NotificationAccess) : MessengerWriteCheck {
 
     override fun refusal(phrase: String, toolIds: List<String>): String? {
+        toolIds.firstNotNullOfOrNull(MessengerToolText::inventedTool)?.let { app ->
+            return MessengerToolText.notInstalled(app, access)?.let { "${it.summary}." } ?: MessengerToolText.cannotStart(app)
+        }
         if (toolIds.firstOrNull() != TYPE_TEXT) return null
         val app = MessengerApp.fromSpoken(phrase)?.takeIf { MessengerToolText.isChat(it) } ?: return null
         MessengerToolText.notInstalled(app, access)?.let { return "${it.summary}." }
