@@ -11,7 +11,10 @@ package com.omnix.server.license
  * - Free идёт с наушниками навсегда и должен стоить нам ~0 (бесплатные ключи Gemini);
  * - голосовой AI (Flash): 10 / 300 / 1000 в день;
  * - базовый AI (Flash, чат): 10 / 300 / 1000 в день;
- * - Pro (Claude): 0 / 20 в день и 250 в мес. / 50 в день и 600 в мес.;
+ * - Pro (Claude Sonnet): 0 / 15 в день и 150 в мес. / 40 в день и 400 в мес. Пересчитано 26.12:
+ *   ответ стоит около $0.012, и прежние 250 и 600 не помещались в бюджет тарифа ($2.5 и $6);
+ * - остальные вопросы платных тарифов — Claude Haiku, бесплатного — Gemini Flash-Lite;
+ * - деньги человека кончились — ещё [PlanLimits.dailyBasicAi] простых ответов в день на бесплатных ключах;
  * - 7 дней Pro бесплатно при первой привязке наушников (пробная лицензия plan=pro);
  * - сервер считает ТОЛЬКО voice/base (они идут через AiRouter);
  *   остальные квоты (agent/web/translation/ear/automations) и boolean-гейты
@@ -31,7 +34,10 @@ enum class PlanFeature(val key: String) {
      * Проверка команд телефона («включи фонарик»). Отдельная корзина: иначе десять команд
      * съедали бы все голосовые вопросы бесплатного тарифа на день. Сюда же идут просьбы к памяти.
      */
-    COMMAND_AI("command_ai")
+    COMMAND_AI("command_ai"),
+
+    /** Простые ответы на бесплатных ключах, когда бюджет человека в деньгах кончился. */
+    BASIC_AI("basic_ai")
 }
 
 data class PlanLimits(
@@ -58,7 +64,9 @@ data class PlanLimits(
      */
     val monthlyAiBudgetUsd: Double = 0.0,
     /** Проверок команд в день. Кончились — телефон выполняет команды сам, без проверки. */
-    val dailyCommandAi: Int = 15
+    val dailyCommandAi: Int = 15,
+    /** Простых ответов в день после того, как кончился [monthlyAiBudgetUsd]: вместо отказа. */
+    val dailyBasicAi: Int = 10
 ) {
     /** Бюджет ИИ на скользящую неделю: месячный × 7/30 ([AiBudgetGate]). */
     val weeklyAiBudgetUsd: Double get() = monthlyAiBudgetUsd * DAYS_IN_WEEK / DAYS_IN_MONTH
@@ -73,6 +81,7 @@ data class PlanLimits(
             PlanFeature.BASE_AI -> dailyBaseAi
             PlanFeature.PRO_AI -> dailyProAi
             PlanFeature.COMMAND_AI -> dailyCommandAi
+            PlanFeature.BASIC_AI -> dailyBasicAi
         }
 }
 
@@ -113,10 +122,11 @@ object PlanCatalog {
         priorityRouting = true,
         premiumModels = true,
         maxClips = 2,
-        dailyProAi = 50,
-        monthlyProAi = 600,
+        dailyProAi = 40,
+        monthlyProAi = 400,
         monthlyAiBudgetUsd = 6.0,
-        dailyCommandAi = 600
+        dailyCommandAi = 600,
+        dailyBasicAi = 40
     )
 
     private val pro = PlanLimits(
@@ -132,10 +142,11 @@ object PlanCatalog {
         priorityRouting = false,
         premiumModels = false,
         maxClips = 1,
-        dailyProAi = 20,
-        monthlyProAi = 250,
+        dailyProAi = 15,
+        monthlyProAi = 150,
         monthlyAiBudgetUsd = 2.5,
-        dailyCommandAi = 250
+        dailyCommandAi = 250,
+        dailyBasicAi = 20
     )
 
     fun forPlanId(planId: String): PlanLimits =

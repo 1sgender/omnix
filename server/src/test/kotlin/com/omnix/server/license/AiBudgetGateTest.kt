@@ -3,6 +3,7 @@ package com.omnix.server.license
 import com.omnix.server.auth.AuthSource
 import com.omnix.server.auth.AuthenticatedClient
 import com.omnix.server.auth.ClientTier
+import com.omnix.server.provider.ProviderId
 import com.omnix.server.usage.AiUsageRecord
 import com.omnix.server.usage.InMemoryUsageRepository
 import com.omnix.server.usage.ModelTokens
@@ -70,6 +71,43 @@ class AiBudgetGateTest {
         assertEquals(0.00024, cheap, 1e-9)
         assertEquals(0.024, long, 1e-9)
         assertTrue(long / cheap > 50)
+    }
+
+    /** Миллион входных и миллион выходных: сумма двух цен модели. */
+    private fun perMillion(provider: String, model: String, prices: AiPrices = AiPrices()): Double =
+        prices.of(provider, model).let { it.inputPerMillion + it.outputPerMillion }
+
+    @Test
+    fun `every model has its own price`() {
+        assertEquals(1.04, perMillion("GROQ", "openai/gpt-oss-120b"), 1e-9)
+        assertEquals(0.53, perMillion("GROQ", "openai/gpt-oss-20b"), 1e-9)
+        assertEquals(4.8, perMillion("GROQ", "qwen/qwen3.8-27b"), 1e-9)
+        assertEquals(0.6, perMillion("ANTHROPIC", "claude-haiku-5-5"), 1e-9)
+        assertEquals(6.0, perMillion("ANTHROPIC", "claude-haiku-4-5"), 1e-9)
+        assertEquals(12.0, perMillion("ANTHROPIC", "claude-sonnet-5-5"), 1e-9)
+        assertEquals(30.0, perMillion("ANTHROPIC", "claude-opus-5-6"), 1e-9)
+    }
+
+    @Test
+    fun `a long prompt to haiku costs five times more`() {
+        val prices = AiPrices()
+        val short = TimedTokens(now, "ANTHROPIC", "claude-haiku-5-5", 100_000, 1_000)
+        assertEquals(0.0105, prices.costUsd(short), 1e-12)
+        assertEquals(0.0525025, prices.costUsd(short.copy(inputTokens = 100_005)), 1e-12)
+        assertEquals(
+            0.0525025,
+            prices.costUsd(listOf(ModelTokens("ANTHROPIC", "claude-haiku-5-5", 100_005, 1_000, longPrompt = true))),
+            1e-12
+        )
+    }
+
+    @Test
+    fun `answers on free keys cost nothing but the google search does`() {
+        val prices = AiPrices(freeKeys = setOf(ProviderId.GEMINI))
+        assertEquals(0.0, perMillion("GEMINI", "gemini-3.5-flash-lite", prices), 1e-12)
+        assertEquals(1.04, perMillion("GROQ", "openai/gpt-oss-120b", prices), 1e-9)
+        val grounded = TimedTokens(now, "GEMINI", AiPrices.withSearch("gemini-3.8-flash"), 2_000, 400)
+        assertEquals(AiPrices.GROUNDING_FEE, prices.costUsd(grounded), 1e-12)
     }
 
     @Test
@@ -144,7 +182,7 @@ class AiBudgetGateTest {
         val prices = AiPrices()
         fun search(servedBy: String?) = TimedTokens(now, AiPrices.SEARCH_PROVIDER, servedBy, 0, 0)
         assertEquals(0.001, prices.costUsd(search("serper")), 1e-12)
-        assertEquals(0.0005, prices.costUsd(search("brave")), 1e-12)
+        assertEquals(0.005, prices.costUsd(search("brave")), 1e-12)
         assertEquals(0.016, prices.costUsd(search("gemini")), 1e-12)
         // Неизвестно, кто ответил, — считаем как самый дорогой.
         assertEquals(0.016, prices.costUsd(search(null)), 1e-12)

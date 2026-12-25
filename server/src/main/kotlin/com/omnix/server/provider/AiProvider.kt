@@ -183,6 +183,8 @@ data class ProviderRequest(
      * свой суточный лимит, поэтому её сбои не трогают ни ключи, ни здоровье основной модели.
      */
     val smallGroqModel: String? = null,
+    /** Модель Claude для этого запроса (обычный вопрос платного тарифа — Haiku); null — модель уровня Pro. */
+    val claudeModel: String? = null,
     /** Ответ читает программа: модель обязана вернуть JSON, а не рассуждение словами. */
     val jsonAnswer: Boolean = false
 ) {

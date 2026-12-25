@@ -19,28 +19,50 @@ import java.time.ZoneOffset
  * ИИ на человека: запрос «сколько градусов» стоит доли цента, длинный разговор с историей —
  * в десятки раз дороже, и бюджет списывает именно это, а не «один ответ».
  *
- * Claude — из [ProTierConfig] (как у [ProBudgetGuard]); Gemini 3.8 Flash — цена с 01.01.2027,
- * Flash-Lite — отдельная. Неизвестная модель считается дорого: недосчитать хуже, чем пересчитать.
+ * Цены со страниц поставщиков на 26.12.2026. Claude Sonnet — из [ProTierConfig]; Gemini 3.8 Flash —
+ * цена с 01.01.2027. Неизвестная модель считается дорого: недосчитать хуже, чем пересчитать.
+ *
+ * [freeKeys] — поставщики, чьи ключи на бесплатном тарифе (`AI_FREE_KEYS`): их ответы не стоят
+ * ничего. Без этого бесплатный тариф закрывался после пяти вопросов, за которые мы не платим.
  */
-class AiPrices(private val pro: ProTierConfig = ProTierConfig()) {
+class AiPrices(
+    private val pro: ProTierConfig = ProTierConfig(),
+    private val freeKeys: Set<ProviderId> = emptySet()
+) {
 
     data class Price(val inputPerMillion: Double, val outputPerMillion: Double)
 
-    fun of(provider: String, model: String?): Price {
+    /** [longPrompt] — в запросе больше [LONG_PROMPT_TOKENS] токенов: Haiku 5.5 тогда впятеро дороже. */
+    fun of(provider: String, model: String?, longPrompt: Boolean = false): Price {
+        if (freeKeys.any { it.name == provider }) return FREE
         val m = model.orEmpty().lowercase()
         return when (provider) {
-            ProviderId.ANTHROPIC.name -> Price(pro.inputUsdPerMillion, pro.outputUsdPerMillion)
+            ProviderId.ANTHROPIC.name -> claude(m, longPrompt)
             ProviderId.GEMINI.name -> if ("lite" in m) GEMINI_LITE else GEMINI_FLASH
-            ProviderId.GROQ.name -> GROQ
+            ProviderId.GROQ.name -> groq(m)
             ProviderId.OPENROUTER.name -> OPENROUTER
             else -> UNKNOWN
         }
     }
 
+    private fun claude(model: String, longPrompt: Boolean): Price = when {
+        "haiku-4" in model -> HAIKU_4
+        "haiku" in model -> if (longPrompt) HAIKU_LONG else HAIKU
+        "opus" in model -> OPUS
+        else -> Price(pro.inputUsdPerMillion, pro.outputUsdPerMillion)
+    }
+
+    private fun groq(model: String): Price = when {
+        model == SPEECH_MODEL -> SPEECH
+        "gpt-oss-120b" in model -> GROQ_120B
+        "gpt-oss-20b" in model -> GROQ_20B
+        else -> GROQ_QWEN
+    }
+
     fun costUsd(row: TimedTokens): Double {
         if (row.provider == SEARCH_PROVIDER) return searchFeeUsd(row.model)
         val grounded = row.model?.endsWith(SEARCH_SUFFIX) == true
-        val price = of(row.provider, row.model?.removeSuffix(SEARCH_SUFFIX))
+        val price = of(row.provider, row.model?.removeSuffix(SEARCH_SUFFIX), row.inputTokens > LONG_PROMPT_TOKENS)
         val tokens = row.inputTokens * price.inputPerMillion / MILLION + row.outputTokens * price.outputPerMillion / MILLION
         return if (grounded) tokens + GROUNDING_FEE else tokens
     }
@@ -54,7 +76,7 @@ class AiPrices(private val pro: ProTierConfig = ProTierConfig()) {
     }
 
     fun costUsd(rows: List<ModelTokens>): Double = rows.sumOf { row ->
-        val price = of(row.provider, row.model)
+        val price = of(row.provider, row.model, row.longPrompt)
         row.inputTokens * price.inputPerMillion / MILLION + row.outputTokens * price.outputPerMillion / MILLION
     }
 
@@ -62,9 +84,31 @@ class AiPrices(private val pro: ProTierConfig = ProTierConfig()) {
         private const val MILLION = 1_000_000.0
         val GEMINI_FLASH = Price(1.5, 7.5)
         val GEMINI_LITE = Price(0.3, 2.5)
-        val GROQ = Price(0.15, 0.75)
+        val GROQ_120B = Price(0.33, 0.71)
+        val GROQ_20B = Price(0.17, 0.36)
+        val GROQ_QWEN = Price(0.8, 4.0)
+        val HAIKU = Price(0.1, 0.5)
+        val HAIKU_LONG = Price(0.5, 2.5)
+        val HAIKU_4 = Price(1.0, 5.0)
+        val OPUS = Price(5.0, 25.0)
         val OPENROUTER = Price(0.2, 0.6)
         val UNKNOWN = Price(3.0, 15.0)
+        val FREE = Price(0.0, 0.0)
+
+        /** Длиннее этого запрос к Haiku 5.5 тарифицируется дороже. */
+        const val LONG_PROMPT_TOKENS = 100_000L
+
+        /**
+         * Распознавание речи в учёте: Whisper large-v3 на Groq, $0.111 за час, и фраза короче
+         * [SPEECH_MIN_SECONDS] стоит как [SPEECH_MIN_SECONDS]. Секунда записывается как
+         * [SPEECH_UNITS_PER_SECOND] «токена». Запасной Gemini Lite дешевле.
+         */
+        const val SPEECH_MODEL = "stt-audio"
+        const val SPEECH_UNITS_PER_SECOND = 32
+        const val SPEECH_MIN_SECONDS = 10.0
+        private const val SPEECH_USD_PER_HOUR = 0.111
+        private const val SECONDS_PER_HOUR = 3_600
+        val SPEECH = Price(SPEECH_USD_PER_HOUR / SECONDS_PER_HOUR / SPEECH_UNITS_PER_SECOND * MILLION, 0.0)
 
         /** Запись в ai_usage_records для веб-поиска (/v1/search): токенов нет, есть цена запроса. */
         const val SEARCH_PROVIDER = "SEARCH"
@@ -76,8 +120,8 @@ class AiPrices(private val pro: ProTierConfig = ProTierConfig()) {
         fun withSearch(model: String?): String = (model ?: "gemini") + SEARCH_SUFFIX
         /** Serper: ~$1 за 1 000 запросов. */
         const val SERPER_FEE = 0.001
-        /** Brave: $5 за 10 000 запросов. */
-        const val BRAVE_FEE = 0.0005
+        /** Brave: $5 за 1 000 запросов; бесплатные $5 в месяц не вычитаются. */
+        const val BRAVE_FEE = 0.005
         /** Gemini с поиском Google: $14 за 1 000 сверх бесплатных + короткий ответ модели. */
         const val GEMINI_SEARCH_FEE = 0.016
     }

@@ -1,5 +1,6 @@
 package com.omnix.server.usage
 
+import com.omnix.server.license.AiPrices
 import java.time.Instant
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
@@ -56,10 +57,10 @@ interface UsageRepository {
     suspend fun countSince(clientId: String, since: Instant, feature: String): Long
 
     /**
-     * Токены успешных ответов провайдера [provider] с момента [since] по всем
-     * клиентам (учёт расхода Pro). Реализации без хранилища возвращают нули.
+     * Токены успешных ответов провайдера [provider] с момента [since] по всем клиентам, по моделям
+     * (общий расход на Claude). Реализации без хранилища возвращают пустой список.
      */
-    suspend fun tokenTotalsSince(provider: String, since: Instant): TokenTotals = TokenTotals(0, 0)
+    suspend fun providerUsageSince(provider: String, since: Instant): List<ModelTokens> = emptyList()
 
     /**
      * Токены успешных ответов клиента [clientId] с момента [since] по провайдеру и
@@ -72,8 +73,14 @@ interface UsageRepository {
     suspend fun tokenRecordsSince(clientId: String, since: Instant): List<TimedTokens> = emptyList()
 }
 
-/** Токены одного провайдера и модели за период. */
-data class ModelTokens(val provider: String, val model: String?, val inputTokens: Long, val outputTokens: Long)
+/** Токены одного провайдера и модели за период; [longPrompt] — запросы длиннее 100 000 токенов (у Haiku другая цена). */
+data class ModelTokens(
+    val provider: String,
+    val model: String?,
+    val inputTokens: Long,
+    val outputTokens: Long,
+    val longPrompt: Boolean = false
+)
 
 /** Токены одного успешного ответа со временем: для скользящих окон бюджета (5 часов, неделя). */
 data class TimedTokens(
@@ -83,9 +90,6 @@ data class TimedTokens(
     val inputTokens: Long,
     val outputTokens: Long
 )
-
-/** Сумма входных и выходных токенов; неизвестные (NULL) считаются нулём. */
-data class TokenTotals(val inputTokens: Long, val outputTokens: Long)
 
 /**
  * Bounded in-memory implementation for isolated unit/API harnesses only.
@@ -138,15 +142,19 @@ class InMemoryUsageRepository(
             }.toLong()
         }
 
-    override suspend fun tokenTotalsSince(provider: String, since: Instant): TokenTotals =
+    override suspend fun providerUsageSince(provider: String, since: Instant): List<ModelTokens> =
         synchronized(records) {
-            val matching = records.filter {
-                it.success && it.provider == provider && !it.timestamp.isBefore(since)
-            }
-            TokenTotals(
-                inputTokens = matching.sumOf { it.inputTokens ?: 0L },
-                outputTokens = matching.sumOf { it.outputTokens ?: 0L }
-            )
+            records.filter { it.success && it.provider == provider && !it.timestamp.isBefore(since) }
+                .groupBy { it.model to ((it.inputTokens ?: 0L) > AiPrices.LONG_PROMPT_TOKENS) }
+                .map { (key, rows) ->
+                    ModelTokens(
+                        provider = provider,
+                        model = key.first,
+                        inputTokens = rows.sumOf { it.inputTokens ?: 0L },
+                        outputTokens = rows.sumOf { it.outputTokens ?: 0L },
+                        longPrompt = key.second
+                    )
+                }
         }
 
     override suspend fun tokenUsageSince(clientId: String, since: Instant): List<ModelTokens> =

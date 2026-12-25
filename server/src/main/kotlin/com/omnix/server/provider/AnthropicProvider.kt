@@ -29,18 +29,46 @@ private data class AnthropicThinking(
 )
 
 @Serializable
+private data class AnthropicOutput(
+    @SerialName("effort") val effort: String
+)
+
+@Serializable
 private data class AnthropicRequest(
     @SerialName("model") val model: String,
     @SerialName("max_tokens") val maxTokens: Int,
     @SerialName("system") val system: String,
     @SerialName("messages") val messages: List<AnthropicMessage>,
-    /**
-     * Sonnet 5.5 нельзя выключить через `disabled` (400); `between_tools`
-     * отключает размышления перед ответом: для чата без инструментов это
-     * дешевле и быстрее, а стоимость Pro-ответа остаётся предсказуемой.
-     */
-    @SerialName("thinking") val thinking: AnthropicThinking? = null
+    @SerialName("thinking") val thinking: AnthropicThinking? = null,
+    @SerialName("output_config") val output: AnthropicOutput? = null
 )
+
+/**
+ * Размышления перед ответом: для чата без инструментов дешевле и быстрее без них, а цена ответа
+ * предсказуема. Выключаются у каждой модели по-своему, чужое значение — ошибка 400.
+ */
+private enum class ClaudeThinking {
+    /** Haiku 5.5: `disabled`. */
+    DISABLED,
+
+    /** Sonnet 5.5 `disabled` не принимает, только `between_tools`. */
+    BETWEEN_TOOLS,
+
+    /** Haiku 4.5 и старше не думают, пока не попросят, и не знают `effort`. */
+    NONE,
+
+    /** Sonnet 5.6, Opus 5.5 и новее думают всегда: просим думать меньше и оставляем на это место. */
+    ALWAYS;
+
+    companion object {
+        fun of(model: String): ClaudeThinking = when {
+            "haiku-4" in model -> NONE
+            "haiku" in model -> DISABLED
+            "sonnet-5-5" in model -> BETWEEN_TOOLS
+            else -> ALWAYS
+        }
+    }
+}
 
 @Serializable
 private data class AnthropicContentBlock(
@@ -64,11 +92,11 @@ private data class AnthropicResponse(
 // =============================================================== Anthropic (Claude)
 
 /**
- * Claude (Anthropic Messages API) — движок уровня Pro.
+ * Claude (Anthropic Messages API) — модель платных тарифов: Sonnet за кнопкой Pro
+ * ([ProviderConfig.model]), Haiku для обычных вопросов ([ProviderRequest.claudeModel]).
  *
- * Не участвует в обычном выборе Flash: роутер подключает его только для
- * запросов уровня Pro (см. [ProviderRequirements.chain]). Ключ идёт в
- * заголовке `x-api-key`, версия API фиксируется `anthropic-version`.
+ * Бесплатному тарифу роутер его не даёт (см. [ProviderRequirements.allowedProviders]).
+ * Ключ идёт в заголовке `x-api-key`, версия API фиксируется `anthropic-version`.
  *
  * Параметры семплирования (`temperature` и т. п.) намеренно НЕ отправляются:
  * новые модели Claude отвергают их значения, поведением управляет промпт.
@@ -114,17 +142,29 @@ class AnthropicProvider(
             .map { AnthropicMessage(it.role, JsonPrimitive(it.content)) }
         val messages = normalize(trimHistory(turns) + AnthropicMessage("user", currentContent(request)))
 
+        val model = modelFor(request)
+        val thinking = ClaudeThinking.of(model)
         return json.encodeToString(
             AnthropicRequest.serializer(),
             AnthropicRequest(
-                model = config.model,
-                maxTokens = request.maxTokens,
+                model = model,
+                maxTokens = request.maxTokens + if (thinking == ClaudeThinking.ALWAYS) THINKING_RESERVE_TOKENS else 0,
                 system = system,
                 messages = messages,
-                thinking = AnthropicThinking("between_tools")
+                thinking = when (thinking) {
+                    ClaudeThinking.DISABLED -> AnthropicThinking("disabled")
+                    ClaudeThinking.BETWEEN_TOOLS -> AnthropicThinking("between_tools")
+                    ClaudeThinking.NONE, ClaudeThinking.ALWAYS -> null
+                },
+                output = AnthropicOutput("low").takeIf { thinking == ClaudeThinking.ALWAYS }
             )
         )
     }
+
+    private fun modelFor(request: ProviderRequest): String = request.claudeModel ?: config.model
+
+    override fun adjustSuccess(result: ProviderResult, request: ProviderRequest): ProviderResult =
+        if (result is ProviderResult.Success) result.copy(model = modelFor(request)) else result
 
     override fun parseSuccess(body: String): ProviderResult {
         val parsed = json.decodeFromString(AnthropicResponse.serializer(), body)
@@ -133,10 +173,11 @@ class AnthropicProvider(
             .joinToString("") { it.text.orEmpty() }
             .trim()
 
-        if (text.isEmpty()) {
+        // Отказ приходит со статусом 200, иногда с началом ответа: пусть ответит запасная модель.
+        if (text.isEmpty() || parsed.stopReason == STOP_REFUSAL) {
             return ProviderResult.Failure(
                 kind = ProviderFailureKind.UNKNOWN,
-                detail = "empty content (stop_reason=${parsed.stopReason ?: "-"})"
+                detail = "no answer (stop_reason=${parsed.stopReason ?: "-"})"
             )
         }
 
@@ -235,5 +276,9 @@ class AnthropicProvider(
 
     companion object {
         const val API_VERSION = "2023-06-01"
+        private const val STOP_REFUSAL = "refusal"
+
+        /** Место под размышления модели, которая думает всегда: они входят в max_tokens. */
+        private const val THINKING_RESERVE_TOKENS = 2_000
     }
 }
