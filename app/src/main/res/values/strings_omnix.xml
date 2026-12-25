@@ -44,12 +44,12 @@
     <string name="omnix_home_offline_pill">OFFLINE · ON DEVICE</string>
     <string name="omnix_home_clip_battery">%1$d%%</string>
     <string name="omnix_home_clip_a11y_battery">Headphones connected, battery %1$d%%</string>
-    <string name="omnix_home_card_automations">Protocols</string>
+    <string name="omnix_home_card_automations">Routines</string>
     <string name="omnix_home_card_translator">Translator</string>
     <string name="omnix_home_card_translator_sub">Live, into your headphones</string>
     <string name="omnix_home_card_reminders">Reminders</string>
     <string name="omnix_home_card_reminders_sub">Alarms and to-dos</string>
-    <string name="omnix_home_card_automations_sub">Protocols by phrase</string>
+    <string name="omnix_home_card_automations_sub">Done for you</string>
 
     <!-- ===== Action phrasing (§16, §19) ===== -->
     <string name="omnix_action_calling">Calling %1$s…</string>
@@ -68,7 +68,7 @@
     <string name="omnix_action_app_generic">Opening app…</string>
     <string name="omnix_action_device_setting">Adjusting your phone…</string>
     <string name="omnix_action_media">Controlling playback…</string>
-    <string name="omnix_action_automation">Creating protocol…</string>
+    <string name="omnix_action_automation">Creating a routine…</string>
 
     <!-- Action results -->
     <string name="omnix_result_call_started">Call started</string>
@@ -257,8 +257,8 @@
     <string name="omnix_voice_sensitivity">Wake sensitivity</string>
     <string name="omnix_voice_background">Background</string>
     <string name="omnix_voice_background_action">Allow</string>
-    <string name="omnix_voice_automations">Protocols</string>
-    <string name="omnix_voice_automations_empty">No protocols yet. Describe one in words or tap “New protocol”, or say: “Omni, when my headphones connect, play music”.</string>
+    <string name="omnix_voice_automations">Routines</string>
+    <string name="omnix_voice_automations_empty">No routines yet.</string>
 
     <string name="omnix_privacy_title">Privacy</string>
     <string name="omnix_privacy_microphone">Microphone</string>
@@ -425,38 +425,32 @@
     <string name="omnix_update_download_title">OMNIX: update</string>
     <string name="omnix_update_download_desc">Downloading a new build</string>
     <!-- Automations screen (gap report 2026-09-26). -->
-    <string name="omnix_automations_briefing_now">Play ear briefing now</string>
-    <string name="omnix_automations_briefing_body">Time, battery, weather and plans — offline, in your ear.</string>
-    <string name="omnix_automations_briefing_running">Preparing the briefing…</string>
-    <string name="omnix_automations_briefing_ok">Playing</string>
-    <string name="omnix_automations_delete_title">Delete this protocol?</string>
-    <string name="omnix_automations_delete_body">“%1$s” will be deleted permanently. The protocol will stop firing.</string>
+    <string name="omnix_automations_delete_title">Delete this routine?</string>
+    <string name="omnix_automations_delete_body">“%1$s” will no longer run. This cannot be undone.</string>
     <string name="omnix_automations_delete_confirm">Delete</string>
     <string name="omnix_automations_trigger_time">Every day at %1$s</string>
     <string name="omnix_automations_trigger_headphones_on">When headphones connect</string>
     <string name="omnix_automations_trigger_headphones_off">When headphones disconnect</string>
     <string name="omnix_automations_trigger_battery">When battery is low</string>
     <string name="omnix_automations_trigger_wifi">When Wi-Fi connects</string>
-    <string name="omnix_automations_trigger_voice">Voice trigger</string>
-    <string name="omnix_automations_trigger_unknown">Custom trigger</string>
+    <string name="omnix_automations_trigger_voice">On a voice command</string>
+    <string name="omnix_automations_trigger_unknown">On a special event</string>
     <string name="omnix_automations_no_actions">No actions</string>
     <string name="omnix_automations_action_app">Open %1$s</string>
     <string name="omnix_automations_app_calendar">calendar</string>
-    <string name="omnix_automations_action_weather">Weather</string>
-    <string name="omnix_automations_action_time">Time</string>
+    <string name="omnix_automations_action_weather">Tell the weather</string>
+    <string name="omnix_automations_action_time">Tell the time</string>
     <string name="omnix_automations_action_memory">Memory</string>
     <string name="omnix_automations_action_volume">Volume</string>
-    <string name="omnix_automations_action_media">Media</string>
-    <string name="omnix_automations_action_briefing">Briefing</string>
+    <string name="omnix_automations_action_media">Change the song</string>
+    <string name="omnix_automations_action_briefing">Tell me about my day</string>
     <string name="omnix_automations_action_other">Action</string>
     <string name="omnix_automations_action_say">Say “%1$s”</string>
-    <string name="omnix_automations_never_fired">Never fired</string>
-    <string name="omnix_automations_new">New protocol</string>
-    <string name="omnix_protocols_describe_hint">Describe the protocol in words, e.g. “when my headphones connect, set volume to 40”</string>
-    <string name="omnix_protocols_describe_button">Create from description</string>
-    <string name="omnix_protocols_prompt_prefix">Create a protocol: </string>
+    <string name="omnix_automations_never_fired">Has not run yet</string>
+    <string name="omnix_automations_new">New routine</string>
+    <string name="omnix_protocols_prompt_prefix">Create a routine: </string>
     <string name="omnix_automations_new_when">When</string>
-    <string name="omnix_automations_new_do">Do</string>
+    <string name="omnix_automations_new_do">What to do</string>
     <string name="omnix_automations_new_time">Time: %1$s</string>
     <string name="omnix_automations_new_action_pause">Pause music</string>
     <string name="omnix_automations_new_action_volume">Set volume</string>
@@ -464,15 +458,9 @@
     <string name="omnix_automations_new_volume_value">Volume %1$d%%</string>
     <string name="omnix_automations_new_app_hint">App name, e.g. YouTube</string>
     <string name="omnix_automations_new_create">Create</string>
-    <string name="omnix_automations_limit_title">Protocol limit reached</string>
-    <string name="omnix_automations_limit_body">Limit of your own protocols on your plan: %1$d. Delete one you no longer need.</string>
+    <string name="omnix_automations_limit_title">Routine limit reached</string>
+    <string name="omnix_automations_limit_body">Routines of your own on your plan: up to %1$d. Delete one you no longer need.</string>
     <string name="omnix_automations_limit_ok">OK</string>
-    <string name="omnix_automations_default_morning">Morning briefing at 07:00</string>
-    <string name="omnix_automations_default_morning_headphones">Morning volume in headphones</string>
-    <string name="omnix_automations_default_home">Home Wi-Fi volume</string>
-    <string name="omnix_automations_default_battery">Battery saver</string>
-    <string name="omnix_automations_default_pause">Pause when headphones disconnect</string>
-    <string name="omnix_automations_builtin">Built-in</string>
     <plurals name="omnix_automations_fired">
         <item quantity="one">Fired once · last %2$s</item>
         <item quantity="other">Fired %1$d times · last %2$s</item>
@@ -486,7 +474,7 @@
     <string name="omnix_privacy_messages_money">Ask only when money amounts are mentioned</string>
     <string name="omnix_privacy_messages_never">Never ask (amounts are still confirmed)</string>
     <string name="omnix_privacy_forced_title">Always confirmed</string>
-    <string name="omnix_privacy_forced_body">Money, deletions, typing in other apps and anything run by protocols ask first. This cannot be turned off.</string>
+    <string name="omnix_privacy_forced_body">Money, deletions, typing in other apps and anything run by routines ask first. This cannot be turned off.</string>
     <string name="omnix_privacy_contacts_hint">Calls and messages to these contacts may skip confirmation, when the policy allows it</string>
     <string name="omnix_privacy_contact_add_hint">Name or phone number</string>
     <string name="omnix_privacy_add">Add</string>
@@ -527,10 +515,7 @@
     <string name="omnix_profile_active_until">Active until %1$s</string>
     <string name="omnix_profile_inactive">Not activated</string>
     <string name="omnix_profile_expired">Expired</string>
-    <string name="omnix_protocols_subtitle">OMNIX does it on its own — by time, place or event</string>
-    <string name="omnix_protocols_new_label">New protocol</string>
-    <string name="omnix_protocols_yours_label">Your protocols</string>
-    <string name="omnix_protocols_active_count">Active: %d</string>
+    <string name="omnix_protocols_subtitle">When something happens, OMNIX acts on its own</string>
 
     <!-- Офлайн-голос (2026-11-09) -->
     <string name="omnix_offline_title">Offline mode</string>
@@ -575,22 +560,14 @@
     <string name="omnix_offline_prompt_body">OMNIX will answer, speak and understand you without internet. The package is about %1$d MB; Wi-Fi is better. Online answers keep working while it downloads.</string>
     <string name="omnix_about_weather_source">Weather data</string>
     <string name="omnix_about_weather_source_value" translatable="false">MET Norway · CC BY 4.0</string>
-    <string name="omnix_protocol_notif_channel">Protocols</string>
-    <string name="omnix_protocol_notif_confirm_title">Protocol “%1$s”</string>
+    <string name="omnix_protocol_notif_channel">Routines</string>
+    <string name="omnix_protocol_notif_confirm_title">Routine “%1$s”</string>
     <string name="omnix_protocol_notif_confirm">Confirm</string>
-    <string name="omnix_protocol_notif_failed_title">Protocol “%1$s” did not run</string>
-    <string name="omnix_protocol_notif_failed_generic">Protocol did not run</string>
-    <string name="omnix_protocol_notif_failed_unknown">Unknown reason. Open the protocol and tap “Test”.</string>
-    <string name="omnix_protocol_notif_expired">The confirmation has expired. The protocol will ask again next time.</string>
-    <string name="omnix_protocols_formula">Say it as: “when &lt;event&gt; — &lt;what to do&gt;”. Events: earbuds connected or disconnected, Wi‑Fi connected, low battery, every day at 7:30. Actions: say a phrase, music, volume, brightness, flashlight, open an app, route, weather, briefing, a call or SMS after you confirm.</string>
-    <string name="omnix_protocols_examples_label">Examples — tap to use</string>
-    <string name="omnix_automations_test">Test</string>
-    <string-array name="omnix_protocols_examples">
-        <item>When I connect my earbuds, say “Hello, sir”</item>
-        <item>When I connect my earbuds, play music</item>
-        <item>When I disconnect my earbuds, pause the music</item>
-        <item>Every day at 7:30, tell me the weather</item>
-    </string-array>
+    <string name="omnix_protocol_notif_failed_title">Routine “%1$s” did not run</string>
+    <string name="omnix_protocol_notif_failed_generic">Routine did not run</string>
+    <string name="omnix_protocol_notif_failed_unknown">Unknown reason. Open the routine and tap “Try it now”.</string>
+    <string name="omnix_protocol_notif_expired">The confirmation has expired. The routine will ask again next time.</string>
+    <string name="omnix_automations_test">Try it now</string>
     <string name="omnix_translator_pack_title">Download %1$s to translate offline</string>
     <string name="omnix_translator_pack_why">There is no connection to OMNIX. With this language on the phone, translation works without internet. About 50 MB, once.</string>
     <string name="omnix_translator_pack_download">Download</string>

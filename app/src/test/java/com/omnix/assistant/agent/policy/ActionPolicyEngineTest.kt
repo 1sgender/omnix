@@ -127,7 +127,7 @@ class ActionPolicyEngineTest {
         assertTrue(decision is PolicyDecision.RequireConfirmation)
         decision as PolicyDecision.RequireConfirmation
         assertTrue(decision.forced)
-        assertTrue(decision.prompt.contains("Автоматизация"))
+        assertTrue(decision.prompt.contains("Сценарий"))
     }
 
     // ------------------------------------------------------------ MESSAGE / MONEY

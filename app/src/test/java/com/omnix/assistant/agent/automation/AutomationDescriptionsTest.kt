@@ -1,5 +1,6 @@
 package com.omnix.assistant.agent.automation
 
+import com.omnix.assistant.agent.automation.entity.AutomationEntity
 import com.omnix.assistant.agent.automation.model.AutomationActionLabel
 import com.omnix.assistant.agent.automation.model.AutomationDescriptions
 import com.omnix.assistant.agent.automation.model.LabeledAction
@@ -82,6 +83,44 @@ class AutomationDescriptionsTest {
             ),
             labels
         )
+    }
+
+    @Test
+    fun `an action keeps what the person needs to see`() {
+        val labels = AutomationDescriptions.actionLabels(
+            """
+            [
+              {"tool":"device.volume","arguments":{"action":"set","percent":50}},
+              {"tool":"media.control","arguments":{"action":"pause"}},
+              {"tool":"media.control","arguments":{"action":"play"}},
+              {"tool":"media.play_search","arguments":{"query":"Barsam bolýamy"}},
+              {"tool":"voice.say","arguments":{"text":"Сэр, салам"}},
+              {"tool":"communication.call","arguments":{"recipient":"Мама"}}
+            ]
+            """.trimIndent()
+        )
+        assertEquals(
+            listOf(
+                LabeledAction(AutomationActionLabel.VOLUME, "50"),
+                LabeledAction(AutomationActionLabel.PAUSE),
+                LabeledAction(AutomationActionLabel.PLAY),
+                LabeledAction(AutomationActionLabel.SONG, "Barsam bolýamy"),
+                LabeledAction(AutomationActionLabel.SAY, "Сэр, салам"),
+                LabeledAction(AutomationActionLabel.CALL, "Мама")
+            ),
+            labels
+        )
+    }
+
+    @Test
+    fun `hours are shown only when the rule does not work all day`() {
+        fun rule(conditions: String) = AutomationEntity(
+            ruleId = "r", name = "", triggerType = "HEADPHONES_CONNECTED", conditionsJson = conditions, actionsJson = "[]"
+        )
+        assertEquals("06:00–12:00", AutomationDescriptions.of(rule("""{"startHour":6,"endHour":12,"endMinute":0}""")).hours)
+        assertEquals(null, AutomationDescriptions.of(rule("")).hours)
+        assertEquals(null, AutomationDescriptions.of(rule("{}")).hours)
+        assertEquals(null, AutomationDescriptions.of(rule("broken")).hours)
     }
 
     @Test

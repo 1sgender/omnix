@@ -28,12 +28,12 @@
     <string name="omnix_home_offline_pill">ОФЛАЙН · ҚҰРЫЛҒЫДА</string>
     <string name="omnix_home_clip_battery">%1$d%%</string>
     <string name="omnix_home_clip_a11y_battery">Құлаққап қосылған, батарея %1$d%%</string>
-    <string name="omnix_home_card_automations">Протоколдар</string>
+    <string name="omnix_home_card_automations">Сценарийлер</string>
     <string name="omnix_home_card_translator">Аудармашы</string>
     <string name="omnix_home_card_translator_sub">Тікелей, құлаққабыңызға</string>
     <string name="omnix_home_card_reminders">Еске салғыштар</string>
     <string name="omnix_home_card_reminders_sub">Оятқыштар мен істер</string>
-    <string name="omnix_home_card_automations_sub">Сөз бойынша протоколдар</string>
+    <string name="omnix_home_card_automations_sub">OMNIX өзі жасайды</string>
     <string name="omnix_action_calling">%1$s нөміріне қоңырау шалынуда…</string>
     <string name="omnix_action_calling_generic">Қоңырау шалынуда…</string>
     <string name="omnix_action_messaging">%1$s үшін хабар жазылуда…</string>
@@ -50,7 +50,7 @@
     <string name="omnix_action_app_generic">Қолданба ашылуда…</string>
     <string name="omnix_action_device_setting">Телефоныңыз бапталуда…</string>
     <string name="omnix_action_media">Ойнату басқарылуда…</string>
-    <string name="omnix_action_automation">Протокол жасалуда…</string>
+    <string name="omnix_action_automation">Сценарий жасалуда…</string>
     <string name="omnix_result_call_started">Қоңырау басталды</string>
     <string name="omnix_result_message_sent">Хабар жіберілді</string>
     <string name="omnix_result_done">Дайын</string>
@@ -203,8 +203,8 @@
     <string name="omnix_voice_sensitivity">Шақыру сезімталдығы</string>
     <string name="omnix_voice_background">Фондық режим</string>
     <string name="omnix_voice_background_action">Рұқсат беру</string>
-    <string name="omnix_voice_automations">Протоколдар</string>
-    <string name="omnix_voice_automations_empty">Әзірге протокол жоқ. Протоколды сөзбен сипаттаңыз, «Жаңа протокол» түймесін басыңыз немесе айтыңыз: «Омни, құлаққап қосылғанда музыка қос».</string>
+    <string name="omnix_voice_automations">Сценарийлер</string>
+    <string name="omnix_voice_automations_empty">Әзірге сценарий жоқ.</string>
     <string name="omnix_privacy_title">Құпиялылық</string>
     <string name="omnix_privacy_microphone">Микрофон</string>
     <string name="omnix_privacy_permissions">Рұқсаттар</string>
@@ -347,36 +347,30 @@
     <string name="omnix_update_action_retry">Қайталау</string>
     <string name="omnix_update_download_title">OMNIX: жаңарту</string>
     <string name="omnix_update_download_desc">Жаңа жинақ жүктелуде</string>
-    <string name="omnix_automations_briefing_now">Брифингті қазір тыңдау</string>
-    <string name="omnix_automations_briefing_body">Уақыт, батарея, ауа райы және жоспарлар — офлайн, құлағыңызда.</string>
-    <string name="omnix_automations_briefing_running">Брифинг дайындалуда…</string>
-    <string name="omnix_automations_briefing_ok">Ойнатылуда</string>
-    <string name="omnix_automations_delete_title">Бұл протокол жойылсын ба?</string>
-    <string name="omnix_automations_delete_body">«%1$s» біржола жойылады. Протокол енді іске қосылмайды.</string>
+    <string name="omnix_automations_delete_title">Бұл сценарий жойылсын ба?</string>
+    <string name="omnix_automations_delete_body">«%1$s» енді іске қосылмайды. Оны қайтару мүмкін емес.</string>
     <string name="omnix_automations_delete_confirm">Жою</string>
     <string name="omnix_automations_trigger_time">Күн сайын сағат %1$s</string>
     <string name="omnix_automations_trigger_headphones_on">Құлаққап қосылғанда</string>
     <string name="omnix_automations_trigger_headphones_off">Құлаққап ажыратылғанда</string>
     <string name="omnix_automations_trigger_battery">Батарея азайғанда</string>
     <string name="omnix_automations_trigger_wifi">Wi-Fi қосылғанда</string>
-    <string name="omnix_automations_trigger_voice">Дауыстық триггер</string>
-    <string name="omnix_automations_trigger_unknown">Арнайы триггер</string>
+    <string name="omnix_automations_trigger_voice">Дауыстық команда бойынша</string>
+    <string name="omnix_automations_trigger_unknown">Ерекше оқиға</string>
     <string name="omnix_automations_no_actions">Әрекеттер жоқ</string>
     <string name="omnix_automations_action_app">%1$s ашу</string>
     <string name="omnix_automations_app_calendar">күнтізбе</string>
-    <string name="omnix_automations_action_weather">Ауа райы</string>
-    <string name="omnix_automations_action_time">Уақыт</string>
+    <string name="omnix_automations_action_weather">Ауа райын айту</string>
+    <string name="omnix_automations_action_time">Уақытты айту</string>
     <string name="omnix_automations_action_memory">Жад</string>
     <string name="omnix_automations_action_volume">Дыбыс деңгейі</string>
-    <string name="omnix_automations_action_media">Медиа</string>
-    <string name="omnix_automations_action_briefing">Брифинг</string>
+    <string name="omnix_automations_action_media">Әнді ауыстыру</string>
+    <string name="omnix_automations_action_briefing">Күнім туралы айту</string>
     <string name="omnix_automations_action_other">Әрекет</string>
     <string name="omnix_automations_action_say">Айту: «%1$s»</string>
-    <string name="omnix_automations_never_fired">Ешқашан іске қосылмаған</string>
-    <string name="omnix_automations_new">Жаңа протокол</string>
-    <string name="omnix_protocols_describe_hint">Протоколды сөзбен сипаттаңыз, мысалы: «құлаққап қосылғанда дыбысты 40 қыл»</string>
-    <string name="omnix_protocols_describe_button">Сипаттама бойынша жасау</string>
-    <string name="omnix_protocols_prompt_prefix">Протокол жаса: </string>
+    <string name="omnix_automations_never_fired">Әлі іске қосылған жоқ</string>
+    <string name="omnix_automations_new">Жаңа сценарий</string>
+    <string name="omnix_protocols_prompt_prefix">Сценарий жаса: </string>
     <string name="omnix_automations_new_when">Қашан</string>
     <string name="omnix_automations_new_do">Не істеу керек</string>
     <string name="omnix_automations_new_time">Уақыт: %1$s</string>
@@ -386,15 +380,9 @@
     <string name="omnix_automations_new_volume_value">Дыбыс деңгейі %1$d%%</string>
     <string name="omnix_automations_new_app_hint">Қолданба атауы, мысалы YouTube</string>
     <string name="omnix_automations_new_create">Жасау</string>
-    <string name="omnix_automations_limit_title">Протокол шегіне жетті</string>
-    <string name="omnix_automations_limit_body">Тарифіңіздегі өз протоколдарыңыздың шегі: %1$d. Керексізін жойыңыз.</string>
+    <string name="omnix_automations_limit_title">Сценарий шегіне жетті</string>
+    <string name="omnix_automations_limit_body">Тарифіңіздегі өз сценарийлеріңіздің шегі: %1$d. Керексізін жойыңыз.</string>
     <string name="omnix_automations_limit_ok">Түсінікті</string>
-    <string name="omnix_automations_default_morning">Сағат 07:00-де таңғы брифинг</string>
-    <string name="omnix_automations_default_morning_headphones">Құлаққаптағы таңғы дыбыс деңгейі</string>
-    <string name="omnix_automations_default_home">Үйдегі Wi-Fi-да дыбыс деңгейі</string>
-    <string name="omnix_automations_default_battery">Батареяны үнемдеу</string>
-    <string name="omnix_automations_default_pause">Құлаққап ажыратылғанда кідірту</string>
-    <string name="omnix_automations_builtin">Кіріктірілген</string>
     <string name="omnix_privacy_calls">Қоңыраулар</string>
     <string name="omnix_privacy_calls_always">Әрқашан сұрау</string>
     <string name="omnix_privacy_calls_trusted">Сенімді контактілерден басқасын сұрау</string>
@@ -404,7 +392,7 @@
     <string name="omnix_privacy_messages_money">Тек ақша сомасы аталғанда сұрау</string>
     <string name="omnix_privacy_messages_never">Ешқашан сұрамау (сомалар бәрібір расталады)</string>
     <string name="omnix_privacy_forced_title">Әрқашан расталады</string>
-    <string name="omnix_privacy_forced_body">Ақша, жою, басқа қолданбаларда жазу және протоколдар орындайтын кез келген әрекет алдымен сұралады. Мұны өшіруге болмайды.</string>
+    <string name="omnix_privacy_forced_body">Ақша, жою, басқа қолданбаларда жазу және сценарийлер орындайтын кез келген әрекет алдымен сұралады. Мұны өшіруге болмайды.</string>
     <string name="omnix_privacy_contacts_hint">Саясат рұқсат етсе, бұл контактілерге қоңыраулар мен хабарлар растаусыз болуы мүмкін</string>
     <string name="omnix_privacy_contact_add_hint">Аты немесе телефон нөмірі</string>
     <string name="omnix_privacy_add">Қосу</string>
@@ -449,10 +437,7 @@
     <string name="omnix_profile_active_until">%1$s дейін белсенді</string>
     <string name="omnix_profile_inactive">Белсендірілмеген</string>
     <string name="omnix_profile_expired">Мерзімі өтті</string>
-    <string name="omnix_protocols_subtitle">OMNIX мұны өзі жасайды — уақытқа, орынға немесе оқиғаға қарай</string>
-    <string name="omnix_protocols_new_label">Жаңа протокол</string>
-    <string name="omnix_protocols_yours_label">Сіздің протоколдарыңыз</string>
-    <string name="omnix_protocols_active_count">Белсенді: %d</string>
+    <string name="omnix_protocols_subtitle">Бірдеңе болғанда OMNIX өзі жасайды</string>
 
     <!-- Офлайн-голос (2026-11-09) -->
     <string name="omnix_offline_title">Офлайн режим</string>
@@ -496,22 +481,14 @@
     <string name="omnix_offline_prompt_title">Офлайн режимді жүктейсіз бе?</string>
     <string name="omnix_offline_prompt_body">OMNIX интернетсіз жауап береді, сөйлейді және сізді түсінеді. Бума шамамен %1$d МБ, Wi-Fi арқылы жақсырақ. Жүктеліп жатқанда онлайн жауаптар әдеттегідей жұмыс істейді.</string>
     <string name="omnix_about_weather_source">Ауа райы деректері</string>
-    <string name="omnix_protocol_notif_channel">Протоколдар</string>
-    <string name="omnix_protocol_notif_confirm_title">«%1$s» протоколы</string>
+    <string name="omnix_protocol_notif_channel">Сценарийлер</string>
+    <string name="omnix_protocol_notif_confirm_title">«%1$s» сценарийі</string>
     <string name="omnix_protocol_notif_confirm">Растау</string>
-    <string name="omnix_protocol_notif_failed_title">«%1$s» протоколы орындалмады</string>
-    <string name="omnix_protocol_notif_failed_generic">Протокол орындалмады</string>
-    <string name="omnix_protocol_notif_failed_unknown">Себебі белгісіз. Протоколды ашып, «Тексеру» түймесін басыңыз.</string>
-    <string name="omnix_protocol_notif_expired">Растау мерзімі өтті. Протокол келесі жолы қайта сұрайды.</string>
-    <string name="omnix_protocols_formula">Былай айтыңыз: «қашан &lt;оқиға&gt; — &lt;не істеу&gt;». Оқиғалар: құлаққап қосылғанда не ажыратылғанда, Wi‑Fi қосылғанда, заряд аз болғанда, күн сайын 7:30-да. Әрекеттер: сөз айту, музыка, дыбыс, жарықтық, қалта шам, қолданба ашу, бағыт, ауа райы, брифинг, растағаннан кейін қоңырау не SMS.</string>
-    <string name="omnix_protocols_examples_label">Мысалдар — қою үшін басыңыз</string>
-    <string name="omnix_automations_test">Тексеру</string>
-    <string-array name="omnix_protocols_examples">
-        <item>Құлаққапты қосқанда «Сәлем, мырза» де</item>
-        <item>Құлаққапты қосқанда музыка қос</item>
-        <item>Құлаққапты ажыратқанда музыканы кідірт</item>
-        <item>Күн сайын 7:30-да ауа райын айт</item>
-    </string-array>
+    <string name="omnix_protocol_notif_failed_title">«%1$s» сценарийі орындалмады</string>
+    <string name="omnix_protocol_notif_failed_generic">Сценарий орындалмады</string>
+    <string name="omnix_protocol_notif_failed_unknown">Себебі белгісіз. Сценарийді ашып, «Қазір тексеру» түймесін басыңыз.</string>
+    <string name="omnix_protocol_notif_expired">Растау мерзімі өтті. Сценарий келесі жолы қайта сұрайды.</string>
+    <string name="omnix_automations_test">Қазір тексеру</string>
     <string name="omnix_translator_pack_title">Интернетсіз аударма үшін %1$s жүктеңіз</string>
     <string name="omnix_translator_pack_why">Қазір OMNIX-пен байланыс жоқ. Тіл жүктелсе, аударма интернетсіз де жұмыс істейді. Шамамен 50 МБ, бір рет.</string>
     <string name="omnix_translator_pack_download">Жүктеу</string>

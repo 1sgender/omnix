@@ -25,6 +25,10 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import com.omnix.assistant.agent.automation.model.AutomationActionLabel
+import com.omnix.assistant.agent.automation.model.AutomationTriggerLabel
+import com.omnix.assistant.agent.automation.model.LabeledAction
+import com.omnix.assistant.agent.automation.model.RuleLabels
 import com.omnix.assistant.agent.memory.copy.MemoryCopyState
 import com.omnix.assistant.agent.memory.v2.FactCategory
 import com.omnix.assistant.agent.memory.v2.FactStatus
@@ -41,7 +45,10 @@ import com.omnix.assistant.agent.reminder.ReminderEntity
 import com.omnix.assistant.domain.models.Message
 import com.omnix.assistant.domain.models.MessageRole
 import com.omnix.assistant.presentation.activation.ActivationScreen
+import com.omnix.assistant.presentation.automations.AutomationUiModel
 import com.omnix.assistant.presentation.automations.AutomationsScreen
+import com.omnix.assistant.presentation.automations.NewScenarioSheet
+import com.omnix.assistant.presentation.automations.ScenarioSheet
 import com.omnix.assistant.presentation.chat.ChatMessageCallbacks
 import com.omnix.assistant.presentation.chat.ChatMessageMenu
 import com.omnix.assistant.presentation.chat.ReminderCard
@@ -237,7 +244,12 @@ class ScreenTourTest {
         Shot("21_devices") { Devices(ClipState.Connected("OMNIX", ClipCapability.Available(82), isSingleEarbud = false)) },
         Shot("22_devices_off") { Devices(ClipState.Disconnected()) },
         Shot("23_reminders") { Reminders() },
-        Shot("24_automations") { AutomationsScreen(modifier = Modifier.systemBarsPadding(), onBack = {}, onDescribe = {}) },
+        Shot("24_scenarios") { AutomationsScreen(modifier = Modifier.systemBarsPadding(), onBack = {}, onDescribe = {}) },
+        Shot("24_scenarios_light", light = true) {
+            AutomationsScreen(modifier = Modifier.systemBarsPadding(), onBack = {}, onDescribe = {})
+        },
+        Shot("24_scenario_open") { ScenarioSheet(scenario(), onTest = {}, onDelete = {}, onDismiss = {}) },
+        Shot("24_scenario_new") { NewScenarioSheet(onCreate = { _, _ -> }, onDismiss = {}) },
         Shot("25_translator") { Translator(ConversationState()) },
         Shot("25_translator_light", light = true) { Translator(ConversationState(theirLanguage = "en", mic = LiveMicMode.BOTH)) },
         Shot("25_translator_offline_pick") {
@@ -404,6 +416,19 @@ class ScreenTourTest {
         }
         RemindersScreen(modifier = Modifier.systemBarsPadding(), onBack = {}, viewModel = viewModel)
     }
+
+    private fun scenario() = AutomationUiModel(
+        ruleId = "user_1",
+        labels = RuleLabels(
+            trigger = AutomationTriggerLabel.HEADPHONES_CONNECTED,
+            triggerParam = null,
+            hours = "06:00–12:00",
+            actions = listOf(LabeledAction(AutomationActionLabel.PLAY), LabeledAction(AutomationActionLabel.VOLUME, "50"))
+        ),
+        lastTriggeredAt = now,
+        triggerCount = 3,
+        isEnabled = true
+    )
 
     @Composable
     private fun Translator(state: ConversationState) {

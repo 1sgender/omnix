@@ -4,8 +4,6 @@
     <string name="omnix_a11y_off">Xizmat oʻchiq</string>
     <string name="omnix_a11y_on">Xizmat yoqilgan</string>
     <string name="omnix_ai_personality_example">Masalan: qisqa javob ber va menga ismim bilan murojaat qil</string>
-    <string name="omnix_automations_new_body">Roʻyxatdan tanlang: qachon va nima qilish kerak</string>
-    <string name="omnix_automations_new_manual">Qoʻlda tuzish</string>
     <string name="omnix_copy_state_none">Hozircha nusxa yoʻq</string>
     <string name="omnix_diag_status_fail">Ishlamayapti</string>
     <string name="omnix_diag_status_na">Mavjud emas</string>
@@ -30,7 +28,6 @@
     <string name="omnix_pc_step_wifi">Telefonni o‘sha Wi-Fi tarmog‘iga ulang</string>
     <string name="omnix_privacy_contacts_title">Ishonchli kontaktlar</string>
     <string name="omnix_privacy_delete_section">Oʻchirish</string>
-    <string name="omnix_protocols_formula_title">Protokolni qanday tasvirlash kerak</string>
     <string name="omnix_reminders_access_title">Eslatmalarga ruxsat kerak</string>
     <string name="omnix_sensitivity_end_high">Sezgirroq</string>
     <string name="omnix_sensitivity_end_low">Aniqroq</string>
@@ -94,4 +91,21 @@
     <string name="omnix_translator_offline_go_online">Internet bilan tarjima qilish</string>
     <string name="omnix_translator_offline_failed">Internetsiz tarjima qilib bo‘lmadi.</string>
     <string name="omnix_translator_pack_once">Bir marta, taxminan 80 MB. Keyin tarjima internetsiz ishlaydi.</string>
+    <string name="omnix_scenario_say_title">Oʻz soʻzlaringiz bilan ayting</string>
+    <string name="omnix_scenario_say_example">“Quloqchinim ulanganda musiqa qoʻy”</string>
+    <string name="omnix_automations_action_play">Musiqa qoʻyish</string>
+    <string name="omnix_automations_action_song">“%1$s” qoʻyish</string>
+    <string name="omnix_automations_action_brightness">Yorqinlikni oʻzgartirish</string>
+    <string name="omnix_automations_action_flashlight">Fonar</string>
+    <string name="omnix_automations_action_dnd">“Bezovta qilinmasin” rejimi</string>
+    <string name="omnix_automations_action_call">Qoʻngʻiroq qilish: %1$s</string>
+    <string name="omnix_automations_action_message">Yozish: %1$s</string>
+    <string name="omnix_scenario_list_on">Yoqilgan: %1$s</string>
+    <string name="omnix_scenario_list_off">Oʻchirilgan: %1$s</string>
+    <string name="omnix_scenario_on">Ssenariyni yoqdim: %1$s</string>
+    <string name="omnix_scenario_off">Ssenariyni oʻchirib qoʻydim: %1$s</string>
+    <string name="omnix_scenario_all_off">Barcha ssenariylarni oʻchirib qoʻydim</string>
+    <string name="omnix_scenario_deleted">Ssenariyni butunlay oʻchirdim: %1$s</string>
+    <string name="omnix_scenario_which">Qaysi ssenariy? %1$s</string>
+    <string name="omnix_scenario_not_found">Bunday ssenariy yoʻq. Bor: %1$s</string>
 </resources>

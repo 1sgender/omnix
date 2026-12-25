@@ -228,7 +228,7 @@ class ActionPolicyEngine @Inject constructor(
     private fun callPrompt(recipient: String, origin: ActionOrigin): String {
         val who = recipient.ifBlank { "контакту" }
         return if (origin == ActionOrigin.AUTOMATION) {
-            "Автоматизация пытается позвонить $who. Подтвердите звонок."
+            "Сценарий хочет позвонить $who. Подтвердите звонок."
         } else {
             "Позвонить $who? Подтвердите."
         }
@@ -241,7 +241,7 @@ class ActionPolicyEngine @Inject constructor(
         origin: ActionOrigin
     ): String {
         val who = recipient.ifBlank { "контакту" }
-        val prefix = if (origin == ActionOrigin.AUTOMATION) "Автоматизация пытается отправить сообщение" else "Отправить"
+        val prefix = if (origin == ActionOrigin.AUTOMATION) "Сценарий хочет отправить сообщение" else "Отправить"
         return when {
             amount != null && amount >= MoneyAmountDetector.LARGE_AMOUNT_THRESHOLD ->
                 "$prefix $who денежный перевод на ${MoneyAmountDetector.formatAmount(amount)}? Это крупная сумма — подтвердите обязательно."

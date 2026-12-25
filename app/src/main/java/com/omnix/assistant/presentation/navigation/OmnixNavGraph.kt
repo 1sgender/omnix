@@ -331,12 +331,12 @@ fun OmnixNavGraph(
             }
 
             screen(OmnixDestination.Automations.route, barHeight) {
-                val protocolPrompt = stringResource(R.string.omnix_protocols_prompt_prefix)
+                val newScenario = stringResource(R.string.omnix_protocols_prompt_prefix)
                 val handoff: ChatHandoffViewModel = hiltViewModel()
                 AutomationsScreen(
                     onBack = navController::popBackStack,
-                    onDescribe = { description ->
-                        handoff.put(protocolPrompt + description)
+                    onDescribe = {
+                        handoff.put(newScenario)
                         navController.navigateSingleTop(OmnixDestination.Chat)
                     }
                 )

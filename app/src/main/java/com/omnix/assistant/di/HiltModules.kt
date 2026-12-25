@@ -264,6 +264,8 @@ abstract class SecurityAndNetworkBindingModule {
     @Binds @IntoSet abstract fun bindCalendarTool(tool: CalendarTool): OmniTool
     @Binds @IntoSet abstract fun bindClipboardTool(tool: ClipboardTool): OmniTool
     @Binds @IntoSet abstract fun bindCreateAutomationTool(tool: CreateAutomationTool): OmniTool
+    @Binds @IntoSet abstract fun bindScenariosTool(tool: com.omnix.assistant.agent.tools.productivity.ScenariosTool): OmniTool
+    @Binds @IntoSet abstract fun bindScenarioDeleteTool(tool: com.omnix.assistant.agent.tools.productivity.ScenarioDeleteTool): OmniTool
     @Binds @IntoSet abstract fun bindEarBriefingTool(tool: EarBriefingTool): OmniTool
     @Binds @IntoSet abstract fun bindReminderTool(tool: ReminderTool): OmniTool
     @Binds @IntoSet abstract fun bindReminderVoiceTool(tool: com.omnix.assistant.agent.tools.productivity.ReminderVoiceTool): OmniTool

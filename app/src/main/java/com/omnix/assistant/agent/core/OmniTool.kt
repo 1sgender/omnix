@@ -13,7 +13,7 @@ enum class ToolCategory(val displayName: String) {
     SYSTEM("Система и статус"),
     DEVICE("Управление устройством"),
     COMMUNICATION("Связь и уведомления"),
-    PRODUCTIVITY("Задачи и автоматизация"),
+    PRODUCTIVITY("Задачи и сценарии"),
     INTELLIGENCE("Интеллект, память и поиск")
 }
 

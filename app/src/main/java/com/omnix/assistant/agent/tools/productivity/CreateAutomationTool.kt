@@ -33,7 +33,7 @@ class CreateAutomationTool @Inject constructor(
 
     override val toolId: String = "productivity.create_automation"
     override val description: String =
-        "Создаёт протокол: когда случится событие (подключение или отключение наушников, Wi-Fi, низкий заряд, " +
+        "Создаёт сценарий (его же зовут протоколом): когда случится событие (подключение или отключение наушников, Wi-Fi, низкий заряд, " +
             "время каждый день) — OMNIX сам выполнит действие. Если пользователь не назвал событие или " +
             "действие — НЕ выдумывай, переспроси. Действия: voice.say (сказать фразу), media.control " +
             "(play/pause/next/previous), media.play_search (включить песню, query), device.volume (percent), " +
@@ -51,7 +51,7 @@ class CreateAutomationTool @Inject constructor(
         putJsonObject("properties") {
             putJsonObject("name") {
                 put("type", "string")
-                put("description", "Короткое название протокола (например: Приветствие с наушниками)")
+                put("description", "Короткое название сценария (например: Приветствие с наушниками)")
             }
             putJsonObject("trigger_type") {
                 put("type", "string")
@@ -90,7 +90,7 @@ class CreateAutomationTool @Inject constructor(
     @Suppress("CyclomaticComplexMethod", "LongMethod", "ReturnCount")
     override suspend fun execute(arguments: JsonObject): ToolExecutionResult {
         // Незнакомое событие не подменяем «наушниками»: «когда отключится Wi-Fi» или «на зарядку»
-        // раньше молча сохранялись как протокол про наушники (аудит 13.12).
+        // раньше молча сохранялись как сценарий про наушники (аудит 13.12).
         val triggerType = parseTrigger(arguments["trigger_type"]?.jsonPrimitive?.contentOrNull.orEmpty())
             ?: return ToolExecutionResult.failure(
                 "Такое событие я пока не замечаю. Могу: подключение или отключение наушников, " +
@@ -117,7 +117,7 @@ class CreateAutomationTool @Inject constructor(
         val isSay = isSayAction(rawAction) || (rawAction.isEmpty() && spoken.isNotEmpty())
         val whenText = AutomationReadback.whenText(triggerType, triggerParam)
         // Действие не названо — переспрашиваем, а не подставляем «следующий трек»,
-        // как раньше: протокол должен делать то, что человек имел в виду.
+        // как раньше: сценарий должен делать то, что человек имел в виду.
         if (rawAction.isEmpty() && !isSay) {
             return ToolExecutionResult.failure(
                 "Что сделать, $whenText? Например: сказать фразу, включить музыку, поставить громкость 40, " +
@@ -158,11 +158,11 @@ class CreateAutomationTool @Inject constructor(
                 actions = listOf(call),
                 voiceAnnouncement = announcement
             )
-            // Читаем протокол вслух — человек сразу слышит, правильно ли понято.
+            // Читаем сценарий вслух — человек сразу слышит, правильно ли понято.
             val notes = buildList {
                 if (toolAction in AutomationReadback.CONFIRMED_ACTIONS) {
                     add("Перед этим пришлю уведомление — нажмите «Подтвердить».")
-                    // Без уведомлений подтверждение некуда прислать: протокол молча не сработал бы.
+                    // Без уведомлений подтверждение некуда прислать: сценарий молча не сработал бы.
                     if (!notificationsAllowed()) {
                         add("Сейчас уведомления OMNIX выключены — разрешите их, иначе я не смогу спросить.")
                         requestPermission(PERMISSION_POST_NOTIFICATIONS, Build.VERSION_CODES.TIRAMISU)
@@ -197,12 +197,12 @@ class CreateAutomationTool @Inject constructor(
             )
         } catch (e: AutomationLimitReachedException) {
             ToolExecutionResult.failure(
-                "Лимит автоматизаций тарифа исчерпан (максимум ${e.max}). " +
-                    "Удалите лишние или обновите план.",
+                "Своих сценариев на вашем тарифе уже максимум: ${e.max}. " +
+                    "Удалите ненужный — например, скажите «удали сценарий про музыку».",
                 ClientPlanGate.ERROR_PLAN_LIMIT
             )
         } catch (e: Exception) {
-            ToolExecutionResult.failure("Не удалось создать автоматизацию: ${e.localizedMessage}", "AUTOMATION_ERROR")
+            ToolExecutionResult.failure("Не удалось создать сценарий: ${e.localizedMessage}", "AUTOMATION_ERROR")
         }
     }
 
@@ -232,7 +232,7 @@ class CreateAutomationTool @Inject constructor(
             channelName = context.getString(R.string.omnix_protocol_notif_channel),
             notificationId = DND_NOTIFICATION_ID,
             title = "Доступ к «Не беспокоить»",
-            text = "Протоколу нужно разрешение менять режим «Не беспокоить». Нажмите и включите OMNIX.",
+            text = "Сценарию нужно разрешение менять режим «Не беспокоить». Нажмите и включите OMNIX.",
             open = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
         )
     }
@@ -244,17 +244,17 @@ class CreateAutomationTool @Inject constructor(
         private const val PERMISSION_POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
         private const val PERMISSION_BLUETOOTH_CONNECT = "android.permission.BLUETOOTH_CONNECT"
 
-        /** Действия, которые в протоколе невозможны, — с честной причиной. */
-        private val NOT_FOR_PROTOCOLS = mapOf(
-            "device.wifi" to "Включать и выключать Wi-Fi Android не разрешает приложениям — протокол смог бы только открыть настройки.",
-            "device.bluetooth" to "Включать и выключать Bluetooth Android не разрешает приложениям — протокол смог бы только открыть настройки.",
-            "accessibility.ui_click" to "Нажимать кнопки в чужих приложениях протокол не может: рядом может не быть вас.",
-            "accessibility.screen_steps" to "Нажимать кнопки в чужих приложениях протокол не может: рядом может не быть вас.",
-            "accessibility.type_text" to "Вводить текст в чужих приложениях протокол не может: рядом может не быть вас.",
-            "accessibility.screen_reader" to "Читать чужой экран протокол не может: рядом может не быть вас.",
-            "intelligence.vision" to "Камера и экран в протоколе недоступны.",
+        /** Действия, которые в сценарии невозможны, — с честной причиной. */
+        private val NOT_FOR_SCENARIOS = mapOf(
+            "device.wifi" to "Включать и выключать Wi-Fi Android не разрешает приложениям — сценарий смог бы только открыть настройки.",
+            "device.bluetooth" to "Включать и выключать Bluetooth Android не разрешает приложениям — сценарий смог бы только открыть настройки.",
+            "accessibility.ui_click" to "Нажимать кнопки в чужих приложениях сценарий не может: рядом может не быть вас.",
+            "accessibility.screen_steps" to "Нажимать кнопки в чужих приложениях сценарий не может: рядом может не быть вас.",
+            "accessibility.type_text" to "Вводить текст в чужих приложениях сценарий не может: рядом может не быть вас.",
+            "accessibility.screen_reader" to "Читать чужой экран сценарий не может: рядом может не быть вас.",
+            "intelligence.vision" to "Камера и экран в сценарии недоступны.",
             "memory.forget" to "Память удаляют только вручную в приложении.",
-            "productivity.create_automation" to "Протокол не может создавать другие протоколы."
+            "productivity.create_automation" to "Сценарий не может создавать другие сценарии."
         )
 
         private val PARAM_HINTS = mapOf(
@@ -274,13 +274,13 @@ class CreateAutomationTool @Inject constructor(
         )
 
         /**
-         * Почему действие не подойдёт протоколу; null — подходит. [required] — обязательные
+         * Почему действие не подойдёт сценарию; null — подходит. [required] — обязательные
          * параметры инструмента; null — такого инструмента нет.
          */
         internal fun problemWith(toolId: String, params: JsonObject, required: List<String>?): String? {
-            NOT_FOR_PROTOCOLS[toolId]?.let { return it }
+            NOT_FOR_SCENARIOS[toolId]?.let { return it }
             if (required == null) {
-                return "Такого действия у меня нет. В протоколе я могу: сказать фразу, включить музыку или песню, " +
+                return "Такого действия у меня нет. В сценарии я могу: сказать фразу, включить музыку или песню, " +
                     "громкость, яркость, фонарик, «Не беспокоить», открыть приложение, маршрут, брифинг, будильник, " +
                     "погоду, время, заряд, позвонить или написать SMS после подтверждения."
             }
@@ -289,7 +289,7 @@ class CreateAutomationTool @Inject constructor(
                 (value as? JsonPrimitive)?.contentOrNull?.isBlank() == true
             }
             if (missing.isNotEmpty()) {
-                return "Не хватает: ${missing.joinToString { PARAM_HINTS[it] ?: it }}. Скажите протокол целиком, " +
+                return "Не хватает: ${missing.joinToString { PARAM_HINTS[it] ?: it }}. Скажите сценарий целиком, " +
                     "например: «когда подключу наушники — открой Telegram»."
             }
             return null
@@ -328,7 +328,7 @@ class CreateAutomationTool @Inject constructor(
          * «наушников»: строка HEADPHONES_DISCONNECTED содержит и то и другое, и раньше
          * правило «сняли наушники — пауза» записывалось как «надели — играть».
          */
-        /** Событие протокола или null, если такого события OMNIX не замечает. */
+        /** Событие сценария или null, если такого события OMNIX не замечает. */
         internal fun parseTrigger(raw: String): AutomationTriggerType? {
             val trigger = raw.trim().uppercase()
             AutomationTriggerType.entries

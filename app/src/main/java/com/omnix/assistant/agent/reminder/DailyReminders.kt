@@ -6,7 +6,7 @@ import javax.inject.Inject
 import javax.inject.Provider
 
 /**
- * «Каждый день в 9 …» хранится протоколом, но для человека это такое же напоминание: оно должно
+ * «Каждый день в 9 …» хранится сценарием, но для человека это такое же напоминание: оно должно
  * быть в списке и сниматься той же просьбой.
  */
 class DailyReminders @Inject constructor(private val protocols: Provider<PersonalAutomationEngine>) {
@@ -19,7 +19,7 @@ class DailyReminders @Inject constructor(private val protocols: Provider<Persona
         .map { Daily(it.ruleId, it.name, it.triggerParam) }
         .sortedBy { it.clock }
 
-    /** Выключается, а не удаляется: вернуть можно в «Протоколах». */
+    /** Выключается, а не удаляется: вернуть можно в «Сценариях». */
     suspend fun cancel(ruleId: String) = protocols.get().setRuleEnabled(ruleId, false)
 
     private companion object {

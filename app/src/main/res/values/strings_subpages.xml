@@ -5,8 +5,6 @@
     <string name="omnix_a11y_off">Service is off</string>
     <string name="omnix_a11y_on">Service is on</string>
     <string name="omnix_ai_personality_example">For example: answer briefly and call me by name</string>
-    <string name="omnix_automations_new_body">Pick from a list: when and what to do</string>
-    <string name="omnix_automations_new_manual">Set it up by hand</string>
     <string name="omnix_copy_state_none">No copy yet</string>
     <string name="omnix_diag_status_fail">Not working</string>
     <string name="omnix_diag_status_na">Not available</string>
@@ -31,7 +29,6 @@
     <string name="omnix_pc_step_wifi">Connect the phone to the same Wi-Fi</string>
     <string name="omnix_privacy_contacts_title">Trusted contacts</string>
     <string name="omnix_privacy_delete_section">Deletion</string>
-    <string name="omnix_protocols_formula_title">How to describe a protocol</string>
     <string name="omnix_reminders_access_title">Reminders need permission</string>
     <string name="omnix_sensitivity_end_high">More responsive</string>
     <string name="omnix_sensitivity_end_low">Stricter</string>
@@ -96,4 +93,21 @@
     <string name="omnix_translator_offline_go_online">Translate with internet</string>
     <string name="omnix_translator_offline_failed">Could not translate without internet.</string>
     <string name="omnix_translator_pack_once">Only once, about 80 MB. After that translation works without internet.</string>
+    <string name="omnix_scenario_say_title">Say it in your own words</string>
+    <string name="omnix_scenario_say_example">“When my headphones connect, play music”</string>
+    <string name="omnix_automations_action_play">Play music</string>
+    <string name="omnix_automations_action_song">Play “%1$s”</string>
+    <string name="omnix_automations_action_brightness">Change the brightness</string>
+    <string name="omnix_automations_action_flashlight">Flashlight</string>
+    <string name="omnix_automations_action_dnd">Do Not Disturb</string>
+    <string name="omnix_automations_action_call">Call %1$s</string>
+    <string name="omnix_automations_action_message">Message %1$s</string>
+    <string name="omnix_scenario_list_on">On: %1$s</string>
+    <string name="omnix_scenario_list_off">Off: %1$s</string>
+    <string name="omnix_scenario_on">Turned on: %1$s</string>
+    <string name="omnix_scenario_off">Turned off: %1$s</string>
+    <string name="omnix_scenario_all_off">Turned off all routines</string>
+    <string name="omnix_scenario_deleted">Deleted the routine: %1$s</string>
+    <string name="omnix_scenario_which">Which routine? %1$s</string>
+    <string name="omnix_scenario_not_found">There is no such routine. You have: %1$s</string>
 </resources>
