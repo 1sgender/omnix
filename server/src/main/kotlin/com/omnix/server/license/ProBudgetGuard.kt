@@ -7,30 +7,41 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
 
+/** Какой Claude ещё можно звать в этом месяце. */
+enum class ClaudeAllowance {
+    /** Любой: и Sonnet за кнопкой Pro, и обычный. */
+    FULL,
+
+    /** Порог пройден: Sonnet отдыхает, обычные вопросы идут дешёвому Claude. */
+    CHEAP_ONLY,
+
+    /** Месячный бюджет кончился: отвечают остальные модели. */
+    NONE
+}
+
 /**
- * Предохранитель расходов на Pro (Claude).
+ * Предохранитель расходов на Claude по всем людям сразу.
  *
- * Считает потраченное за календарный месяц UTC по токенам успешных ответов
- * Claude и цене из [ProTierConfig]. Когда расход достигает порога
- * (`downgradeAtPercent` от месячного бюджета), Pro-запросы обслуживаются как
- * Flash. Бюджет 0 — ограничения нет, расход всё равно считается.
+ * Считает потраченное за календарный месяц UTC по токенам успешных ответов и цене каждой
+ * модели ([AiPrices]). Дошло до `downgradeAtPercent` месячного бюджета — Pro отвечает как
+ * обычный уровень, дошло до бюджета — Claude не зовётся совсем. Бюджет 0 — ограничения нет.
  *
- * Значение кэшируется на [CACHE_MS]: проверка стоит запроса в БД, а точность
- * до минуты для месячного бюджета достаточна. При сбое БД решает в пользу
- * экономии: показатель считается «бюджет исчерпан» только если был известен
- * последний расход; без данных Pro не блокируется (иначе сбой БД выключил бы Pro всем).
+ * Значение кэшируется на [CACHE_MS]: проверка стоит запроса в БД, а точность до минуты для
+ * месячного бюджета достаточна. При сбое БД действует последний известный расход; без него
+ * Claude не блокируется (иначе сбой БД выключил бы его всем).
  */
 class ProBudgetGuard(
     private val usage: UsageRepository,
     private val config: ProTierConfig,
-    private val clock: Clock = Clock.systemUTC()
+    private val clock: Clock = Clock.systemUTC(),
+    private val prices: AiPrices = AiPrices(config)
 ) {
     private data class Snapshot(val spentUsd: Double, val monthStartEpochDay: Long, val atMs: Long)
 
     @Volatile
     private var cached: Snapshot? = null
 
-    /** Расход Pro за текущий месяц, USD. */
+    /** Расход на Claude за текущий месяц, USD. */
     suspend fun spentUsd(): Double {
         val now = clock.millis()
         val monthStart = LocalDate.now(clock).withDayOfMonth(1)
@@ -41,8 +52,8 @@ class ProBudgetGuard(
         ) {
             return snapshot.spentUsd
         }
-        val totals = try {
-            usage.tokenTotalsSince(
+        val rows = try {
+            usage.providerUsageSince(
                 ProviderId.ANTHROPIC.name,
                 monthStart.atStartOfDay(ZoneOffset.UTC).toInstant()
             )
@@ -51,16 +62,19 @@ class ProBudgetGuard(
         } catch (_: Throwable) {
             return snapshot?.spentUsd ?: 0.0
         }
-        val spent = totals.inputTokens * config.inputUsdPerMillion / 1_000_000.0 +
-            totals.outputTokens * config.outputUsdPerMillion / 1_000_000.0
+        val spent = prices.costUsd(rows)
         cached = Snapshot(spent, monthStart.toEpochDay(), now)
         return spent
     }
 
-    /** true — бюджет достиг порога, Pro нужно понизить до Flash. */
-    suspend fun shouldDowngrade(): Boolean {
-        val threshold = config.downgradeThresholdUsd ?: return false
-        return spentUsd() >= threshold
+    suspend fun allowance(): ClaudeAllowance {
+        val threshold = config.downgradeThresholdUsd ?: return ClaudeAllowance.FULL
+        val spent = spentUsd()
+        return when {
+            spent >= config.monthlyBudgetUsd -> ClaudeAllowance.NONE
+            spent >= threshold -> ClaudeAllowance.CHEAP_ONLY
+            else -> ClaudeAllowance.FULL
+        }
     }
 
     companion object {

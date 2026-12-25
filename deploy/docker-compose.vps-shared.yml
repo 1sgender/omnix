@@ -92,6 +92,14 @@ services:
       STT_GEMINI_MODEL: ${STT_GEMINI_MODEL:-gemini-3.5-flash-lite}
       GEMINI_ENABLED: ${GEMINI_ENABLED:-true}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      # Claude платных тарифов: обычные вопросы — Haiku, кнопка Pro — Sonnet. Без ключа отвечают Groq и Gemini.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-5-5}
+      ANTHROPIC_PAID_MODEL: ${ANTHROPIC_PAID_MODEL:-claude-haiku-5-5}
+      # Потолок расхода на Claude по всем людям за месяц, USD. 0 = без потолка.
+      PRO_MONTHLY_BUDGET_USD: ${PRO_MONTHLY_BUDGET_USD:-30}
+      # Чьи ключи на бесплатном тарифе (GEMINI,GROQ): их ответы не тратят бюджет человека.
+      AI_FREE_KEYS: ${AI_FREE_KEYS:-}
       SERPER_API_KEY: ${SERPER_API_KEY:-}
       BRAVE_SEARCH_API_KEY: ${BRAVE_SEARCH_API_KEY:-}
       SEARCH_PROVIDERS: ${SEARCH_PROVIDERS:-brave,gemini}

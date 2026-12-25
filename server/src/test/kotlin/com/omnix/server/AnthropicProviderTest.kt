@@ -11,6 +11,7 @@ import com.omnix.server.provider.ProviderRequest
 import com.omnix.server.provider.ProviderResult
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -20,7 +21,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Claude (уровень Pro): формат запроса и разбор ответа Messages API. */
+/** Claude: формат запроса и разбор ответа Messages API. */
 class AnthropicProviderTest {
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
@@ -83,6 +84,46 @@ class AnthropicProviderTest {
         assertEquals("правила", body["system"]!!.jsonPrimitive.content)
         assertFalse("temperature is rejected by new Claude models", body.containsKey("temperature"))
         assertEquals("between_tools", body["thinking"]!!.jsonObject["type"]!!.jsonPrimitive.content)
+    }
+
+    /** Каждая модель выключает размышления по-своему; чужое значение API отвергает (400). */
+    @Test
+    fun `thinking is set the way each model accepts`() = runBlocking {
+        suspend fun bodyFor(model: String): JsonObject {
+            val transport = FakeTransport(ok("""[{"type":"text","text":"ответ"}]"""))
+            AnthropicProvider(config, transport, json).execute(request().copy(claudeModel = model))
+            return json.parseToJsonElement(transport.body!!).jsonObject
+        }
+
+        val haiku = bodyFor("claude-haiku-5-5")
+        assertEquals("claude-haiku-5-5", haiku["model"]!!.jsonPrimitive.content)
+        assertEquals("disabled", haiku["thinking"]!!.jsonObject["type"]!!.jsonPrimitive.content)
+        assertEquals("321", haiku["max_tokens"]!!.jsonPrimitive.content)
+        assertFalse(haiku.containsKey("output_config"))
+
+        assertFalse(bodyFor("claude-haiku-4-5").containsKey("thinking"))
+
+        val sonnet = bodyFor("claude-sonnet-5-6")
+        assertFalse(sonnet.containsKey("thinking"))
+        assertEquals("low", sonnet["output_config"]!!.jsonObject["effort"]!!.jsonPrimitive.content)
+        // Размышления входят в max_tokens: без запаса ответ обрывался бы.
+        assertEquals("2321", sonnet["max_tokens"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `answer names the model that was asked`() = runBlocking {
+        val transport = FakeTransport(ok("""[{"type":"text","text":"ответ"}]"""))
+        val result = AnthropicProvider(config, transport, json).execute(request().copy(claudeModel = "claude-haiku-5-5"))
+        assertEquals("claude-haiku-5-5", (result as ProviderResult.Success).model)
+    }
+
+    @Test
+    fun `refusal is a failure even with a started answer`() = runBlocking {
+        val transport = FakeTransport(
+            HttpTransportResponse(200, """{"content":[{"type":"text","text":"Для этого"}],"stop_reason":"refusal"}""")
+        )
+        val result = AnthropicProvider(config, transport, json).execute(request())
+        assertTrue(result is ProviderResult.Failure)
     }
 
     @Test

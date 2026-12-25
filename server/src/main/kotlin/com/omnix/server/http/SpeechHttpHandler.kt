@@ -6,6 +6,7 @@ import com.omnix.server.auth.Authenticator
 import com.omnix.server.auth.Authorizer
 import com.omnix.server.auth.Permission
 import com.omnix.server.config.ValidationConfig
+import com.omnix.server.license.AiPrices
 import com.omnix.server.observability.Metrics
 import com.omnix.server.observability.StructuredLogger
 import com.omnix.server.ratelimit.RateLimitDecision
@@ -143,9 +144,8 @@ class SpeechHttpHandler(
 
 
     /**
-     * Цена распознавания в учёт бюджета. Провайдер (Whisper или Gemini) ответ не называет,
-     * поэтому считаем по цене Gemini Flash — дороже Whisper: недосчитать хуже. Аудио Gemini
-     * тарифицирует ~32 токена в секунду.
+     * Цена распознавания в учёт бюджета. Кто распознал (Whisper или Gemini), ответ не называет,
+     * поэтому считаем по цене Whisper: Gemini Lite дешевле, а недосчитать хуже.
      */
     private suspend fun recordStt(
         client: com.omnix.server.auth.AuthenticatedClient,
@@ -154,19 +154,19 @@ class SpeechHttpHandler(
         text: String
     ) {
         val repo = usageRepository ?: return
-        val inputTokens = (audioSeconds * AUDIO_TOKENS_PER_SECOND).toLong() + PROMPT_TOKENS
-        val outputTokens = (text.length / CHARS_PER_TOKEN + 1).toLong()
+        val billedSeconds = audioSeconds.coerceAtLeast(AiPrices.SPEECH_MIN_SECONDS)
+        val units = kotlin.math.ceil(billedSeconds * AiPrices.SPEECH_UNITS_PER_SECOND).toLong()
         try {
             repo.record(
                 com.omnix.server.usage.AiUsageRecord(
                     requestId = requestId,
                     clientId = client.clientId,
-                    provider = com.omnix.server.provider.ProviderId.GEMINI.name,
-                    model = STT_MODEL_LABEL,
+                    provider = com.omnix.server.provider.ProviderId.GROQ.name,
+                    model = AiPrices.SPEECH_MODEL,
                     latencyMs = 0,
-                    inputTokens = inputTokens,
-                    outputTokens = outputTokens,
-                    totalTokens = inputTokens + outputTokens,
+                    inputTokens = units,
+                    outputTokens = 0,
+                    totalTokens = units,
                     success = true,
                     errorCode = null,
                     promptChars = 0,
@@ -205,9 +205,5 @@ class SpeechHttpHandler(
     companion object {
         /** Корзина usage-записи распознавания: в счётчики голоса и текста не попадает. */
         const val STT_FEATURE = "stt"
-        private const val STT_MODEL_LABEL = "stt-audio"
-        private const val AUDIO_TOKENS_PER_SECOND = 32
-        private const val PROMPT_TOKENS = 60L
-        private const val CHARS_PER_TOKEN = 3
     }
 }

@@ -746,13 +746,13 @@ class ApiIntegrationTest {
         )
 
         val body = """{"text":"тест","source":"CHAT","privacyLevel":"NORMAL",""" +
-            """"requiresWeb":false,"provider":"gemini"}"""
+            """"requiresWeb":false,"provider":"groq"}"""
         val response = h.handler.handle(post(body))
 
         assertEquals(200, response.status)
         val parsed = json.decodeFromString(AiExecutionResponse.serializer(), response.body)
-        // Выбор остался за сервером: сработал приоритетный GROQ.
-        assertEquals("от groq", parsed.text)
+        // Выбор остался за сервером: бесплатному тарифу отвечает Gemini.
+        assertEquals("от gemini", parsed.text)
     }
 
     /** requestId клиента прокидывается сквозь весь конвейер. */
