@@ -29,5 +29,5 @@
     <string name="omnix_copy_restored">Geri geldi: kayıt — %1$d, sohbet mesajı — %2$d</string>
     <string name="omnix_copy_home_restore">OMNIX’i daha önce kullandınız mı? Belleğinizi yedekten geri getirin.</string>
     <string name="omnix_copy_home_restore_action">Geri getir</string>
-    <string name="omnix_copy_home_code">OMNIX belleği her gece kaydeder. Kodu yazın: o olmadan yedek açılamaz.</string>
+    <string name="omnix_copy_me_code">Kodu yazın</string>
 </resources>

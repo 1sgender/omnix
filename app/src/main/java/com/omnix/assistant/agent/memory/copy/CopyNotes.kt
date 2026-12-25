@@ -37,9 +37,6 @@ interface CopyNotes {
 
     /** Предложение вернуть память больше не показывать. */
     var offerClosed: Boolean
-
-    /** До этого времени про код не напоминать. */
-    var remindAfter: Long
 }
 
 @Singleton
@@ -111,10 +108,6 @@ class PhoneCopyNotes @Inject constructor(
     override var offerClosed: Boolean
         get() = prefs.getBoolean("offer_closed", false)
         set(value) = prefs.edit().putBoolean("offer_closed", value).apply()
-
-    override var remindAfter: Long
-        get() = prefs.getLong("remind_after", 0)
-        set(value) = prefs.edit().putLong("remind_after", value).apply()
 
     private companion object {
         const val CODE = "copy-code"

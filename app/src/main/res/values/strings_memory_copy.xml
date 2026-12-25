@@ -29,5 +29,5 @@
     <string name="omnix_copy_restored">Brought back: records — %1$d, chat messages — %2$d</string>
     <string name="omnix_copy_home_restore">Used OMNIX before? Bring your memory back from a copy.</string>
     <string name="omnix_copy_home_restore_action">Bring back</string>
-    <string name="omnix_copy_home_code">OMNIX saves your memory every night. Write down the code: without it the copy cannot be opened.</string>
+    <string name="omnix_copy_me_code">Write down the code</string>
 </resources>

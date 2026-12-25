@@ -14,7 +14,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
 
-/** Что показать на экране «Копия памяти» и на главной. */
+/** Что показать на экране «Копия памяти», в списке «Я» и — новому приложению — на главной. */
 data class MemoryCopyState(
     val enabled: Boolean = true,
     val phoneAt: Long = 0,
@@ -49,7 +49,6 @@ class MemoryCopies(
     val state: StateFlow<MemoryCopyState> = _state.asStateFlow()
 
     suspend fun refresh() {
-        val now = nowMs()
         _state.value = MemoryCopyState(
             enabled = notes.enabled,
             phoneAt = notes.phoneAt,
@@ -58,7 +57,7 @@ class MemoryCopies(
             cloudFailed = notes.cloudFailed,
             codeSaved = notes.codeSaved,
             offerRestore = !notes.offerClosed && notes.phoneAt == 0L && source.isNew(),
-            askToSaveCode = notes.enabled && !notes.codeSaved && notes.phoneAt > 0 && now >= notes.remindAfter
+            askToSaveCode = notes.enabled && !notes.codeSaved && notes.phoneAt > 0
         )
     }
 
@@ -185,11 +184,6 @@ class MemoryCopies(
         refresh()
     }
 
-    suspend fun remindLater() {
-        notes.remindAfter = nowMs() + REMIND_MS
-        refresh()
-    }
-
     suspend fun closeOffer() {
         notes.offerClosed = true
         refresh()
@@ -215,9 +209,5 @@ class MemoryCopies(
         add(p.journal)
         add(p.preferences)
         return digest.digest().joinToString("") { "%02x".format(it) }
-    }
-
-    private companion object {
-        const val REMIND_MS = 7 * 24 * 60 * 60 * 1000L
     }
 }

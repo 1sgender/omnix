@@ -29,5 +29,5 @@
     <string name="omnix_copy_restored">Gaýtaryldy: ýazgylar — %1$d, söhbet habarlary — %2$d</string>
     <string name="omnix_copy_home_restore">OMNIX-i öň ulandyňyzmy? Ýadyňyzy nusgadan gaýtaryň.</string>
     <string name="omnix_copy_home_restore_action">Gaýtar</string>
-    <string name="omnix_copy_home_code">OMNIX ýady her gije saklaýar. Kody ýazyp goýuň: onsuz nusga açylmaýar.</string>
+    <string name="omnix_copy_me_code">Kody ýazyp goýuň</string>
 </resources>

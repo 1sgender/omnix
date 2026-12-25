@@ -29,5 +29,5 @@
     <string name="omnix_copy_restored">Қайтарылды: жазбалар — %1$d, чат хабарламалары — %2$d</string>
     <string name="omnix_copy_home_restore">OMNIX-ті бұрын қолдандыңыз ба? Жадыңызды көшірмеден қайтарыңыз.</string>
     <string name="omnix_copy_home_restore_action">Қайтару</string>
-    <string name="omnix_copy_home_code">OMNIX жадты әр түнде сақтайды. Кодты жазып қойыңыз: онсыз көшірме ашылмайды.</string>
+    <string name="omnix_copy_me_code">Кодты жазып қойыңыз</string>
 </resources>
