@@ -172,7 +172,8 @@ def scores(samples: np.ndarray, light: bool) -> np.ndarray:
     mel, net, head = (session(p) for p in (ASSETS / "melspectrogram.onnx", TARGET if light else SOURCE,
                                            ASSETS / "omni_v0.5_owner.onnx"))
     sound = np.concatenate([np.zeros(WARMUP * CHUNK, np.float32), samples])
-    rows, state, seen = np.zeros((0, BINS), np.float32), np.zeros((1, 9472), np.float32), 0
+    state = np.zeros((1, net.get_inputs()[1].shape[1]), np.float32) if light else None
+    rows, seen = np.zeros((0, BINS), np.float32), 0
     embeddings, result = [], []
     for at in range(0, len(sound) - CHUNK + 1, CHUNK):
         tail = sound[max(0, at - OVERLAP) : at + CHUNK]
