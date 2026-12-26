@@ -8,6 +8,12 @@ versions or dates.
 The format is based on Keep a Changelog, but semantic-version release history
 must be added only when the repository owner creates an actual release.
 
+### Fixed (server refuses to start after an update built on another system)
+
+- Сервер сверял применённые миграции базы до байта, и один и тот же файл с концами строк Windows
+  и Linux считал разными: 26.12 обновление не запустилось, и сервер вернули на прежнюю версию.
+  Теперь концы строк на сверку не влияют, а изменённая миграция по-прежнему останавливает запуск.
+
 ### Fixed (English thoughts in answers, actions from a scrap of speech, «Компьютер» back in «Я»)
 
 - Модель gpt-oss иногда вставляла в ответ свои рассуждения по-английски («User says…», «We need to…»),
