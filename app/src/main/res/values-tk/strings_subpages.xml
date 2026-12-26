@@ -90,6 +90,8 @@
     <string name="omnix_translator_offline_go_online">Internet bilen terjime etmek</string>
     <string name="omnix_translator_offline_failed">Internetsiz terjime edip bolmady.</string>
     <string name="omnix_translator_pack_once">Bir gezek, takmynan 80 MB. Soňra terjime internetsiz işleýär.</string>
+    <string name="omnix_translator_text_only">Terjime diňe ýazgy bolar</string>
+    <string name="omnix_translator_text_only_why">Internetsiz telefonda %1$s dili üçin ses ýok. Ony sazlamalardan ýükläp bolýar.</string>
     <string name="omnix_scenario_say_title">Öz sözüňiz bilen aýdyň</string>
     <string name="omnix_scenario_say_example">«Gulaklyk birikende aýdym goý»</string>
     <string name="omnix_automations_action_play">Aýdym goýmak</string>

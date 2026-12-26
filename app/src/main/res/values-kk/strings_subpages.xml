@@ -90,6 +90,8 @@
     <string name="omnix_translator_offline_go_online">Интернетпен аудару</string>
     <string name="omnix_translator_offline_failed">Интернетсіз аудару мүмкін болмады.</string>
     <string name="omnix_translator_pack_once">Бір рет, шамамен 80 МБ. Кейін аударма интернетсіз жұмыс істейді.</string>
+    <string name="omnix_translator_text_only">Аударма тек мәтін болады</string>
+    <string name="omnix_translator_text_only_why">Интернетсіз телефонда %1$s үшін дауыс жоқ. Дауысты баптаулардан жүктеуге болады.</string>
     <string name="omnix_scenario_say_title">Өз сөзіңізбен айтыңыз</string>
     <string name="omnix_scenario_say_example">«Құлаққап қосылғанда музыка қос»</string>
     <string name="omnix_automations_action_play">Музыка қосу</string>

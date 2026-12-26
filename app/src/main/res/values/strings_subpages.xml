@@ -87,11 +87,13 @@
     <string name="omnix_translator_offline_pick">Choose the language to translate from</string>
     <string name="omnix_translator_offline_pick_why">Without internet OMNIX can’t guess the language by itself.</string>
     <string name="omnix_translator_offline_pick_button">Choose a language</string>
-    <string name="omnix_translator_offline_no_language">%1$s needs internet</string>
+    <string name="omnix_translator_offline_no_language">Internet is needed for %1$s</string>
     <string name="omnix_translator_offline_no_language_why">Turn the internet on or choose another language.</string>
     <string name="omnix_translator_offline_go_online">Translate with internet</string>
     <string name="omnix_translator_offline_failed">Could not translate without internet.</string>
     <string name="omnix_translator_pack_once">Only once, about 80 MB. After that translation works without internet.</string>
+    <string name="omnix_translator_text_only">Translation will be text only</string>
+    <string name="omnix_translator_text_only_why">Without internet this phone has no voice for %1$s. You can download one in settings.</string>
     <string name="omnix_scenario_say_title">Say it in your own words</string>
     <string name="omnix_scenario_say_example">“When my headphones connect, play music”</string>
     <string name="omnix_automations_action_play">Play music</string>

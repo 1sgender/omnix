@@ -55,7 +55,6 @@ class LiveInterpreterViewModel @Inject constructor(
 
     init {
         observeOrchestratorMode()
-        interpreter.checkOffline()
         // «Перевод в наушники» на экране «Наушники»: выключен — вслух на телефоне.
         viewModelScope.launch {
             settingsDataStore.translatorToHeadphonesFlow.collect { interpreter.setSplitEars(it) }
@@ -109,6 +108,8 @@ class LiveInterpreterViewModel @Inject constructor(
     fun setMic(mic: LiveMicMode) = interpreter.setMic(mic)
 
     fun setOffline(offline: Boolean) = interpreter.setOffline(offline)
+
+    fun checkOffline() = interpreter.checkOffline()
 
     fun downloadPack() = interpreter.downloadPack()
 

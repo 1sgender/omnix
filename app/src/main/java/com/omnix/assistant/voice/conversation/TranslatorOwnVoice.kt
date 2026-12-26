@@ -38,8 +38,7 @@ class TranslatorOwnVoice(private val store: OfflineSpeechModelStore) {
     /** Свой голос для языка скачан и не ломался. */
     fun canSpeak(language: String): Boolean {
         val lang = AppLanguage.fromCode(language) ?: return false
-        val model = modelFor(lang) ?: return false
-        return lang !in broken && !worker.isShutdown && store.isInstalled(model)
+        return lang !in broken && !worker.isShutdown && isInstalled(store, language)
     }
 
     /** Моно PCM 16 бит; null — синтез не удался. [speed] 1.0 — обычный темп. */
@@ -125,14 +124,18 @@ class TranslatorOwnVoice(private val store: OfflineSpeechModelStore) {
             }
     }
 
-    private fun modelFor(language: AppLanguage): OfflineSpeechModel? = when (language) {
-        AppLanguage.TK -> OfflineSpeechModels.TK_VOICE
-        AppLanguage.RU -> OfflineSpeechModels.RU_VOICE
-        else -> null
-    }
+    companion object {
+        private const val TAG = "TranslatorOwnVoice"
+        private const val THREADS = 2
 
-    private companion object {
-        const val TAG = "TranslatorOwnVoice"
-        const val THREADS = 2
+        /** Голос OMNIX для языка лежит на телефоне. */
+        fun isInstalled(store: OfflineSpeechModelStore, language: String): Boolean =
+            AppLanguage.fromCode(language)?.let(::modelFor)?.let(store::isInstalled) == true
+
+        private fun modelFor(language: AppLanguage): OfflineSpeechModel? = when (language) {
+            AppLanguage.TK -> OfflineSpeechModels.TK_VOICE
+            AppLanguage.RU -> OfflineSpeechModels.RU_VOICE
+            else -> null
+        }
     }
 }

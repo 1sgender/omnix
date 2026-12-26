@@ -19,6 +19,7 @@ import com.omnix.assistant.voice.audio.SpeechEnhancer
 import com.omnix.assistant.voice.audio.SpeechUpload
 import com.omnix.assistant.voice.live.LiveAudioCapture
 import com.omnix.assistant.voice.live.LiveMicMode
+import com.omnix.assistant.voice.live.MicNotice
 import com.omnix.assistant.voice.offline.LocalSpeechRecognizer
 import com.omnix.assistant.voice.offline.OfflineSpeechModelStore
 import com.omnix.assistant.voice.offline.OfflineSpeechModels
@@ -32,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -83,6 +85,10 @@ data class ConversationState(
     val offline: Boolean = false,
     /** Чего не хватает, чтобы переводить без интернета; null — всё готово. */
     val offlineGap: OfflineGap? = null,
+    /** Языки пары, которые телефон без интернета не понимает или не переводит. */
+    val onlineOnly: List<String> = emptyList(),
+    /** Без интернета перевод не прозвучит: голоса моего языка в телефоне нет. */
+    val textOnly: Boolean = false,
     /** Почему тихо: микрофон занят или фраза не распозналась (сеть, лимит). */
     val problem: ConversationProblem? = null,
     /** Текст ошибки сервера для [ConversationProblem.RECOGNITION]. */
@@ -100,27 +106,6 @@ data class SpeechPackUi(
 )
 
 enum class ConversationProblem { MICROPHONE, PERMISSION, RECOGNITION }
-
-enum class MicNotice {
-    /** Наушники не подключены. */
-    NO_HEADSET,
-
-    /** Телефон не пишет с двух микрофонов сразу. */
-    ONE_AT_A_TIME,
-
-    /** Микрофон наушника не включился. */
-    EARBUD_SILENT;
-
-    companion object {
-        /** null — слушает тот микрофон, который выбран. */
-        fun of(chosen: LiveMicMode, active: LiveMicMode, headset: Boolean): MicNotice? = when {
-            active == chosen -> null
-            !headset -> NO_HEADSET
-            chosen == LiveMicMode.BOTH -> ONE_AT_A_TIME
-            else -> EARBUD_SILENT
-        }
-    }
-}
 
 /**
  * Переводчик «один наушник» (17.12; раньше — по наушнику на каждого, но без прошивки
@@ -172,7 +157,9 @@ class ConversationInterpreter @Inject constructor(
     private var nextId = 0L
 
     fun configure(myLanguage: String, theirLanguage: String?, theirEar: Ear) {
-        _state.update { it.copy(myLanguage = myLanguage, theirLanguage = theirLanguage, theirEar = theirEar, pack = null) }
+        _state.update {
+            it.copy(myLanguage = myLanguage, theirLanguage = theirLanguage, theirEar = theirEar, pack = null, textOnly = false)
+        }
         resolver = SpeakerResolver(myLanguage, theirLanguage)
         // Язык, определённый по первой фразе, не сохраняется: «Определю сам» остаётся выбором.
         TranslatorLanguagePrefs.saveLanguages(context, myLanguage, theirLanguage)
@@ -190,7 +177,9 @@ class ConversationInterpreter @Inject constructor(
     fun setOffline(offline: Boolean) {
         if (_state.value.offline == offline) return
         TranslatorLanguagePrefs.saveOffline(context, offline)
-        _state.update { it.copy(offline = offline, offlineGap = null, pack = null, problem = null, problemDetail = null) }
+        _state.update {
+            it.copy(offline = offline, offlineGap = null, textOnly = false, pack = null, problem = null, problemDetail = null)
+        }
         checkOffline()
         if (offline && _state.value.running) runScope?.let(::prewarmPhone)
     }
@@ -223,6 +212,8 @@ class ConversationInterpreter @Inject constructor(
         // Без предела: при речи без пауз фразы не выбрасываются, а ждут своей очереди.
         val spoken = Channel<ShortArray>(Channel.UNLIMITED)
         phrases = spoken
+        ownerStop = OwnerStop()
+        ownerPhrases = latestOnly()
         runScope = scope
         busy.set(0)
         phoneFirstUntil = 0L
@@ -250,7 +241,7 @@ class ConversationInterpreter @Inject constructor(
         _state.update { it.copy(running = false, hearing = false, working = false, micNotice = null) }
     }
 
-    private val offlineLanguages = OfflineLanguages(context, localSpeech)
+    private val offlineLanguages = OfflineLanguages(context, localSpeech, speechModels)
     private val packScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main.immediate)
 
     /**
@@ -280,15 +271,27 @@ class ConversationInterpreter @Inject constructor(
         offlineCheck?.cancel()
         val asked = _state.value
         if (!asked.offline) {
-            _state.update { it.copy(offlineGap = null) }
+            _state.update { it.copy(offlineGap = null, textOnly = false) }
             return
         }
         offlineCheck = packScope.launch {
-            val gap = offlineLanguages.gap(asked.theirLanguage, asked.myLanguage)
-            _state.update {
-                if (!it.offline || it.theirLanguage != asked.theirLanguage || it.myLanguage != asked.myLanguage) return@update it
-                it.copy(offlineGap = gap, pack = it.theirLanguage?.takeIf { gap == OfflineGap.DOWNLOAD }?.let { language -> it.packFor(language) })
+            val (gap, onlineOnly) = offlineLanguages.check(asked.theirLanguage, asked.myLanguage)
+            updateOffline(asked) {
+                it.copy(
+                    offlineGap = gap,
+                    onlineOnly = onlineOnly,
+                    pack = it.theirLanguage?.takeIf { gap == OfflineGap.DOWNLOAD }?.let { language -> it.packFor(language) }
+                )
             }
+            val textOnly = gap == null && !offlineLanguages.speaks(asked.myLanguage)
+            updateOffline(asked) { it.copy(textOnly = textOnly) }
+        }
+    }
+
+    /** Ответ про прежнюю пару языков не нужен: пока телефон проверял, человек выбрал другую. */
+    private fun updateOffline(asked: ConversationState, change: (ConversationState) -> ConversationState) {
+        _state.update {
+            if (it.offline && it.theirLanguage == asked.theirLanguage && it.myLanguage == asked.myLanguage) change(it) else it
         }
     }
 
@@ -336,18 +339,27 @@ class ConversationInterpreter @Inject constructor(
     @Volatile
     private var microphones: LiveAudioCapture? = null
 
+    private var ownerStop = OwnerStop()
+
+    /** Своя на каждый разговор: «стоп» из прошлого не должен остановить новый. */
+    private var ownerPhrases = latestOnly()
+
+    private fun latestOnly() = Channel<ShortArray>(capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
     private suspend fun capture(out: Channel<ShortArray>) {
         var wanted = _state.value.mic
+        var silenced: MicNotice? = null
         while (true) {
             val lost = CompletableDeferred<Unit>()
             val segmenter = newSegmenter()
             val current = LiveAudioCapture(context, audioRouter)
             val active: LiveMicMode
             try {
-                active = current.start(wanted, onLost = { lost.complete(Unit) }) { hear(it, segmenter, out) }?.mode
+                val started = current.start(wanted, onLost = { lost.complete(Unit) }, onEarbud = ::hearOwner) { hear(it, segmenter, out) }
                     ?: return microphoneFailed()
+                active = started.mode
                 microphones = current
-                val notice = MicNotice.of(_state.value.mic, active, audioRouter.isHeadsetConnected())
+                val notice = silenced ?: started.notice
                 _state.update { it.copy(micNotice = notice) }
                 lost.await()
             } finally {
@@ -355,7 +367,8 @@ class ConversationInterpreter @Inject constructor(
                 current.stop()
             }
             if (active == LiveMicMode.PHONE) return microphoneFailed()
-            // Наушник отключился посреди разговора: дальше слушает телефон.
+            // Наушник замолчал посреди разговора: дальше слушает телефон.
+            silenced = current.whyEarbudSilent()
             wanted = LiveMicMode.PHONE
         }
     }
@@ -363,8 +376,21 @@ class ConversationInterpreter @Inject constructor(
     private fun hear(frame: ShortArray, segmenter: UtteranceSegmenter, out: Channel<ShortArray>) {
         val utterance = segmenter.accept(frame)
         _state.update { if (it.hearing != segmenter.isCapturing) it.copy(hearing = segmenter.isCapturing) else it }
-        if (utterance != null) {
-            out.trySend(runCatching { SpeechEnhancer.process(utterance, SAMPLE_RATE) }.getOrDefault(utterance))
+        if (utterance != null) out.trySend(clean(utterance))
+    }
+
+    private fun hearOwner(earbud: ShortArray, owner: Boolean) {
+        ownerStop.accept(earbud, owner)?.let { ownerPhrases.trySend(clean(it)) }
+    }
+
+    private fun clean(utterance: ShortArray): ShortArray =
+        runCatching { SpeechEnhancer.process(utterance, SAMPLE_RATE) }.getOrDefault(utterance)
+
+    /** Голос владельца дальше телефона не уходит: ищем в нём только «стоп». */
+    private suspend fun waitForOwnerStop() {
+        for (phrase in ownerPhrases) {
+            val said = hearOnPhone(phrase, resolver.mine)?.text ?: continue
+            if (LiveInterpretCommand.isStop(said)) stop()
         }
     }
 
@@ -388,7 +414,7 @@ class ConversationInterpreter @Inject constructor(
     private class Heard(val text: String, val translated: String, val source: String, val target: String, val ok: Boolean)
 
     /** Строка на экране и её озвучка, которая синтезируется заранее. */
-    private class Voiced(val lineId: Long, val audio: Deferred<EarSplitPlayer.Prepared?>)
+    private class Voiced(val lineId: Long, val text: String, val audio: Deferred<EarSplitPlayer.Prepared?>)
 
     /** Сколько фраз распознаётся и переводится сейчас: экран показывает «перевожу». */
     private val busy = AtomicInteger(0)
@@ -404,7 +430,8 @@ class ConversationInterpreter @Inject constructor(
         val voiced = Channel<Voiced>(Channel.UNLIMITED)
         val inFlight = Semaphore(MAX_IN_FLIGHT)
         val backlog = AtomicInteger(0)
-        val waiting = WaitingPhrases(phrases, SAMPLE_RATE * JOINED_SECONDS, SAMPLE_RATE * STOP_PHRASE_SECONDS)
+        val waiting = WaitingPhrases(phrases, SAMPLE_RATE * JOINED_SECONDS, SAMPLE_RATE * OwnerStop.MAX_SECONDS)
+        launch { waitForOwnerStop() }
         launch {
             while (true) {
                 inFlight.acquire()
@@ -422,7 +449,8 @@ class ConversationInterpreter @Inject constructor(
                 if (!phrase.ok || voice == null) continue
                 // Собеседник говорит без пауз и перевод отстаёт — говорим быстрее, чтобы догнать.
                 val speed = speedFor(backlog.getAndIncrement())
-                voiced.send(Voiced(lineId, async { voice.prepare(phrase.translated, phrase.target, ear = null, speed = speed) }))
+                val audio = async { voice.prepare(phrase.translated, phrase.target, ear = null, speed = speed) }
+                voiced.send(Voiced(lineId, phrase.translated, audio))
             }
             voiced.close()
         }
@@ -436,10 +464,12 @@ class ConversationInterpreter @Inject constructor(
             val spoken = try {
                 translationPlaying = audio != null
                 listening?.mixer?.ttsActive = audio != null
+                if (audio != null) ownerStop.translationStarts(item.text)
                 audio != null && player?.play(audio, phoneSpeaker, asCall = !phoneSpeaker && listening?.speaksThroughHeadset == true) == true
             } finally {
                 translationPlaying = false
                 listening?.mixer?.ttsActive = false
+                ownerStop.translationEnds()
             }
             backlog.decrementAndGet()
             if (!spoken) {
@@ -456,12 +486,10 @@ class ConversationInterpreter @Inject constructor(
 
     private val onDevice get() = offlineLanguages.words
 
-    /** Качает модели перевода на телефоне для пары заранее, чтобы первая фраза не ждала. */
     private fun prepareOnDevice(source: String?) {
         val scope = runScope ?: return
         val target = resolver.mine
-        if (!onDevice.supports(source, target)) return
-        scope.launch(Dispatchers.IO) { onDevice.prepare(source, target) }
+        scope.launch(Dispatchers.IO) { offlineLanguages.warmUp(source, target, mayDownload = !_state.value.offline) }
     }
 
     /**
@@ -480,9 +508,10 @@ class ConversationInterpreter @Inject constructor(
     }
 
     private suspend fun translateOffline(text: String, source: String, target: String): Pair<String, Boolean> {
-        translateOnPhone(text, source, target)?.let { return it to true }
-        checkOffline()
-        return context.getString(R.string.omnix_translator_offline_failed) to false
+        val translated = translateOnPhone(text, source, target)
+        // Не вышло — покажем, чего не хватает; вышло, хотя не хватало, — уберём карточку.
+        if (translated == null || _state.value.offlineGap != null) checkOffline()
+        return translated?.let { it to true } ?: (context.getString(R.string.omnix_translator_offline_failed) to false)
     }
 
     private suspend fun translateOnline(text: String, source: String, target: String): Pair<String, Boolean> = coroutineScope {
@@ -626,7 +655,7 @@ class ConversationInterpreter @Inject constructor(
     /** «Стоп» на моём языке — всегда короткая фраза; длинную мою речь распознавать незачем. */
     private suspend fun stopIfAsked(utterance: ShortArray): Boolean {
         val mine = resolver.mine
-        if (utterance.size > SAMPLE_RATE * STOP_PHRASE_SECONDS || !localSpeech.isReady(mine)) return false
+        if (utterance.size > SAMPLE_RATE * OwnerStop.MAX_SECONDS || !localSpeech.isReady(mine)) return false
         if (!LiveInterpretCommand.isStop(localSpeech.transcribe(utterance, mine).orEmpty())) return false
         stop()
         return true
@@ -726,8 +755,7 @@ class ConversationInterpreter @Inject constructor(
         const val PHONE_FIRST_MS = 30_000L
         /** Сколько ждём сервер, прежде чем взять перевод, сделанный на телефоне. */
         const val SERVER_BUDGET_MS = 1_500L
-        /** Длиннее «стоп» и «хватит» не бывают. */
-        const val STOP_PHRASE_SECONDS = 2
+
         /** Модель перевода уже на телефоне, первый раз её нужно только открыть. */
         const val OFFLINE_WARMUP_MS = 5_000L
     }

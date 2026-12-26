@@ -20,8 +20,7 @@ import com.omnix.assistant.voice.stt.ReadFailureGuard
  * Для наушника включается режим гарнитуры (SCO) через [BluetoothAudioRouter]. В режиме
  * [LiveMicMode.BOTH] открываются две записи с разными предпочтительными устройствами, и после
  * старта проверяется, откуда звук идёт на самом деле: многие телефоны дают писать только с
- * одного микрофона за раз. Если вторая запись не получилась, режим честно откатывается на
- * телефон ([Started.fellBack]).
+ * одного микрофона за раз. Не вышло — слушает телефон, а [Started.notice] называет причину.
  *
  * Кадры по 20 мс уходят в [start]-колбэк из отдельного потока.
  */
@@ -29,7 +28,8 @@ class LiveAudioCapture(
     context: Context,
     private val router: BluetoothAudioRouter
 ) {
-    data class Started(val mode: LiveMicMode, val fellBack: Boolean)
+    /** [notice] — почему слушает не выбранный микрофон; null — выбранный. */
+    data class Started(val mode: LiveMicMode, val notice: MicNotice? = null)
 
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
@@ -57,60 +57,42 @@ class LiveAudioCapture(
     /**
      * Открывает микрофоны. Блокирует поток на время включения гарнитуры (до ~1 с) —
      * вызывать не из главного потока. null — микрофон недоступен. [onLost] — запись умерла
-     * (наушник отключился, микрофон забрали): новых кадров не будет.
+     * (наушник отключился, микрофон забрали): новых кадров не будет. [onEarbud] — только когда
+     * слушают оба: звук наушника до сведения и говорит ли в этом кадре владелец.
      */
     @Synchronized
-    fun start(requested: LiveMicMode, onLost: () -> Unit = {}, onFrame: (ShortArray) -> Unit): Started? {
+    fun start(
+        requested: LiveMicMode,
+        onLost: () -> Unit = {},
+        onEarbud: (ShortArray, Boolean) -> Unit = { _, _ -> },
+        onFrame: (ShortArray) -> Unit
+    ): Started? {
         stop()
-        val wanted = if (requested != LiveMicMode.PHONE && earbudInput() == null && !router.isHeadsetConnected()) {
-            // Наушника нет — слушаем телефоном.
-            LiveMicMode.PHONE
-        } else {
-            requested
-        }
-        var fellBack = wanted != requested
-
-        if (wanted != LiveMicMode.PHONE) {
-            router.routeAudioToEarbud()
-            usesHeadsetMode = true
-            Thread.sleep(SCO_SETTLE_MS)
-        } else {
-            router.routeAudioToSpeaker()
-        }
-
-        val mode = when (wanted) {
-            LiveMicMode.PHONE -> if (openPhone()) LiveMicMode.PHONE else null
-            LiveMicMode.EARBUD -> if (openEarbud()) LiveMicMode.EARBUD else null
-            LiveMicMode.BOTH -> if (openPhone() && openEarbud() && dualRouted()) LiveMicMode.BOTH else null
-        } ?: run {
-            // Не вышло так, как просили: откат на телефон.
-            fellBack = true
-            releaseRecords()
-            if (usesHeadsetMode) {
-                router.routeAudioToSpeaker()
-                usesHeadsetMode = false
-            }
-            if (openPhone()) LiveMicMode.PHONE else return null
-        }
-
-        activeMode = mode
+        val started = microphones.open(requested) ?: return null
+        activeMode = started.mode
         // Только для одного микрофона: в паре владельца узнаём по разнице громкости, усиление её сотрёт.
-        if (mode == LiveMicMode.PHONE) phoneEffects = phoneRecord?.let { MicEffects.attach(it.audioSessionId) }
+        if (started.mode == LiveMicMode.PHONE) phoneEffects = phoneRecord?.let { MicEffects.attach(it.audioSessionId) }
         voicedMs = 0
         running = true
-        thread = Thread({ loop(onLost, onFrame) }, "omnix-live-capture").apply {
+        thread = Thread({ loop(onLost, onEarbud, onFrame) }, "omnix-live-capture").apply {
             isDaemon = true
             start()
         }
-        Log.i(TAG, "live capture requested=$requested active=$mode fellBack=$fellBack")
-        return Started(mode, fellBack)
+        Log.i(TAG, "live capture requested=$requested active=${started.mode} notice=${started.notice}")
+        return started
     }
+
+    /** Почему замолчал наушник, который только что слушал. */
+    fun whyEarbudSilent(): MicNotice = microphones.whyEarbudSilent()
 
     @Synchronized
     fun stop() {
         running = false
         thread?.interrupt()
         runCatching { thread?.join(JOIN_MS) }
+        if (thread != null && activeMode == LiveMicMode.BOTH) {
+            Log.i(TAG, "both microphones: earbud late by ${mixer.delay * 1000 / SAMPLE_RATE} ms, owner frames ${mixer.gatedFrames}")
+        }
         thread = null
         releaseRecords()
         if (usesHeadsetMode) {
@@ -122,7 +104,7 @@ class LiveAudioCapture(
     /** Звук перевода идёт в гарнитуру (SCO): озвучивать надо потоком звонка. */
     val speaksThroughHeadset: Boolean get() = usesHeadsetMode
 
-    private fun loop(onLost: () -> Unit, onFrame: (ShortArray) -> Unit) {
+    private fun loop(onLost: () -> Unit, onEarbud: (ShortArray, Boolean) -> Unit, onFrame: (ShortArray) -> Unit) {
         val failures = ReadFailureGuard()
         val phone = ShortArray(FRAME)
         val earbud = ShortArray(FRAME)
@@ -133,7 +115,7 @@ class LiveAudioCapture(
                 LiveMicMode.BOTH -> {
                     val p = read(phoneRecord, phone)
                     val e = read(earbudRecord, earbud)
-                    if (p != null && e != null) mixer.mix(p, e) else null
+                    if (p != null && e != null) mixer.mix(p, e).also { onEarbud(mixer.heardByEarbud, mixer.ownerSpeaks) } else null
                 }
             }
             if (frame == null) {
@@ -163,38 +145,43 @@ class LiveAudioCapture(
         return if (off == buffer.size) buffer else null
     }
 
-    private fun openPhone(): Boolean {
-        val record = build(MediaRecorder.AudioSource.VOICE_RECOGNITION, builtinInput()) ?: return false
-        phoneRecord = record
-        return true
-    }
+    private val microphones = object : Microphones {
+        override fun hasHeadset() = earbudInput() != null || router.checkHeadsetConnection()
 
-    private fun openEarbud(): Boolean {
-        val device = earbudInput() ?: return false
-        val record = build(MediaRecorder.AudioSource.VOICE_COMMUNICATION, device) ?: return false
-        earbudRecord = record
-        if (!settleAndCheck(record) { isEarbud(it) }) {
-            Log.i(TAG, "earbud record routed to ${record.routedDevice?.type}")
-            return false
+        override fun headsetMode(on: Boolean) {
+            usesHeadsetMode = on
+            if (on) {
+                router.routeAudioToEarbud()
+                Thread.sleep(SCO_SETTLE_MS)
+            } else {
+                router.routeAudioToSpeaker()
+            }
         }
-        return true
+
+        override fun openPhone(): Boolean {
+            phoneRecord = build(MediaRecorder.AudioSource.VOICE_RECOGNITION, builtinInput())
+            return phoneRecord != null
+        }
+
+        override fun openEarbud(): Boolean {
+            val device = earbudInput() ?: return false
+            earbudRecord = build(MediaRecorder.AudioSource.VOICE_COMMUNICATION, device)
+            return comesFrom(earbudRecord, earbud = true)
+        }
+
+        override fun eachOnItsOwn() = comesFrom(phoneRecord, earbud = false) && comesFrom(earbudRecord, earbud = true)
+
+        override fun close() = releaseRecords()
     }
 
-    /** Оба потока действительно идут с разных микрофонов. */
-    private fun dualRouted(): Boolean {
-        val phone = phoneRecord ?: return false
-        val routed = phone.routedDevice
-        val ok = routed != null && !isEarbud(routed)
-        if (!ok) Log.i(TAG, "dual capture not supported: phone record routed to ${routed?.type}")
-        return ok
-    }
-
-    private fun settleAndCheck(record: AudioRecord, check: (AudioDeviceInfo) -> Boolean): Boolean {
+    /** Откуда запись идёт на самом деле, видно не сразу после её начала. */
+    private fun comesFrom(record: AudioRecord?, earbud: Boolean): Boolean {
+        record ?: return false
         repeat(ROUTE_CHECKS) {
-            val routed = record.routedDevice
-            if (routed != null && check(routed)) return true
+            if (record.routedDevice?.let(::isEarbud) == earbud) return true
             Thread.sleep(ROUTE_CHECK_MS)
         }
+        Log.i(TAG, "record for ${if (earbud) "earbud" else "phone"} routed to ${record.routedDevice?.type}")
         return false
     }
 

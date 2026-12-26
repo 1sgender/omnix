@@ -1,8 +1,6 @@
 package com.omnix.assistant.voice.conversation
 
 import com.omnix.assistant.voice.live.LiveMicMode
-import com.omnix.assistant.voice.live.LiveMicMode.BOTH
-import com.omnix.assistant.voice.live.LiveMicMode.EARBUD
 import com.omnix.assistant.voice.live.LiveMicMode.PHONE
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -36,15 +34,6 @@ class TranslatorSwitchesTest {
     @Test
     fun `nothing is missing when the phone hears and translates`() {
         assertNull(gap("en", SpeechPackStatus.INSTALLED))
-    }
-
-    @Test
-    fun `the notice names why another microphone listens`() {
-        for (mode in LiveMicMode.entries) assertNull("$mode", MicNotice.of(mode, mode, headset = true))
-        assertEquals(MicNotice.NO_HEADSET, MicNotice.of(EARBUD, PHONE, headset = false))
-        assertEquals(MicNotice.NO_HEADSET, MicNotice.of(BOTH, PHONE, headset = false))
-        assertEquals(MicNotice.ONE_AT_A_TIME, MicNotice.of(BOTH, PHONE, headset = true))
-        assertEquals(MicNotice.EARBUD_SILENT, MicNotice.of(EARBUD, PHONE, headset = true))
     }
 
     @Test

@@ -90,6 +90,8 @@
     <string name="omnix_translator_offline_go_online">İnternetle çevir</string>
     <string name="omnix_translator_offline_failed">İnternetsiz çevrilemedi.</string>
     <string name="omnix_translator_pack_once">Bir kez, yaklaşık 80 MB. Sonra çeviri internetsiz çalışır.</string>
+    <string name="omnix_translator_text_only">Çeviri yalnızca yazılı olacak</string>
+    <string name="omnix_translator_text_only_why">İnternetsiz telefonda %1$s için ses yok. Sesi ayarlardan indirebilirsiniz.</string>
     <string name="omnix_scenario_say_title">Kendi sözlerinizle söyleyin</string>
     <string name="omnix_scenario_say_example">“Kulaklığım bağlanınca müzik aç”</string>
     <string name="omnix_automations_action_play">Müzik aç</string>

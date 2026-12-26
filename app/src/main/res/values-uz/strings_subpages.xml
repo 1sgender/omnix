@@ -90,6 +90,8 @@
     <string name="omnix_translator_offline_go_online">Internet bilan tarjima qilish</string>
     <string name="omnix_translator_offline_failed">Internetsiz tarjima qilib bo‘lmadi.</string>
     <string name="omnix_translator_pack_once">Bir marta, taxminan 80 MB. Keyin tarjima internetsiz ishlaydi.</string>
+    <string name="omnix_translator_text_only">Tarjima faqat matn bo‘ladi</string>
+    <string name="omnix_translator_text_only_why">Internetsiz telefonda %1$s uchun ovoz yo‘q. Ovozni sozlamalarda yuklab olish mumkin.</string>
     <string name="omnix_scenario_say_title">Oʻz soʻzlaringiz bilan ayting</string>
     <string name="omnix_scenario_say_example">“Quloqchinim ulanganda musiqa qoʻy”</string>
     <string name="omnix_automations_action_play">Musiqa qoʻyish</string>

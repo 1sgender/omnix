@@ -16,6 +16,8 @@ import kotlin.math.sqrt
  *
  * Остальные кадры смешиваются с весом громкости: если телефон в кармане и слышит хуже,
  * больше берётся от наушника, и наоборот. Вес сглаживается, чтобы не было щелчков.
+ *
+ * Сравниваются и складываются звуки одного мгновения: задержку Bluetooth убирает [MicAligner].
  */
 class DualMicMixer(
     private val ownerGateDb: Float = DEFAULT_OWNER_GATE_DB,
@@ -27,8 +29,20 @@ class DualMicMixer(
     @Volatile
     var ttsActive: Boolean = false
 
+    private val aligner = MicAligner()
     private var earbudWeight = 0.5f
     private var hangover = 0
+
+    /** Последний кадр наушника до сведения. */
+    var heardByEarbud = ShortArray(0)
+        private set
+
+    /** В этом кадре говорил владелец (или звучал перевод у него в ухе). */
+    var ownerSpeaks = false
+        private set
+
+    /** На сколько отсчётов наушник отстаёт от телефона; 0 — не измерено или вровень. */
+    val delay: Int get() = aligner.delay
 
     /** Сколько кадров отсечено (для логов и проверки). */
     var gatedFrames: Long = 0
@@ -37,10 +51,13 @@ class DualMicMixer(
     /** Кадры одинаковой длины; возвращает новый кадр. */
     fun mix(phone: ShortArray, earbud: ShortArray): ShortArray {
         val n = minOf(phone.size, earbud.size)
-        val phoneDb = levelDb(phone, n)
-        val earbudDb = levelDb(earbud, n)
+        val (byPhone, byEarbud) = aligner.align(phone.copyOf(n), earbud.copyOf(n))
+        heardByEarbud = byEarbud
+        val phoneDb = levelDb(byPhone)
+        val earbudDb = levelDb(byEarbud)
         val gate = if (ttsActive) echoGateDb else ownerGateDb
         val nearEarbud = earbudDb > minLevelDb && earbudDb - phoneDb > gate
+        ownerSpeaks = nearEarbud
         if (nearEarbud) hangover = hangoverFrames
         if (nearEarbud || hangover > 0) {
             if (!nearEarbud) hangover--
@@ -48,14 +65,14 @@ class DualMicMixer(
             return ShortArray(n)
         }
 
-        val phoneRms = rms(phone, n)
-        val earbudRms = rms(earbud, n)
+        val phoneRms = rms(byPhone, n)
+        val earbudRms = rms(byEarbud, n)
         val total = phoneRms + earbudRms
         val target = if (total > 0.0) (earbudRms / total).toFloat() else 0.5f
         earbudWeight += (target - earbudWeight) * WEIGHT_SMOOTHING
         val w = earbudWeight
         return ShortArray(n) { i ->
-            val v = phone[i] * (1f - w) + earbud[i] * w
+            val v = byPhone[i] * (1f - w) + byEarbud[i] * w
             v.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
         }
     }

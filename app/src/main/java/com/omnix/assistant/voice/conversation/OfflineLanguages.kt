@@ -2,6 +2,7 @@ package com.omnix.assistant.voice.conversation
 
 import android.content.Context
 import com.omnix.assistant.voice.offline.LocalSpeechRecognizer
+import com.omnix.assistant.voice.offline.OfflineSpeechModelStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -30,14 +31,22 @@ enum class OfflineGap {
     }
 }
 
+/** Готов ли телефон переводить пару без интернета. [onlineOnly] — языки, которым интернет нужен всегда. */
+data class OfflineCheck(val gap: OfflineGap?, val onlineOnly: List<String>)
+
 /**
  * Языки, которые телефон понимает и переводит сам. Русский и туркменский распознают модели OMNIX,
  * остальные — скачанный язык Google; переводит модель на телефоне ([OnDeviceTranslator]).
  */
-class OfflineLanguages(context: Context, private val localSpeech: LocalSpeechRecognizer) {
+class OfflineLanguages(
+    context: Context,
+    private val localSpeech: LocalSpeechRecognizer,
+    private val store: OfflineSpeechModelStore,
+    val words: OnDeviceTranslator = OnDeviceTranslator(),
+    private val voices: SystemVoices = SystemVoices(context)
+) {
 
     private val packs = SpeechPacks(context)
-    val words = OnDeviceTranslator()
 
     suspend fun speech(language: String): SpeechPackStatus {
         if (localSpeech.isReady(language)) return SpeechPackStatus.INSTALLED
@@ -47,12 +56,29 @@ class OfflineLanguages(context: Context, private val localSpeech: LocalSpeechRec
 
     suspend fun hears(language: String): Boolean = speech(language) == SpeechPackStatus.INSTALLED
 
-    suspend fun gap(theirs: String?, mine: String): OfflineGap? = OfflineGap.of(
-        theirs = theirs,
-        speech = theirs?.let { speech(it) } ?: SpeechPackStatus.UNKNOWN,
-        translates = words.supports(theirs, mine),
-        wordsReady = words.isDownloaded(theirs, mine)
-    )
+    /** Прозвучит ли перевод на этом языке без интернета. Не узнали — не пугаем. */
+    suspend fun speaks(language: String): Boolean =
+        TranslatorOwnVoice.isInstalled(store, language) || voices.speakOffline(language) != false
+
+    suspend fun check(theirs: String?, mine: String): OfflineCheck {
+        val heard = theirs?.let { speech(it) } ?: SpeechPackStatus.UNKNOWN
+        val gap = OfflineGap.of(theirs, heard, words.supports(theirs, mine), words.isDownloaded(theirs, mine))
+        if (gap != OfflineGap.ONLINE_ONLY) return OfflineCheck(gap, emptyList())
+        val guilty = listOfNotNull(
+            theirs?.takeIf { !words.knows(it) || heard == SpeechPackStatus.UNSUPPORTED },
+            mine.takeUnless(words::knows)
+        )
+        return OfflineCheck(gap, guilty)
+    }
+
+    /**
+     * Открывает модель перевода заранее, чтобы первая фраза не ждала. Без [mayDownload] — только
+     * уже скачанную: выбрав «Без интернета», человек качает сам, кнопкой.
+     */
+    suspend fun warmUp(source: String?, target: String, mayDownload: Boolean) {
+        if (!words.supports(source, target)) return
+        if (mayDownload || words.isDownloaded(source, target)) words.prepare(source, target)
+    }
 
     /** Скачивает распознавание и перевод языка; false — не вышло. */
     suspend fun download(theirs: String, mine: String, onPercent: (Int) -> Unit): Boolean = coroutineScope {

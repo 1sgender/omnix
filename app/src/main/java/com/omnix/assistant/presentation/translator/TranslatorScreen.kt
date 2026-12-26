@@ -98,11 +98,11 @@ import com.omnix.assistant.presentation.settings.OmnixChoiceRow
 import com.omnix.assistant.voice.conversation.ConversationLine
 import com.omnix.assistant.voice.conversation.ConversationProblem
 import com.omnix.assistant.voice.conversation.ConversationState
-import com.omnix.assistant.voice.conversation.MicNotice
 import com.omnix.assistant.voice.conversation.OfflineGap
 import com.omnix.assistant.voice.conversation.Speaker
 import com.omnix.assistant.voice.conversation.SpeechPackUi
 import com.omnix.assistant.voice.conversation.SpeechPacks
+import com.omnix.assistant.voice.conversation.SystemVoices
 import com.omnix.assistant.voice.live.LiveMicMode
 
 /**
@@ -176,10 +176,11 @@ fun TranslatorScreen(
             )
         }
 
-        OmnixPresence(state.offlineGap?.takeIf { it != OfflineGap.DOWNLOAD }) { gap ->
+        // Вместе с языками: пока карточка уходит, названия на ней не пропадают.
+        OmnixPresence(state.offlineGap?.takeIf { it != OfflineGap.DOWNLOAD }?.let { it to state.onlineOnly }) { (gap, onlineOnly) ->
             OfflineGapCard(
                 gap = gap,
-                languageName = languages.firstOrNull { it.code == state.theirLanguage }?.displayName.orEmpty(),
+                languageNames = languages.filter { it.code in onlineOnly }.joinToString { it.displayName },
                 onPickLanguage = { choosingTheirs = true },
                 onGoOnline = { onOffline(false) },
                 modifier = Modifier.padding(start = 20.dp, top = 12.dp, end = 20.dp)
@@ -194,6 +195,11 @@ fun TranslatorScreen(
                 onDownload = onDownloadPack,
                 modifier = Modifier.padding(start = 20.dp, top = 12.dp, end = 20.dp)
             )
+        }
+
+        // Во время разговора об этом говорит сама реплика.
+        OmnixPresence(languages.firstOrNull { state.textOnly && !state.running && it.code == state.myLanguage }) { mine ->
+            TextOnlyCard(mine.displayName, Modifier.padding(start = 20.dp, top = 12.dp, end = 20.dp))
         }
 
         Conversation(
@@ -277,17 +283,35 @@ private fun PackCard(
 
 /** Без интернета перевести нельзя: одна фраза почему и одна кнопка, которая это исправит. */
 @Composable
-private fun OfflineGapCard(gap: OfflineGap, languageName: String, onPickLanguage: () -> Unit, onGoOnline: () -> Unit, modifier: Modifier = Modifier) {
+private fun OfflineGapCard(gap: OfflineGap, languageNames: String, onPickLanguage: () -> Unit, onGoOnline: () -> Unit, modifier: Modifier = Modifier) {
     val pick = gap == OfflineGap.PICK_LANGUAGE
     OmnixStatusCard(
         icon = OmnixOfflineLineIcon,
-        title = if (pick) stringResource(R.string.omnix_translator_offline_pick) else stringResource(R.string.omnix_translator_offline_no_language, languageName),
+        title = if (pick) stringResource(R.string.omnix_translator_offline_pick) else stringResource(R.string.omnix_translator_offline_no_language, languageNames),
         body = stringResource(if (pick) R.string.omnix_translator_offline_pick_why else R.string.omnix_translator_offline_no_language_why),
         modifier = modifier
     ) {
         OmnixPrimaryButton(
             text = stringResource(if (pick) R.string.omnix_translator_offline_pick_button else R.string.omnix_translator_offline_go_online),
             onClick = if (pick) onPickLanguage else onGoOnline,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+/** Перевод будет, но молча: лучше узнать об этом до разговора, чем ждать голос в наушнике. */
+@Composable
+private fun TextOnlyCard(languageName: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    OmnixStatusCard(
+        icon = OmnixVoiceLineIcon,
+        title = stringResource(R.string.omnix_translator_text_only),
+        body = stringResource(R.string.omnix_translator_text_only_why, languageName),
+        modifier = modifier
+    ) {
+        OmnixSecondaryButton(
+            text = stringResource(R.string.omnix_translator_pack_settings),
+            onClick = { runCatching { context.startActivity(SystemVoices.settingsIntent()) } },
             modifier = Modifier.fillMaxWidth()
         )
     }
@@ -389,13 +413,6 @@ private val LiveMicMode.text: Int
         LiveMicMode.PHONE -> R.string.omnix_translator_mic_phone
         LiveMicMode.EARBUD -> R.string.omnix_translator_mic_earbud
         LiveMicMode.BOTH -> R.string.omnix_translator_mic_both
-    }
-
-private val MicNotice.text: Int
-    get() = when (this) {
-        MicNotice.NO_HEADSET -> R.string.omnix_translator_mic_no_headset
-        MicNotice.ONE_AT_A_TIME -> R.string.live_ear_dual_unavailable
-        MicNotice.EARBUD_SILENT -> R.string.live_ear_earbud_unavailable
     }
 
 /** Язык одной стороны; у собеседника есть «Определю сам». */
