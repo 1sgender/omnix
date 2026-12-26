@@ -19,6 +19,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -39,7 +42,19 @@ class LocalSpeechRecognizer @Inject constructor(
     private val dispatchers: CoroutineDispatchers
 ) {
     private val mutex = Mutex()
+
+    /** Свой замок: пока туркменская модель грузится или читает, русские слова не ждут. */
+    private val turkmenMutex = Mutex()
     private var turkmen: OfflineRecognizer? = null
+
+    /**
+     * Туркменская модель — около 200 МБ памяти, а нужна и при русском интерфейсе (фраза, в которой
+     * русская модель не уверена). Без дела она выгружается через [TURKMEN_IDLE_MS].
+     */
+    private val idle = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "omnix-tk-asr-idle").apply { isDaemon = true }
+    }
+    private var idleRelease: ScheduledFuture<*>? = null
     private var russian: OnlineRecognizer? = null
     private var russianHq: OfflineRecognizer? = null
 
@@ -54,7 +69,7 @@ class LocalSpeechRecognizer @Inject constructor(
      * Текст фразы или null, если модели нет, она не загрузилась или ничего не услышала.
      * Тяжёлая работа идёт вне главного потока.
      */
-    suspend fun transcribe(samples: ShortArray, languageHint: String): String? = mutex.withLock {
+    suspend fun transcribe(samples: ShortArray, languageHint: String): String? = lockOf(languageHint).withLock {
         withContext(dispatchers.default) {
             try {
                 val floats = FloatArray(samples.size) { samples[it] / PCM_SCALE }
@@ -80,13 +95,16 @@ class LocalSpeechRecognizer @Inject constructor(
      * Грузит в потоке вызывающего (фоновый scope), без переключения диспетчера под замком.
      */
     fun prewarm(languageHint: String) {
-        if (!mutex.tryLock()) return
+        val lock = lockOf(languageHint)
+        if (!lock.tryLock()) return
         try {
             load(languageHint)
         } finally {
-            mutex.unlock()
+            lock.unlock()
         }
     }
+
+    private fun lockOf(languageHint: String): Mutex = if (languageHint == LANG_TK) turkmenMutex else mutex
 
     private fun load(languageHint: String) {
         when (languageHint) {
@@ -117,16 +135,35 @@ class LocalSpeechRecognizer @Inject constructor(
     }
 
     /** Освободить модели (нехватка памяти, удаление пакета). */
-    suspend fun release() = mutex.withLock {
-        turkmen?.release()
-        turkmen = null
-        russian?.release()
-        russian = null
-        russianHq?.release()
-        russianHq = null
+    suspend fun release() {
+        turkmenMutex.withLock {
+            turkmen?.release()
+            turkmen = null
+        }
+        mutex.withLock {
+            russian?.release()
+            russian = null
+            russianHq?.release()
+            russianHq = null
+        }
+    }
+
+    private fun releaseTurkmenWhenIdle() {
+        idleRelease?.cancel(false)
+        idleRelease = idle.schedule({
+            if (turkmenMutex.tryLock()) {
+                try {
+                    turkmen?.release()
+                    turkmen = null
+                } finally {
+                    turkmenMutex.unlock()
+                }
+            }
+        }, TURKMEN_IDLE_MS, TimeUnit.MILLISECONDS)
     }
 
     private fun decodeTurkmen(samples: FloatArray): String? {
+        releaseTurkmenWhenIdle()
         val recognizer = turkmen ?: createTurkmen()?.also { turkmen = it } ?: return null
         val stream = recognizer.createStream()
         try {
@@ -253,5 +290,6 @@ class LocalSpeechRecognizer @Inject constructor(
         private const val FEATURE_DIM = 80
         private const val PCM_SCALE = 32768f
         private const val THREADS = 2
+        private const val TURKMEN_IDLE_MS = 300_000L
     }
 }

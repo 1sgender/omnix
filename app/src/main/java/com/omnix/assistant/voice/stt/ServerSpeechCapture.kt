@@ -40,7 +40,7 @@ class ServerSpeechCapture @Inject constructor(
     @ApplicationContext private val context: Context,
     private val api: OmnixApiClient,
     private val local: LocalSpeechRecognizer,
-    /** Язык фразы по звуку: человек мог сказать её не на языке интерфейса. */
+    /** Язык фразы по звуку: английскую речь он узнаёт, туркменскую — нет ([RussianOrTurkmen]). */
     private val languageDetector: SpokenLanguageDetector,
     /** Пакеты моделей: туркменская модель докачивается, если её ещё нет. */
     private val modelStore: com.omnix.assistant.voice.offline.OfflineSpeechModelStore,
@@ -64,7 +64,7 @@ class ServerSpeechCapture @Inject constructor(
      * @param languageHint код языка для Whisper, например «tk».
      * @param prompt подсказка Whisper (слово вызова, названия функций); без личных данных.
      * @param onLevel громкость 0..1 для индикатора на экране.
-     * @param onWords слова, пока человек ещё говорит (русский, если есть улучшенная модель).
+     * @param onWords слова, пока человек ещё говорит (если на телефоне есть улучшенная русская модель).
      * @param audioSource канал со звуком (PCM 16 кГц, моно) вместо своего микрофона: фраза,
      *  которой перебили OMNIX, — микрофон уже держит слушатель перебивания. Канал закрывает вызывающий.
      */
@@ -79,15 +79,17 @@ class ServerSpeechCapture @Inject constructor(
     ): Outcome = withContext(Dispatchers.IO) {
         prewarm(languageHint)
         coroutineScope {
-            val words = liveWords(this, languageHint, onWords)
+            val reader = PhraseReader(languageHint)
+            val words = liveWords(this, reader, onWords)
             val ear = Ear(
                 language = languageHint,
                 prompt = prompt,
+                reader = reader,
                 words = words,
                 segmenter = UtteranceSegmenter(
                     SAMPLE_RATE,
                     // Слова видны сразу, и законченную команду выполняют раньше ([CommandPace]) — думать вслух можно дольше.
-                    endSilenceMs = if (words != null) SpeechRecognizerManager.COMPLETE_SILENCE_MS.toInt() else END_OF_PHRASE_SILENCE_MS,
+                    endSilenceMs = if (hasBestRussian(languageHint)) SpeechRecognizerManager.COMPLETE_SILENCE_MS.toInt() else END_OF_PHRASE_SILENCE_MS,
                     // Начал говорить сразу после «Омни» — первые слова не должны сойти за фоновый шум.
                     floorWindowMs = NOISE_WINDOW_MS
                 ),
@@ -123,10 +125,12 @@ class ServerSpeechCapture @Inject constructor(
         coroutineScope {
             val said = StringBuilder()
             fun with(phrase: String) = if (said.isEmpty()) phrase else "$said $phrase"
-            val words = liveWords(this, languageHint) { onWords(with(it)) }
+            val reader = PhraseReader(languageHint)
+            val words = liveWords(this, reader) { onWords(with(it)) }
             val ear = Ear(
                 language = languageHint,
                 prompt = null,
+                reader = reader,
                 words = words,
                 segmenter = UtteranceSegmenter(
                     SAMPLE_RATE,
@@ -155,17 +159,44 @@ class ServerSpeechCapture @Inject constructor(
         }
     }
 
-    private fun liveWords(scope: CoroutineScope, language: String, onWords: (String) -> Unit): LiveWords? =
-        if (hasBestRussian(language)) {
-            LiveWords(scope, { local.transcribe(enhance(it), language) }, SystemClock::elapsedRealtime, onWords)
+    private fun liveWords(scope: CoroutineScope, reader: PhraseReader, onWords: (String) -> Unit): LiveWords? =
+        if (knowsBoth() || hasBestRussian(reader.language)) {
+            LiveWords(scope, { samples, whole -> reader.read(enhance(samples), whole) }, SystemClock::elapsedRealtime, onWords)
         } else {
             null
         }
+
+    private val bilingual = RussianOrTurkmen(local::transcribe)
+
+    /** Обе модели на телефоне: язык фразы не зависит от языка интерфейса. */
+    private fun knowsBoth(): Boolean = local.gigaAmReady() && local.isReady(RecognitionRouting.LANG_ON_DEVICE_ONLY)
+
+    /** В этом запуске говорили по-туркменски: вторую модель стоит грузить, пока человек ещё говорит. */
+    @Volatile
+    private var turkmenHeard = false
+
+    /** Читает фразу по ходу речи и помнит, что и на каком языке прочитано последним. */
+    private inner class PhraseReader(val language: String) {
+        @Volatile
+        var last: RussianOrTurkmen.Phrase? = null
+            private set
+
+        suspend fun read(samples: ShortArray, whole: Boolean): String? {
+            val phrase = when {
+                !knowsBoth() -> local.transcribe(samples, language)?.let { RussianOrTurkmen.Phrase(it, language, sure = true) }
+                whole -> bilingual.read(samples, language)
+                else -> bilingual.readSoFar(samples, language)
+            }
+            last = phrase
+            return phrase?.text?.takeIf { it.isNotEmpty() }
+        }
+    }
 
     /** Одно прослушивание: язык, нарезка на фразы и знак, что человек сам закончил. */
     private class Ear(
         val language: String,
         val prompt: String?,
+        val reader: PhraseReader,
         val words: LiveWords?,
         val segmenter: UtteranceSegmenter,
         val onLevel: (Float) -> Unit,
@@ -190,9 +221,34 @@ class ServerSpeechCapture @Inject constructor(
         when (val captured = segment(ear, waitForSpeechMs, readFrame)) {
             Captured.Busy -> Outcome.MicrophoneBusy
             Captured.Quiet -> Outcome.Silence
-            is Captured.Speech ->
-                recognizeOnPhoneThenServer(enhance(captured.samples), ear.language, ear.prompt, ready = captured.text)
+            is Captured.Speech -> {
+                val ready = ear.reader.last?.takeIf { it.text == captured.text }
+                val samples = enhance(captured.samples)
+                if (knowsBoth()) {
+                    recognizeEitherLanguage(samples, ear.prompt, ready ?: bilingual.read(samples, ear.language))
+                } else {
+                    recognizeOnPhoneThenServer(samples, ear.language, ear.prompt, ready = ready?.text)
+                }
+            }
         }
+
+    /** Русский и туркменский — на телефоне; на третий язык похоже только то, что не похоже на них. */
+    private suspend fun recognizeEitherLanguage(
+        samples: ShortArray,
+        prompt: String?,
+        phrase: RussianOrTurkmen.Phrase
+    ): Outcome {
+        if (!phrase.sure) {
+            val detected = runCatching { languageDetector.detect(samples, SAMPLE_RATE) }.getOrNull()
+            val other = RecognitionRouting.thirdLanguage(detected, samples.size * 1000L / SAMPLE_RATE, phrase.text.isNotEmpty())
+            if (other != null) {
+                Log.i(TAG, "phrase language $other")
+                (recognizeOnServer(samples, other, prompt, fallback = null) as? Outcome.Heard)?.let { return it }
+            }
+        }
+        if (phrase.language == RecognitionRouting.LANG_ON_DEVICE_ONLY) turkmenHeard = true
+        return if (phrase.text.length < MIN_TEXT_CHARS) Outcome.Silence else Outcome.Heard(phrase.text)
+    }
 
     /** Модели грузятся, пока человек говорит; listen их не ждёт (тишина не задерживается). */
     private val warmScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -205,7 +261,11 @@ class ServerSpeechCapture @Inject constructor(
     private fun prewarm(languageHint: String) {
         warmScope.launch {
             runCatching { local.prewarm(languageHint) }
-            if (languageHint != RecognitionRouting.LANG_RU) runCatching { languageDetector.prewarm() }
+            if (knowsBoth()) {
+                if (languageHint != RecognitionRouting.LANG_RU) runCatching { local.prewarm(RecognitionRouting.LANG_RU) }
+                if (turkmenHeard) runCatching { local.prewarm(RecognitionRouting.LANG_ON_DEVICE_ONLY) }
+            }
+            if (languageHint != RecognitionRouting.LANG_RU || turkmenHeard) runCatching { languageDetector.prewarm() }
         }
     }
 
@@ -257,8 +317,17 @@ class ServerSpeechCapture @Inject constructor(
         // Модель на телефоне не справилась (или её нет) — переспрашиваем сервер; без сервера
         // отдаём то, что услышал телефон.
         val fallback = localText?.takeIf { it.length >= MIN_TEXT_CHARS }?.let { Outcome.Heard(it) }
+        return recognizeOnServer(samples, hint, prompt, fallback)
+    }
+
+    private suspend fun recognizeOnServer(
+        samples: ShortArray,
+        language: String,
+        prompt: String?,
+        fallback: Outcome.Heard?
+    ): Outcome {
         pairAccess.blockedMessage(com.omnix.assistant.agent.decision.CloudUse.FULL)?.let { return fallback ?: Outcome.Failed(it) }
-        return when (val stt = api.transcribe(SpeechUpload.encode(samples, SAMPLE_RATE, context.cacheDir), hint, prompt)) {
+        return when (val stt = api.transcribe(SpeechUpload.encode(samples, SAMPLE_RATE, context.cacheDir), language, prompt)) {
             is Resource.Success -> {
                 val text = stt.data.text.trim()
                 if (text.length < MIN_TEXT_CHARS) fallback ?: Outcome.Silence else Outcome.Heard(text)

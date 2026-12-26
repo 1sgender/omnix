@@ -47,6 +47,14 @@ internal object VoiceSegments {
         return result
     }
 
+    /**
+     * Куски очередной фразы ответа. Ответ звучит по предложению, и короткое без особых букв
+     * («Size kömek ederin.») уходило другому голосу посреди туркменского ответа. Неясное
+     * предложение читает тот же голос, что и ответ до него ([answer]); null — ответ начинается.
+     */
+    fun next(text: String, answer: AppLanguage?, app: AppLanguage = AppLanguage.current()): List<VoiceSegment> =
+        split(text, answer ?: app)
+
     /** Промежутки между цитатами («». », « ») голосу отдавать нечего. */
     private fun MutableList<VoiceSegment>.addSpoken(raw: String, language: AppLanguage) {
         val text = raw.trim().trimStart('.', ',', ';', ' ')

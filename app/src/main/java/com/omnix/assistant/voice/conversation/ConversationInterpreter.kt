@@ -23,6 +23,7 @@ import com.omnix.assistant.voice.offline.LocalSpeechRecognizer
 import com.omnix.assistant.voice.offline.OfflineSpeechModelStore
 import com.omnix.assistant.voice.offline.OfflineSpeechModels
 import com.omnix.assistant.voice.stt.RecognitionRouting
+import com.omnix.assistant.voice.stt.RussianOrTurkmen
 import com.omnix.assistant.voice.stt.SpokenLanguageDetector
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
@@ -516,6 +517,7 @@ class ConversationInterpreter @Inject constructor(
         scope.launch(Dispatchers.Default) {
             runCatching { languageDetector.prewarm() }
             if (theirs != null && localSpeech.isReady(theirs)) runCatching { localSpeech.prewarm(theirs) }
+            if (hearsBothOnPhone()) runCatching { localSpeech.prewarm(resolver.mine) }
         }
     }
 
@@ -530,6 +532,24 @@ class ConversationInterpreter @Inject constructor(
         val theirs = resolver.theirs
         if (!PhraseRoute.needsLanguage(mine, theirs)) return PhraseRoute.SERVER
         return PhraseRoute.of(mine, theirs, languageDetector.detect(utterance, SAMPLE_RATE))
+    }
+
+    private val russianOrTurkmen = RussianOrTurkmen(localSpeech::transcribe)
+
+    /** Разговор русского с туркменским: обе речи понимает телефон, чья фраза — видно по тексту. */
+    private fun hearsBothOnPhone(): Boolean =
+        setOf(resolver.mine, resolver.theirs) == setOf(RecognitionRouting.LANG_RU, RecognitionRouting.LANG_ON_DEVICE_ONLY) &&
+            localSpeech.gigaAmReady() && localSpeech.isReady(RecognitionRouting.LANG_ON_DEVICE_ONLY)
+
+    private suspend fun hearByRoute(utterance: ShortArray): Phrase? {
+        val route = routeOf(utterance)
+        if (route != PhraseRoute.SERVER && stopIfAsked(utterance)) return null
+        return when (route) {
+            PhraseRoute.MINE -> null
+            PhraseRoute.TURKMEN_ON_PHONE -> hearTurkmen(utterance)
+            PhraseRoute.SERVER -> hearAnyLanguage(utterance)
+            PhraseRoute.PHONE -> hearOffline(utterance)
+        }
     }
 
     /**
@@ -617,14 +637,11 @@ class ConversationInterpreter @Inject constructor(
         val now = busy.incrementAndGet()
         _state.update { it.copy(working = now > 0) }
         try {
-            val route = routeOf(utterance)
-            if (route != PhraseRoute.SERVER && stopIfAsked(utterance)) return null
-            val phrase = when (route) {
-                PhraseRoute.MINE -> null
-                PhraseRoute.TURKMEN_ON_PHONE -> hearTurkmen(utterance)
-                PhraseRoute.SERVER -> hearAnyLanguage(utterance)
-                PhraseRoute.PHONE -> hearOffline(utterance)
-            } ?: return null
+            val phrase = if (hearsBothOnPhone()) {
+                russianOrTurkmen.read(utterance, resolver.theirs ?: resolver.mine).let { Phrase(it.text, it.language) }
+            } else {
+                hearByRoute(utterance) ?: return null
+            }
             val text = phrase.text.trim()
             if (text.length < 2) return null
             // «Стоп», «хватит», «bes» на своём языке выключают переводчик голосом.
