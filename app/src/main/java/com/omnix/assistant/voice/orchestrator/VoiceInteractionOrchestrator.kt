@@ -232,6 +232,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
     private var followUpWindowJob: Job? = null
     private val standbyMediaRoute = com.omnix.assistant.voice.audio.StandbyMediaRoute()
     private var mediaRouteJob: Job? = null
+    private var standbyRouteJob: Job? = null
     private var mediaRouteCallbackRegistered = false
     private val mediaRouteCallback = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configs: MutableList<android.media.AudioPlaybackConfiguration>?) {
@@ -681,12 +682,8 @@ class VoiceInteractionOrchestrator @Inject constructor(
         toolExecutor.clearPendingConfirmation()
         isProcessingQuery.set(false)
 
-        // EAR-MODE (speaker): возврат в STANDBY — это и есть «return idle» для
-        // аудио: коммуникационный режим/SCO не живут дольше сессии переводчика.
-        // Владелец 2026-12-07: пока играет видео, режим звонка не держим ([StandbyMediaRoute]).
-        routeForStandby(standbyMediaRoute.enterStandby(mediaPlaying()))
-
         _currentMode.value = OrchestratorMode.STANDBY_WAKE_WORD
+        enterStandbyRoute()
         _assistantState.value = VoiceAssistantState.Idle
         speechRecognizerManager.stopListening()
         wakeWordEngine.start()
@@ -694,10 +691,22 @@ class VoiceInteractionOrchestrator @Inject constructor(
         scheduleMediaRouteCheck()
     }
 
-    /** Звучит ли сейчас видео или музыка (любое приложение). */
-    private fun mediaPlaying(): Boolean =
-        runCatching { (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).isMusicActive }
-            .getOrDefault(false)
+    /**
+     * EAR-MODE (speaker): возврат в STANDBY — это и есть «return idle» для аудио:
+     * коммуникационный режим/SCO не живут дольше сессии переводчика. Владелец 2026-12-07:
+     * пока играет видео, режим звонка не держим ([StandbyMediaRoute]).
+     *
+     * «Играет ли звук» спрашиваем не из потока экрана. Если за это время человек уже позвал
+     * OMNIX, маршрут выбирает [startCommandListening].
+     */
+    private fun enterStandbyRoute() {
+        standbyRouteJob?.cancel()
+        standbyRouteJob = scope.launch {
+            val playing = bluetoothAudioRouter.isMediaPlaying()
+            if (_currentMode.value != OrchestratorMode.STANDBY_WAKE_WORD) return@launch
+            routeForStandby(standbyMediaRoute.enterStandby(playing))
+        }
+    }
 
     /**
      * Маршрут ожидания «Омни»: тихо — микрофон наушника (режим гарнитуры), играет видео или
@@ -730,12 +739,19 @@ class VoiceInteractionOrchestrator @Inject constructor(
                 delay(MEDIA_ROUTE_POLL_MS)
                 if (!isServiceActive || _currentMode.value != OrchestratorMode.STANDBY_WAKE_WORD) return@launch
                 if (!bluetoothAudioRouter.isHeadsetConnected()) return@launch
-                if (standbyMediaRoute.observe(mediaPlaying())) {
+                val playing = bluetoothAudioRouter.isMediaPlaying()
+                if (_currentMode.value != OrchestratorMode.STANDBY_WAKE_WORD) return@launch
+                if (standbyMediaRoute.observe(playing)) {
                     val media = standbyMediaRoute.mediaMode
                     Log.i(TAG, "standby route: media=$media -> ${if (media) "phone mic, full-quality sound" else "earbud mic"}")
                     wakeWordEngine.stop()
                     routeForStandby(media)
-                    if (_currentMode.value == OrchestratorMode.STANDBY_WAKE_WORD) wakeWordEngine.start()
+                    // Отдельной задачей: само переключение будит плееры и отменяет эту проверку,
+                    // а «Омни» обязан снова слушать.
+                    scope.launch {
+                        bluetoothAudioRouter.awaitRouted()
+                        if (_currentMode.value == OrchestratorMode.STANDBY_WAKE_WORD) wakeWordEngine.start()
+                    }
                     return@launch
                 }
             }
@@ -1049,12 +1065,13 @@ class VoiceInteractionOrchestrator @Inject constructor(
     }
 
     /**
-     * Слушаем команду. Если ожидание шло в режиме «медиа» (звук в полном качестве, «Омни»
-     * слушал микрофон телефона), команду берём микрофоном наушника: музыка уже на паузе, а
-     * телефон может лежать в кармане. Распознаватель стартует, когда микрофон наушника готов.
+     * Слушаем команду. С наушниками команду берём их микрофоном, даже если ожидание шло в
+     * режиме «медиа» (звук в полном качестве, «Омни» слушал микрофон телефона): музыка уже на
+     * паузе, а телефон может лежать в кармане. Распознаватель стартует, когда микрофон наушника
+     * готов; уже включённый микрофон ожидания не добавляет.
      */
     private fun startCommandListening() {
-        if (!standbyMediaRoute.mediaMode || !bluetoothAudioRouter.checkHeadsetConnection()) {
+        if (!bluetoothAudioRouter.isHeadsetConnected() || com.omnix.assistant.voice.conversation.TranslatorMicHold.held) {
             speechRecognizerManager.startListening()
             return
         }
@@ -2011,7 +2028,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
         if (mode != OrchestratorMode.TTS_SPEAKING && mode != OrchestratorMode.AWAITING_CONFIRMATION) return
         // Без наушников ответ идёт из динамика телефона, и микрофон слышит самого OMNIX:
         // «перебивание» срабатывало на собственный голос и обрывало ответ.
-        if (!headsetOutputConnected()) return
+        if (!bluetoothAudioRouter.isHeadsetConnected()) return
         speakingStartedAt = latencyMetrics.nowMs()
         bargeInStartJob?.cancel()
         bargeInStartJob = scope.launch {
@@ -2033,18 +2050,6 @@ class VoiceInteractionOrchestrator @Inject constructor(
             bargeInListener = listener
         }
     }
-
-    private fun headsetOutputConnected(): Boolean = runCatching {
-        val am = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
-        am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).any {
-            it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-                it.type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET ||
-                it.type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
-                it.type == android.media.AudioDeviceInfo.TYPE_USB_HEADSET ||
-                (android.os.Build.VERSION.SDK_INT >= 31 && it.type == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET)
-        }
-    }.getOrDefault(true)
 
     /** OMNIX договорил (или его остановили): слушать перебивание больше не нужно. */
     private fun onSpeechStoppedForBargeIn() {

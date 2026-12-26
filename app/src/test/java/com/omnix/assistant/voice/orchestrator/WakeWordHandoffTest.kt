@@ -27,6 +27,7 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.Runs
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -112,6 +113,8 @@ class WakeWordHandoffTest {
         every { bluetooth.routeAudioToEarbud() } just Runs
         every { bluetooth.checkHeadsetConnection() } returns false
         every { bluetooth.isHeadsetConnected() } returns false
+        coEvery { bluetooth.isMediaPlaying() } returns false
+        coEvery { bluetooth.awaitRouted() } just Runs
         every { toolExecutor.clearPendingConfirmation() } just Runs
         every { bluetooth.isHeadsetPlugged } returns MutableStateFlow(false)
         every { getSettings() } returns flowOf(VoiceSettings())
@@ -211,6 +214,70 @@ class WakeWordHandoffTest {
         assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
         verify { engine.stop() }
         verify(exactly = 1) { stt.startListening() }
+    }
+
+    /** 26.12: первые слова команды не должны уйти в микрофон телефона, пока включается наушник. */
+    @Test
+    fun `с наушниками запись команды начинается, когда готов их микрофон`() = runTest {
+        every { bluetooth.isHeadsetConnected() } returns true
+        val micReady = CompletableDeferred<Boolean>()
+        coEvery { bluetooth.awaitEarbudMic(any()) } coAnswers { micReady.await() }
+        buildOrchestrator()
+        every { latency.nowMs() } returns 0L
+        runCurrent()
+        orchestrator.startServicePipeline()
+        runCurrent()
+
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        verify(exactly = 0) { stt.startListening() }
+
+        micReady.complete(true)
+        runCurrent()
+        verify(exactly = 1) { stt.startListening() }
+        every { tts.stop() } just Runs
+        orchestrator.stopServicePipeline()
+    }
+
+    /** Ответ «играет ли музыка» пришёл, когда человек уже говорит: наушник не отбираем. */
+    @Test
+    fun `поздний ответ о музыке не сбивает маршрут начатой команды`() = runTest {
+        every { bluetooth.isHeadsetConnected() } returns true
+        every { bluetooth.checkHeadsetConnection() } returns true
+        coEvery { bluetooth.awaitEarbudMic(any()) } returns true
+        val playing = CompletableDeferred<Boolean>()
+        coEvery { bluetooth.isMediaPlaying() } coAnswers { playing.await() }
+        buildOrchestrator()
+        every { latency.nowMs() } returns 0L
+        runCurrent()
+        orchestrator.startServicePipeline()
+        runCurrent()
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+
+        playing.complete(true)
+        runCurrent()
+        verify(exactly = 0) { bluetooth.routeAudioToSpeaker() }
+        verify(exactly = 1) { stt.startListening() }
+        every { tts.stop() } just Runs
+        orchestrator.stopServicePipeline()
+    }
+
+    /** Играет видео — ожидание «Омни» снимает режим звонка, звук в наушниках остаётся полным. */
+    @Test
+    fun `в ожидании при звучащем видео маршрут обычный`() = runTest {
+        every { bluetooth.isHeadsetConnected() } returns true
+        every { bluetooth.checkHeadsetConnection() } returns true
+        coEvery { bluetooth.isMediaPlaying() } returns true
+        buildOrchestrator()
+        runCurrent()
+        orchestrator.startServicePipeline()
+        runCurrent()
+
+        verify(exactly = 1) { bluetooth.routeAudioToSpeaker() }
+        every { tts.stop() } just Runs
+        orchestrator.stopServicePipeline()
     }
 
     @Test
