@@ -42,6 +42,7 @@ import com.omnix.assistant.data.remote.NetworkErrorMessages
 import com.omnix.assistant.domain.chat.FollowUp
 import com.omnix.assistant.domain.files.ChatAttachmentCodec
 import com.omnix.assistant.domain.files.ChatImageCodec
+import com.omnix.assistant.domain.models.MessageRole
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -256,6 +257,9 @@ class ExecutionDecisionEngine @Inject constructor(
         /** Инструменты, которые меняют или читают сам телефон. */
         private val PHONE_TOOLS = listOf("device.", "system.")
         private const val FORGET_TOOL = "memory.forget"
+
+        /** Столько букв бывает у обрывка фразы: «та», «угу», «ну». */
+        private const val SCRAP_LETTERS = 3
 
         /** Исходы инструментов, о которых OMNIX сообщает обычным ответом, а не ошибкой. */
         val CONVERSATIONAL_TOOL_OUTCOMES = setOf(
@@ -1118,6 +1122,18 @@ class ExecutionDecisionEngine @Inject constructor(
     // =====================================================================
     // PRIORITY 3 — Cloud AI (+ privacy gate)
     // =====================================================================
+    /**
+     * Из сказанного вслух расслышан один обрывок. ИИ угадывает по нему действие: «та» он принял
+     * за «включи музыку» (26.12). Известные короткие команды до ИИ не доходят, а короткий ответ
+     * на вопрос самого OMNIX («Включить?» — «да») обрывком не считается.
+     */
+    private fun isScrap(request: ExecutionRequest): Boolean {
+        if (request.source != RequestSource.VOICE || request.text.any(Char::isDigit)) return false
+        if (request.text.count(Char::isLetter) > SCRAP_LETTERS) return false
+        val asked = request.history.lastOrNull { it.role == MessageRole.ASSISTANT }?.text ?: return true
+        return '?' !in asked || asked == texts.local(ApiErrorTexts.Local.HEARD_ONLY_A_SCRAP)
+    }
+
     private suspend fun runCloud(
         request: ExecutionRequest,
         routing: CommandRoutingResult,
@@ -1203,6 +1219,10 @@ class ExecutionDecisionEngine @Inject constructor(
                 llmPlan?.let { plan -> messengerCheck.refusal(request.text, plan.steps.map { it.toolCall.toolId }) }?.let { why ->
                     Log.i(TAG, "route=BLOCKED reason=MESSENGER_CANNOT_WRITE")
                     return messengerText(request, why)
+                }
+                if (llmPlan != null && isScrap(request)) {
+                    Log.i(TAG, "route=BLOCKED reason=ONLY_A_SCRAP_WAS_HEARD")
+                    return ExecutionResult.ClarificationRequired(texts.local(ApiErrorTexts.Local.HEARD_ONLY_A_SCRAP))
                 }
                 // «Сделай ярче экран на компьютере»: ИИ знает только инструменты телефона (23.12).
                 if (llmPlan != null && PcCommand.isAboutPc(request.text) &&

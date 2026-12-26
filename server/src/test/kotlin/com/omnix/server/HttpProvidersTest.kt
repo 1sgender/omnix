@@ -16,9 +16,14 @@ import com.omnix.server.provider.TransportException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -106,6 +111,25 @@ class HttpProvidersTest {
         assertEquals("openai/gpt-oss-20b", body["model"]!!.jsonPrimitive.content)
         assertEquals("low", body["reasoning_effort"]!!.jsonPrimitive.content)
         assertEquals("openai/gpt-oss-20b", result.model)
+    }
+
+    @Test
+    fun `gpt-oss thoughts never reach the person`() = runBlocking {
+        fun answer(text: String) = HttpTransportResponse(
+            200, buildJsonObject { putJsonArray("choices") { addJsonObject { putJsonObject("message") { put("role", "assistant"); put("content", text) } } } }.toString()
+        )
+        val oss = config(ProviderId.GROQ).copy(model = "openai/gpt-oss-120b")
+        val leaked = "User says \"угу\".We need to respond in Russian.Чем помочь?"
+
+        val transport = FakeTransport(answer(leaked))
+        val req = request().copy(history = listOf(ProviderMessage("user", "угу"), ProviderMessage("assistant", leaked)))
+        val result = GroqProvider(oss, transport, json).execute(req) as ProviderResult.Success
+        assertEquals("Чем помочь?", result.text)
+        val sent = json.parseToJsonElement(transport.captured!!.body).jsonObject["messages"]!!.jsonArray
+        assertEquals("Чем помочь?", sent[2].jsonObject["content"]!!.jsonPrimitive.content)
+
+        val nothing = GroqProvider(oss, FakeTransport(answer("User says \"та\".We need to respond.")), json).execute(request())
+        assertTrue((nothing as ProviderResult.Failure).detail.startsWith("empty completion"))
     }
 
     @Test

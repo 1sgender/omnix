@@ -352,7 +352,11 @@ abstract class BaseHttpProvider(
      * protected-видимость нелегально экспонировала бы file-private [OaiMessage].
      */
     private fun buildOpenAiMessages(request: ProviderRequest): List<OaiMessage> {
-        val historyMsgs = request.history.map { OaiMessage(it.role, it.content) }
+        // Прошлый ответ с мыслями модель повторяет как образец.
+        val historyMsgs = request.history.map { turn ->
+            val said = if (turn.role == "assistant") LeakedThoughts.strip(turn.content).ifBlank { turn.content } else turn.content
+            OaiMessage(turn.role, said)
+        }
         val trimmed = trimHistoryForBudget(historyMsgs)
         return buildList {
             add(OaiMessage("system", request.systemPrompt))
@@ -438,8 +442,18 @@ class GroqProvider(
 
     override fun parseSuccess(body: String) = parseOpenAiCompatible(body, config.model)
 
-    override fun adjustSuccess(result: ProviderResult, request: ProviderRequest): ProviderResult =
-        if (result is ProviderResult.Success) result.copy(model = modelFor(request)) else result
+    override fun adjustSuccess(result: ProviderResult, request: ProviderRequest): ProviderResult {
+        if (result !is ProviderResult.Success) return result
+        val model = modelFor(request)
+        if (!model.contains("gpt-oss") || request.jsonAnswer) return result.copy(model = model)
+        val text = LeakedThoughts.strip(result.text)
+        if (text != result.text) logger?.warn("model thoughts removed", "requestId" to request.requestId, "model" to model)
+        return if (text.isEmpty()) {
+            ProviderResult.Failure(kind = ProviderFailureKind.UNKNOWN, detail = "$EMPTY_COMPLETION thoughts only")
+        } else {
+            result.copy(model = model, text = text)
+        }
+    }
 
     private fun modelFor(request: ProviderRequest): String = request.smallGroqModel ?: config.model
 }

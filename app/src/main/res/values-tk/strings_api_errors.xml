@@ -40,4 +40,5 @@
     <string name="api_err_cloud_needed_file">Faýllary we suratlary bulut okaýar, häzir ol jogap bermeýär. Internedi ýa-da VPN-i barlaň we gaýtalaň — faýly täzeden goşmak gerek däl.</string>
     <string name="api_err_cloud_needed_action">Muny etmek üçin maňa bulut gerek, häzir ol jogap bermeýär. Internedi ýa-da VPN-i barlaň we gaýtalaň.</string>
     <string name="api_err_cloud_needed_facts">Bulut häzir jogap bermeýär, onsuz atlary we seneleri garyşdyryp bilerin. Internedi ýa-da VPN-i barlaň we gaýtalaň — takyk jogap bererin.</string>
+    <string name="api_err_heard_only_a_scrap">Eşitmedim. Gaýtalap bilersiňizmi?</string>
 </resources>

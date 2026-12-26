@@ -894,6 +894,30 @@ class ExecutionDecisionEngineTest {
         assertEquals(1, tool.calls)
     }
 
+    /** 26.12: наушник донёс «та», ИИ решил «включи музыку», и владелец услышал отказ плеера. */
+    @Test
+    fun `a scrap of speech asks again instead of acting`() = runBlocking {
+        val again = ApiErrorTexts.Russian.local(ApiErrorTexts.Local.HEARD_ONLY_A_SCRAP)
+        suspend fun ask(text: String, source: RequestSource = RequestSource.VOICE, before: String? = null): Pair<ExecutionResult, Int> {
+            val tool = ScriptedTool("device.volume", result = ToolExecutionResult.success("Громкость 50"))
+            val engine = buildEngine(
+                tools = setOf(tool),
+                cloudAi = FakeCloudAi(Resource.Success("""{"tool":"device.volume"}""")),
+                agent = FakeAgent(plan = null, planForLlmOutput = simplePlan())
+            )
+            val history = listOfNotNull(before?.let { Message(role = MessageRole.ASSISTANT, text = it) })
+            return engine.execute(request(text, source).copy(history = history)) to tool.calls
+        }
+
+        for (scrap in listOf("та", "Угу.", "ну")) {
+            assertEquals(scrap, ExecutionResult.ClarificationRequired(again) to 0, ask(scrap))
+        }
+        assertEquals("переспросили — и снова обрывок", 0, ask("та", before = again).second)
+        assertEquals("ответ на вопрос OMNIX", 1, ask("ага", before = "Сделать громче?").second)
+        assertEquals("в чате человек видит, что пишет", 1, ask("ещё", source = RequestSource.CHAT).second)
+        assertEquals("слова уже хватает", 1, ask("погромче").second)
+    }
+
     /** Владелец, 23.12: память не удаляется сама — ИИ не вправе решить это за человека. */
     @Test
     fun `the AI cannot delete memory even when asked`() = runBlocking {

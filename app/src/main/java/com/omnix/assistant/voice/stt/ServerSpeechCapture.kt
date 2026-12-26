@@ -225,8 +225,14 @@ class ServerSpeechCapture @Inject constructor(
             is Captured.Speech -> {
                 val ready = ear.reader.last?.takeIf { it.text == captured.text }
                 val samples = enhance(captured.samples)
+                // Слов в журнале нет, только числа: по ним видно, почему фразу расслышали плохо.
+                val loudness = UtteranceSegmenter.rms(captured.samples).toInt()
+                val seconds = captured.samples.size / SAMPLE_RATE.toFloat()
+                Log.i(TAG, "phrase | seconds=$seconds | startedAfterMs=${captured.startedAfterMs} | loudness=$loudness")
                 if (knowsBoth()) {
-                    recognizeEitherLanguage(samples, ear.prompt, ready ?: bilingual.read(samples, ear.language))
+                    val phrase = ready ?: bilingual.read(samples, ear.language)
+                    Log.i(TAG, "phrase | language=${phrase.language} | sure=${phrase.sure} | letters=${phrase.text.count(Char::isLetter)}")
+                    recognizeEitherLanguage(samples, ear.prompt, phrase)
                 } else {
                     recognizeOnPhoneThenServer(samples, ear.language, ear.prompt, ready = ready?.text)
                 }
@@ -344,8 +350,11 @@ class ServerSpeechCapture @Inject constructor(
     }
 
     private sealed interface Captured {
-        /** [text] — уже прочитанный текст фразы, если модель успела за человеком. */
-        class Speech(val samples: ShortArray, val text: String?) : Captured
+        /**
+         * [text] — уже прочитанный текст фразы, если модель успела за человеком. [startedAfterMs] — через
+         * сколько после включения микрофона заговорили: почти ноль — начало фразы могло потеряться.
+         */
+        class Speech(val samples: ShortArray, val text: String?, val startedAfterMs: Long) : Captured
         data object Quiet : Captured
         data object Busy : Captured
     }
@@ -413,7 +422,9 @@ class ServerSpeechCapture @Inject constructor(
                 spoken = segmenter.spokenSamples
                 utterance = segmenter.finish() ?: return Captured.Quiet
             }
-            if (utterance != null) return Captured.Speech(utterance, words?.whole(spoken))
+            if (utterance != null) {
+                return Captured.Speech(utterance, words?.whole(spoken), startedAfterMs = waitedSamples * 1000 / SAMPLE_RATE)
+            }
             words?.follow(segmenter)
             if (!segmenter.isCapturing) {
                 waitedSamples += read
