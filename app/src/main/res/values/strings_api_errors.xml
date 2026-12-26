@@ -40,4 +40,5 @@
     <string name="api_err_cloud_needed_file">Files and photos are read in the cloud, and it isn’t responding right now. Check your internet or VPN and try again — no need to attach the file again.</string>
     <string name="api_err_cloud_needed_action">I need the cloud to do this, and it isn’t responding right now. Check your internet or VPN and try again.</string>
     <string name="api_err_cloud_needed_facts">The cloud isn’t responding right now, and without it I may mix up names and dates. Check your internet or VPN and try again — I’ll answer precisely.</string>
+    <string name="api_err_heard_only_a_scrap">I didn’t catch that. Could you say it again?</string>
 </resources>

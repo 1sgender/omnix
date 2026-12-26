@@ -40,4 +40,5 @@
     <string name="api_err_cloud_needed_file">Fayl va suratlarni bulut o‘qiydi, hozir u javob bermayapti. Internet yoki VPNni tekshirib, takrorlang — faylni qayta biriktirish shart emas.</string>
     <string name="api_err_cloud_needed_action">Buni bajarish uchun menga bulut kerak, hozir u javob bermayapti. Internet yoki VPNni tekshirib, takrorlang.</string>
     <string name="api_err_cloud_needed_facts">Bulut hozir javob bermayapti, usiz nomlar va sanalarni adashtirishim mumkin. Internet yoki VPNni tekshirib, takrorlang — aniq javob beraman.</string>
+    <string name="api_err_heard_only_a_scrap">Eshitmay qoldim. Qaytarib yuborasizmi?</string>
 </resources>

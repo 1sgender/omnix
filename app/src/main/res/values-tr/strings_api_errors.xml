@@ -40,4 +40,5 @@
     <string name="api_err_cloud_needed_file">Dosyaları ve fotoğrafları bulut okuyor, şu anda yanıt vermiyor. İnterneti veya VPN\'i kontrol edip tekrarlayın — dosyayı yeniden eklemeniz gerekmez.</string>
     <string name="api_err_cloud_needed_action">Bunu yapmak için buluta ihtiyacım var, şu anda yanıt vermiyor. İnterneti veya VPN\'i kontrol edip tekrarlayın.</string>
     <string name="api_err_cloud_needed_facts">Bulut şu anda yanıt vermiyor, onsuz isimleri ve tarihleri karıştırabilirim. İnterneti veya VPN\'i kontrol edip tekrarlayın — kesin yanıt veririm.</string>
+    <string name="api_err_heard_only_a_scrap">Duyamadım. Tekrar söyler misiniz?</string>
 </resources>
