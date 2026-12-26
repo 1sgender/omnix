@@ -19,6 +19,7 @@ import com.omnix.assistant.agent.core.CapabilityAwareTool
 import com.omnix.assistant.agent.core.ToolCategory
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.model.ToolRisk
+import com.omnix.assistant.agent.tools.device.BackgroundLaunchPolicy
 import com.omnix.assistant.agent.tools.device.ScreenLauncher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.json.*
@@ -48,6 +49,7 @@ class CallTool @Inject constructor(
     override val isOffline: Boolean = true
     override val mayDiscloseUserContentExternally: Boolean = true
     override val requiresForeground: Boolean = true
+    override val executionTimeoutMs: Long = BackgroundLaunchPolicy.BUDGET_MS
 
     override val capabilityContract = ToolCapabilityContract(
         capabilities = setOf(
