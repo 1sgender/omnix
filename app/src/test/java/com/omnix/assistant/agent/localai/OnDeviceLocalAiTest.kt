@@ -1,5 +1,6 @@
 package com.omnix.assistant.agent.localai
 
+import com.omnix.assistant.core.constants.AppConstants
 import com.omnix.assistant.agent.decision.ExecutionRequest
 import com.omnix.assistant.agent.decision.PrivacyLevel
 import com.omnix.assistant.agent.decision.RequestSource
@@ -377,6 +378,26 @@ class OnDeviceLocalAiTest {
         assertTrue("Должен быть ChatML-шаблон Qwen", prompt.contains("<|im_start|>user"))
         assertTrue("Должен быть system-блок", prompt.contains("<|im_start|>system"))
         assertTrue("Промпт должен заканчиваться ходом ассистента", prompt.trimEnd().endsWith("<|im_start|>assistant"))
+    }
+
+    /** 26.12: правила занимали 2000 знаков из 2700, и модель читала их заново перед каждым ответом. */
+    @Test
+    fun `the rules are short unless the question is about OMNIX`() {
+        fun prompt(text: String) = OmniLocalPromptBuilder().build(request(text))
+        for (question in listOf("посоветуй фильм на вечер", "привет", "как дела", "расскажи сказку")) {
+            assertTrue("$question: ${prompt(question).length}", prompt(question).length < 750)
+        }
+        for (question in listOf("что ты умеешь?", "удали мою память", "у тебя есть доступ к моим сообщениям?", "what can you do?")) {
+            assertTrue(question, prompt(question).contains(AppConstants.IDENTITY_PROMPT_SHORT))
+        }
+    }
+
+    @Test
+    fun `the model is loaded ahead and a failure waits for the question`() = runBlocking {
+        val manager = FakeModelManager(FakeRuntime())
+        buildLocalAi(manager).getReady()
+        assertEquals(1, manager.initCalls.get())
+        buildLocalAi(FakeModelManager(null, throwOnInit = IllegalStateException("no memory"))).getReady()
     }
 
     /** Инференс не должен идти на Main-потоке. */

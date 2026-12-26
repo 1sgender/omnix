@@ -133,7 +133,8 @@ class ChatViewModelPrivacyConsentTest {
                     privacyLevel = any(),
                     cloudExplicitlyAllowed = capture(flags),
                     originTimestampMs = any(),
-                    requestId = any()
+                    requestId = any(),
+                    onSentence = any()
                 )
             } coAnswers {
                 sendCalls++
@@ -180,7 +181,7 @@ class ChatViewModelPrivacyConsentTest {
 
         var sendCalls = 0
         coEvery {
-            sendPrompt.invoke(any(), any(), any(), any(), any(), any())
+            sendPrompt.invoke(any(), any(), any(), any(), any(), any(), any())
         } coAnswers {
             sendCalls++
             Resource.NeedsConsent(

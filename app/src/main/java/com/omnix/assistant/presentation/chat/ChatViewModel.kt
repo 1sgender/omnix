@@ -10,6 +10,7 @@ import com.omnix.assistant.agent.decision.PrivacyClassification
 import com.omnix.assistant.agent.decision.PrivacyClassifier
 import com.omnix.assistant.agent.decision.PrivacyContent
 import com.omnix.assistant.agent.decision.PrivacyLevel
+import com.omnix.assistant.agent.decision.RequestSource
 import com.omnix.assistant.agent.tools.accessibility.ScreenContentPrivacy
 import com.omnix.assistant.agent.decision.PrivacyReason
 import com.omnix.assistant.agent.executor.ToolExecutor
@@ -126,6 +127,8 @@ data class ChatUiState(
      * виден в ленте до следующего сообщения. Раньше его только озвучивали.
      */
     val localOnlyAnswer: String? = null,
+    /** Начало ответа, который модель на телефоне ещё пишет: встаёт на место точек, пока не придёт весь. */
+    val liveAnswer: String? = null,
     /** Открыт ли список «История» вместо ленты. */
     val showHistory: Boolean = false,
     /** Прошлые разговоры, свежие первыми. */
@@ -271,6 +274,8 @@ class ChatViewModel @Inject constructor(
                 _uiState.update { state ->
                     state.copy(
                         messages = messageList,
+                        // Ответ сохранён: его начало больше не нужно. Одним шагом, чтобы лента не мигнула.
+                        liveAnswer = state.liveAnswer?.takeIf { messageList.lastOrNull()?.role == MessageRole.USER },
                         hasEarlier = messageList.size >= conversationStore.visibleMessages.value,
                         // Правка относится к сообщению этой ленты: открыли другой чат — правки нет.
                         editingMessageId = state.editingMessageId?.takeIf { id -> messageList.any { it.id == id } }
@@ -435,6 +440,8 @@ class ChatViewModel @Inject constructor(
         // short-circuit, чтобы не плодить work.
         val prev = _uiState.value
         if (newText == prev.inputText) return
+        // Начали писать: связь с сервером или модель на телефоне готовятся, пока человек набирает вопрос.
+        if (prev.inputText.isEmpty()) viewModelScope.launch { sendPromptUseCase.getReady(RequestSource.CHAT) }
         _uiState.update {
             it.copy(
                 inputText = newText,
@@ -673,15 +680,21 @@ class ChatViewModel @Inject constructor(
 
     private fun dispatchPrompt(query: String, sendHint: PrivacyLevel, replaceIds: List<Long> = emptyList()) {
         val conversationId = conversationStore.currentId.value
+        val said = StringBuilder()
+        _uiState.update { it.copy(liveAnswer = null) }
         sendScope.launch(conversationId) {
             val result = try {
                 replaceIds.forEach { messageRepository.deleteMessageById(it) }
                 sendPromptUseCase(
                     query,
-                    privacyLevel = sendHint
+                    privacyLevel = sendHint,
+                    onSentence = { sentence ->
+                        val soFar = said.append(if (said.isEmpty()) "" else " ").append(sentence).toString()
+                        _uiState.update { it.copy(liveAnswer = soFar) }
+                    }
                 )
             } catch (e: CancellationException) {
-                _uiState.update { it.copy(isSending = false) }
+                _uiState.update { it.copy(isSending = false, liveAnswer = null) }
                 throw e
             } catch (e: Exception) {
                 // Сбой внутри конвейера не должен ронять приложение: пишем его в
@@ -691,7 +704,9 @@ class ChatViewModel @Inject constructor(
                 reportSendFailure(conversationId)
                 return@launch
             }
-            _uiState.update { it.copy(isSending = false) }
+            _uiState.update {
+                it.copy(isSending = false, liveAnswer = it.liveAnswer.takeIf { conversationStore.currentId.value == conversationId })
+            }
 
             when (result) {
                 is Resource.Success -> {
@@ -750,7 +765,7 @@ class ChatViewModel @Inject constructor(
      * разговор [conversationId], где задан вопрос, даже если открыт уже другой.
      */
     private suspend fun reportSendFailure(conversationId: Long) {
-        _uiState.update { it.copy(isSending = false) }
+        _uiState.update { it.copy(isSending = false, liveAnswer = null) }
         try {
             messageRepository.insertMessage(
                 Message(

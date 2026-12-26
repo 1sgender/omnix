@@ -8,6 +8,7 @@ internal class FreshMessages {
     private var thread: Long? = null
     private var newest = 0L
     private var note: String? = null
+    private var liveShown = false
 
     /**
      * Вызывается до показа ленты. Первое сообщение нового чата появляется вместе с разговором:
@@ -19,12 +20,20 @@ internal class FreshMessages {
         newest = if (sending) lastId - 1 else lastId
     }
 
-    /** true один раз на каждое новое сообщение: вернувшись в экран при прокрутке, оно уже не всплывает. */
-    fun claim(id: Long): Boolean {
+    /**
+     * true один раз на каждое новое сообщение: вернувшись в экран при прокрутке, оно уже не всплывает.
+     * [answer] после [claimLive] встаёт на место своего начала, которое человек уже читает.
+     */
+    fun claim(id: Long, answer: Boolean = false): Boolean {
         if (id <= newest) return false
         newest = id
-        return true
+        val continuesLive = liveShown && answer
+        liveShown = false
+        return !continuesLive
     }
+
+    /** Начало ответа, который ещё пишется: всплывает один раз, новые предложения дописываются к нему. */
+    fun claimLive(): Boolean = !liveShown.also { liveShown = true }
 
     /** То же для ответа, которого нет в истории. */
     fun claimNote(text: String): Boolean = (text != note).also { note = text }

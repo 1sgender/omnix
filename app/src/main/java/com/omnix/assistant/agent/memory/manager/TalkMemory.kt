@@ -4,6 +4,7 @@ import com.omnix.assistant.agent.fast.FastCommandRouter
 import com.omnix.assistant.agent.fast.FastRouteResult
 import com.omnix.assistant.agent.memory.v2.recall.HandledRequest
 import com.omnix.assistant.agent.memory.v2.recall.HiddenMemory
+import com.omnix.assistant.agent.memory.v2.recall.MemoryAsk
 import com.omnix.assistant.agent.memory.v2.recall.MemoryRequests
 import com.omnix.assistant.agent.memory.v2.recall.RecallBudget
 import com.omnix.assistant.agent.memory.v2.recall.RecallQuestion
@@ -33,6 +34,9 @@ data class TalkContext(val cloud: String, val localOnly: String, val quote: Said
 interface TalkMemory {
     /** Есть ли в реплике просьба к памяти; она уже выполнена, когда функция вернулась. */
     suspend fun onUserTurn(message: Message): HandledRequest? = null
+
+    /** Есть ли в реплике просьба к памяти. Только смотрит, ничего не выполняя. */
+    fun hasMemoryRequest(text: String): Boolean = false
 
     /** Реплика без того, что просили не запоминать; null — запоминать нечего. */
     fun toRemember(message: Message): String? = message.text
@@ -81,6 +85,8 @@ class OmnixTalkMemory @Inject constructor(
         val turn = RoomSaidLog.turnOf(message.toEntity()) ?: return@withContext null
         requests.handle(turn)
     }
+
+    override fun hasMemoryRequest(text: String): Boolean = MemoryAsk.of(SaidTurn(id = 0, conversationId = 0, atMs = 0, text = text)) != null
 
     private fun isCommand(text: String): Boolean = (commands.route(text) as? FastRouteResult.HandledLocally)?.toolCall != null
 

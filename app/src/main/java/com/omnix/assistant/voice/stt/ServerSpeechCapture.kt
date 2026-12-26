@@ -64,7 +64,8 @@ class ServerSpeechCapture @Inject constructor(
      * @param languageHint код языка для Whisper, например «tk».
      * @param prompt подсказка Whisper (слово вызова, названия функций); без личных данных.
      * @param onLevel громкость 0..1 для индикатора на экране.
-     * @param onWords слова, пока человек ещё говорит (если на телефоне есть улучшенная русская модель).
+     * @param onWords слова, пока человек ещё говорит (если на телефоне есть улучшенная русская модель);
+     *  второй довод — сколько он уже молчит, 0 — ещё говорит.
      * @param audioSource канал со звуком (PCM 16 кГц, моно) вместо своего микрофона: фраза,
      *  которой перебили OMNIX, — микрофон уже держит слушатель перебивания. Канал закрывает вызывающий.
      */
@@ -74,7 +75,7 @@ class ServerSpeechCapture @Inject constructor(
         waitForSpeechMs: Long = WAIT_FOR_SPEECH_MS,
         prompt: String? = null,
         onLevel: (Float) -> Unit = {},
-        onWords: (String) -> Unit = {},
+        onWords: (String, Int) -> Unit = { _, _ -> },
         audioSource: ParcelFileDescriptor? = null
     ): Outcome = withContext(Dispatchers.IO) {
         prewarm(languageHint)
@@ -126,7 +127,7 @@ class ServerSpeechCapture @Inject constructor(
             val said = StringBuilder()
             fun with(phrase: String) = if (said.isEmpty()) phrase else "$said $phrase"
             val reader = PhraseReader(languageHint)
-            val words = liveWords(this, reader) { onWords(with(it)) }
+            val words = liveWords(this, reader) { text, _ -> onWords(with(text)) }
             val ear = Ear(
                 language = languageHint,
                 prompt = null,
@@ -159,7 +160,7 @@ class ServerSpeechCapture @Inject constructor(
         }
     }
 
-    private fun liveWords(scope: CoroutineScope, reader: PhraseReader, onWords: (String) -> Unit): LiveWords? =
+    private fun liveWords(scope: CoroutineScope, reader: PhraseReader, onWords: (String, Int) -> Unit): LiveWords? =
         if (knowsBoth() || hasBestRussian(reader.language)) {
             LiveWords(scope, { samples, whole -> reader.read(enhance(samples), whole) }, SystemClock::elapsedRealtime, onWords)
         } else {

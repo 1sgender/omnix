@@ -6,6 +6,7 @@ import com.omnix.assistant.R
 import com.omnix.assistant.agent.localai.LocalModelManager
 import com.omnix.assistant.agent.localai.LocalModelState
 import com.omnix.assistant.agent.memory.manager.OmniMemoryManager
+import com.omnix.assistant.agent.memory.manager.TalkContext
 import com.omnix.assistant.agent.memory.manager.TalkMemory
 import com.omnix.assistant.agent.memory.v2.recall.HandledRequest
 import com.omnix.assistant.agent.memory.v2.recall.HiddenWords
@@ -144,21 +145,7 @@ class SendPromptUseCase @Inject constructor(
         // Реплика пользователя уже сохранена выше: последняя запись истории —
         // она же, а prompt уходит модели отдельно. Без отсечения модель видела
         // текущий вопрос дважды.
-        val recent = ChatHistoryWindow.select(messageRepository.getRecentMessages(limit = ChatHistoryWindow.FETCH), trimmedPrompt)
-        val history = talks.visible(recent)
-        val systemPrompt = settingsRepository.systemPromptFlow.first()
-
-        // MEMORY: Query → Memory retrieval → Relevant memories only → AI.
-        // В LLM уходит НЕ вся память и не «ничего»: OmniMemoryManager
-        // выбирает top-K воспоминаний под ЭТОТ запрос (hybrid retrieval,
-        // бюджет ~800 символов). Retrieval локальный (Room + featurize) —
-        // дешевле и быстрее, чем отправка всего контекста в облако, и
-        // убирает round-trip «LLM просит RecallMemoryTool → второй вызов».
-        // Memory 2.0: объём — по намерению вопроса; чувствительное — только модели на телефоне.
-        // К фактам добавляется сказанное в прошлых разговорах: не то, что и так видно в истории.
-        val about = FollowUp.searchText(resolvedPrompt, history)
-        val facts = memoryManager.buildMemoryContexts(about)
-        val talk = talks.context(resolvedPrompt, facts, skip = recent.mapTo(hashSetOf(asked.id)) { it.id }, about = about)
+        val (history, systemPrompt, talk) = surroundings(trimmedPrompt, resolvedPrompt, askedId = asked.id)
         // Деньги, здоровье, документы в облако не уходят: телефон отвечает сам словами человека.
         talk.quote?.let { said ->
             return answerOnPhone(context.getString(R.string.omnix_memory_quote, quoteDate(said.atMs), said.text), requestId, conversationId)
@@ -293,6 +280,61 @@ class SendPromptUseCase @Inject constructor(
      */
     suspend fun checkEarly(phrase: String) =
         agentPipeline.checkEarly(ExecutionRequest(text = phrase.trim(), source = RequestSource.VOICE))
+
+    /**
+     * Вопрос похож на законченный: облако начинает отвечать, пока идёт пауза. В чат и память ничего не
+     * пишется. Просьбы к памяти и то, на что телефон ответит словами человека (деньги, здоровье,
+     * документы), заранее никуда не уходят — как и без спешки.
+     */
+    suspend fun prepareAnswer(phrase: String) {
+        val said = phrase.trim()
+        if (said.isEmpty() || talks.hasMemoryRequest(said)) return
+        val question = memoryManager.workingMemory.resolveContextualQuery(said)
+        val (history, systemPrompt, talk) = surroundings(said, question, askedId = null)
+        if (talk.quote != null) return
+        val request = ExecutionRequest.withContextualClassification(
+            text = question,
+            source = RequestSource.VOICE,
+            systemPrompt = systemPrompt,
+            relatedContent = history.map(Message::text),
+            history = history,
+            memoryContext = talk.cloud,
+            localOnlyMemoryContext = talk.localOnly
+        )
+        if (request.effectivePrivacyLevel.isCloudRestricted) return
+        agentPipeline.prepareAnswer(request)
+    }
+
+    /** Человек начал говорить или печатать: связь или модель на телефоне готовятся, не дожидаясь вопроса. */
+    suspend fun getReady(source: RequestSource) = agentPipeline.getReady(source)
+
+    /** OMNIX ждёт текст сообщения или имя: это не вопрос, и договаривают его дольше. */
+    fun expectsDictation(): Boolean = agentPipeline.expectsDictation()
+
+    /** Что ИИ видит вместе с вопросом. */
+    private data class Surroundings(val history: List<Message>, val systemPrompt: String, val talk: TalkContext)
+
+    /** @param askedId сам вопрос, если он уже в истории: вспоминать его незачем. */
+    private suspend fun surroundings(said: String, question: String, askedId: Long?): Surroundings {
+        val recent = ChatHistoryWindow.select(messageRepository.getRecentMessages(limit = ChatHistoryWindow.FETCH), said)
+        val history = talks.visible(recent)
+        // MEMORY: Query → Memory retrieval → Relevant memories only → AI.
+        // В LLM уходит НЕ вся память и не «ничего»: OmniMemoryManager
+        // выбирает top-K воспоминаний под ЭТОТ запрос (hybrid retrieval,
+        // бюджет ~800 символов). Retrieval локальный (Room + featurize) —
+        // дешевле и быстрее, чем отправка всего контекста в облако, и
+        // убирает round-trip «LLM просит RecallMemoryTool → второй вызов».
+        // Memory 2.0: объём — по намерению вопроса; чувствительное — только модели на телефоне.
+        // К фактам добавляется сказанное в прошлых разговорах: не то, что и так видно в истории.
+        val about = FollowUp.searchText(question, history)
+        val facts = memoryManager.buildMemoryContexts(about)
+        val skip = recent.mapTo(hashSetOf<Long>()) { it.id }.also { ids -> askedId?.let(ids::add) }
+        return Surroundings(
+            history = history,
+            systemPrompt = settingsRepository.systemPromptFlow.first(),
+            talk = talks.context(question, facts, skip = skip, about = about)
+        )
+    }
 
     /** Ответ без ИИ: его знает сам телефон. */
     private suspend fun answerOnPhone(text: String, requestId: String, conversationId: Long): Resource<PromptExecutionResult> {

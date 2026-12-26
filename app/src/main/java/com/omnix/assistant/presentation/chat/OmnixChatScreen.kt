@@ -419,18 +419,21 @@ private fun ChatThread(
     // The thinking row closes the list while a round trip is in flight; the
     // confirmation paths replace it with their own surfaces. Only in the
     // conversation that is waiting: «Новый чат» mid-request shows no dots.
-    val showThinking = state.isSending &&
-        (state.sendingConversationId ?: state.currentConversationId) == state.currentConversationId &&
+    val waitingHere = (state.sendingConversationId ?: state.currentConversationId) == state.currentConversationId
+    // Модель на телефоне уже пишет: вместо точек — начало её ответа.
+    val live = state.liveAnswer?.takeIf { waitingHere }
+    val showThinking = state.isSending && waitingHere && live == null &&
         state.pendingConfirmation == null &&
         state.pendingCloudConsent == null
     val localOnly = state.localOnlyAnswer
-    val rowCount = state.messages.size + (if (showThinking) 1 else 0) + (if (localOnly != null) 1 else 0)
+    val rowCount = state.messages.size + listOf(showThinking, live != null, localOnly != null).count { it }
 
     // Открыт другой разговор (или чат только что открыт) — сразу в конец, без
     // долгой анимации через всю ленту; новое сообщение в том же — плавно.
     // Разговор берём из самих сообщений: они приходят позже смены разговора.
     var scrolledThread by remember { mutableStateOf<Long?>(null) }
     var seenMessage by remember { mutableLongStateOf(0L) }
+    var readingLive by remember { mutableStateOf(false) }
     val threadId = state.messages.firstOrNull()?.conversationId
     val lastMessage = state.messages.lastOrNull()
     val earlierRows = if (state.hasEarlier) 1 else 0
@@ -438,7 +441,7 @@ private fun ChatThread(
     fresh.observe(threadId, lastMessage?.id ?: 0L, state.isSending)
     val motion = OmnixTheme.motion
     val answerPeekPx = with(LocalDensity.current) { ANSWER_PEEK.roundToPx() }
-    LaunchedEffect(threadId, lastMessage?.id, showThinking, localOnly) {
+    LaunchedEffect(threadId, lastMessage?.id, showThinking, localOnly, live) {
         if (rowCount == 0) return@LaunchedEffect
         val lastIndex = earlierRows + rowCount - 1
         val lastId = lastMessage?.id ?: 0L
@@ -449,15 +452,30 @@ private fun ChatThread(
             return@LaunchedEffect
         }
         if (showThinking) {
+            readingLive = false
             // Ответ уже в ленте, точки вот-вот исчезнут: прокрутит следующий шаг.
             val answerArrived = lastMessage?.role != MessageRole.USER && lastId > seenMessage
             if (!answerArrived) listState.animateScrollToItem(lastIndex)
+            return@LaunchedEffect
+        }
+        if (live != null) {
+            // Новое предложение не должно уйти под поле ввода, но и начало ответа, который читают,
+            // не дёргаем: отлистали — лента стоит.
+            val visible = listState.layoutInfo.visibleItemsInfo
+            val follows = !readingLive || visible.lastOrNull()?.index == lastIndex && visible.first().index < lastIndex
+            readingLive = true
+            seenMessage = lastId
+            if (follows) listState.animateScrollToItem(lastIndex, -answerPeekPx)
             return@LaunchedEffect
         }
         // Удалили сообщение — лента остаётся на месте.
         if (lastId <= seenMessage && localOnly == null) return@LaunchedEffect
         seenMessage = lastId
         val answered = lastMessage?.role != MessageRole.USER
+        // Сохранённый ответ встал на место своего начала: человек его уже читает.
+        val continuesLive = readingLive && answered
+        readingLive = false
+        if (continuesLive) return@LaunchedEffect
         val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
         // Пока OMNIX думал, пользователь ушёл читать выше: не выдёргиваем его вниз.
         if (answered && lastVisible < lastIndex - 2) return@LaunchedEffect
@@ -550,7 +568,7 @@ private fun ChatThread(
                     }
                     itemsIndexed(state.messages, key = { _, message -> "msg-${message.id}" }) { index, message ->
                         val previous = state.messages.getOrNull(index - 1)
-                        val arrived = remember { fresh.claim(message.id) }
+                        val arrived = remember { fresh.claim(message.id, answer = message.role == MessageRole.ASSISTANT) }
                         Column(
                             modifier = Modifier.omnixArrive(arrived, origin = if (message.role == MessageRole.USER) MineOrigin else TheirsOrigin),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
@@ -597,6 +615,18 @@ private fun ChatThread(
                                         text = localOnly,
                                         timestamp = 0L
                                     ),
+                                    fromCloud = false,
+                                    threadWidth = threadWidth
+                                )
+                            }
+                        }
+                    }
+                    if (live != null) {
+                        item(key = "omnix-live") {
+                            val arrived = remember { fresh.claimLive() }
+                            Box(Modifier.omnixArrive(arrived, origin = TheirsOrigin)) {
+                                MessageRow(
+                                    message = Message(role = MessageRole.ASSISTANT, text = live, timestamp = 0L),
                                     fromCloud = false,
                                     threadWidth = threadWidth
                                 )

@@ -1,5 +1,10 @@
 package com.omnix.assistant.presentation.chat
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.awaitCancellation
+import com.omnix.assistant.domain.models.MessageRole
+import com.omnix.assistant.domain.models.Message
+import com.omnix.assistant.agent.decision.RequestSource
 import android.content.Context
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
@@ -102,7 +107,7 @@ class ChatViewModelSendScopeTest {
     /** sendPrompt ждёт [gate]; [finished] — дошёл ли запрос до конца, а не был отменён. */
     private fun suspendSendUntil(gate: CompletableDeferred<Unit>, finished: () -> Unit) {
         coEvery {
-            sendPrompt.invoke(any(), any(), any(), any(), any(), any())
+            sendPrompt.invoke(any(), any(), any(), any(), any(), any(), any())
         } coAnswers {
             gate.await()
             finished()
@@ -170,12 +175,73 @@ class ChatViewModelSendScopeTest {
         assertNull(reopened.uiState.value.sendingConversationId)
     }
 
+    // ------------------------------------------------ ответ по мере готовности
+
+    private fun message(id: Long, role: MessageRole, text: String) = Message(id = id, role = role, text = text)
+
+    /** 26.12: модель на телефоне пишет ответ несколько секунд — первое предложение видно сразу. */
+    @Test
+    fun `sentences appear while the phone model is still writing`() = runTest {
+        val feed = MutableStateFlow(emptyList<Message>())
+        every { getChatHistory() } returns feed
+        val gate = CompletableDeferred<Unit>()
+        coEvery { sendPrompt.invoke(any(), any(), any(), any(), any(), any(), any()) } coAnswers {
+            feed.value = listOf(message(1, MessageRole.USER, "как дела у моря"))
+            val say = arg<((String) -> Unit)?>(6)!!
+            say("Тихо.")
+            say("Волн нет.")
+            gate.await()
+            feed.value += message(2, MessageRole.ASSISTANT, "Тихо. Волн нет.")
+            Resource.Success(PromptExecutionResult.DirectAnswer("Тихо. Волн нет."))
+        }
+        val vm = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+        vm.sendTextMessage("как дела у моря")
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals("Тихо. Волн нет.", vm.uiState.value.liveAnswer)
+        assertTrue(vm.uiState.value.isSending)
+
+        gate.complete(Unit)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertNull("сохранённый ответ занял место начала", vm.uiState.value.liveAnswer)
+        assertEquals(2, vm.uiState.value.messages.size)
+    }
+
+    @Test
+    fun `a stopped answer leaves nothing behind`() = runTest {
+        coEvery { sendPrompt.invoke(any(), any(), any(), any(), any(), any(), any()) } coAnswers {
+            arg<((String) -> Unit)?>(6)!!("Тихо.")
+            awaitCancellation()
+        }
+        val vm = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+        vm.sendTextMessage("как дела у моря")
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals("Тихо.", vm.uiState.value.liveAnswer)
+
+        vm.stopSending()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertNull(vm.uiState.value.liveAnswer)
+        assertFalse(vm.uiState.value.isSending)
+    }
+
+    @Test
+    fun `the first letter opens the way to the answer`() = runTest {
+        val vm = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+        coVerify(exactly = 0) { sendPrompt.getReady(any()) }
+        vm.onInputTextChanged("к")
+        vm.onInputTextChanged("ка")
+        testDispatcher.scheduler.advanceUntilIdle()
+        coVerify(exactly = 1) { sendPrompt.getReady(RequestSource.CHAT) }
+    }
+
     // ------------------------------------------------ «Повторить» (A5-4)
 
     @Test
     fun `retry keeps the typed draft and replaces the failed pair`() = runTest {
         coEvery {
-            sendPrompt.invoke(any(), any(), any(), any(), any(), any())
+            sendPrompt.invoke(any(), any(), any(), any(), any(), any(), any())
         } returns Resource.Success(PromptExecutionResult.DirectAnswer("ответ"))
         val vm = createViewModel()
         testDispatcher.scheduler.advanceUntilIdle()
@@ -188,7 +254,7 @@ class ChatViewModelSendScopeTest {
         assertFalse(vm.uiState.value.isSending)
         coVerify { messageRepository.deleteMessageById(1L) }
         coVerify { messageRepository.deleteMessageById(2L) }
-        coVerify { sendPrompt.invoke("какая погода?", any(), any(), any(), any(), any()) }
+        coVerify { sendPrompt.invoke("какая погода?", any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -204,7 +270,7 @@ class ChatViewModelSendScopeTest {
         gate.complete(Unit)
         testDispatcher.scheduler.advanceUntilIdle()
 
-        coVerify(exactly = 0) { sendPrompt.invoke("второй", any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { sendPrompt.invoke("второй", any(), any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { messageRepository.deleteMessageById(any()) }
     }
 }

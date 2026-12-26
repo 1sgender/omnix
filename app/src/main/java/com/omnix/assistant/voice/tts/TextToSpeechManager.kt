@@ -443,7 +443,9 @@ class TextToSpeechManager @Inject constructor(
         )
     }
 
-    /** Внутренний вызов speak, вызывается ТОЛЬКО когда движок гарантированно готов. */
+    /** Собственный голос загружается, пока человек ещё говорит: первая фраза ждала его до секунды. */
+    fun getReady() = offlineVoice.getReady(AppLanguage.current())
+
     /**
      * Голос на языке фразы (6 языков, см. [SpeechLanguage.voiceLanguageFor]); если движок его
      * не знает — русский, затем английский. Язык меняется от фразы к фразе, поэтому он
@@ -463,6 +465,7 @@ class TextToSpeechManager @Inject constructor(
         }
     }
 
+    /** Внутренний вызов speak, вызывается ТОЛЬКО когда движок гарантированно готов. */
     private fun speakInternal(
         text: String,
         speechRate: Float,

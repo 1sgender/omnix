@@ -58,6 +58,8 @@ class CompositeLocalAiExecutor @Inject constructor(
      */
     override val hasWebCapability: Boolean = false
 
+    override suspend fun getReady() = localAi.getReady()
+
     override suspend fun repairSpelling(text: String): String? = localAi.repairSpelling(text)
 
     override suspend fun tryHandle(request: ExecutionRequest): LocalAiOutcome {

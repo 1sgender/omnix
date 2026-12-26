@@ -14,6 +14,7 @@ class LiveWordsTest {
     private var clock = 0L
     private var readingTakesMs = 0L
     private val shown = mutableListOf<String>()
+    private val quiet = mutableListOf<Int>()
     private val segmenter = UtteranceSegmenter(endSilenceMs = 2_200, floorWindowMs = 3_000)
 
     /** Вместо модели: текст — это длина прочитанного в десятых долях секунды. */
@@ -21,7 +22,7 @@ class LiveWordsTest {
         scope = CoroutineScope(Dispatchers.Unconfined),
         read = { samples, _ -> (samples.size / 1_600).toString().also { clock += readingTakesMs } },
         now = { clock },
-        onWords = { shown += it }
+        onWords = { text, quietMs -> shown += text; quiet += quietMs }
     )
 
     private fun hear(ms: Int, amplitude: Int) = repeat(ms / 20) {
@@ -56,6 +57,22 @@ class LiveWordsTest {
         hear(1_000, 20)
         assertEquals("silence is not read again", afterPause, shown.size)
         assertEquals(shown.last(), words.whole(segmenter.spokenSamples))
+        assertEquals("only the last reading is the whole phrase", quiet.indices.last, quiet.indexOfFirst { it > 0 })
+        assertEquals(300, quiet.last())
+    }
+
+    /** Короткая пауза, и человек продолжает: ждать новых слов, чтобы это понять, нельзя. */
+    @Test
+    fun `speaking again after a pause is reported at once`() {
+        hear(500, 20)
+        hear(1_000, 6_000)
+        hear(400, 20)
+        assertTrue(quiet.last() > 0)
+        val afterPause = shown.size
+        hear(100, 6_000)
+        assertEquals(afterPause + 1, shown.size)
+        assertEquals(0, quiet.last())
+        assertEquals("слова пока те же", shown[afterPause - 1], shown.last())
     }
 
     @Test

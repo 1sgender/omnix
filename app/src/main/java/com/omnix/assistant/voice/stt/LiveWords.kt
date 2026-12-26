@@ -14,11 +14,22 @@ class LiveWords(
     /** Второй довод — человек уже замолчал, это вся фраза. */
     private val read: suspend (samples: ShortArray, whole: Boolean) -> String?,
     private val now: () -> Long,
-    private val onWords: (String) -> Unit
+    /** Второй довод — сколько миллисекунд человек уже молчит; 0 — ещё говорит или заговорил снова. */
+    private val onWords: (text: String, quietMs: Int) -> Unit
 ) {
     private var reading: Job? = null
     private var readUpTo = 0
     private var readWhole = false
+
+    /** Сказали, что фраза вся: заговорит снова — надо сразу предупредить, а не ждать новых слов. */
+    @Volatile
+    private var toldWhole = false
+
+    @Volatile
+    private var spokenNow = 0
+
+    @Volatile
+    private var quietNow = 0
 
     @Volatile
     private var nextAtMs = 0L
@@ -28,8 +39,15 @@ class LiveWords(
 
     /** Звать после каждого кадра микрофона. */
     fun follow(segmenter: UtteranceSegmenter) {
-        if (!segmenter.isCapturing || reading?.isActive == true) return
+        if (!segmenter.isCapturing) return
         val spoken = segmenter.spokenSamples
+        spokenNow = spoken
+        quietNow = segmenter.quietMs
+        if (reading?.isActive == true) return
+        if (toldWhole && spoken > readUpTo) {
+            toldWhole = false
+            text?.let { onWords(it, 0) }
+        }
         // Человек замолчал: этот текст уже полный, даже если фраза ещё не закончилась.
         val whole = segmenter.quietMs >= SETTLED_MS
         if (spoken == readUpTo && (readWhole || !whole)) return
@@ -42,7 +60,9 @@ class LiveWords(
             val heard = read(samples, whole)
             text = heard
             nextAtMs = now() + maxOf(STEP_MS, (now() - startedAt) * REST_SHARE)
-            heard?.let(onWords)
+            // Пока телефон читал, человек мог продолжить: тогда это уже не вся фраза.
+            toldWhole = whole && heard != null && spokenNow == spoken
+            heard?.let { onWords(it, if (toldWhole) quietNow else 0) }
         }
     }
 
@@ -56,6 +76,9 @@ class LiveWords(
     fun reset() {
         readUpTo = 0
         readWhole = false
+        toldWhole = false
+        spokenNow = 0
+        quietNow = 0
         nextAtMs = 0L
         text = null
     }
