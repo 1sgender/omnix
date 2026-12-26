@@ -357,6 +357,15 @@ class OnDeviceLocalAiTest {
     }
 
     /** Промпт содержит запреты на device-действия и на выдумывание из сети. */
+    /** Скриншот 26.12: «привет» → «Привет, Осман! Я приду.» — модель приняла справку из памяти за разговор. */
+    @Test
+    fun `a greeting is answered without the memory`() {
+        val memory = "Из прошлых разговоров: «Напиши Осману привет, я приду»"
+        fun prompt(text: String) = OmniLocalPromptBuilder().build(request(text).copy(memoryContext = memory, localOnlyMemoryContext = memory))
+        assertFalse(prompt("привет").contains("Осману"))
+        assertTrue(prompt("привет, что я просил написать Осману?").contains("Осману"))
+    }
+
     @Test
     fun `prompt instructs model not to fake actions or web data`() {
         val prompt = OmniLocalPromptBuilder().build(request("тест"))

@@ -30,7 +30,7 @@
     <string name="api_err_cancelled">Сұрау тоқтатылды.</string>
     <string name="api_err_offline">Интернет байланысы жоқ. Жергілікті командалар (шам, дыбыс, батарея, қолданбалар, жад) офлайн жұмыс істейді.</string>
     <string name="api_err_privacy_blocked">Сұрауда жеке деректер бар немесе ол құпиялылық тексеруінен өтпеді. Сыртқы қызметке жіберілмеді.</string>
-    <string name="api_err_on_device_declined">Телефондағы модель бұл сұрауға жауап бере алмайды. Чаттағы модельдер тізімінен «Авто» таңдаңыз.</string>
+    <string name="api_err_on_device_declined">Қазір «Жергілікті» таңдалған, ал бұл үшін интернет керек. «Автоматты» таңдаңыз.</string>
     <string name="api_err_on_device_unavailable">Телефондағы модель қазір қолжетімсіз</string>
     <string name="api_err_empty_request">Сұрау бос болмауы керек.</string>
     <string name="api_err_local_calm_reply">Дөрекі сөзсіз сөйлесейік. Қалай көмектесе аламын?</string>

@@ -164,7 +164,7 @@
     <string name="omnix_chat_omnix">OMNIX</string>
     <string name="omnix_chat_input_hint">Ask OMNIX</string>
     <string name="omnix_chat_send">Send</string>
-    <string name="omnix_chat_attach">Attach file</string>
+    <string name="omnix_chat_attach">Attach</string>
     <string name="omnix_chat_attach_remove">Remove file</string>
     <string name="omnix_chat_attach_unsupported">I can\'t read this format. PDF, Word, Excel, PowerPoint, text and code, audio and photos work.</string>
     <string name="omnix_chat_attach_too_large">The file is too large (up to 20 MB).</string>
@@ -176,8 +176,8 @@
     <string name="omnix_chat_attach_transcription_failed">Couldn\'t transcribe the audio. Check the connection and try again.</string>
     <string name="omnix_chat_file_default_question">Go through this file: what is it about and what matters most?</string>
     <string name="omnix_chat_attach_file">File</string>
-    <string name="omnix_chat_attach_photo">Photo from gallery</string>
-    <string name="omnix_chat_attach_camera">Take a photo</string>
+    <string name="omnix_chat_attach_photo">Gallery</string>
+    <string name="omnix_chat_attach_camera">Camera</string>
     <string name="omnix_chat_image_remove">Remove photo</string>
     <string name="omnix_chat_image_processing">Preparing the photo…</string>
     <string name="omnix_chat_image_description">Attached photo</string>

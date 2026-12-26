@@ -115,7 +115,7 @@
     <string name="omnix_chat_omnix">OMNIX</string>
     <string name="omnix_chat_input_hint">OMNIX’dan soʻrang</string>
     <string name="omnix_chat_send">Yuborish</string>
-    <string name="omnix_chat_attach">Fayl biriktirish</string>
+    <string name="omnix_chat_attach">Biriktirish</string>
     <string name="omnix_chat_attach_remove">Faylni olib tashlash</string>
     <string name="omnix_chat_attach_unsupported">Bu formatni o‘qiy olmayman. PDF, Word, Excel, PowerPoint, matn va kod, audio va rasm mos keladi.</string>
     <string name="omnix_chat_attach_too_large">Fayl juda katta (20 MB gacha).</string>
@@ -127,8 +127,8 @@
     <string name="omnix_chat_attach_transcription_failed">Audioni matnga aylantirib bo‘lmadi. Internetni tekshirib, qayta urinib ko‘ring.</string>
     <string name="omnix_chat_file_default_question">Shu faylni tahlil qil: nima haqida va eng muhimi nima?</string>
     <string name="omnix_chat_attach_file">Fayl</string>
-    <string name="omnix_chat_attach_photo">Galereyadan rasm</string>
-    <string name="omnix_chat_attach_camera">Rasmga olish</string>
+    <string name="omnix_chat_attach_photo">Galereya</string>
+    <string name="omnix_chat_attach_camera">Kamera</string>
     <string name="omnix_chat_image_remove">Rasmni olib tashlash</string>
     <string name="omnix_chat_image_processing">Rasm tayyorlanmoqda…</string>
     <string name="omnix_chat_image_description">Biriktirilgan rasm</string>

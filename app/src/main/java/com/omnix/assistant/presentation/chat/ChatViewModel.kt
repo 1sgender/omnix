@@ -237,6 +237,14 @@ class ChatViewModel @Inject constructor(
         }
     }
 
+    /** «Локально» просьбу не выполнило: включаем «Авто» и сразу повторяем её. */
+    fun askInAuto(question: String, replaceIds: List<Long>) {
+        viewModelScope.launch {
+            tierSwitch.switchToAuto()
+            resend(question, replaceIds)
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         val state = _uiState.value

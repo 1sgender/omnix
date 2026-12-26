@@ -13,6 +13,7 @@ import com.omnix.assistant.domain.models.VoiceSettings
 import com.omnix.assistant.domain.usecases.GetSettingsUseCase
 import com.omnix.assistant.domain.usecases.SendPromptUseCase
 import com.omnix.assistant.voice.audio.BluetoothAudioRouter
+import com.omnix.assistant.voice.audio.SoftChime
 import com.omnix.assistant.voice.stt.SpeechRecognitionEvent
 import com.omnix.assistant.voice.stt.SpeechRecognizerManager
 import com.omnix.assistant.voice.tts.TextToSpeechManager
@@ -20,13 +21,17 @@ import com.omnix.assistant.voice.tts.TtsState
 import com.omnix.assistant.voice.wakeword.WakeWordDetection
 import com.omnix.assistant.voice.wakeword.WakeWordEngine
 import com.omnix.assistant.voice.wakeword.WakeWordEngineError
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import io.mockk.mockkObject
 import io.mockk.Runs
+import io.mockk.unmockkObject
 import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -106,6 +111,7 @@ class WakeWordHandoffTest {
         every { engine.resetDetectionSeries() } just Runs
         every { stt.startListening() } just Runs
         every { stt.stopListening() } just Runs
+        every { stt.soundBackInMs() } returns 0L
         every { stt.isDictating } returns false
         every { bluetooth.routeAudioToSpeaker() } just Runs
         every { bluetooth.restoreDefaultRouting() } just Runs
@@ -118,11 +124,15 @@ class WakeWordHandoffTest {
         every { toolExecutor.clearPendingConfirmation() } just Runs
         every { bluetooth.isHeadsetPlugged } returns MutableStateFlow(false)
         every { getSettings() } returns flowOf(VoiceSettings())
-
+        // Часы в тестах стоят, а сигнал один на всё приложение: без подмены он «звучал» бы вечно.
+        mockkObject(SoftChime)
+        every { SoftChime.play(any(), any()) } just Runs
+        every { SoftChime.leftMs() } returns 0L
     }
 
     @After
     fun tearDown() {
+        unmockkObject(SoftChime)
         Dispatchers.resetMain()
     }
 
@@ -237,6 +247,102 @@ class WakeWordHandoffTest {
         runCurrent()
         verify(exactly = 1) { stt.startListening() }
         every { tts.stop() } just Runs
+        orchestrator.stopServicePipeline()
+    }
+
+    /** 26.12: сигнал «слушаю» начинался до переключения наушника на микрофон и обрывался на середине. */
+    @Test
+    fun `с наушниками сигнал звучит после включения их микрофона`() = runTest {
+        every { bluetooth.isHeadsetConnected() } returns true
+        val micReady = CompletableDeferred<Boolean>()
+        coEvery { bluetooth.awaitEarbudMic(any()) } coAnswers { micReady.await() }
+        buildOrchestrator()
+        every { latency.nowMs() } returns 0L
+        runCurrent()
+        orchestrator.startServicePipeline()
+        runCurrent()
+
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+        verify(exactly = 0) { SoftChime.play(any(), any()) }
+
+        micReady.complete(true)
+        runCurrent()
+        verifyOrder {
+            bluetooth.routeAudioToEarbud()
+            SoftChime.play(any(), any())
+            stt.startListening()
+        }
+        verify(exactly = 1) { SoftChime.play(any(), any()) }
+        every { tts.stop() } just Runs
+        orchestrator.stopServicePipeline()
+    }
+
+    private fun verifyChimes(count: Int, samples: ShortArray) =
+        verify(exactly = count) { SoftChime.play(match { it.contentEquals(samples) }, any()) }
+
+    private fun TestScope.listenToCommand() {
+        buildOrchestrator()
+        every { latency.nowMs() } returns 0L
+        every { tts.stop() } just Runs
+        runCurrent()
+        orchestrator.startServicePipeline()
+        runCurrent()
+        verifyChimes(0, SoftChime.stopped())
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        verifyChimes(1, SoftChime.wake())
+    }
+
+    /** Просьба владельца 26.12: слышно, что OMNIX перестал слушать. Наушники переключаются после сигнала. */
+    @Test
+    fun `промолчали — звучит «больше не слушаю», и только потом меняется маршрут`() = runTest {
+        every { bluetooth.isHeadsetConnected() } returns true
+        every { bluetooth.checkHeadsetConnection() } returns true
+        coEvery { bluetooth.awaitEarbudMic(any()) } returns true
+        listenToCommand()
+        clearMocks(bluetooth, answers = false)
+        every { SoftChime.leftMs() } returns 400L
+
+        speech.value = SpeechRecognitionEvent.RecognitionError("", SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
+        advanceTimeBy(301)
+        runCurrent()
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        verifyChimes(1, SoftChime.stopped())
+        verify(exactly = 0) { bluetooth.routeAudioToEarbud() }
+
+        advanceTimeBy(400)
+        runCurrent()
+        verify(exactly = 1) { bluetooth.routeAudioToEarbud() }
+        orchestrator.stopServicePipeline()
+    }
+
+    @Test
+    fun `команда принята — звучит «больше не слушаю», когда вернётся громкость`() = runTest {
+        coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } coAnswers { awaitCancellation() }
+        listenToCommand()
+        every { stt.soundBackInMs() } returns 450L
+
+        speech.value = SpeechRecognitionEvent.FinalResult("расскажи о Луне")
+        advanceTimeBy(449)
+        runCurrent()
+        assertEquals(OrchestratorMode.AI_THINKING, orchestrator.currentMode.value)
+        verifyChimes(0, SoftChime.stopped())
+        advanceTimeBy(2)
+        runCurrent()
+        verifyChimes(1, SoftChime.stopped())
+        orchestrator.stopServicePipeline()
+    }
+
+    @Test
+    fun `на «стоп» звучит только сигнал отмены`() = runTest {
+        listenToCommand()
+        speech.value = SpeechRecognitionEvent.FinalResult("стоп")
+        runCurrent()
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        verifyChimes(1, SoftChime.cancel())
+        verifyChimes(0, SoftChime.stopped())
         orchestrator.stopServicePipeline()
     }
 

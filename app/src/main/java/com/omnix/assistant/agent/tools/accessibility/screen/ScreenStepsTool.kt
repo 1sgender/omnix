@@ -67,7 +67,7 @@ class ScreenStepsTool @Inject constructor(private val hands: ScreenHands) : Capa
 
     override suspend fun execute(arguments: JsonObject): ToolExecutionResult {
         val steps = ScreenStep.parse(arguments["steps"])
-            ?: return ToolExecutionResult.failure("Не понял, что сделать на экране.", "INVALID_STEPS")
+            ?: return ToolExecutionResult.failure("Не понял, что нажать. Назовите приложение и что в нём найти, например: «открой YouTube и найди рецепт плова».", "INVALID_STEPS")
         return hands.run(steps)
     }
 

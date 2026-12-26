@@ -59,6 +59,29 @@ val OmnixPersonLineIcon: ImageVector = omnixLineIcon(
     "M4 21a8 8 0 0 1 16 0"
 )
 
+// ---- Chat attachments ----
+
+val OmnixPaperclipLineIcon: ImageVector = omnixLineIcon(
+    "Paperclip",
+    "M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"
+)
+
+val OmnixCameraLineIcon: ImageVector = omnixLineIcon(
+    "Camera",
+    "M4.5 7.5h2.6l1.5-2.3a1 1 0 0 1 .8-.4h5.2a1 1 0 0 1 .8.4l1.5 2.3h2.6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z",
+    // circle cx=12 cy=13.2 r=3.6
+    "M8.4 13.2a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0-7.2 0"
+)
+
+val OmnixImageLineIcon: ImageVector = omnixLineIcon(
+    "Image",
+    // rect x=3.5 y=4 w=17 h=16 rx=2.5
+    "M6 4h12a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1-2.5 2.5H6a2.5 2.5 0 0 1-2.5-2.5v-11A2.5 2.5 0 0 1 6 4z",
+    // circle cx=8.7 cy=9.2 r=1.7
+    "M7 9.2a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0-3.4 0",
+    "M3.8 17.2l4.4-4 3.2 2.8 4.4-4.6 4.7 4.6"
+)
+
 // ---- Home quick actions ----
 
 val OmnixTranslatorLineIcon: ImageVector = omnixLineIcon(

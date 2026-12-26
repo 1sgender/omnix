@@ -57,6 +57,7 @@ class FastCommandRouter @Inject constructor() {
             .replace(Regex("^(джей|диджей)[,\\s]*"), "")
             .trim()
             .let { joinSplitCommandVerb(it) }
+            .let { CommandText.withoutThisPhone(it) }
 
         if (q.isEmpty()) return FastRouteResult.ForwardToLlm
         // Длинный текст или несколько строк — не команда, а сообщение (владелец 13.12 вставил
@@ -80,6 +81,9 @@ class FastCommandRouter @Inject constructor() {
                 immediateVoiceResponse = reply
             )
         }
+
+        // 0.04 «Найди красивые фото», «открой галерею найди самое красивое фото».
+        PhotoRequest.parse(q)?.let { return FastRouteResult.HandledLocally(toolCall = it, immediateVoiceResponse = "Открываю галерею.") }
 
         // 0.05 «Открой настройки, листай вниз и вернись назад»: раньше оставалось одно «листай» (25.12).
         ScreenVoiceCommand.chain(q, ::openedApp)?.let { request ->
