@@ -4,6 +4,7 @@
     <string name="omnix_tier_pro_locked">Pro we Max tariflerinde bar</string>
     <string name="omnix_tier_answered_flash">Flash jogap berdi: Pro wagtlaýyn elýeterli däl</string>
     <string name="omnix_tier_switch_to_flash">Flash-a geç</string>
+    <string name="omnix_tier_switch_to_auto">«Awto» saýla</string>
     <string name="omnix_tier_quota_hours">Şu günki çäk gutardy, %1$d sagatdan täzelener.</string>
     <string name="omnix_tier_quota_days">Pro-nyň aýlyk çägi gutardy, %1$d günden täzelener.</string>
     <string name="omnix_tier_quota_upgrade">Pro we Max tariflerinde has köp jogap.</string>

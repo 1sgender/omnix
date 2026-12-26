@@ -532,3 +532,21 @@ productivity.scenarios	выключи все протоколы
 productivity.scenario_delete	удали сценарий про музыку
 productivity.create_automation	создай сценарий: когда подключу наушники, включи музыку
 llm	напиши сценарий для видео
+# 26.12: лишнее «на моём телефоне» и просьбы о своих фото («Локально» отказывало).
+media.control	включи на моем телефоне музыку
+media.control	включи музыку на моём телефоне
+media.control	включи на телефоне музыку
+media.control	play music on my phone
+device.flashlight	включи фонарик на телефоне
+media.play_search	включи на моём телефоне песню Miyagi
+llm	поставь пароль на моём телефоне
+llm	сколько памяти на моём телефоне занято
+device.open_app	открой галерею найди самое красивое фото
+device.open_app	открой галерею и найди самое красивое фото
+device.open_app	найди красивые фото
+device.open_app	покажи последние фотографии в галерее
+accessibility.screen_steps	открой галерею найди фото моря
+accessibility.screen_steps	найди в галерее фото кота
+llm	найди фото Эйфелевой башни
+llm	найди красивые фото природы
+llm	какое фото самое красивое

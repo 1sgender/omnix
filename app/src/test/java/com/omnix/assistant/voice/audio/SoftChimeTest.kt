@@ -27,8 +27,17 @@ class SoftChimeTest {
     }
 
     @Test
+    fun `stopped chime is audible, short and quieter than wake`() {
+        fun peak(samples: ShortArray) = samples.maxOf { abs(it.toInt()) }
+        val stopped = SoftChime.stopped()
+        assertTrue("short: ${stopped.size}", stopped.size.toDouble() / SoftChime.SAMPLE_RATE in 0.2..0.4)
+        assertTrue("audible: ${peak(stopped)}", peak(stopped) > 1_500)
+        assertTrue("quieter: ${peak(stopped)}", peak(stopped) < peak(SoftChime.wake()))
+    }
+
+    @Test
     fun `chime starts and ends without a click`() {
-        for (samples in listOf(SoftChime.wake(), SoftChime.cancel(), SoftChime.reminder())) {
+        for (samples in listOf(SoftChime.wake(), SoftChime.stopped(), SoftChime.cancel(), SoftChime.reminder())) {
             assertTrue(abs(samples.first().toInt()) < 400)
             assertTrue(abs(samples.last().toInt()) < 400)
         }

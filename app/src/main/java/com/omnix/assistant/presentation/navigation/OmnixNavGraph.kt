@@ -214,6 +214,7 @@ fun OmnixNavGraph(
                     onKeepLocal = chatViewModel::denyCloudConsent,
                     dictation = rememberDictationControls(chatViewModel.dictation),
                     onSwitchToFlash = chatViewModel::switchToFlash,
+                    onAskInAuto = chatViewModel::askInAuto,
                     modelPicker = collectModelPickerState(modelViewModel),
                     onSelectModel = modelViewModel::select,
                     onOpenTariffs = {

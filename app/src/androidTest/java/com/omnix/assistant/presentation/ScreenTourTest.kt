@@ -12,12 +12,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -25,17 +29,22 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import com.omnix.assistant.R
 import com.omnix.assistant.agent.automation.model.AutomationActionLabel
 import com.omnix.assistant.agent.automation.model.AutomationTriggerLabel
 import com.omnix.assistant.agent.automation.model.LabeledAction
 import com.omnix.assistant.agent.automation.model.RuleLabels
+import com.omnix.assistant.agent.decision.AiModelChoice
+import com.omnix.assistant.agent.localai.LocalModelState
 import com.omnix.assistant.agent.memory.copy.MemoryCopyState
 import com.omnix.assistant.agent.memory.v2.FactCategory
 import com.omnix.assistant.agent.memory.v2.FactStatus
 import com.omnix.assistant.agent.tools.accessibility.screen.ScreenRunStep
 import com.omnix.assistant.agent.tools.accessibility.screen.ScreenStep
 import com.omnix.assistant.agent.translator.TranslationLanguages
+import com.omnix.assistant.core.license.AiQuotaRemaining
 import com.omnix.assistant.core.license.PlanEntitlements
+import com.omnix.assistant.core.license.QuotaLine
 import com.omnix.assistant.core.payments.ManualOrder
 import com.omnix.assistant.core.payments.ManualOrderStatus
 import com.omnix.assistant.core.payments.PaymentContact
@@ -49,8 +58,12 @@ import com.omnix.assistant.presentation.automations.AutomationUiModel
 import com.omnix.assistant.presentation.automations.AutomationsScreen
 import com.omnix.assistant.presentation.automations.NewScenarioSheet
 import com.omnix.assistant.presentation.automations.ScenarioSheet
+import com.omnix.assistant.presentation.chat.ChatAttachSheet
 import com.omnix.assistant.presentation.chat.ChatMessageCallbacks
 import com.omnix.assistant.presentation.chat.ChatMessageMenu
+import com.omnix.assistant.presentation.chat.ChatModelPickerState
+import com.omnix.assistant.presentation.chat.ChatUiState
+import com.omnix.assistant.presentation.chat.OmnixChatScreen
 import com.omnix.assistant.presentation.chat.ReminderCard
 import com.omnix.assistant.presentation.components.OmnixSheetHost
 import com.omnix.assistant.presentation.design.OmnixAppearance
@@ -310,7 +323,14 @@ class ScreenTourTest {
         Shot("41_home") { Home() },
         Shot("42_home_message") { Home(HomeNotice("Уже пользовались OMNIX? Верните память из копии.", "Вернуть", onAction = {}, onDismiss = {})) },
         Shot("43_capsule") { Capsules() },
-        Shot("43_capsule_light", light = true) { Capsules() }
+        Shot("43_capsule_light", light = true) { Capsules() },
+        Shot("44_attach") { Attach() },
+        Shot("44_attach_light", light = true) { Attach() },
+        Shot("44_attach_large_font") {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) { Attach() }
+        },
+        Shot("45_chat_local_refusal") { LocalRefusal() },
+        Shot("45_chat_local_refusal_light", light = true) { LocalRefusal() }
     )
 
     /** Капсула поверх приложений во всех видах; само окно рисует служба, здесь — его содержимое. */
@@ -463,6 +483,45 @@ class ScreenTourTest {
     @Composable
     private fun Gate(state: EarbudsGateUiState) {
         EarbudsGateScreen(state = state, onBind = {}, onOperatorContinue = {})
+    }
+
+    @Composable
+    private fun Attach() {
+        ChatAttachSheet(onDismiss = {}, onTakePhoto = {}, onPickPhoto = {}, onPickFile = {})
+    }
+
+    /** «Локально» не выполняет просьбу: вместо «Повторить» — «Включить «Авто»». */
+    @Composable
+    private fun LocalRefusal() {
+        OmnixChatScreen(
+            state = ChatUiState(
+                messages = listOf(
+                    Message(id = 1, role = MessageRole.USER, text = "закажи пиццу", timestamp = now),
+                    Message(id = 2, role = MessageRole.ERROR, text = stringResource(R.string.api_err_on_device_declined), timestamp = now)
+                )
+            ),
+            isOnline = true,
+            onInputChange = {},
+            onSend = {},
+            onConfirm = {},
+            onCancel = {},
+            onNewChat = {},
+            onOpenHistory = {},
+            onCloseHistory = {},
+            onOpenConversation = {},
+            onDeleteConversation = {},
+            onAllowCloud = {},
+            onKeepLocal = {},
+            modelPicker = ChatModelPickerState(
+                choice = AiModelChoice.ON_DEVICE,
+                applying = null,
+                failure = null,
+                proAvailable = false,
+                remaining = QuotaLine(limit = 0, remaining = null).let { AiQuotaRemaining(it, it, it, it) },
+                localModelState = LocalModelState.Ready("", loadTimeMs = 0)
+            ),
+            onResend = { _, _ -> }
+        )
     }
 
     @Composable

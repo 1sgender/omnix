@@ -30,7 +30,7 @@
     <string name="api_err_cancelled">İstek iptal edildi.</string>
     <string name="api_err_offline">İnternet bağlantısı yok. Yerel komutlar (fener, ses, pil, uygulamalar, hafıza) çevrimdışı çalışır.</string>
     <string name="api_err_privacy_blocked">İstek özel veri içeriyor veya gizlilik kontrolünden geçmedi. Harici hizmete gönderilmedi.</string>
-    <string name="api_err_on_device_declined">Telefondaki model bu isteğe yanıt veremiyor. Sohbetteki model listesinde “Otomatik” seçin.</string>
+    <string name="api_err_on_device_declined">Şu anda “Yerel” seçili, bunun için internet gerekiyor. “Otomatik” seçin.</string>
     <string name="api_err_on_device_unavailable">Telefondaki model şu an kullanılamıyor</string>
     <string name="api_err_empty_request">İstek boş olamaz.</string>
     <string name="api_err_local_calm_reply">Kibar kalalım. Nasıl yardımcı olabilirim?</string>

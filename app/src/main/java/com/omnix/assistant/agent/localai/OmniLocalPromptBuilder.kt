@@ -4,6 +4,7 @@ import com.omnix.assistant.agent.decision.ExecutionRequest
 import com.omnix.assistant.agent.decision.RequestSource
 import com.omnix.assistant.core.constants.AppConstants
 import com.omnix.assistant.domain.chat.FollowUp
+import com.omnix.assistant.domain.chat.SmallTalk
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -85,6 +86,8 @@ class OmniLocalPromptBuilder @Inject constructor() : LocalPromptBuilder {
 
     /** Столько записей памяти, сколько помещается целиком: лучшие идут первыми. */
     private fun memoryWithin(room: Int, request: ExecutionRequest): String {
+        // Маленькая модель пересказывает справку и на «привет», поэтому на вежливость её нет вовсе.
+        if (SmallTalk.isOnly(request.text)) return ""
         var used = 0
         return listOf(request.memoryContext, request.localOnlyMemoryContext)
             .flatMap { it.trim().lines() }

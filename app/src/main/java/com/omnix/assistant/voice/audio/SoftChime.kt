@@ -3,8 +3,10 @@ package com.omnix.assistant.voice.audio
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.os.SystemClock
 import android.util.Log
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -17,19 +19,27 @@ import kotlin.math.sin
 object SoftChime {
     const val SAMPLE_RATE = 22_050
 
-    /** Когда закончится звучащий сигнал (uptimeMillis): глушилка бипа Google ждёт его конца, чтобы не оборвать. */
+    /** Когда закончится звучащий сигнал (uptimeMillis). */
     @Volatile
-    var playingUntilMs: Long = 0L
-        private set
+    private var playingUntilMs: Long = 0L
 
-    private const val CHIME_TAIL_MS = 60L
+    /** Сколько ещё звучит сигнал: до его конца нельзя ни глушить звук, ни переключать наушники — он оборвётся. */
+    fun leftMs(): Long = (playingUntilMs - SystemClock.uptimeMillis()).coerceAtLeast(0L)
+
+    /** Отданный звук доходит до уха позже: Bluetooth держит его ещё 150–200 мс. */
+    private const val OUTPUT_DELAY_MS = 220L
+    private const val RELEASE_AFTER_MS = 500L
 
     /** Плеер создаётся десятки миллисекунд: в потоке экрана от этого дёргалась анимация вызова. */
-    private val player = Executors.newSingleThreadExecutor { r -> Thread(r, "omnix-chime").apply { isDaemon = true } }
+    private val player = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "omnix-chime").apply { isDaemon = true } }
 
     /** «Слушаю»: две ноты вверх, как лёгкое прикосновение. */
     fun wake(sampleRate: Int = SAMPLE_RATE): ShortArray =
         mix(sampleRate, 0.30, Note(392.0, 0.0, 0.16), Note(523.25, 0.09, 0.20))
+
+    /** «Больше не слушаю»: те же ноты, что у «слушаю», но вниз и тише (просьба владельца 26.12). */
+    fun stopped(sampleRate: Int = SAMPLE_RATE): ShortArray =
+        mix(sampleRate, 0.24, Note(523.25, 0.0, 0.12), Note(392.0, 0.07, 0.17), peak = 0.4)
 
     /** Отмена: одна низкая нота вниз. */
     fun cancel(sampleRate: Int = SAMPLE_RATE): ShortArray =
@@ -41,7 +51,7 @@ object SoftChime {
 
     private data class Note(val hz: Double, val startSec: Double, val lengthSec: Double)
 
-    private fun mix(sampleRate: Int, tailSec: Double, vararg notes: Note): ShortArray {
+    private fun mix(sampleRate: Int, tailSec: Double, vararg notes: Note, peak: Double = 0.6): ShortArray {
         val total = (sampleRate * (notes.maxOf { it.startSec + it.lengthSec } + tailSec - 0.12)).toInt()
         val out = DoubleArray(total)
         for (note in notes) {
@@ -61,7 +71,6 @@ object SoftChime {
         // Однополюсный фильтр низких частот: «глухой» тембр.
         val alpha = 0.22
         var prev = 0.0
-        val peak = 0.6
         return ShortArray(total) { i ->
             prev += alpha * (out[i] - prev)
             (prev.coerceIn(-1.0, 1.0) * peak * Short.MAX_VALUE).toInt().toShort()
@@ -70,11 +79,12 @@ object SoftChime {
 
     /** Проигрывает готовый звук на канале ассистента (громкость медиа/ассистента, а не беззвучных «системных звуков»), затем освобождает плеер. */
     fun play(samples: ShortArray, sampleRate: Int = SAMPLE_RATE) {
-        playingUntilMs = android.os.SystemClock.uptimeMillis() + samples.size * 1000L / sampleRate + CHIME_TAIL_MS
-        player.execute { playNow(samples, sampleRate) }
+        val soundsForMs = samples.size * 1000L / sampleRate + OUTPUT_DELAY_MS
+        playingUntilMs = SystemClock.uptimeMillis() + soundsForMs
+        player.execute { playNow(samples, sampleRate, soundsForMs) }
     }
 
-    private fun playNow(samples: ShortArray, sampleRate: Int) {
+    private fun playNow(samples: ShortArray, sampleRate: Int, soundsForMs: Long) {
         try {
             val track = AudioTrack.Builder()
                 .setAudioAttributes(
@@ -94,15 +104,11 @@ object SoftChime {
                 .setTransferMode(AudioTrack.MODE_STATIC)
                 .build()
             track.write(samples, 0, samples.size)
-            track.setNotificationMarkerPosition(samples.size - 1)
-            track.setPlaybackPositionUpdateListener(object : AudioTrack.OnPlaybackPositionUpdateListener {
-                override fun onMarkerReached(t: AudioTrack) {
-                    runCatching { t.release() }
-                }
-
-                override fun onPeriodicNotification(t: AudioTrack) {}
-            })
             track.play()
+            // Звук пошёл только сейчас: плеер создавался десятки миллисекунд.
+            playingUntilMs = SystemClock.uptimeMillis() + soundsForMs
+            // Очередь держит плеер до конца звука. Без этого сборщик мусора иногда забирал его посреди сигнала (26.12).
+            player.schedule({ track.release() }, soundsForMs + RELEASE_AFTER_MS, TimeUnit.MILLISECONDS)
         } catch (e: Exception) {
             Log.w("SoftChime", "play failed: ${e.javaClass.simpleName}")
         }

@@ -133,7 +133,7 @@ class OpenAppTool @Inject constructor(
                 )
             return when (executor.launch(intent, rawName)) {
                 BackgroundLaunchExecutor.Result.Started -> ToolExecutionResult.success(
-                    summary = "Открываю $rawName",
+                    summary = "Открываю ${opened(rawName)}",
                     data = buildJsonObject {
                         put("action", action)
                         // По нему следующий шаг ждёт, пока экран откроется, а не листает прежний.
@@ -160,9 +160,11 @@ class OpenAppTool @Inject constructor(
         return when (executor.launch(launchIntent, resolution.label)) {
             BackgroundLaunchExecutor.Result.Started -> ToolExecutionResult.success(
                 summary = when {
-                    search == null -> "Открываю ${resolution.label}"
+                    search == null -> "Открываю ${opened(resolution.label)}"
                     link != null -> "Ищу «$search» в ${resolution.label}"
-                    else -> "Открываю ${resolution.label}. Искать внутри него я не умею"
+                    resolution.packageName in appResolver.knownPackages("gallery") ->
+                        "Открываю ${opened(resolution.label)}. Сами фотографии я не вижу, выберите нужную там"
+                    else -> "Открываю ${opened(resolution.label)}. Искать внутри я не умею"
                 },
                 data = buildJsonObject {
                     put("package", resolution.packageName)
@@ -183,6 +185,9 @@ class OpenAppTool @Inject constructor(
         }
     }
 
+    /** «Открываю Галерея» → «Открываю Галерею»: названия системных приложений склоняются. */
+    private fun opened(label: String): String = ACCUSATIVE[label] ?: label
+
     /** Предлагает установить приложение — вызывается явно, а не молча вместо запуска. */
     fun openStoreFor(query: String): Boolean {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=$query")).apply {
@@ -195,5 +200,12 @@ class OpenAppTool @Inject constructor(
         } catch (_: android.content.ActivityNotFoundException) {
             false
         }
+    }
+
+    private companion object {
+        val ACCUSATIVE = mapOf(
+            "Галерея" to "Галерею", "Камера" to "Камеру", "Музыка" to "Музыку", "Погода" to "Погоду", "Почта" to "Почту",
+            "camera" to "камеру", "settings" to "настройки"
+        )
     }
 }

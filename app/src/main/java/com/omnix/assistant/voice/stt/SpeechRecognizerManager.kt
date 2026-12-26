@@ -400,6 +400,9 @@ class SpeechRecognizerManager @Inject constructor(
         beepMuter.unmute()
     }
 
+    /** Через сколько станет слышен свой сигнал: на время бипа Google музыка приглушена. */
+    fun soundBackInMs(): Long = beepMuter.musicBackInMs()
+
     /** Уничтожение менеджера: закрывает recognizer, отменяет scope. Идемпотентно. */
     fun destroy() {
         if (!disposed.compareAndSet(false, true)) return

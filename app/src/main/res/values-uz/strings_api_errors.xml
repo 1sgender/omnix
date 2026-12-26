@@ -30,7 +30,7 @@
     <string name="api_err_cancelled">So‘rov bekor qilindi.</string>
     <string name="api_err_offline">Internet aloqasi yo‘q. Mahalliy buyruqlar (fonar, ovoz, batareya, ilovalar, xotira) oflayn ishlaydi.</string>
     <string name="api_err_privacy_blocked">So‘rovda shaxsiy ma’lumotlar bor yoki u maxfiylik tekshiruvidan o‘tmadi. Tashqi xizmatga yuborilmadi.</string>
-    <string name="api_err_on_device_declined">Telefondagi model bu so‘rovga javob bera olmaydi. Chatdagi modellar ro‘yxatida «Avto»ni tanlang.</string>
+    <string name="api_err_on_device_declined">Hozir «Lokal» tanlangan, buning uchun esa internet kerak. «Avtomatik»ni tanlang.</string>
     <string name="api_err_on_device_unavailable">Telefondagi model hozir mavjud emas</string>
     <string name="api_err_empty_request">So‘rov bo‘sh bo‘lishi mumkin emas.</string>
     <string name="api_err_local_calm_reply">Keling, qo‘pollik qilmaylik. Qanday yordam bera olaman?</string>

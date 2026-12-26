@@ -62,11 +62,9 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Article
 import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.PictureAsPdf
@@ -156,6 +154,7 @@ import com.omnix.assistant.presentation.components.OmnixMenuLineIcon
 import com.omnix.assistant.presentation.components.OmnixMicLineIcon
 import com.omnix.assistant.presentation.components.OmnixMoreIcon
 import com.omnix.assistant.presentation.components.OmnixNewChatLineIcon
+import com.omnix.assistant.presentation.components.OmnixPaperclipLineIcon
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixSecondaryButton
 import com.omnix.assistant.presentation.components.OmnixSendLineIcon
@@ -205,6 +204,7 @@ fun OmnixChatScreen(
     customTitles: Map<Long, String> = emptyMap(),
     onRename: (Long, String) -> Unit = { _, _ -> },
     onSwitchToFlash: () -> Unit = {},
+    onAskInAuto: (String, List<Long>) -> Unit = { _, _ -> },
     modelPicker: ChatModelPickerState? = null,
     onSelectModel: (com.omnix.assistant.agent.decision.AiModelChoice) -> Unit = {},
     onOpenTariffs: () -> Unit = {},
@@ -244,6 +244,7 @@ fun OmnixChatScreen(
         if (saved && target != null) onImagePicked(target)
     }
     var modelSheetOpen by remember { mutableStateOf(false) }
+    var attachSheetOpen by remember { mutableStateOf(false) }
 
     // Список чатов выезжает слева, и лента уступает ему место: видно, что она осталась под ним.
     val motion = OmnixTheme.motion
@@ -260,26 +261,11 @@ fun OmnixChatScreen(
             onKeepLocal = onKeepLocal,
             dictation = dictation,
             onSwitchToFlash = onSwitchToFlash,
+            onAskInAuto = onAskInAuto,
             modelPicker = modelPicker,
             onOpenModelSheet = { modelSheetOpen = true },
-            onAttach = { attachPicker.launch(arrayOf("*/*")) },
+            onAttach = { attachSheetOpen = true },
             onClearAttachment = onClearAttachment,
-            onPickPhoto = {
-                photoPicker.launch(
-                    androidx.activity.result.PickVisualMediaRequest(
-                        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
-                    )
-                )
-            },
-            onTakePhoto = {
-                val target = com.omnix.assistant.data.files.ChatImageStore.newCameraUri(chatContext)
-                cameraUri = target
-                try {
-                    cameraLauncher.launch(target)
-                } catch (_: android.content.ActivityNotFoundException) {
-                    // Нет приложения камеры: остаётся галерея.
-                }
-            },
             onClearImage = onClearImage,
             onCancelReminder = onCancelReminder,
             onEditReminder = onEditReminder,
@@ -350,6 +336,28 @@ fun OmnixChatScreen(
         }
     }
 
+    if (attachSheetOpen) {
+        ChatAttachSheet(
+            onDismiss = { attachSheetOpen = false },
+            onTakePhoto = {
+                val target = com.omnix.assistant.data.files.ChatImageStore.newCameraUri(chatContext)
+                cameraUri = target
+                try {
+                    cameraLauncher.launch(target)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    // Нет приложения камеры: остаётся галерея.
+                }
+            },
+            onPickPhoto = {
+                photoPicker.launch(
+                    androidx.activity.result.PickVisualMediaRequest(
+                        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
+                    )
+                )
+            },
+            onPickFile = { attachPicker.launch(arrayOf("*/*")) }
+        )
+    }
     // Лист выбора модели: заголовок «Omnix ▾» в шапке → «Кто отвечает».
     if (modelSheetOpen && modelPicker != null) {
         ChatModelSheet(
@@ -389,12 +397,11 @@ private fun ChatThread(
     onKeepLocal: () -> Unit,
     dictation: DictationControls,
     onSwitchToFlash: () -> Unit,
+    onAskInAuto: (String, List<Long>) -> Unit,
     modelPicker: ChatModelPickerState?,
     onOpenModelSheet: () -> Unit,
     onAttach: () -> Unit,
     onClearAttachment: () -> Unit,
-    onPickPhoto: () -> Unit,
-    onTakePhoto: () -> Unit,
     onClearImage: () -> Unit,
     onCancelReminder: (Long) -> Unit,
     onEditReminder: (Long, Int, Int) -> Unit,
@@ -495,6 +502,9 @@ private fun ChatThread(
 
     // Для «Ещё раз»: к каждому ответу — последний вопрос пользователя перед ним.
     val repeatTargets = remember(state.messages) { chatRepeatTargets(state.messages) }
+    // «Повторить» в том же «Локально» даст тот же отказ: вместо неё — «Включить «Авто»».
+    val localRefusal = stringResource(R.string.api_err_on_device_declined)
+        .takeIf { modelPicker?.choice == com.omnix.assistant.agent.decision.AiModelChoice.ON_DEVICE }
 
     Column(
         modifier = Modifier
@@ -567,6 +577,7 @@ private fun ChatThread(
                                     onSwitchToFlash = if (message.id in state.proQuotaIds) onSwitchToFlash else null,
                                     threadWidth = threadWidth,
                                     onRepeat = repeat?.let { { onResend(it.question, it.replaceIds) } },
+                                    onAskInAuto = repeat?.takeIf { message.text == localRefusal }?.let { { onAskInAuto(it.question, it.replaceIds) } },
                                     editing = message.id == state.editingMessageId,
                                     onEdit = { onEditMessage(message.id) },
                                     busy = state.isSending,
@@ -624,8 +635,6 @@ private fun ChatThread(
             imageId = state.pendingImageId,
             imageProcessing = state.imageProcessing,
             imageError = state.imageError,
-            onPickPhoto = onPickPhoto,
-            onTakePhoto = onTakePhoto,
             onClearImage = onClearImage,
             editingMessageId = state.editingMessageId,
             onCancelEditing = onCancelEditing,
@@ -881,6 +890,7 @@ private fun MessageRow(
     flashFallback: Boolean = false,
     tier: com.omnix.assistant.agent.decision.AiTier? = null,
     onSwitchToFlash: (() -> Unit)? = null,
+    onAskInAuto: (() -> Unit)? = null,
     onRepeat: (() -> Unit)? = null,
     editing: Boolean = false,
     onEdit: (() -> Unit)? = null,
@@ -1007,7 +1017,9 @@ private fun MessageRow(
                 val retry = onRepeat.takeIf { !busy }
                 if (retry != null || onSwitchToFlash != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (retry != null) {
+                        if (retry != null && onAskInAuto != null) {
+                            ErrorAction(text = stringResource(R.string.omnix_tier_switch_to_auto), onClick = onAskInAuto)
+                        } else if (retry != null) {
                             ErrorAction(text = stringResource(R.string.omnix_chat_retry), onClick = retry)
                         }
                         // Кончился лимит Pro: одно нажатие — и дальше отвечает Flash.
@@ -1370,8 +1382,6 @@ private fun ChatComposer(
     imageId: String? = null,
     imageProcessing: Boolean = false,
     imageError: com.omnix.assistant.domain.files.ChatImageRules.Reject? = null,
-    onPickPhoto: () -> Unit = {},
-    onTakePhoto: () -> Unit = {},
     onClearImage: () -> Unit = {},
     editingMessageId: Long? = null,
     onCancelEditing: () -> Unit = {},
@@ -1471,7 +1481,7 @@ private fun ChatComposer(
             exit = motion.unpop() + shrinkHorizontally(room, shrinkTowards = Alignment.Start, clip = false)
         ) {
             Row(verticalAlignment = Alignment.Bottom) {
-                AttachButton(onAttach, onPickPhoto, onTakePhoto)
+                AttachButton(onAttach)
                 MicButton(onClick = dictation.onStart)
                 SendButton(
                     visible = hasText || isSending,
@@ -1486,15 +1496,13 @@ private fun ChatComposer(
     }
 }
 
-/** Скрепка: меню «Файл / Фото из галереи / Снимок»; выбранное уйдёт со следующим сообщением. */
+/** Скрепка: открывает [ChatAttachSheet]; выбранное уйдёт со следующим сообщением. */
 @Composable
-private fun AttachButton(onAttach: () -> Unit, onPickPhoto: () -> Unit, onTakePhoto: () -> Unit) {
-    val colors = OmnixTheme.colors
+private fun AttachButton(onClick: () -> Unit) {
     val attachLabel = stringResource(R.string.omnix_chat_attach)
-    var attachMenuOpen by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier
-            .omnixTap(pressedScale = 0.86f) { attachMenuOpen = true }
+            .omnixTap(pressedScale = 0.86f, onClick = onClick)
             .size(40.dp)
             .clearAndSetSemantics {
                 contentDescription = attachLabel
@@ -1503,40 +1511,11 @@ private fun AttachButton(onAttach: () -> Unit, onPickPhoto: () -> Unit, onTakePh
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = Icons.Outlined.AttachFile,
+            imageVector = OmnixPaperclipLineIcon,
             contentDescription = null,
-            tint = colors.textSecondary,
+            tint = OmnixTheme.colors.textSecondary,
             modifier = Modifier.size(22.dp)
         )
-        androidx.compose.material3.DropdownMenu(
-            expanded = attachMenuOpen,
-            onDismissRequest = { attachMenuOpen = false }
-        ) {
-            androidx.compose.material3.DropdownMenuItem(
-                text = { Text(stringResource(R.string.omnix_chat_attach_file)) },
-                leadingIcon = { Icon(Icons.Outlined.Description, contentDescription = null) },
-                onClick = {
-                    attachMenuOpen = false
-                    onAttach()
-                }
-            )
-            androidx.compose.material3.DropdownMenuItem(
-                text = { Text(stringResource(R.string.omnix_chat_attach_photo)) },
-                leadingIcon = { Icon(Icons.Outlined.Image, contentDescription = null) },
-                onClick = {
-                    attachMenuOpen = false
-                    onPickPhoto()
-                }
-            )
-            androidx.compose.material3.DropdownMenuItem(
-                text = { Text(stringResource(R.string.omnix_chat_attach_camera)) },
-                leadingIcon = { Icon(Icons.Outlined.PhotoCamera, contentDescription = null) },
-                onClick = {
-                    attachMenuOpen = false
-                    onTakePhoto()
-                }
-            )
-        }
     }
 }
 

@@ -115,7 +115,7 @@
     <string name="omnix_chat_omnix">OMNIX</string>
     <string name="omnix_chat_input_hint">OMNIX-тен сұраңыз</string>
     <string name="omnix_chat_send">Жіберу</string>
-    <string name="omnix_chat_attach">Файл қосу</string>
+    <string name="omnix_chat_attach">Қосу</string>
     <string name="omnix_chat_attach_remove">Файлды алып тастау</string>
     <string name="omnix_chat_attach_unsupported">Бұл форматты оқи алмаймын. PDF, Word, Excel, PowerPoint, мәтін мен код, аудио және фото жарайды.</string>
     <string name="omnix_chat_attach_too_large">Файл тым үлкен (20 МБ-қа дейін).</string>
@@ -127,8 +127,8 @@
     <string name="omnix_chat_attach_transcription_failed">Аудионы мәтінге айналдыру мүмкін болмады. Интернетті тексеріп, қайталап көріңіз.</string>
     <string name="omnix_chat_file_default_question">Осы файлды талдап бер: не туралы және ең маңыздысы не?</string>
     <string name="omnix_chat_attach_file">Файл</string>
-    <string name="omnix_chat_attach_photo">Галереядан фото</string>
-    <string name="omnix_chat_attach_camera">Суретке түсіру</string>
+    <string name="omnix_chat_attach_photo">Галерея</string>
+    <string name="omnix_chat_attach_camera">Камера</string>
     <string name="omnix_chat_image_remove">Фотоны алып тастау</string>
     <string name="omnix_chat_image_processing">Фото дайындалуда…</string>
     <string name="omnix_chat_image_description">Қосылған фото</string>
