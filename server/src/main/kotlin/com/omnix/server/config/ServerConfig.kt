@@ -409,6 +409,8 @@ data class ServerConfig(
     val port: Int,
     val providers: List<ProviderConfig>,
     val rateLimit: RateLimitConfig,
+    /** Речь и перевод: на фразу два запроса, а фразы идут без пауз. Дневной предел общий с [rateLimit]. */
+    val translatorRateLimit: RateLimitConfig = rateLimit,
     val usageLimits: UsageLimitConfig = UsageLimitConfig(),
     val tokenCosts: TokenCostConfig = TokenCostConfig(),
     val circuitBreaker: CircuitBreakerConfig,
@@ -666,6 +668,10 @@ data class ServerConfig(
                 providers = providers,
                 rateLimit = RateLimitConfig(
                     perMinute = int("RATE_LIMIT_PER_MINUTE", 20),
+                    perDay = int("RATE_LIMIT_PER_DAY", 500)
+                ),
+                translatorRateLimit = RateLimitConfig(
+                    perMinute = int("RATE_LIMIT_TRANSLATOR_PER_MINUTE", 60),
                     perDay = int("RATE_LIMIT_PER_DAY", 500)
                 ),
                 circuitBreaker = CircuitBreakerConfig(

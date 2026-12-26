@@ -33,6 +33,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,7 +43,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 
@@ -403,9 +403,12 @@ class ConversationInterpreter @Inject constructor(
         val voiced = Channel<Voiced>(Channel.UNLIMITED)
         val inFlight = Semaphore(MAX_IN_FLIGHT)
         val backlog = AtomicInteger(0)
+        val waiting = WaitingPhrases(phrases, SAMPLE_RATE * JOINED_SECONDS, SAMPLE_RATE * STOP_PHRASE_SECONDS)
         launch {
-            for (phrase in phrases) {
-                heard.send(async { inFlight.withPermit { recognize(phrase) } })
+            while (true) {
+                inFlight.acquire()
+                val phrase = waiting.next(join = goesToServer()) ?: break
+                heard.send(async { try { recognize(phrase) } finally { inFlight.release() } })
             }
             heard.close()
         }
@@ -468,9 +471,15 @@ class ConversationInterpreter @Inject constructor(
     private suspend fun translateBest(text: String, source: String, target: String): Pair<String, Boolean> =
         if (_state.value.offline) translateOffline(text, source, target) else translateOnline(text, source, target)
 
-    private suspend fun translateOffline(text: String, source: String, target: String): Pair<String, Boolean> {
+    /** Перевод самим телефоном, если его языки уже скачаны; null — не скачаны или не вышло. */
+    private suspend fun translateOnPhone(text: String, source: String, target: String): String? {
+        if (!onDevice.isDownloaded(source, target)) return null
         if (!onDevice.isReady(source, target)) withTimeoutOrNull(OFFLINE_WARMUP_MS) { onDevice.prepare(source, target) }
-        onDevice.translate(text, source, target)?.let { return it to true }
+        return onDevice.translate(text, source, target)
+    }
+
+    private suspend fun translateOffline(text: String, source: String, target: String): Pair<String, Boolean> {
+        translateOnPhone(text, source, target)?.let { return it to true }
         checkOffline()
         return context.getString(R.string.omnix_translator_offline_failed) to false
     }
@@ -489,7 +498,12 @@ class ConversationInterpreter @Inject constructor(
         }
         // Сервер не уложился, а на телефоне не вышло — ждём сервер до конца.
         val late = server ?: translator.translateStructured(text, source, target, conversationContext())
-        translator.describeFailure(late) to (late is TranslationResult.Success)
+        if (late is TranslationResult.Success) return@coroutineScope late.translatedText to true
+        // Сервер отказал: фраза не пропадает, пока её может перевести телефон или сервер со второго раза.
+        translateOnPhone(text, source, target)?.let { return@coroutineScope it to true }
+        delay(REFUSED_RETRY_MS)
+        val again = translator.translateStructured(text, source, target, conversationContext())
+        translator.describeFailure(again) to (again is TranslationResult.Success)
     }
 
     /** Распознанная фраза и её язык (null — неизвестен). */
@@ -504,6 +518,10 @@ class ConversationInterpreter @Inject constructor(
             if (theirs != null && localSpeech.isReady(theirs)) runCatching { localSpeech.prewarm(theirs) }
         }
     }
+
+    /** Все фразы разбирает сервер: язык каждой по звуку отдельно не ищем. */
+    private fun goesToServer(): Boolean =
+        !_state.value.offline && !PhraseRoute.needsLanguage(resolver.mine, resolver.theirs)
 
     /** Чей это язык и где распознавать; на сервере язык по звуку нужен только разговору с туркменским. */
     private fun routeOf(utterance: ShortArray): PhraseRoute {
@@ -681,6 +699,10 @@ class ConversationInterpreter @Inject constructor(
         const val NOISE_WINDOW_MS = 3_000
         /** Сколько фраз распознаётся и переводится одновременно. */
         const val MAX_IN_FLIGHT = 3
+        /** Накопившиеся фразы уходят на сервер вместе, но не длиннее этого. */
+        const val JOINED_SECONDS = 15
+        /** Сервер отказал: через столько пробуем ещё раз. */
+        const val REFUSED_RETRY_MS = 3_000L
         /** Сколько ждём распознавания на сервере, если телефон умеет сам. */
         const val SERVER_HEARING_MS = 5_000L
         /** Сервер промолчал: столько времени первым пробуем телефон. */

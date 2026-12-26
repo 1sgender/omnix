@@ -575,7 +575,10 @@ object ServerBootstrap {
         val handler = OmnixApiHandler(
             authenticator = authenticator,
             authorizer = authorizer,
-            rateLimiter = PostgresRateLimiter(dataSource, "ai_execute", config.rateLimit),
+            rateLimiter = PostgresRateLimiter(dataSource, "ai_execute", config.rateLimit, AI_DAY_SCOPES),
+            translatorRateLimiter = PostgresRateLimiter(
+                dataSource, "ai_translator", config.translatorRateLimit, AI_DAY_SCOPES
+            ),
             router = router,
             validation = config.validation,
             logger = logger,
@@ -981,6 +984,9 @@ fun main() {
     // на ожидании завершения JVM (shutdown hook закроет running).
     Thread.currentThread().join()
 }
+
+/** Чат, речь и перевод тратят один дневной предел. */
+private val AI_DAY_SCOPES = setOf("ai_execute", "ai_translator")
 
 /**
  * Распознавание речи: Groq (по умолчанию) и/или Gemini, порядок и запасной
