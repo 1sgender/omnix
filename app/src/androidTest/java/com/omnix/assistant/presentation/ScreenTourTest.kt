@@ -329,8 +329,10 @@ class ScreenTourTest {
         Shot("44_attach_large_font") {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) { Attach() }
         },
-        Shot("45_chat_local_refusal") { LocalRefusal() },
-        Shot("45_chat_local_refusal_light", light = true) { LocalRefusal() }
+        Shot("45_chat_local_refusal") { LocalChat(localRefusal()) },
+        Shot("45_chat_local_refusal_light", light = true) { LocalChat(localRefusal()) },
+        Shot("46_chat_live_answer") { LocalChat(liveAnswer()) },
+        Shot("46_chat_live_answer_light", light = true) { LocalChat(liveAnswer()) }
     )
 
     /** Капсула поверх приложений во всех видах; само окно рисует служба, здесь — его содержимое. */
@@ -492,14 +494,24 @@ class ScreenTourTest {
 
     /** «Локально» не выполняет просьбу: вместо «Повторить» — «Включить «Авто»». */
     @Composable
-    private fun LocalRefusal() {
+    private fun localRefusal() = ChatUiState(
+        messages = listOf(
+            Message(id = 1, role = MessageRole.USER, text = "закажи пиццу", timestamp = now),
+            Message(id = 2, role = MessageRole.ERROR, text = stringResource(R.string.api_err_on_device_declined), timestamp = now)
+        )
+    )
+
+    /** Модель на телефоне ещё пишет: видно начало ответа вместо точек. */
+    private fun liveAnswer() = ChatUiState(
+        messages = listOf(Message(id = 1, role = MessageRole.USER, text = "посоветуй, чем заняться вечером", timestamp = now)),
+        isSending = true,
+        liveAnswer = "Прогуляйтесь у воды, пока не стемнело."
+    )
+
+    @Composable
+    private fun LocalChat(state: ChatUiState) {
         OmnixChatScreen(
-            state = ChatUiState(
-                messages = listOf(
-                    Message(id = 1, role = MessageRole.USER, text = "закажи пиццу", timestamp = now),
-                    Message(id = 2, role = MessageRole.ERROR, text = stringResource(R.string.api_err_on_device_declined), timestamp = now)
-                )
-            ),
+            state = state,
             isOnline = true,
             onInputChange = {},
             onSend = {},

@@ -166,4 +166,8 @@ object SpeechLanguage {
     fun answerHint(language: AppLanguage = AppLanguage.current()): String =
         "Язык интерфейса пользователя — ${language.promptName}. Отвечай на том языке, на котором " +
             "пользователь к тебе обратился; если язык непонятен — на ${language.promptName}."
+
+    /** То же для модели на телефоне: каждое слово правил она читает перед ответом. */
+    fun shortAnswerHint(language: AppLanguage = AppLanguage.current()): String =
+        "Отвечай на языке вопроса, обычно это ${language.promptName}."
 }

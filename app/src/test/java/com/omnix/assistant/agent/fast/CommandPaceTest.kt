@@ -25,9 +25,16 @@ class CommandPaceTest {
     )
 
     @Test
-    fun `free text questions calls and messages keep the long pause`() = check(
+    fun `a question waits less than an unfinished phrase and a story a little longer`() {
+        check(Readiness.QUESTION, "какая столица Франции", "привет", "почему мои цветы на подоконнике всё время вянут зимой")
+        check(Readiness.STORY, "расскажи сказку")
+        check(Readiness.OPEN, "почему", "какая столица и")
+    }
+
+    @Test
+    fun `free text calls and messages keep the long pause`() = check(
         Readiness.OPEN,
         "напомни мне вечером позвонить отцу", "позвони маме", "напиши маме что я скоро буду", "найди на ютубе смешных котов",
-        "какая столица Франции", "введи в поиске смешные коты", "включи фонарик и", "поставь громкость на", "", "расскажи сказку"
+        "введи в поиске смешные коты", "включи фонарик и", "поставь громкость на", ""
     )
 }

@@ -1,5 +1,6 @@
 package com.omnix.assistant.agent.decision
 
+import com.omnix.assistant.data.remote.ApiErrorTexts
 import com.omnix.assistant.agent.journal.JournalStorage
 import com.omnix.assistant.agent.journal.JournalStore
 import com.omnix.assistant.agent.tools.communication.MessengerWriteCheck
@@ -341,6 +342,159 @@ class ExecutionDecisionEngineTest {
         val cloud = CheckingCloud(yes)
         buildEngine(cloudAi = cloud).checkEarly(request("какая столица Франции"))
         assertEquals(0, cloud.guesses.size)
+    }
+
+    // ------------------------------------------------ ответ, готовый к концу паузы (26.12)
+
+    /** Отвечает по очереди из [replies], последним — сколько угодно раз. */
+    private class PausingCloud(private vararg val replies: Resource<String>, private val delayMs: Long = 0) : CloudAiExecutor {
+        val asked = mutableListOf<ExecutionRequest>()
+        val credited = mutableListOf<Pair<String, String>>()
+        var warmUps = 0
+            private set
+
+        override fun isAvailable(): Boolean = true
+        override fun onPreparedAnswerUsed(preparedId: String, askedId: String) {
+            credited += preparedId to askedId
+        }
+        override fun warmUp() {
+            warmUps++
+        }
+
+        override suspend fun complete(request: ExecutionRequest): Resource<String> {
+            val reply = replies[asked.size.coerceAtMost(replies.lastIndex)]
+            asked += request
+            delay(delayMs)
+            return reply
+        }
+    }
+
+    private val paris = Resource.Success("Париж")
+    private val capital = request("какая столица Франции")
+
+    @Test
+    fun `the answer prepared during the pause is used once`() = runBlocking {
+        val cloud = PausingCloud(paris, delayMs = 100)
+        val engine = buildEngine(cloudAi = cloud)
+
+        val early = launch { engine.prepareAnswer(capital) }
+        delay(20)
+        val result = engine.execute(request("Какая столица Франции?"))
+        early.join()
+
+        assertEquals("Париж", (result as ExecutionResult.Success).text)
+        assertEquals(1, cloud.asked.size)
+        assertEquals("кто ответил, видно под вопросом", capital.requestId, cloud.credited.single().first)
+        engine.execute(capital)
+        assertEquals("тот же вопрос позже — новый ответ", 2, cloud.asked.size)
+    }
+
+    @Test
+    fun `a prepared answer never serves another question`() = runBlocking {
+        val said = listOf(Message(role = MessageRole.USER, text = "мы про Европу"))
+        for (other in listOf(
+            request("какая столица Франции была раньше"),
+            capital.copy(history = said),
+            capital.copy(memoryContext = "Живёт в Мары"),
+            request("какая столица Франции", requiresWeb = true),
+            request("какая столица Франции", source = RequestSource.CHAT)
+        )) {
+            val cloud = PausingCloud(paris)
+            val engine = buildEngine(cloudAi = cloud)
+            engine.prepareAnswer(capital)
+            engine.execute(other)
+            assertEquals(other.toString(), 2, cloud.asked.size)
+            assertTrue(cloud.credited.isEmpty())
+        }
+    }
+
+    @Test
+    fun `an old prepared answer is not used`() = runBlocking {
+        val cloud = PausingCloud(paris)
+        val clock = io.mockk.spyk(VoiceLatencyMetrics())
+        io.mockk.every { clock.nowMs() } returns 1_000L
+        val engine = buildEngine(cloudAi = cloud, latency = clock)
+        engine.prepareAnswer(capital)
+        io.mockk.every { clock.nowMs() } returns 20_000L
+        engine.execute(capital)
+        assertEquals(2, cloud.asked.size)
+    }
+
+    @Test
+    fun `a failed or abandoned early answer is asked for again`() = runBlocking {
+        val failing = PausingCloud(Resource.Error(IllegalStateException("busy"), "busy"), paris)
+        val engine = buildEngine(cloudAi = failing)
+        engine.prepareAnswer(capital)
+        assertEquals("Париж", (engine.execute(capital) as ExecutionResult.Success).text)
+        assertEquals(2, failing.asked.size)
+
+        val slow = PausingCloud(paris, delayMs = 100)
+        val other = buildEngine(cloudAi = slow)
+        val early = launch { other.prepareAnswer(capital) }
+        delay(20)
+        early.cancel()
+        early.join()
+        assertEquals("Париж", (other.execute(capital) as ExecutionResult.Success).text)
+        assertEquals(2, slow.asked.size)
+    }
+
+    @Test
+    fun `only talk that the cloud would answer anyway leaves early`() = runBlocking {
+        fun quiet(vararg requests: ExecutionRequest, build: (CloudAiExecutor) -> ExecutionDecisionEngine) = runBlocking {
+            val cloud = PausingCloud(paris)
+            val engine = build(cloud)
+            requests.forEach { engine.prepareAnswer(it) }
+            assertEquals(requests.joinToString { it.text }, emptyList<String>(), cloud.asked.map { it.text })
+        }
+        quiet(
+            request("включи фонарик"), request("что мне написали"), request("громче"),
+            request("какая столица Франции", privacy = PrivacyLevel.PRIVATE), request("")
+        ) { buildEngine(cloudAi = it) }
+        quiet(capital) { buildEngine(cloudAi = it, choice = AiModelChoice.ON_DEVICE) }
+        quiet(capital) { buildEngine(cloudAi = it, config = ExecutionDecisionConfig(autoPrefersCloud = false)) }
+        quiet(capital) { buildEngine(cloudAi = it, agent = FakeAgent(plan = multiStepPlan())) }
+        quiet(capital) {
+            buildEngine(cloudAi = it, autoChat = AutoChatState().apply { askWhere(com.omnix.assistant.agent.messages.autochat.AutoChatRequest("Давут", null, "")) })
+        }
+    }
+
+    @Test
+    fun `what will answer gets ready while the person talks`() = runBlocking {
+        var loaded = 0
+        val phone = object : LocalAiExecutor {
+            override val hasWebCapability = false
+            override suspend fun tryHandle(request: ExecutionRequest) = LocalAiOutcome.Uncertain
+            override suspend fun getReady() {
+                loaded++
+            }
+        }
+        val cloud = PausingCloud(paris)
+        buildEngine(localAi = phone, cloudAi = cloud).getReady(RequestSource.VOICE)
+        assertEquals(1 to 0, cloud.warmUps to loaded)
+        buildEngine(localAi = phone, cloudAi = cloud, choice = AiModelChoice.ON_DEVICE).getReady(RequestSource.VOICE)
+        assertEquals(1 to 1, cloud.warmUps to loaded)
+        buildEngine(localAi = phone, cloudAi = FakeCloudAi(available = false)).getReady(RequestSource.VOICE)
+        assertEquals("без сети ответит телефон", 2, loaded)
+        assertTrue("слов человека не отправляли", cloud.asked.isEmpty())
+    }
+
+    /** Модель читала вопрос дважды: сначала искала опечатки, потом отвечала. */
+    @Test
+    fun `a question on the phone is not proofread first`() = runBlocking {
+        val proofread = mutableListOf<String>()
+        val phone = object : LocalAiExecutor {
+            override val hasWebCapability = false
+            override suspend fun tryHandle(request: ExecutionRequest) = LocalAiOutcome.Uncertain
+            override suspend fun repairSpelling(text: String): String? {
+                proofread += text
+                return null
+            }
+        }
+        val engine = buildEngine(localAi = phone, choice = AiModelChoice.ON_DEVICE)
+        engine.execute(request("почему кошки мурлычут"))
+        assertEquals(emptyList<String>(), proofread)
+        engine.execute(request("аткрой гэллею"))
+        assertEquals(1, proofread.size)
     }
 
     @Test
@@ -1630,10 +1784,29 @@ class ExecutionDecisionEngineTest {
     @Test
     fun `dropped connection is retried once`() = runBlocking {
         val cloud = FlakyCloudAi(java.net.SocketException("Connection reset"))
-        val result = buildEngine(cloudAi = cloud).execute(request("расскажи что-нибудь интересное про космос"))
+        val result = buildEngine(cloudAi = cloud).execute(request("расскажи что-нибудь интересное про космос", source = RequestSource.CHAT))
 
         assertEquals("Облачный ответ", (result as ExecutionResult.Success).text)
         assertEquals(2, cloud.calls)
+    }
+
+    /** Отказ модели звучал сразу, а точный ответ облака, пришедший следом, уже молчал. */
+    @Test
+    fun `the phone does not refuse aloud while the cloud is still answering`() = runBlocking {
+        val said = mutableListOf<String>()
+        val phone = object : LocalAiExecutor {
+            override val hasWebCapability = false
+            override suspend fun tryHandle(request: ExecutionRequest): LocalAiOutcome {
+                if (!request.localOnly) return LocalAiOutcome.Uncertain
+                val refusal = ApiErrorTexts.Russian.local(ApiErrorTexts.Local.LOCAL_FACTS_NEED_CLOUD)
+                request.onSentence?.invoke(refusal)
+                return LocalAiOutcome.Handled(refusal)
+            }
+        }
+        val result = buildEngine(localAi = phone, cloudAi = PausingCloud(paris, delayMs = 500), config = quickSilence)
+            .execute(capital.copy(onSentence = { said += it }))
+        assertEquals("Париж", (result as ExecutionResult.Success).text)
+        assertEquals(emptyList<String>(), said)
     }
 
     /** Первый запрос обрывается, второй проходит. */

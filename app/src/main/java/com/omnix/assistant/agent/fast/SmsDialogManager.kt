@@ -30,6 +30,9 @@ class SmsDialogManager @Inject constructor() {
     /** Забыть незавершённый диалог (например, при смене разговора). */
     fun reset() = synchronized(lock) { pending = null }
 
+    /** Ждём имя или текст SMS: следующая фраза — ответ на это, а не вопрос к ИИ. */
+    fun isWaiting(nowMs: Long = System.currentTimeMillis()): Boolean = synchronized(lock) { pending?.let { it.expiresAt > nowMs } == true }
+
     /**
      * [isOtherCommand] — реплика сама распознана как другая команда («позвони маме»):
      * тогда она не считается ответом на вопрос, а незавершённый диалог отбрасывается.

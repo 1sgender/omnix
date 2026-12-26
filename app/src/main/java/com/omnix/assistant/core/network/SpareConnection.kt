@@ -22,6 +22,9 @@ internal class SpareConnection(client: OkHttpClient) {
     @Volatile
     private var lines = Lines(live = client, spare = client.newBuilder().connectionPool(ConnectionPool()).build())
 
+    /** Кем пойдёт следующий вопрос: соединение открывают заранее у него. */
+    val live: OkHttpClient get() = lines.live
+
     /**
      * @param isFinal ответ получен и ждать второй незачем; обрыв связи и «сервер занят» — не ответ.
      * @param send отправляет вопрос этим клиентом; отмена корутины обрывает запрос.

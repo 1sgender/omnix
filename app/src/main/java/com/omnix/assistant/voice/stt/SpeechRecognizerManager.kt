@@ -33,7 +33,9 @@ import javax.inject.Singleton
 sealed interface SpeechRecognitionEvent {
     data object Idle : SpeechRecognitionEvent
     data object ReadyForSpeech : SpeechRecognitionEvent
-    data class PartialResult(val partialText: String) : SpeechRecognitionEvent
+
+    /** [quietMs] — сколько человек молчит после этих слов, 0 — ещё говорит; null — распознаватель (Android) не сообщает. */
+    data class PartialResult(val partialText: String, val quietMs: Int? = null) : SpeechRecognitionEvent
     data class FinalResult(val recognizedText: String) : SpeechRecognitionEvent
 
     /**
@@ -332,12 +334,12 @@ class SpeechRecognizerManager @Inject constructor(
         // Имена контактов для пост-коррекции результата (только в памяти телефона).
         scope.launch { hints.refreshIfStale() }
         val onLevel: (Float) -> Unit = { if (isCurrentSession(session)) _audioLevel.value = it }
-        val onWords: (String) -> Unit = {
-            if (isCurrentSession(session)) _speechState.value = SpeechRecognitionEvent.PartialResult(corrected(it))
+        val onWords: (String, Int?) -> Unit = { text, quietMs ->
+            if (isCurrentSession(session)) _speechState.value = SpeechRecognitionEvent.PartialResult(corrected(text), quietMs)
         }
         serverJob = scope.launch {
             val outcome = if (dictate) {
-                serverCapture.dictate(languageHint, onLevel, onWords, finished = { finishRequested })
+                serverCapture.dictate(languageHint, onLevel, { onWords(it, null) }, finished = { finishRequested })
             } else {
                 serverCapture.listen(
                     languageHint,

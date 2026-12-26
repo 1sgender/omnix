@@ -26,6 +26,21 @@ class AiTierLedgerTest {
         assertFalse(ledger.takeDowngrade("r2"))
     }
 
+    /** Ответ, приготовленный во время паузы, получен под своим номером, а показан под номером вопроса. */
+    @Test
+    fun `an answer prepared ahead is credited to the question it was used for`() {
+        ledger.onAnswered("early", requestedPro = true, servedPro = false, voice = true, atMs = 1_000L)
+        ledger.move(from = "early", to = "asked")
+        assertTrue(ledger.takeDowngrade("asked"))
+        assertFalse(ledger.takeDowngrade("early"))
+
+        ledger.onAnswered("early", requestedPro = true, servedPro = false, voice = true, atMs = 1_000L)
+        ledger.onAnswered("asked", requestedPro = true, servedPro = true, voice = true, atMs = 2_000L)
+        ledger.move(from = "early", to = "asked")
+        assertFalse("свой ответ вопроса важнее", ledger.takeDowngrade("asked"))
+        assertEquals(true, ledger.takeServedPro("asked"))
+    }
+
     @Test
     fun `answers are counted in the bucket the server uses`() {
         ledger.onAnswered("r1", requestedPro = true, servedPro = true, voice = true, atMs = 1_000L)

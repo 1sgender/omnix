@@ -48,6 +48,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -122,6 +123,11 @@ class WakeWordHandoffTest {
         coEvery { bluetooth.isMediaPlaying() } returns false
         coEvery { bluetooth.awaitRouted() } just Runs
         every { toolExecutor.clearPendingConfirmation() } just Runs
+        coEvery { sendPrompt.getReady(any()) } just Runs
+        coEvery { sendPrompt.checkEarly(any()) } just Runs
+        coEvery { sendPrompt.prepareAnswer(any()) } just Runs
+        every { sendPrompt.expectsDictation() } returns false
+        every { tts.getReady() } just Runs
         every { bluetooth.isHeadsetPlugged } returns MutableStateFlow(false)
         every { getSettings() } returns flowOf(VoiceSettings())
         // Часы в тестах стоят, а сигнал один на всё приложение: без подмены он «звучал» бы вечно.
@@ -633,9 +639,8 @@ class WakeWordHandoffTest {
     }
 
     @Test
-    fun `полная команда уходит через полсекунды тишины, вопрос ждёт дольше`() = runTest {
+    fun `полная команда уходит через полсекунды тишины`() = runTest {
         buildOrchestrator()
-        coEvery { sendPrompt.checkEarly(any()) } just Runs
         coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } coAnswers { awaitCancellation() }
         startListeningForCommand()
 
@@ -652,7 +657,6 @@ class WakeWordHandoffTest {
     @Test
     fun `незаконченная фраза ждёт прежние две с половиной секунды`() = runTest {
         buildOrchestrator()
-        coEvery { sendPrompt.checkEarly(any()) } just Runs
         coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } coAnswers { awaitCancellation() }
         startListeningForCommand()
 
@@ -665,6 +669,127 @@ class WakeWordHandoffTest {
         advanceTimeBy(600L)
         runCurrent()
         assertEquals(OrchestratorMode.AI_THINKING, orchestrator.currentMode.value)
+    }
+
+    // ------------------------------------------------ отвечать втрое быстрее (26.12)
+
+    private val question = "какая столица Франции"
+
+    @Test
+    fun `пока человек говорит, готовятся связь и голос`() = runTest {
+        buildOrchestrator()
+        startListeningForCommand()
+        coVerify(exactly = 1) { sendPrompt.getReady(com.omnix.assistant.agent.decision.RequestSource.VOICE) }
+        verify(exactly = 1) { tts.getReady() }
+    }
+
+    @Test
+    fun `на законченный вопрос ИИ отвечает уже во время паузы`() = runTest {
+        buildOrchestrator()
+        var stopped = false
+        coEvery { sendPrompt.prepareAnswer(any()) } coAnswers {
+            try { awaitCancellation() } finally { stopped = true }
+        }
+        coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } coAnswers { awaitCancellation() }
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.PartialResult(question)
+        advanceTimeBy(600L)
+        runCurrent()
+        coVerify(exactly = 0) { sendPrompt.prepareAnswer(any()) }
+        advanceTimeBy(150L)
+        runCurrent()
+        coVerify(exactly = 1) { sendPrompt.prepareAnswer(question) }
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+
+        advanceTimeBy(500L)
+        runCurrent()
+        assertEquals(OrchestratorMode.AI_THINKING, orchestrator.currentMode.value)
+        assertFalse("ответ, который вот-вот придёт, не бросают", stopped)
+    }
+
+    @Test
+    fun `человек замолчал — вопрос уходит раньше, а команда не ждёт заново`() = runTest {
+        buildOrchestrator()
+        coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } coAnswers { awaitCancellation() }
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.PartialResult(question)
+        advanceTimeBy(400L)
+        speech.value = SpeechRecognitionEvent.PartialResult(question, quietMs = 300)
+        advanceTimeBy(250L)
+        runCurrent()
+        coVerify(exactly = 1) { sendPrompt.prepareAnswer(question) }
+        advanceTimeBy(600L)
+        runCurrent()
+        assertEquals("вдох посреди вопроса — ещё не конец", OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        advanceTimeBy(100L)
+        runCurrent()
+        assertEquals(OrchestratorMode.AI_THINKING, orchestrator.currentMode.value)
+    }
+
+    /** Слабый телефон читает слова раз в две секунды: пока человек говорит, короткой паузы быть не может. */
+    @Test
+    fun `пока человек говорит, вопрос не обрывается на середине`() = runTest {
+        buildOrchestrator()
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.PartialResult(question, quietMs = 0)
+        advanceTimeBy(2_300L)
+        runCurrent()
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        coVerify(exactly = 0) { sendPrompt.prepareAnswer(any()) }
+
+        speech.value = SpeechRecognitionEvent.PartialResult("$question и Италии", quietMs = 700)
+        advanceTimeBy(100L)
+        runCurrent()
+        coVerify(exactly = 1) { sendPrompt.prepareAnswer("$question и Италии") }
+        speech.value = SpeechRecognitionEvent.PartialResult("$question и Италии", quietMs = 0)
+        advanceTimeBy(2_000L)
+        runCurrent()
+        assertEquals("заговорил снова", OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+    }
+
+    @Test
+    fun `подтверждённая тишина не продлевает паузу после команды`() = runTest {
+        buildOrchestrator()
+        coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } coAnswers { awaitCancellation() }
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.PartialResult("выключи фонарик")
+        advanceTimeBy(400L)
+        speech.value = SpeechRecognitionEvent.PartialResult("выключи фонарик", quietMs = 300)
+        advanceTimeBy(250L)
+        runCurrent()
+        assertEquals(OrchestratorMode.AI_THINKING, orchestrator.currentMode.value)
+    }
+
+    @Test
+    fun `паузы посреди мысли не сжигают дневной лимит`() = runTest {
+        buildOrchestrator()
+        startListeningForCommand()
+
+        listOf("какая столица Франции", "Какая столица Франции?", "какая столица Франции и", "какая столица Франции и Италии",
+            "какая столица Франции и Италии сейчас", "какая столица Франции и Италии сейчас зимой").forEach { words ->
+            speech.value = SpeechRecognitionEvent.PartialResult(words)
+            advanceTimeBy(1_000L)
+            runCurrent()
+        }
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        coVerify(exactly = 2) { sendPrompt.prepareAnswer(any()) }
+    }
+
+    @Test
+    fun `текст сообщения договаривают спокойно, даже если он похож на вопрос`() = runTest {
+        buildOrchestrator()
+        every { sendPrompt.expectsDictation() } returns true
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.PartialResult("когда ты приедешь")
+        advanceTimeBy(2_200L)
+        runCurrent()
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        coVerify(exactly = 0) { sendPrompt.prepareAnswer(any()) }
     }
 
     @Test

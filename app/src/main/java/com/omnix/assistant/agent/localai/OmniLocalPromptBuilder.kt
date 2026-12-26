@@ -1,7 +1,6 @@
 package com.omnix.assistant.agent.localai
 
 import com.omnix.assistant.agent.decision.ExecutionRequest
-import com.omnix.assistant.agent.decision.RequestSource
 import com.omnix.assistant.core.constants.AppConstants
 import com.omnix.assistant.domain.chat.FollowUp
 import com.omnix.assistant.domain.chat.SmallTalk
@@ -18,6 +17,10 @@ import javax.inject.Singleton
  * System prompt намеренно жёстко ограничивает модель (пункты 10-12 ТЗ):
  * она не должна утверждать, что выполнила действие на устройстве, и не должна
  * выдумывать актуальные данные.
+ *
+ * Правила короткие: модель читает их заново перед каждым ответом, и пока они занимали 2000 знаков из
+ * 2700, человек ждал чтения правил, а не ответа (26.12). Список умений добавляется, только когда
+ * спрашивают о самом OMNIX.
  */
 @Singleton
 class OmniLocalPromptBuilder @Inject constructor() : LocalPromptBuilder {
@@ -34,41 +37,38 @@ class OmniLocalPromptBuilder @Inject constructor() : LocalPromptBuilder {
          */
         const val MAX_PROMPT_CHARS = 2700
 
+        /** Столько памяти модель видела и при длинных правилах; место от них отдано скорости, а не справке. */
+        const val MAX_MEMORY_CHARS = 700
+
         /** Прошлые вопрос и ответ: чтобы понять «он» и «почему», хватает начала. */
         const val PREVIOUS_CHARS = 200
 
-        val SYSTEM_PROMPT = """
-            Ты OMNIX — локальный офлайн AI-ассистент на устройстве пользователя.
+        const val WHO =
+            "Ты OMNIX, помощник в телефоне. Тебя создала команда OMNIX: не называй себя ChatGPT или Qwen."
+        const val RULES =
+            "Одно-два коротких предложения обычным текстом, без списков. " +
+                "Ты НЕ управляешь устройством: не говори, что открыл, позвонил или отправил. " +
+                "У тебя НЕТ доступа в интернет: не выдумывай новости, погоду, цены. " +
+                "Не знаешь — так и скажи. Не повторяй слова человека и не груби."
 
-            Правила:
-            1. Отвечай кратко и по существу: 1-3 предложения. Ответ будет озвучен вслух.
-            2. Отвечай на языке пользователя (обычно русский).
-            3. Ты НЕ управляешь устройством. Никогда не утверждай, что открыл приложение,
-               позвонил, отправил сообщение или изменил настройки — этим занимается
-               отдельная система инструментов.
-            4. У тебя НЕТ доступа в интернет. Не выдумывай новости, курсы валют, погоду,
-               цены и другие актуальные данные. Если вопрос требует свежей информации,
-               прямо скажи, что нужен доступ в сеть.
-            5. Если не знаешь ответа — честно скажи об этом.
-            6. Без markdown, списков и спецсимволов — только обычный текст.
-            7. Никогда не повторяй реплику пользователя дословно. Если собеседник грубит или
-               ругается — не отвечай грубостью и не повторяй его слова: спокойно предложи помощь.
-        """.trimIndent()
+        /** «Что ты умеешь», «кто тебя создал», «удали мою память»: здесь без списка умений модель ошибается. */
+        val ABOUT_OMNIX = Regex(
+            "(?<!\\p{L})(?:ты|вы|тебя|тебе|тобой|вас|вам|твой|твоя|твоё|твои|ваш|ваша|умеешь|можешь|доступ\\p{L}*|" +
+                "памят\\p{L}*|истори\\p{L}*|забудь|удали\\p{L}*|сотри|омни\\p{L}*|omni\\p{L}*|you|your|yourself|memory|" +
+                "sen|seni\\p{L}*|saňa|siz|sizi\\p{L}*|sana|сен|сіз)(?!\\p{L})",
+            RegexOption.IGNORE_CASE
+        )
     }
 
     override fun build(request: ExecutionRequest): String {
-        val styleHint = when (request.source) {
-            RequestSource.VOICE -> "Ответ будет озвучен голосом: говори особенно кратко."
-            RequestSource.CHAT -> "Ответ отобразится текстом в чате."
-        }
-
-        val rules = listOf(
-            AppConstants.IDENTITY_PROMPT_SHORT,
-            com.omnix.assistant.core.locale.SpeechLanguage.answerHint(),
-            SYSTEM_PROMPT,
-            styleHint
-        ).joinToString("\n")
         val question = request.text.trim()
+        val rules = listOfNotNull(
+            WHO,
+            com.omnix.assistant.core.locale.SpeechLanguage.shortAnswerHint(),
+            RULES,
+            // Приветствие и «как дела» — тоже на «ты», но список умений в ответ на них ни к чему.
+            AppConstants.IDENTITY_PROMPT_SHORT.takeIf { ABOUT_OMNIX.containsMatchIn(question) && !SmallTalk.isOnly(question) }
+        ).joinToString("\n")
         // Прошлая реплика — только когда вопрос на неё опирается («а сколько ему лет?»): на остальных
         // она сбивает маленькую модель, а место в контексте занимает всегда.
         val before = if (FollowUp.continues(question)) FollowUp.lastExchange(request.history) else null
@@ -77,7 +77,7 @@ class OmniLocalPromptBuilder @Inject constructor() : LocalPromptBuilder {
         // Память — в system-блоке как справка, а не в реплике пользователя:
         // там 0.5B-модель принимала её за вопрос и пересказывала дословно
         // («salam» → «Имя пользователя: Иван, Майк.», скриншот владельца 2026-10-21).
-        val memory = memoryWithin(MAX_PROMPT_CHARS - rules.length - earlier.length - question.length - MEMORY_INTRO.length, request)
+        val memory = memoryWithin((MAX_PROMPT_CHARS - rules.length - earlier.length - question.length - MEMORY_INTRO.length).coerceAtMost(MAX_MEMORY_CHARS), request)
         val system = if (memory.isEmpty()) rules else "$rules\n$MEMORY_INTRO\n$memory"
         return turn("system", system) + earlier + turn("user", question) + IM_START + "assistant\n"
     }

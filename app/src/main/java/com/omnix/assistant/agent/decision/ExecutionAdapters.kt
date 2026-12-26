@@ -6,6 +6,7 @@ import com.omnix.assistant.agent.memory.manager.MemoryLimit
 import com.omnix.assistant.agent.planner.CognitivePlanner
 import com.omnix.assistant.agent.planner.ExecutionPlan
 import com.omnix.assistant.agent.registry.ToolRegistry
+import com.omnix.assistant.core.license.AiTierLedger
 import com.omnix.assistant.core.constants.AppConstants
 import com.omnix.assistant.core.network.NetworkMonitor
 import com.omnix.assistant.core.request.RequestIds
@@ -51,7 +52,8 @@ class RepositoryCloudAiExecutor @Inject constructor(
     private val toolRegistry: ToolRegistry,
     private val networkMonitor: NetworkMonitor,
     /** Гейт пары OMNIX (V012); в тестах — всегда открыт. */
-    private val pairAccess: CloudPairAccess = CloudPairAccess.OPEN
+    private val pairAccess: CloudPairAccess = CloudPairAccess.OPEN,
+    private val tierLedger: AiTierLedger = AiTierLedger()
 ) : CloudAiExecutor {
 
     private companion object {
@@ -84,6 +86,10 @@ class RepositoryCloudAiExecutor @Inject constructor(
         if (networkMonitor.isCurrentlyOnline()) pairAccess.blockedMessage(source.cloudUse()) else null
 
     override fun toolsBlockedMessage(): String? = pairAccess.blockedMessage(CloudUse.FULL)
+
+    override fun warmUp() = aiRepository.warmUp()
+
+    override fun onPreparedAnswerUsed(preparedId: String, askedId: String) = tierLedger.move(from = preparedId, to = askedId)
 
     /** Текстовый чат — CHAT; голос — FULL (нужна подключённая пара). */
     private fun RequestSource.cloudUse(): CloudUse = when (this) {

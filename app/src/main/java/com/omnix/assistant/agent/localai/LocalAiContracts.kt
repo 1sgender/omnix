@@ -36,6 +36,9 @@ interface LocalAi {
      * правила узнают только точные слова. null — модели нет или исправлять нечего.
      */
     suspend fun repairSpelling(text: String): String? = null
+
+    /** Загружает модель заранее: на это уходит 1–3 с, и лучше, пока человек ещё говорит. */
+    suspend fun getReady() = Unit
 }
 
 /**

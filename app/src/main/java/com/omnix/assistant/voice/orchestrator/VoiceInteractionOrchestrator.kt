@@ -111,6 +111,17 @@ class VoiceInteractionOrchestrator @Inject constructor(
         /** Слова не меняются столько — спрашиваем ИИ о команде, не дожидаясь конца паузы. */
         private const val EARLY_CHECK_AFTER_MS = 200L
 
+        /**
+         * Вопрос уходит ИИ раньше конца паузы, но не на каждом вдохе: лишний ответ тратит дневной лимит.
+         * Распознаватель Android о тишине не говорит, поэтому без её подтверждения ждём дольше.
+         */
+        private const val EARLY_ANSWER_AFTER_MS = 700L
+        private const val EARLY_ANSWER_QUIET_MS = 500L
+
+        /** Сколько раз за одну реплику ИИ может ответить на вопрос, который потом продолжили. */
+        private const val MAX_EARLY_ANSWERS = 2
+        private val NOT_IN_WORD = Regex("[^\\p{L}\\p{N}]+")
+
         /** Перевод в ухо чуть быстрее обычной речи, чтобы не отставать от собеседника. */
         private const val LIVE_SPEECH_RATE = 1.15f
         private const val LIVE_WATCHDOG_TICK_MS = 1_000L
@@ -229,6 +240,10 @@ class VoiceInteractionOrchestrator @Inject constructor(
     private var aiJob: Job? = null
     private var silenceJob: Job? = null
     private var earlyCheckJob: Job? = null
+
+    /** О чём ИИ уже спросили, не дождавшись конца паузы: те же слова с точкой в конце — не новый вопрос. */
+    private var askedEarly: List<String> = emptyList()
+    private var earlyAnswersLeft = MAX_EARLY_ANSWERS
     private var followUpWindowJob: Job? = null
     private val standbyMediaRoute = com.omnix.assistant.voice.audio.StandbyMediaRoute()
     private var mediaRouteJob: Job? = null
@@ -1087,6 +1102,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
      */
     private fun startCommandListening(chime: Boolean = false) {
         if (chime) Haptics.tick(context)
+        getReadyToAnswer()
         if (!bluetoothAudioRouter.isHeadsetConnected() || com.omnix.assistant.voice.conversation.TranslatorMicHold.held) {
             if (chime) playWakeChime()
             speechRecognizerManager.startListening()
@@ -1102,6 +1118,14 @@ class VoiceInteractionOrchestrator @Inject constructor(
                 speechRecognizerManager.startListening()
             }
         }
+    }
+
+    /** Пока человек говорит, открывается связь с сервером или загружается модель на телефоне, а с ней и голос. */
+    private fun getReadyToAnswer() {
+        earlyAnswersLeft = MAX_EARLY_ANSWERS
+        askedEarly = emptyList()
+        textToSpeechManager.getReady()
+        scope.launch { sendPromptUseCase.getReady(RequestSource.VOICE) }
     }
 
     /**
@@ -1153,13 +1177,28 @@ class VoiceInteractionOrchestrator @Inject constructor(
                             // Человек говорит в окне продолжения — не обрываем его на середине.
                             if (_currentMode.value == OrchestratorMode.CONTINUOUS_CONVERSATION) armFollowUpWindow()
                             _assistantState.value = VoiceAssistantState.Recognizing(event.partialText)
+                            val sameWords = cleaned == _lastQuery.value
                             _lastQuery.value = cleaned
 
-                            silenceJob?.cancel()
                             val readiness = commandPace.readiness(cleaned)
-                            checkEarly(cleaned, readiness)
+                                .let { if (it.isTalk && sendPromptUseCase.expectsDictation()) CommandPace.Readiness.OPEN else it }
+                            val forOmnix = !bargeInPending && (_currentMode.value == OrchestratorMode.LISTENING_USER_QUERY ||
+                                isAddressedFollowUp(event.partialText, cleaned))
+                            val quietMs = event.quietMs
+                            checkEarly(cleaned, readiness, quietMs, mayAnswer = forOmnix)
+                            // Человек замолчал, слова те же: пауза после команды уже идёт.
+                            if (quietMs != null && quietMs > 0 && sameWords && !readiness.isTalk && silenceJob?.isActive == true) return@collectLatest
+                            silenceJob?.cancel()
                             silenceJob = scope.launch {
-                                delay(readiness.silenceMs)
+                                delay(
+                                    when {
+                                        !readiness.isTalk || quietMs == null -> readiness.silenceMs
+                                        // Ещё говорит: на слабом телефоне следующие слова придут нескоро, и короткая
+                                        // пауза оборвала бы вопрос на середине.
+                                        quietMs == 0 -> CommandPace.Readiness.OPEN.silenceMs
+                                        else -> (readiness.silenceMs - quietMs).coerceAtLeast(0L)
+                                    }
+                                )
                                 val current = _currentMode.value
                                 val listening = current == OrchestratorMode.LISTENING_USER_QUERY ||
                                     current == OrchestratorMode.CONTINUOUS_CONVERSATION
@@ -1330,13 +1369,33 @@ class VoiceInteractionOrchestrator @Inject constructor(
         }
     }
 
-    /** Пока идёт пауза, ИИ уже проверяет команду. Сказали что-то ещё — вопрос устарел и отменяется. */
-    private fun checkEarly(phrase: String, readiness: CommandPace.Readiness) {
+    /**
+     * Пока идёт пауза, ИИ уже проверяет команду или отвечает на вопрос. Сказали что-то ещё — вопрос
+     * устарел и отменяется. [quietMs] — сколько он уже молчит, см. [SpeechRecognitionEvent.PartialResult].
+     * [mayAnswer] false — фраза может быть не к OMNIX: заранее она никуда не уходит.
+     */
+    private fun checkEarly(phrase: String, readiness: CommandPace.Readiness, quietMs: Int?, mayAnswer: Boolean) {
+        val words = phrase.lowercase().split(NOT_IN_WORD).filter { it.isNotEmpty() }
+        if (words.isNotEmpty() && words == askedEarly) return
         earlyCheckJob?.cancel()
+        askedEarly = emptyList()
         if (readiness == CommandPace.Readiness.OPEN || BargeInPhrases.isCancel(phrase)) return
+        if (readiness.isTalk && quietMs == 0) return
         earlyCheckJob = scope.launch {
-            delay(EARLY_CHECK_AFTER_MS)
+            delay(
+                when {
+                    !readiness.isTalk -> EARLY_CHECK_AFTER_MS
+                    quietMs == null -> EARLY_ANSWER_AFTER_MS
+                    else -> (EARLY_ANSWER_QUIET_MS - quietMs).coerceAtLeast(0L)
+                }
+            )
+            askedEarly = words
             sendPromptUseCase.checkEarly(phrase)
+            // Каждый такой вопрос тратит дневной лимит: человек, который думает вслух, не должен сжечь его паузами.
+            if (readiness.isTalk && mayAnswer && earlyAnswersLeft > 0) {
+                earlyAnswersLeft--
+                sendPromptUseCase.prepareAnswer(phrase)
+            }
         }
     }
 
@@ -1402,6 +1461,9 @@ class VoiceInteractionOrchestrator @Inject constructor(
         silenceJob?.cancel()
         followUpWindowJob?.cancel()
         confirmationTimeoutJob?.cancel()
+        // Следующая реплика — новый разговор. Сам ответ, который уже готовится, не отменяется: он сейчас пригодится.
+        askedEarly = emptyList()
+        earlyAnswersLeft = MAX_EARLY_ANSWERS
 
         val wasListening = isListeningToCommand()
         _currentMode.value = OrchestratorMode.AI_THINKING
