@@ -37,6 +37,18 @@ class PostgresRateLimiterTest : PostgresTestSupport() {
     }
 
     @Test
+    fun `scopes that share a day keep their own minute`() {
+        val together = setOf("chat_test", "voice_test")
+        val chat = PostgresRateLimiter(dataSource, "chat_test", RateLimitConfig(2, 5), together) { 1_000L }
+        val voice = PostgresRateLimiter(dataSource, "voice_test", RateLimitConfig(4, 5), together) { 1_000L }
+
+        repeat(4) { assertTrue(voice.check("client") is RateLimitDecision.Allowed) }
+        assertEquals("per_minute", (voice.check("client") as RateLimitDecision.Limited).scope)
+        assertTrue("минута чата своя", chat.check("client") is RateLimitDecision.Allowed)
+        assertEquals("день общий", "per_day", (chat.check("client") as RateLimitDecision.Limited).scope)
+    }
+
+    @Test
     fun `rate limit survives limiter recreation and expires by TTL window`() {
         var now = 10_000L
         val first = PostgresRateLimiter(dataSource, "restart_test", RateLimitConfig(1, 10)) { now }

@@ -72,6 +72,7 @@ class ApiIntegrationTest {
     private fun harness(
         providers: List<FakeAiProvider> = listOf(FakeAiProvider.ok(ProviderId.GROQ, "Квантовая запутанность — это...")),
         rateLimit: RateLimitConfig = RateLimitConfig(perMinute = 100, perDay = 1000),
+        translatorRateLimit: RateLimitConfig = rateLimit,
         privacy: PrivacyPolicyConfig = PrivacyPolicyConfig(),
         validation: ValidationConfig = ValidationConfig(),
         entitlementAllowed: Boolean = true,
@@ -119,7 +120,8 @@ class ApiIntegrationTest {
             metrics = metrics,
             json = json,
             entitlementChecker = { entitlementAllowed },
-            speechToText = speechToText
+            speechToText = speechToText,
+            translatorRateLimiter = SlidingWindowRateLimiter(translatorRateLimit)
         )
 
         return Harness(handler, usage, metrics, providers)
@@ -244,6 +246,29 @@ class ApiIntegrationTest {
         assertEquals(ApiErrorCode.RATE_LIMITED.name, errorOf(third.body).error.code)
         assertNotNull("Retry-After обязателен", third.headers["Retry-After"])
         assertEquals(2, h.providers[0].calls.get())
+    }
+
+    /** S24, 26.12: при речи без пауз переводчик глох через 40 секунд — фразы упирались в предел чата. */
+    @Test
+    fun `speech and translation have their own minute and do not take it from the chat`() = runBlocking {
+        val stt = object : com.omnix.server.stt.SpeechToText {
+            override suspend fun transcribe(audio: ByteArray, languageHint: String?) =
+                com.omnix.server.stt.SttOutcome.Success("hello", "en")
+        }
+        val h = harness(
+            rateLimit = RateLimitConfig(perMinute = 1, perDay = 100),
+            translatorRateLimit = RateLimitConfig(perMinute = 4, perDay = 100),
+            speechToText = stt
+        )
+        val phrase = """{"text":"How are you?","source":"TRANSLATE","privacyLevel":"NORMAL","requiresWeb":false}"""
+
+        repeat(2) {
+            assertEquals(200, h.handler.handle(post(sttBody(shortWav()), path = OmnixApiHandler.PATH_STT)).status)
+            assertEquals(200, h.handler.handle(post(phrase)).status)
+        }
+        assertEquals("у переводчика тоже есть предел", 429, h.handler.handle(post(phrase)).status)
+        assertEquals("минута чата не потрачена", 200, h.handler.handle(post(requestBody())).status)
+        assertEquals(429, h.handler.handle(post(requestBody())).status)
     }
 
     @Test
