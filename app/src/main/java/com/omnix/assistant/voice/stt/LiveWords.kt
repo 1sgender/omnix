@@ -11,7 +11,8 @@ import kotlinx.coroutines.launch
  */
 class LiveWords(
     private val scope: CoroutineScope,
-    private val read: suspend (ShortArray) -> String?,
+    /** Второй довод — человек уже замолчал, это вся фраза. */
+    private val read: suspend (samples: ShortArray, whole: Boolean) -> String?,
     private val now: () -> Long,
     private val onWords: (String) -> Unit
 ) {
@@ -38,7 +39,7 @@ class LiveWords(
         val samples = segmenter.spokenSoFar()
         reading = scope.launch {
             val startedAt = now()
-            val heard = read(samples)
+            val heard = read(samples, whole)
             text = heard
             nextAtMs = now() + maxOf(STEP_MS, (now() - startedAt) * REST_SHARE)
             heard?.let(onWords)

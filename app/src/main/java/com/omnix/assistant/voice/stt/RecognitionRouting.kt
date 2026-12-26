@@ -39,6 +39,18 @@ object RecognitionRouting {
         return if (d in SUPPORTED) d else appHint
     }
 
+    /**
+     * Фраза не похожа ни на русский, ни на туркменский: какой это язык. Английский определитель
+     * узнаёт даже коротким и не путает с туркменским (26.12: 12 из 12 и 0 из 60). Турецкий и
+     * узбекский не слушаем: ими он называет туркменский, а тот в облако не уходит.
+     * Стук и гул он тоже называет английским, поэтому без слов ([heardWords]) верим только длинной фразе.
+     */
+    fun thirdLanguage(detected: String?, durationMs: Long, heardWords: Boolean): String? = when (detected) {
+        "en" -> detected.takeIf { heardWords || durationMs >= RELIABLE_LANGUAGE_MS }
+        "kk" -> detected.takeIf { durationMs >= RELIABLE_LANGUAGE_MS }
+        else -> null
+    }
+
     /** Маленькая модель путает [language] с [detected]: на деле это, скорее всего, [language]. */
     fun isLookalike(language: String, detected: String): Boolean = when (language) {
         "tk" -> detected in TURKMEN_LOOKALIKES

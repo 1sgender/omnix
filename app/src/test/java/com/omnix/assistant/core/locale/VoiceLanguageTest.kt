@@ -53,6 +53,16 @@ class VoiceLanguageTest {
     }
 
     @Test
+    fun `plain turkmen words are not given to the english voice`() {
+        assertEquals(AppLanguage.TK, voice("Habary kime ibermeli?", AppLanguage.RU))
+        assertEquals(AppLanguage.TK, voice("Bu birneme wagt alar.", AppLanguage.RU))
+        assertEquals(AppLanguage.TK, voice("Ertir Maryda bulutly, otuz gradus.", AppLanguage.RU))
+        for (english in listOf("Hello there", "Good morning", "Turn on the light", "Google Maps", "Spotify Premium")) {
+            assertEquals(AppLanguage.EN, voice(english, AppLanguage.RU))
+        }
+    }
+
+    @Test
     fun `certain language is null for names and numbers`() {
         assertEquals(null, SpeechLanguage.certainLanguage("Spotify"))
         assertEquals(null, SpeechLanguage.certainLanguage("12:30"))

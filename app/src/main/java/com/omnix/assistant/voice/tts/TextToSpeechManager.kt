@@ -130,6 +130,9 @@ class TextToSpeechManager @Inject constructor(
      */
     private val waiting = java.util.concurrent.ConcurrentLinkedDeque<PendingUtterance>()
 
+    /** Язык ответа, который звучит сейчас. Меняется под [speakMutex]. */
+    private var answerLanguage: AppLanguage? = null
+
     /** Последнюю фразу взял офлайн-голос (иначе системный). Меняется под [speakMutex]. */
     private var offlineTurn = false
 
@@ -285,21 +288,24 @@ class TextToSpeechManager @Inject constructor(
             return
         }
 
-        // Голос — по языку самого текста: ответ бывает не на языке интерфейса, а цитата
-        // («Мама в Telegram: «Nirede sen?»») — не на языке ответа.
-        val phrases = VoiceSegments.split(text).mapIndexed { i, segment ->
-            PendingUtterance(
-                text = segment.text,
-                speechRate = speechRate,
-                pitch = pitch,
-                queueMode = if (i == 0) queueMode else TextToSpeech.QUEUE_ADD,
-                stream = stream,
-                language = segment.language
-            )
-        }
         scope.launch {
             speakMutex.withLock {
                 if (disposed.get()) return@withLock
+                // Голос — по языку самого текста: ответ бывает не на языке интерфейса, а цитата
+                // («Мама в Telegram: «Nirede sen?»») — не на языке ответа.
+                val continues = queueMode == TextToSpeech.QUEUE_ADD && isBusy()
+                val segments = VoiceSegments.next(text, answerLanguage.takeIf { continues })
+                answerLanguage = segments.firstOrNull()?.language
+                val phrases = segments.mapIndexed { i, segment ->
+                    PendingUtterance(
+                        text = segment.text,
+                        speechRate = speechRate,
+                        pitch = pitch,
+                        queueMode = if (i == 0) queueMode else TextToSpeech.QUEUE_ADD,
+                        stream = stream,
+                        language = segment.language
+                    )
+                }
                 if (queueMode == TextToSpeech.QUEUE_FLUSH) waiting.clear()
                 for (phrase in phrases) {
                     if (mustWait(phrase)) waiting.add(phrase) else speakNowLocked(phrase)

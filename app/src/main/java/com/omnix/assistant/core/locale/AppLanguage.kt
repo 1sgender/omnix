@@ -85,8 +85,12 @@ object SpeechLanguage {
         return when {
             cyrillic >= letters * SCRIPT_SHARE ->
                 if (lower.any { it in KAZAKH_LETTERS }) AppLanguage.KK else AppLanguage.RU
-            latin >= letters * SCRIPT_SHARE -> latinLanguage(lower)
-                ?: if (app == AppLanguage.RU || app == AppLanguage.KK) AppLanguage.EN else app
+            latin >= letters * SCRIPT_SHARE -> latinLanguage(lower) ?: when {
+                app != AppLanguage.RU && app != AppLanguage.KK -> app
+                // «Size kim gerek?»: ни одной особой буквы, но на английский не похоже.
+                LetterTriples.share(lower, LetterTriples.TURKMEN) >= TURKMEN_SHARE -> AppLanguage.TK
+                else -> AppLanguage.EN
+            }
             else -> app
         }
     }
@@ -141,6 +145,9 @@ object SpeechLanguage {
 
     /** Доля букв одного письма, с которой текст считается написанным им. */
     private const val SCRIPT_SHARE = 0.6
+
+    /** Туркменские фразы без особых букв набирают от 0,8, английские и названия — до 0,7 (26.12). */
+    private const val TURKMEN_SHARE = 0.75
 
     private const val KAZAKH_LETTERS = "әғқңөұүһі"
     private const val TURKMEN_LETTERS = "ňýäž"

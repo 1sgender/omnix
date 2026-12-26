@@ -19,7 +19,7 @@ class LiveWordsTest {
     /** Вместо модели: текст — это длина прочитанного в десятых долях секунды. */
     private val words = LiveWords(
         scope = CoroutineScope(Dispatchers.Unconfined),
-        read = { samples -> (samples.size / 1_600).toString().also { clock += readingTakesMs } },
+        read = { samples, _ -> (samples.size / 1_600).toString().also { clock += readingTakesMs } },
         now = { clock },
         onWords = { shown += it }
     )
