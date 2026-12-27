@@ -4,12 +4,29 @@
     <string name="omnix_model_sheet_title">Kim yanıtlıyor</string>
     <string name="omnix_model_chip_cd">Yapay zekâ modeli: %1$s. Değiştir</string>
     <string name="omnix_model_line_auto">Kendisi seçer: telefon ya da bulut</string>
+    <string name="omnix_model_line_auto_smart">Kendisi seçer: kolaya hızlı, zora akıllı</string>
     <string name="omnix_model_line_on_device">İnternetsiz, daha basit yanıtlar</string>
     <string name="omnix_model_line_flash">Hızlı</string>
     <string name="omnix_model_line_pro">Daha akıllı, daha uzun düşünür</string>
+    <string name="omnix_model_line_pro_reserve">Daha akıllı, ama hakkınızı daha hızlı harcar</string>
     <string name="omnix_model_left_today">Bugün kalan: %1$d / %2$d</string>
     <string name="omnix_model_limit_today">Bugün: en fazla %1$d</string>
     <string name="omnix_model_no_limit">Sınırsız</string>
+    <string name="omnix_reserve_left">Kalan yanıt: %%%1$d</string>
+    <string name="omnix_reserve_left_wait">Kalan yanıt: %%%1$d. %2$s yenilenir</string>
+    <string name="omnix_reserve_empty">Hakkınız bitti, yanıtlar daha basit. %1$s yenilenir</string>
+    <string name="omnix_reserve_strong_wait">Hakkınız yetmiyor. %1$s yenilenir</string>
+    <string name="omnix_reserve_strong_off">Şu an kullanılamıyor</string>
+    <string name="omnix_reserve_note_low">Yanıt hakkınız azalıyor: %%%1$d kaldı. %2$s yenilenir.</string>
+    <string name="omnix_reserve_note_empty">Yanıt hakkınız bitti, şimdilik daha basit yanıtlıyorum. %1$s yenilenir.</string>
+    <plurals name="omnix_reserve_wait_hours">
+        <item quantity="one">%1$d saat sonra</item>
+        <item quantity="other">%1$d saat sonra</item>
+    </plurals>
+    <plurals name="omnix_reserve_wait_days">
+        <item quantity="one">%1$d gün sonra</item>
+        <item quantity="other">%1$d gün sonra</item>
+    </plurals>
     <string name="omnix_model_see_plans">Paketleri gör</string>
     <string name="omnix_ai_model_voice_switched">Tamam, artık %1$s yanıtlıyor</string>
     <string name="omnix_ai_model_voice_pro_locked">Pro, Pro ve Max paketlerinde var. Şimdilik %1$s yanıtlıyor</string>

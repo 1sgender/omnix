@@ -90,7 +90,8 @@ class HttpLicenseServerValidatorTest {
                 """{"valid":true,"plan_id":"omnix","product_id":"omnix","starts_at":"2026-09-16T00:00:00Z",""" +
                     """"expires_at":"2026-12-16T00:00:00Z","billing_status":"PAID",""" +
                     """"entitlements":{"daily_voice_ai":1000,"daily_base_ai":1000,"daily_pro_ai":50,"monthly_pro_ai":600},""" +
-                    """"usage":{"used_today":{"voice_ai":3,"base_ai":7,"pro_ai":2},"used_month":{"pro_ai":41}}}"""
+                    """"usage":{"used_today":{"voice_ai":3,"base_ai":7,"pro_ai":2},"used_month":{"pro_ai":41},""" +
+                    """"ai_left":{"percent":63,"refill_seconds":7200,"strong":true}}}"""
             )
         )
         val security = mockk<SecurityManager>(relaxed = true)
@@ -104,6 +105,7 @@ class HttpLicenseServerValidatorTest {
         assertEquals(600, license.entitlements.monthlyProAi)
         assertEquals(PlanAiUsage.UsedToday(voiceAi = 3, baseAi = 7, proAi = 2), license.aiUsage?.usedToday)
         assertEquals(41L, license.aiUsage?.usedMonth?.proAi)
+        assertEquals(AiLeft(percent = 63, refillSeconds = 7_200, strong = true), license.aiUsage?.aiLeft)
     }
 
     @Test

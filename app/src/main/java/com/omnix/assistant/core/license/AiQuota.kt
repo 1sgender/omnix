@@ -15,12 +15,8 @@ import kotlin.math.ceil
 data class PlanAiUsage(
     @SerialName("used_today") val usedToday: UsedToday = UsedToday(),
     @SerialName("used_month") val usedMonth: UsedMonth = UsedMonth(),
-    /** Потрачено облачным ИИ за месяц UTC, USD; null — старый сервер. */
-    @SerialName("ai_spent_month_usd") val aiSpentMonthUsd: Double? = null,
-    /** Потрачено за скользящие 5 часов, USD. */
-    @SerialName("ai_spent_5h_usd") val aiSpent5hUsd: Double? = null,
-    /** Потрачено за скользящие 7 дней, USD. */
-    @SerialName("ai_spent_week_usd") val aiSpentWeekUsd: Double? = null
+    /** Запас ответов; null — старый сервер, он считает ответы штуками. */
+    @SerialName("ai_left") val aiLeft: AiLeft? = null
 ) {
     @Serializable
     data class UsedToday(
@@ -35,13 +31,55 @@ data class PlanAiUsage(
     )
 }
 
+/**
+ * Запас ответов ИИ. Сервер списывает с него цену каждого ответа по его сложности, поэтому запас —
+ * проценты, а не число вопросов. Приходит с проверкой лицензии и с каждым ответом.
+ */
+@Serializable
+data class AiLeft(
+    @SerialName("percent") val percent: Int = 0,
+    /** Через сколько секунд запас пополнится; 0 — он и так почти полный. */
+    @SerialName("refill_seconds") val refillSeconds: Long = 0,
+    /** Хватит ли запаса на ответ самой умной модели. */
+    @SerialName("strong") val strong: Boolean = false
+)
+
+/** Запас, каким его назвал сервер в момент [atMs]. */
+data class TimedAiLeft(val left: AiLeft, val atMs: Long) {
+    /** После последнего ответа прошло столько, что запас уже пополнился. */
+    fun refilled(nowMs: Long): Boolean = left.refillSeconds > 0 && atMs + left.refillSeconds * 1_000L <= nowMs
+
+    fun percentAt(nowMs: Long): Int = if (refilled(nowMs)) maxOf(left.percent, REFILLED_PERCENT) else left.percent
+
+    private companion object {
+        /** Столько сервер обещает к моменту пополнения (PersonalAllowance.REFILLED_SHARE). */
+        const val REFILLED_PERCENT = 80
+    }
+}
+
+/** Запас ответов сейчас — для листа выбора модели. */
+data class AiReserve(
+    val percent: Int,
+    /** Сколько ждать пополнения; null — ждать нечего. */
+    val refill: ResetWait?,
+    /** Хватит ли запаса на ответ самой умной модели. */
+    val strong: Boolean
+) {
+    val empty: Boolean get() = percent <= 0
+}
+
+/** Запас подходит к концу или кончился (0 %): строка под ответом, один раз. */
+data class ReserveNote(val percent: Int, val refill: ResetWait) {
+    val empty: Boolean get() = percent <= 0
+}
+
 /** Корзина квоты — как сервер засчитывает успешный ответ (AiRouter.recordUsage). */
 enum class AiQuotaBucket {
     FLASH_VOICE,
     FLASH_TEXT,
     PRO,
 
-    /** Бюджет ИИ в деньгах (5 часов, неделя или месяц): кончился — облако закрыто до Retry-After. */
+    /** Запас ответов: кончился вместе с простыми ответами — облако закрыто до Retry-After. */
     BUDGET;
 
     companion object {
@@ -102,16 +140,17 @@ data class QuotaExceeded(
 /** Одна строка «Сегодня осталось»: лимит тарифа и остаток (null — сервер не сообщил использованное). */
 data class QuotaLine(val limit: Int, val remaining: Int?)
 
-/** Экран «Сегодня осталось»: Flash голос/текст и Pro день/месяц. */
+/**
+ * Что осталось человеку: запас ответов, а у старого сервера — ответы штуками (Flash голос/текст и
+ * Pro день/месяц).
+ */
 data class AiQuotaRemaining(
     val flashVoice: QuotaLine,
     val flashText: QuotaLine,
     val proToday: QuotaLine,
     val proMonth: QuotaLine,
-    /** Сколько процентов бюджета ИИ на 5 часов осталось; null — бюджета нет или он неизвестен. */
-    val budget5hLeft: Int? = null,
-    /** Сколько процентов бюджета ИИ на неделю осталось; null — бюджета нет или он неизвестен. */
-    val budgetWeekLeft: Int? = null
+    /** null — старый сервер. */
+    val reserve: AiReserve? = null
 ) {
     /** Pro есть в тарифе: строки Pro показываем только тогда. */
     val proInPlan: Boolean get() = proToday.limit > 0
@@ -147,7 +186,9 @@ object AiQuotaCalculator {
         usageAtMs: Long,
         localAnswers: List<LocalAnswer>,
         exhausted: List<QuotaExceeded>,
-        nowMs: Long
+        nowMs: Long,
+        /** Запас из последнего ответа облака: он свежее снимка. */
+        answeredLeft: TimedAiLeft? = null
     ): AiQuotaRemaining {
         val dayStart = AiQuotaClock.dayStartMs(nowMs)
         val monthStart = AiQuotaClock.monthStartMs(nowMs)
@@ -169,45 +210,52 @@ object AiQuotaCalculator {
             proToday = line(entitlements.dailyProAi, usage?.usedToday?.proAi, AiQuotaBucket.PRO, dayStart, nowMs),
             // Месяц закрыт, только если отказ держит Pro дольше текущих суток.
             proMonth = line(entitlements.monthlyProAi, usage?.usedMonth?.proAi, AiQuotaBucket.PRO, monthStart, nextDay),
-            budget5hLeft = budgetLeft(
-                entitlements.fiveHourAiBudgetUsd, usage?.aiSpent5hUsd, usageAtMs, FIVE_HOURS_MS, exhausted, nowMs
-            ),
-            budgetWeekLeft = budgetLeft(
-                entitlements.weeklyAiBudgetUsd, usage?.aiSpentWeekUsd, usageAtMs, WEEK_MS, exhausted, nowMs
+            reserve = reserve(
+                known = listOfNotNull(usage?.aiLeft?.let { TimedAiLeft(it, usageAtMs) }, answeredLeft).maxByOrNull { it.atMs },
+                exhausted = exhausted,
+                proInPlan = entitlements.dailyProAi > 0,
+                nowMs = nowMs
             )
         )
     }
 
-    /**
-     * Остаток бюджета ИИ окна [windowMs] (5 часов или неделя) в процентах, округление вниз.
-     * Снимок сервера старше окна — окно уже обновилось (100%). Отказ сервера по бюджету
-     * закрывает окно: на короткое время (≤ 5 ч) — только пятичасовое, на дольше — и недельное.
-     */
-    fun budgetLeft(
-        budgetUsd: Double,
-        spentUsd: Double?,
-        usageAtMs: Long,
-        windowMs: Long,
-        exhausted: List<QuotaExceeded>,
-        nowMs: Long
-    ): Int? {
-        if (budgetUsd <= 0.0) return null
-        val closedFor = exhausted.filter { it.bucket == AiQuotaBucket.BUDGET && it.untilMs() > nowMs }
-            .maxOfOrNull { it.untilMs() - nowMs }
-        if (closedFor != null && (windowMs <= FIVE_HOURS_MS || closedFor > FIVE_HOURS_MS)) return 0
-        val spent = spentUsd ?: return null
-        if (nowMs - usageAtMs >= windowMs) return PERCENT
-        val left = (budgetUsd - spent) / budgetUsd * PERCENT
-        return left.toInt().coerceIn(0, PERCENT)
+    /** Запас по последнему, что о нём сказал сервер; отказ после этого значит, что он кончился. */
+    private fun reserve(known: TimedAiLeft?, exhausted: List<QuotaExceeded>, proInPlan: Boolean, nowMs: Long): AiReserve? {
+        if (known == null) return null
+        val closedUntil = exhausted
+            .filter { it.bucket == AiQuotaBucket.BUDGET && it.atMs >= known.atMs && it.untilMs() > nowMs }
+            .maxOfOrNull { it.untilMs() }
+        if (closedUntil != null) return AiReserve(0, ResetWait.of((closedUntil - nowMs) / 1_000L), strong = false)
+        val refilled = known.refilled(nowMs)
+        val waitSeconds = known.left.refillSeconds - (nowMs - known.atMs) / 1_000L
+        return AiReserve(
+            percent = known.percentAt(nowMs),
+            refill = if (refilled || known.left.refillSeconds <= 0) null else ResetWait.of(waitSeconds),
+            strong = if (refilled) proInPlan else known.left.strong
+        )
     }
-
-    const val FIVE_HOURS_MS = 5L * 60 * 60 * 1_000
-    const val WEEK_MS = 7L * AiQuotaClock.DAY_MS
-    private const val PERCENT = 100
 }
 
-/** Через сколько обновится лимит: часы, а для месячного лимита Pro — дни. */
+/** Через сколько обновится лимит: часы, а если ждать больше двух суток — дни. */
 enum class QuotaResetUnit { HOURS, DAYS }
+
+data class ResetWait(val unit: QuotaResetUnit, val amount: Int) {
+    companion object {
+        private const val SECONDS_PER_HOUR = 3_600.0
+        private const val HOURS_PER_DAY = 24.0
+        private const val MAX_HOURS_SHOWN = 48
+
+        /** Округление вверх: раньше обещанного лимит не откроется. */
+        fun of(seconds: Long): ResetWait {
+            val hours = ceil(seconds / SECONDS_PER_HOUR).toInt().coerceAtLeast(1)
+            return if (hours > MAX_HOURS_SHOWN) {
+                ResetWait(QuotaResetUnit.DAYS, ceil(hours / HOURS_PER_DAY).toInt())
+            } else {
+                ResetWait(QuotaResetUnit.HOURS, hours)
+            }
+        }
+    }
+}
 
 /** Что сказать пользователю на QUOTA_EXCEEDED. */
 data class QuotaNotice(
@@ -217,22 +265,12 @@ data class QuotaNotice(
     val offerFlash: Boolean,
     /** Тариф без Pro (Free): «Больше ответов в Pro и Max». */
     val offerUpgrade: Boolean,
-    /** Кончился месячный бюджет ИИ (а не дневной лимит). */
+    /** Кончился запас ответов (а не дневной лимит старого сервера). */
     val budget: Boolean = false
 ) {
     companion object {
-        private const val SECONDS_PER_HOUR = 3_600.0
-        private const val HOURS_PER_DAY = 24.0
-        private const val MAX_HOURS_SHOWN = 48
-
         fun of(exceeded: QuotaExceeded, proInPlan: Boolean): QuotaNotice {
-            val seconds = (exceeded.untilMs() - exceeded.atMs) / 1_000L
-            val hours = ceil(seconds / SECONDS_PER_HOUR).toInt().coerceAtLeast(1)
-            val (unit, amount) = if (hours > MAX_HOURS_SHOWN) {
-                QuotaResetUnit.DAYS to ceil(hours / HOURS_PER_DAY).toInt()
-            } else {
-                QuotaResetUnit.HOURS to hours
-            }
+            val (unit, amount) = ResetWait.of((exceeded.untilMs() - exceeded.atMs) / 1_000L)
             val pro = exceeded.bucket == AiQuotaBucket.PRO
             return QuotaNotice(
                 unit,

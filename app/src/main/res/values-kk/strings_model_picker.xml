@@ -4,12 +4,29 @@
     <string name="omnix_model_sheet_title">Кім жауап береді</string>
     <string name="omnix_model_chip_cd">ЖИ моделі: %1$s. Өзгерту</string>
     <string name="omnix_model_line_auto">Өзі таңдайды: телефон немесе бұлт</string>
+    <string name="omnix_model_line_auto_smart">Өзі таңдайды: жеңілге жылдам, қиынға ақылды</string>
     <string name="omnix_model_line_on_device">Интернетсіз, жауаптар қарапайымырақ</string>
     <string name="omnix_model_line_flash">Жылдам</string>
     <string name="omnix_model_line_pro">Ақылдырақ, ұзағырақ ойлайды</string>
+    <string name="omnix_model_line_pro_reserve">Ақылдырақ, бірақ қорды тезірек жұмсайды</string>
     <string name="omnix_model_left_today">Бүгін қалды: %1$d / %2$d</string>
     <string name="omnix_model_limit_today">Бүгін: %1$d дейін</string>
     <string name="omnix_model_no_limit">Шектеусіз</string>
+    <string name="omnix_reserve_left">Жауап қоры: %1$d%%</string>
+    <string name="omnix_reserve_left_wait">Жауап қоры: %1$d%%. %2$s толады</string>
+    <string name="omnix_reserve_empty">Қор таусылды, жауаптар қарапайымырақ. %1$s толады</string>
+    <string name="omnix_reserve_strong_wait">Қор жетпейді. %1$s толады</string>
+    <string name="omnix_reserve_strong_off">Қазір қолжетімсіз</string>
+    <string name="omnix_reserve_note_low">Жауап қоры таусылып барады: %1$d%% қалды. %2$s толады.</string>
+    <string name="omnix_reserve_note_empty">Жауап қоры таусылды, әзірге қарапайымырақ жауап беремін. %1$s толады.</string>
+    <plurals name="omnix_reserve_wait_hours">
+        <item quantity="one">%1$d сағаттан кейін</item>
+        <item quantity="other">%1$d сағаттан кейін</item>
+    </plurals>
+    <plurals name="omnix_reserve_wait_days">
+        <item quantity="one">%1$d күннен кейін</item>
+        <item quantity="other">%1$d күннен кейін</item>
+    </plurals>
     <string name="omnix_model_see_plans">Тарифтерді көру</string>
     <string name="omnix_ai_model_voice_switched">Дайын, енді %1$s жауап береді</string>
     <string name="omnix_ai_model_voice_pro_locked">Pro тек Pro және Max тарифтерінде бар. Әзірге %1$s жауап береді</string>

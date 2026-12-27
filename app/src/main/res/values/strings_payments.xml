@@ -9,6 +9,9 @@
     <string name="pay_line_questions">Questions a day: %1$d in the chat, %2$d by voice</string>
     <string name="pay_line_smart">Answers from the smartest AI: %1$d a day, %2$d a month</string>
     <string name="pay_line_smart_none">Without the smartest AI</string>
+    <string name="pay_line_answers_about">AI answers: about %1$d a day</string>
+    <string name="pay_line_smart_about">The smartest AI for hard questions: about %1$d a day</string>
+    <string name="pay_line_refill">Answers refill every few hours</string>
     <string name="pay_line_agent">Phone commands: %1$d a day</string>
     <string name="pay_line_automations">Your own routines: %1$s</string>
     <string name="pay_unlimited">unlimited</string>

@@ -445,6 +445,7 @@ class SendPromptUseCase @Inject constructor(
         )
         if (executionType == ExecutionType.CLOUD_AI) {
             answerOriginStore.markCloud(messageId)
+            tierLedger.takeReserveNote()?.let { answerOriginStore.markReserve(messageId, it) }
         }
         // Кто ответил на самом деле (по полю tier ответа сервера) — моно-метка под ответом.
         tierLedger.takeServedPro(requestId)?.let { servedPro ->

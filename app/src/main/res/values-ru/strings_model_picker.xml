@@ -4,12 +4,33 @@
     <string name="omnix_model_sheet_title">Кто отвечает</string>
     <string name="omnix_model_chip_cd">Модель ИИ: %1$s. Сменить</string>
     <string name="omnix_model_line_auto">Сам выбирает: телефон или облако</string>
+    <string name="omnix_model_line_auto_smart">Сам выбирает: простое быстро, сложное умнее</string>
     <string name="omnix_model_line_on_device">Без интернета, ответы проще</string>
     <string name="omnix_model_line_flash">Быстро</string>
     <string name="omnix_model_line_pro">Умнее, думает дольше</string>
+    <string name="omnix_model_line_pro_reserve">Умнее, но запас тратит быстрее</string>
     <string name="omnix_model_left_today">Сегодня осталось: %1$d из %2$d</string>
     <string name="omnix_model_limit_today">На сегодня: до %1$d</string>
     <string name="omnix_model_no_limit">Без лимита</string>
+    <string name="omnix_reserve_left">Запас ответов: %1$d %%</string>
+    <string name="omnix_reserve_left_wait">Запас ответов: %1$d %%. Пополнится %2$s</string>
+    <string name="omnix_reserve_empty">Запас закончился, ответы проще. Пополнится %1$s</string>
+    <string name="omnix_reserve_strong_wait">Запаса не хватает. Пополнится %1$s</string>
+    <string name="omnix_reserve_strong_off">Сейчас недоступен</string>
+    <string name="omnix_reserve_note_low">Запас ответов заканчивается: осталось %1$d %%. Пополнится %2$s.</string>
+    <string name="omnix_reserve_note_empty">Запас ответов закончился, пока отвечаю проще. Пополнится %1$s.</string>
+    <plurals name="omnix_reserve_wait_hours">
+        <item quantity="one">через %1$d час</item>
+        <item quantity="few">через %1$d часа</item>
+        <item quantity="many">через %1$d часов</item>
+        <item quantity="other">через %1$d часа</item>
+    </plurals>
+    <plurals name="omnix_reserve_wait_days">
+        <item quantity="one">через %1$d день</item>
+        <item quantity="few">через %1$d дня</item>
+        <item quantity="many">через %1$d дней</item>
+        <item quantity="other">через %1$d дня</item>
+    </plurals>
     <string name="omnix_model_see_plans">Посмотреть тарифы</string>
     <string name="omnix_ai_model_voice_switched">Готово, теперь отвечает %1$s</string>
     <string name="omnix_ai_model_voice_pro_locked">Pro есть в тарифах Pro и Max. Пока отвечает %1$s</string>

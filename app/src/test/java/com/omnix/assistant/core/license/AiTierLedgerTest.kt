@@ -70,6 +70,50 @@ class AiTierLedgerTest {
         assertEquals(listOf(AiQuotaBucket.PRO), ledger.exhausted.value.map { it.bucket })
     }
 
+    private fun answerLeaving(percent: Int, refillSeconds: Long = 3 * 3_600L, atMs: Long = 1_000L) =
+        ledger.onAnswered(
+            "r$percent", requestedPro = false, servedPro = false, voice = false, atMs = atMs,
+            left = AiLeft(percent, refillSeconds, strong = false)
+        )
+
+    @Test
+    fun `a shrinking reserve is told twice - when it is low and when it is over`() {
+        answerLeaving(60)
+        assertNull(ledger.takeReserveNote())
+        answerLeaving(18)
+        assertEquals(ReserveNote(18, ResetWait(QuotaResetUnit.HOURS, 3)), ledger.takeReserveNote())
+        answerLeaving(9)
+        assertNull("второй раз о том же не говорим", ledger.takeReserveNote())
+        answerLeaving(0)
+        assertTrue(ledger.takeReserveNote()!!.empty)
+        answerLeaving(0)
+        assertNull(ledger.takeReserveNote())
+        assertEquals(0, ledger.left.value?.left?.percent)
+    }
+
+    @Test
+    fun `after a refill the reserve is told about again`() {
+        answerLeaving(10, refillSeconds = 3_600, atMs = 0)
+        ledger.takeReserveNote()
+        // Час прошёл, запас пополнился и снова потрачен одним большим ответом.
+        answerLeaving(12, atMs = 3_600_000)
+        assertEquals(12, ledger.takeReserveNote()?.percent)
+    }
+
+    @Test
+    fun `a note nobody read is dropped once the reserve is back`() {
+        answerLeaving(10)
+        answerLeaving(90, refillSeconds = 0)
+        assertNull(ledger.takeReserveNote())
+    }
+
+    @Test
+    fun `an old server says nothing about the reserve`() {
+        ledger.onAnswered("r1", requestedPro = false, servedPro = false, voice = false, atMs = 1_000L)
+        assertNull(ledger.left.value)
+        assertNull(ledger.takeReserveNote())
+    }
+
     @Test
     fun `blank request ids are not remembered`() {
         ledger.onAnswered("", requestedPro = true, servedPro = false, voice = false, atMs = 1_000L)

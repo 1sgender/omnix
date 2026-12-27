@@ -292,13 +292,7 @@ private fun FeatureLine(included: Boolean, text: String) {
 }
 
 @Composable
-private fun entitlementLines(e: PlanEntitlements): List<Pair<Boolean, String>> = listOf(
-    true to stringResource(R.string.pay_line_questions, e.dailyBaseAi, e.dailyVoiceAi),
-    if (e.dailyProAi > 0) {
-        true to stringResource(R.string.pay_line_smart, e.dailyProAi, e.monthlyProAi)
-    } else {
-        false to stringResource(R.string.pay_line_smart_none)
-    },
+private fun entitlementLines(e: PlanEntitlements): List<Pair<Boolean, String>> = answerLines(e) + listOf(
     // Нажимать и печатать в чужих приложениях разрешает тариф (ClientPlanGate).
     e.uiControl to stringResource(R.string.pay_line_control),
     true to stringResource(R.string.pay_line_agent, e.dailyAgentActions),
@@ -310,6 +304,23 @@ private fun entitlementLines(e: PlanEntitlements): List<Pair<Boolean, String>> =
         if (e.maxAutomations >= UNLIMITED_AUTOMATIONS) stringResource(R.string.pay_unlimited) else e.maxAutomations.toString()
     )
 )
+
+/** Ответы ИИ: сервер списывает их с запаса по сложности, поэтому в день их «примерно». Старый считает штуками. */
+@Composable
+private fun answerLines(e: PlanEntitlements): List<Pair<Boolean, String>> {
+    val byReserve = e.aboutAnswersPerDay > 0
+    val smart = when {
+        e.dailyProAi <= 0 -> false to stringResource(R.string.pay_line_smart_none)
+        byReserve -> true to stringResource(R.string.pay_line_smart_about, e.aboutStrongPerDay)
+        else -> true to stringResource(R.string.pay_line_smart, e.dailyProAi, e.monthlyProAi)
+    }
+    if (!byReserve) return listOf(true to stringResource(R.string.pay_line_questions, e.dailyBaseAi, e.dailyVoiceAi), smart)
+    return listOf(
+        true to stringResource(R.string.pay_line_answers_about, e.aboutAnswersPerDay),
+        smart,
+        true to stringResource(R.string.pay_line_refill)
+    )
+}
 
 private const val UNLIMITED_AUTOMATIONS = 1_000
 

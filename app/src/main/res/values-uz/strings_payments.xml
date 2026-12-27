@@ -9,6 +9,9 @@
     <string name="pay_line_questions">Kunlik savollar: chatda %1$d ta, ovoz bilan %2$d ta</string>
     <string name="pay_line_smart">Eng aqlli AI javoblari: kuniga %1$d ta, oyiga %2$d ta</string>
     <string name="pay_line_smart_none">Eng aqlli AI kirmaydi</string>
+    <string name="pay_line_answers_about">AI javoblari: kuniga taxminan %1$d ta</string>
+    <string name="pay_line_smart_about">Qiyin savollar uchun eng aqlli AI: kuniga taxminan %1$d ta</string>
+    <string name="pay_line_refill">Javoblar zaxirasi har bir necha soatda toʻladi</string>
     <string name="pay_line_agent">Telefonga buyruqlar: kuniga %1$d ta</string>
     <string name="pay_line_automations">Oʻz ssenariylaringiz: %1$s</string>
     <string name="pay_unlimited">cheklovsiz</string>

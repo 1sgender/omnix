@@ -218,34 +218,55 @@ class AiQuotaTest {
         assertFalse(notice.offerFlash)
     }
 
+    // ------------------------------------------------------------------ запас ответов
+
+    private val noon = Instant.parse("2026-12-11T10:00:00Z").toEpochMilli()
+
+    private fun reserve(
+        server: AiLeft?,
+        serverAtMs: Long = noon,
+        answered: TimedAiLeft? = null,
+        exhausted: List<QuotaExceeded> = emptyList(),
+        plan: PlanEntitlements = pro
+    ) = AiQuotaCalculator.remaining(
+        plan, PlanAiUsage(aiLeft = server), serverAtMs, emptyList(), exhausted, noon, answered
+    ).reserve
+
     @Test
-    fun `budget windows like claude - five hours and a week`() {
-        val now = Instant.parse("2026-12-11T10:00:00Z").toEpochMilli()
-        val h5 = AiQuotaCalculator.FIVE_HOURS_MS
-        val week = AiQuotaCalculator.WEEK_MS
-        // Pro: 5 часов $0.1458, потрачено $0.04 → 72%.
-        assertEquals(72, AiQuotaCalculator.budgetLeft(0.145833, 0.04, now - 60_000, h5, emptyList(), now))
-        // Снимок старше окна: окно уже обновилось.
-        assertEquals(100, AiQuotaCalculator.budgetLeft(0.145833, 0.14, now - h5, h5, emptyList(), now))
-        assertEquals(41, AiQuotaCalculator.budgetLeft(0.5833, 0.34, now - h5, week, emptyList(), now))
-        // Перерасход не уходит в минус; старый сервер — строки нет.
-        assertEquals(0, AiQuotaCalculator.budgetLeft(0.00875, 0.012, now, h5, emptyList(), now))
-        assertNull(AiQuotaCalculator.budgetLeft(0.0, 0.01, now, h5, emptyList(), now))
-        assertNull(AiQuotaCalculator.budgetLeft(0.145833, null, now, h5, emptyList(), now))
+    fun `reserve is a percent with the time left to wait`() {
+        val left = AiLeft(percent = 40, refillSeconds = 4 * 3_600, strong = true)
+        assertEquals(AiReserve(40, ResetWait(QuotaResetUnit.HOURS, 4), strong = true), reserve(left))
+        // Полтора часа назад сервер обещал четыре часа — осталось два с половиной, говорим «через 3 часа».
+        assertEquals(ResetWait(QuotaResetUnit.HOURS, 3), reserve(left, serverAtMs = noon - 90 * 60_000)?.refill)
+        assertEquals(AiReserve(95, null, strong = true), reserve(AiLeft(95, 0, strong = true)))
+        assertNull("старый сервер", reserve(null))
     }
 
     @Test
-    fun `budget refusal closes the right windows`() {
-        val now = Instant.parse("2026-12-11T10:00:00Z").toEpochMilli()
-        val h5 = AiQuotaCalculator.FIVE_HOURS_MS
-        val week = AiQuotaCalculator.WEEK_MS
-        // Отказ на час: закрыто пятичасовое окно, неделя считается по снимку.
-        val hour = listOf(QuotaExceeded(AiQuotaBucket.BUDGET, 3_600, now))
-        assertEquals(0, AiQuotaCalculator.budgetLeft(0.1458, 0.05, now, h5, hour, now))
-        assertEquals(91, AiQuotaCalculator.budgetLeft(0.5833, 0.05, now, week, hour, now))
-        // Отказ на сутки: кончилась неделя (или месяц) — закрыты оба окна.
-        val day = listOf(QuotaExceeded(AiQuotaBucket.BUDGET, 86_400, now))
-        assertEquals(0, AiQuotaCalculator.budgetLeft(0.5833, 0.05, now, week, day, now))
-        assertEquals(0, AiQuotaCalculator.budgetLeft(0.1458, 0.05, now, h5, day, now))
+    fun `the newest word of the server wins`() {
+        val snapshot = AiLeft(90, 0, strong = true)
+        val answer = TimedAiLeft(AiLeft(30, 3_600, strong = false), noon - 1_000)
+        assertEquals(30, reserve(snapshot, serverAtMs = noon - 60_000, answered = answer)?.percent)
+        assertEquals(90, reserve(snapshot, serverAtMs = noon, answered = answer)?.percent)
+        assertEquals("снимка ещё не было", 30, reserve(null, answered = answer)?.percent)
+    }
+
+    @Test
+    fun `a reserve that had time to refill is no longer shown as empty`() {
+        val empty = AiLeft(0, 3_600, strong = false)
+        assertEquals(AiReserve(80, null, strong = true), reserve(empty, serverAtMs = noon - 3_600_000))
+        assertEquals("на Free умной модели нет", false, reserve(empty, noon - 3_600_000, plan = PlanEntitlements.FREE)?.strong)
+    }
+
+    @Test
+    fun `a refusal after the last answer means the reserve is over`() {
+        val left = AiLeft(15, 3_600, strong = false)
+        val refusal = listOf(QuotaExceeded(AiQuotaBucket.BUDGET, 3 * 86_400, noon - 60_000))
+        assertEquals(
+            AiReserve(0, ResetWait(QuotaResetUnit.DAYS, 3), strong = false),
+            reserve(left, serverAtMs = noon - 120_000, exhausted = refusal)
+        )
+        // После отказа пришёл ответ: запас снова известен точно.
+        assertEquals(15, reserve(left, serverAtMs = noon, exhausted = refusal)?.percent)
     }
 }

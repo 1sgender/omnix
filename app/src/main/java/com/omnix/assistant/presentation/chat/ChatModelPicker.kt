@@ -155,7 +155,7 @@ internal fun ChatModelTitle(
 
 /**
  * Нижний лист «Кто отвечает»: каждый вариант — название, одна строка
- * «быстро / умнее» и остаток на сегодня по тарифу. Недоступное по тарифу
+ * «быстро / умнее» и запас ответов по тарифу. Недоступное по тарифу
  * видно с замком и ведёт на экран тарифов. Выбор проверяется (модель на
  * телефоне должна загрузиться, сервер — ответить) и запоминается для всех
  * следующих сообщений; получилось — лист закрывается сам.
@@ -200,6 +200,7 @@ internal fun ChatModelSheet(
                     checking = option == state.applying,
                     enabled = state.applying == null,
                     locked = locked,
+                    line = optionLine(option, state),
                     meta = optionMeta(option, state),
                     onClick = {
                         when {
@@ -228,7 +229,7 @@ internal fun ChatModelSheet(
     }
 }
 
-/** Мелкая строка под вариантом: остаток на сегодня или состояние модели на телефоне. */
+/** Мелкая строка под вариантом: запас ответов или состояние модели на телефоне. */
 @Composable
 private fun optionMeta(option: AiModelChoice, state: ChatModelPickerState): String = when (option) {
     AiModelChoice.ON_DEVICE -> {
@@ -239,10 +240,12 @@ private fun optionMeta(option: AiModelChoice, state: ChatModelPickerState): Stri
             status
         }
     }
-    AiModelChoice.PRO -> quotaText(state.remaining.proToday)
-    AiModelChoice.AUTO, AiModelChoice.CLOUD -> quotaText(state.remaining.flashText)
+    AiModelChoice.PRO -> state.remaining.reserve?.let { strongReserveText(it) } ?: quotaText(state.remaining.proToday)
+    AiModelChoice.AUTO, AiModelChoice.CLOUD ->
+        state.remaining.reserve?.let { reserveText(it) } ?: quotaText(state.remaining.flashText)
 }
 
+/** Старый сервер считает ответы штуками. */
 @Composable
 private fun quotaText(line: QuotaLine): String {
     val left = line.remaining
@@ -253,6 +256,21 @@ private fun quotaText(line: QuotaLine): String {
     }
 }
 
+/** Чем вариант отличается. С запасом ответов «Авто» само отдаёт сложное умной модели, а та тратит его быстрее. */
+@Composable
+private fun optionLine(option: AiModelChoice, state: ChatModelPickerState): String {
+    val byReserve = state.remaining.reserve != null
+    return stringResource(
+        when (option) {
+            AiModelChoice.AUTO ->
+                if (byReserve && state.proAvailable) R.string.omnix_model_line_auto_smart else R.string.omnix_model_line_auto
+            AiModelChoice.ON_DEVICE -> R.string.omnix_model_line_on_device
+            AiModelChoice.CLOUD -> R.string.omnix_model_line_flash
+            AiModelChoice.PRO -> if (byReserve) R.string.omnix_model_line_pro_reserve else R.string.omnix_model_line_pro
+        }
+    )
+}
+
 @Composable
 private fun ModelOptionRow(
     option: AiModelChoice,
@@ -260,18 +278,11 @@ private fun ModelOptionRow(
     checking: Boolean,
     enabled: Boolean,
     locked: Boolean,
+    line: String,
     meta: String,
     onClick: () -> Unit
 ) {
     val colors = OmnixTheme.colors
-    val line = stringResource(
-        when (option) {
-            AiModelChoice.AUTO -> R.string.omnix_model_line_auto
-            AiModelChoice.ON_DEVICE -> R.string.omnix_model_line_on_device
-            AiModelChoice.CLOUD -> R.string.omnix_model_line_flash
-            AiModelChoice.PRO -> R.string.omnix_model_line_pro
-        }
-    )
     val rowModifier = if (locked) {
         Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
     } else {

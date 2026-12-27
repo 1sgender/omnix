@@ -12,9 +12,13 @@ import com.omnix.assistant.agent.localai.LocalModelManager
 import com.omnix.assistant.agent.localai.LocalModelState
 import com.omnix.assistant.agent.memory.manager.OmniMemoryManager
 import com.omnix.assistant.agent.pipeline.AgentPipeline
+import com.omnix.assistant.core.license.AiLeft
 import com.omnix.assistant.core.license.AiQuotaBucket
 import com.omnix.assistant.core.license.AiTierLedger
 import com.omnix.assistant.core.license.QuotaExceeded
+import com.omnix.assistant.core.license.QuotaResetUnit
+import com.omnix.assistant.core.license.ReserveNote
+import com.omnix.assistant.core.license.ResetWait
 import com.omnix.assistant.core.result.Resource
 import com.omnix.assistant.domain.models.Message
 import com.omnix.assistant.domain.models.MessageRole
@@ -198,6 +202,24 @@ class SendPromptUseCaseErrorTest {
 
         assertEquals(1, origin.flashFallbackIds.value.size)
         assertEquals(origin.cloudMessageIds.value, origin.flashFallbackIds.value)
+    }
+
+    @Test
+    fun `the answer that emptied the reserve says so`() = runTest {
+        val ledger = AiTierLedger()
+        val origin = ChatAnswerOriginStore()
+        coEvery { pipeline.process(any<ExecutionRequest>()) } answers {
+            ledger.onAnswered(
+                "omx_q4", requestedPro = false, servedPro = false, voice = false, left = AiLeft(0, 7_200, strong = false)
+            )
+            Resource.Success(PromptExecutionResult.DirectAnswer("ответ", executionType = ExecutionType.CLOUD_AI))
+        }
+
+        val ask = tierUseCase(ledger, origin, proInPlan = true)
+        repeat(2) { ask("вопрос", RequestSource.CHAT, PrivacyLevel.NORMAL, false, requestId = "omx_q4") }
+
+        val note = origin.reserveNotes.value.values.single()
+        assertEquals(ReserveNote(0, ResetWait(QuotaResetUnit.HOURS, 2)), note)
     }
 
     @Test

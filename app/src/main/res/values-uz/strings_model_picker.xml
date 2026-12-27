@@ -4,12 +4,29 @@
     <string name="omnix_model_sheet_title">Kim javob beradi</string>
     <string name="omnix_model_chip_cd">Sunʼiy intellekt modeli: %1$s. O‘zgartirish</string>
     <string name="omnix_model_line_auto">O‘zi tanlaydi: telefon yoki bulut</string>
+    <string name="omnix_model_line_auto_smart">Oʻzi tanlaydi: oddiyga tez, qiyinga aqlli</string>
     <string name="omnix_model_line_on_device">Internetsiz, javoblar soddaroq</string>
     <string name="omnix_model_line_flash">Tez</string>
     <string name="omnix_model_line_pro">Aqlliroq, uzoqroq o‘ylaydi</string>
+    <string name="omnix_model_line_pro_reserve">Aqlliroq, lekin zaxirani tezroq sarflaydi</string>
     <string name="omnix_model_left_today">Bugun qoldi: %1$d / %2$d</string>
     <string name="omnix_model_limit_today">Bugun: %1$d tagacha</string>
     <string name="omnix_model_no_limit">Cheklovsiz</string>
+    <string name="omnix_reserve_left">Javoblar zaxirasi: %1$d%%</string>
+    <string name="omnix_reserve_left_wait">Javoblar zaxirasi: %1$d%%. %2$s toʻladi</string>
+    <string name="omnix_reserve_empty">Zaxira tugadi, javoblar soddaroq. %1$s toʻladi</string>
+    <string name="omnix_reserve_strong_wait">Zaxira yetmaydi. %1$s toʻladi</string>
+    <string name="omnix_reserve_strong_off">Hozir mavjud emas</string>
+    <string name="omnix_reserve_note_low">Javoblar zaxirasi tugayapti: %1$d%% qoldi. %2$s toʻladi.</string>
+    <string name="omnix_reserve_note_empty">Javoblar zaxirasi tugadi, hozircha soddaroq javob beraman. %1$s toʻladi.</string>
+    <plurals name="omnix_reserve_wait_hours">
+        <item quantity="one">%1$d soatdan keyin</item>
+        <item quantity="other">%1$d soatdan keyin</item>
+    </plurals>
+    <plurals name="omnix_reserve_wait_days">
+        <item quantity="one">%1$d kundan keyin</item>
+        <item quantity="other">%1$d kundan keyin</item>
+    </plurals>
     <string name="omnix_model_see_plans">Tariflarni ko‘rish</string>
     <string name="omnix_ai_model_voice_switched">Tayyor, endi %1$s javob beradi</string>
     <string name="omnix_ai_model_voice_pro_locked">Pro faqat Pro va Max tariflarida bor. Hozircha %1$s javob beradi</string>

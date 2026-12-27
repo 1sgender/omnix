@@ -1,5 +1,7 @@
 package com.omnix.assistant.ai
 
+import com.omnix.assistant.agent.decision.AiTier
+import com.omnix.assistant.agent.decision.AiTierPreference
 import com.omnix.assistant.agent.decision.PrivacyLevel
 import com.omnix.assistant.core.result.Resource
 import com.omnix.assistant.data.remote.OmnixApiClient
@@ -44,6 +46,31 @@ class OmnixApiAiClientPrivacyMatrixTest {
                 requestId = any()
             )
         } returns Resource.Success("ok")
+    }
+
+    /** Умная модель тратит запас ответов: без вопроса человека приложение её не зовёт. */
+    @Test
+    fun `only a person's question uses the chosen model`() = runBlocking {
+        val asked = mutableListOf<AiTier>()
+        coEvery {
+            network.execute(
+                any(), any(), any(), any(),
+                systemContext = any(), cloudExplicitlyAllowed = any(), history = any(), requestId = any(),
+                tier = capture(asked)
+            )
+        } returns Resource.Success("ok")
+        val ai = OmnixApiAiClient(network, tierPreference = AiTierPreference { AiTier.PRO })
+
+        suspend fun ask(source: String, requestId: String) = ai.completeWithContext(
+            prompt = "вопрос", systemPrompt = "", source = source, effectivePrivacyLevel = PrivacyLevel.NORMAL,
+            requiresWeb = false, requestId = requestId
+        )
+        ask("CHAT", "omx_1")
+        ask("VOICE", "omx_2")
+        ask(OmnixApiClient.SOURCE_COMMAND, "omx_3")
+        ask("CHAT", "")
+
+        assertEquals(listOf(AiTier.PRO, AiTier.PRO, AiTier.FLASH, AiTier.FLASH), asked)
     }
 
     @Test

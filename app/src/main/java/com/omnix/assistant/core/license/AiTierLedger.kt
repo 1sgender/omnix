@@ -36,14 +36,23 @@ class AiTierLedger @Inject constructor() {
     /** Корзины, закрытые отказом сервера, пока не обновятся. */
     val exhausted: StateFlow<List<QuotaExceeded>> = _exhausted.asStateFlow()
 
+    private val _left = MutableStateFlow<TimedAiLeft?>(null)
+
+    /** Запас ответов из последнего ответа облака; null — ответов ещё не было или сервер старый. */
+    val left: StateFlow<TimedAiLeft?> = _left.asStateFlow()
+
+    private var reserveNote: ReserveNote? = null
+
     /** Успешный ответ облака: засчитать его и запомнить, если вместо Pro ответил Flash. */
     fun onAnswered(
         requestId: String,
         requestedPro: Boolean,
         servedPro: Boolean,
         voice: Boolean,
-        atMs: Long = System.currentTimeMillis()
+        atMs: Long = System.currentTimeMillis(),
+        left: AiLeft? = null
     ) {
+        if (left != null) onLeft(TimedAiLeft(left, atMs))
         if (requestId.isNotBlank()) {
             synchronized(lock) {
                 if (requestedPro && !servedPro) downgraded.addBounded(requestId)
@@ -60,6 +69,22 @@ class AiTierLedger @Inject constructor() {
         // Ответ из корзины — значит, она снова открыта (лимит обновился раньше, чем думали).
         _exhausted.update { list -> list.filterNot { it.bucket == bucket } }
     }
+
+    /** Запас перешёл черту «мало» или «кончился» — запомнить, что об этом надо сказать под ответом. */
+    private fun onLeft(now: TimedAiLeft) = synchronized(lock) {
+        val before = _left.value?.percentAt(now.atMs) ?: FULL_PERCENT
+        val percent = now.left.percent
+        _left.value = now
+        val crossed = (percent <= LOW_PERCENT && before > LOW_PERCENT) || (percent <= 0 && before > 0)
+        reserveNote = when {
+            crossed && now.left.refillSeconds > 0 -> ReserveNote(percent, ResetWait.of(now.left.refillSeconds))
+            percent > LOW_PERCENT -> null
+            else -> reserveNote
+        }
+    }
+
+    /** «Запас заканчивается» или «закончился» для ближайшего ответа. Запись забирается: напоминаем один раз. */
+    fun takeReserveNote(): ReserveNote? = synchronized(lock) { reserveNote.also { reserveNote = null } }
 
     /**
      * Кто ответил на этот запрос: true — Pro, false — Flash, null — облако не
@@ -116,6 +141,10 @@ class AiTierLedger @Inject constructor() {
 
     private companion object {
         const val MAX_REQUESTS = 64
+        const val FULL_PERCENT = 100
+
+        /** С этого остатка предупреждаем: на пару простых ответов ещё хватит. */
+        const val LOW_PERCENT = 20
         const val MAX_ANSWERS = 5_000
         const val MONTH_MS = 32L * AiQuotaClock.DAY_MS
     }
