@@ -57,7 +57,7 @@ def colored_noise(n, rng, level):
 class Scorer:
     def __init__(self, model, apk):
         self.F = AudioFeatures(melspec_model_path=str(Path(apk) / "melspectrogram.onnx"),
-                               embedding_model_path=str(Path(apk) / "embedding_model.onnx"), ncpu=1)
+                               embedding_model_path=str(ROOT / "wakeword_models" / "embedding_model.onnx"), ncpu=1)
         self.sess = ort.InferenceSession(str(model), providers=["CPUExecutionProvider"])
         self.inp = self.sess.get_inputs()[0].name
 

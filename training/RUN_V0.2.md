@@ -9,7 +9,8 @@
 
 ```
 training/            скрипты (train_omni.py, oww_train.py, eval_*.py, verify_model.py)
-app/src/main/assets/wakeword/   melspectrogram.onnx, embedding_model.onnx, omni_v0.1.onnx (для сравнения)
+training/wakeword_models/   embedding_model.onnx (полная сеть; в APK — её потоковая версия)
+app/src/main/assets/wakeword/   melspectrogram.onnx, omni_v0.1.onnx (для сравнения)
 features_v2/         готовые фичи: positive/negative_features_{train,test}.npy, negative_bg..., fp_stream.npy, stats.json
 raw_v2/test/         синтетический speaker-disjoint тест (для eval_streaming.py)
 live_test/           ОТЛОЖЕННЫЕ живые клипы владельца + вся запись + manifest (ЛИЧНЫЕ ДАННЫЕ)

@@ -23,7 +23,7 @@ MODEL = sys.argv[1] if len(sys.argv) > 1 else str(ROOT / "model" / "omni_v0.1.on
 RAW = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "raw"
 
 F = AudioFeatures(melspec_model_path=str(APK / "melspectrogram.onnx"),
-                  embedding_model_path=str(APK / "embedding_model.onnx"), ncpu=2)
+                  embedding_model_path=str(ROOT / "wakeword_models" / "embedding_model.onnx"), ncpu=2)
 sess = ort.InferenceSession(MODEL, providers=["CPUExecutionProvider"])
 IN = sess.get_inputs()[0].name
 
