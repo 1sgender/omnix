@@ -12,7 +12,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Дневные квоты тарифа (voice/base AI).
+ * Дневные квоты тарифа в штуках: проверки команд и простые ответы сверх бюджета. Вопросы голосом и
+ * в чате штуками не считаются, их ограничивают деньги ([AiBudgetGate]).
  *
  * Считает ТОЛЬКО успешные запросы за календарные сутки UTC — отклонённые
  * (лимит, приватность, ошибки) квоту не тратят. Наследие без feature-метки
@@ -88,19 +89,6 @@ class PlanQuotaGate(
             val retryAfter = Duration.between(clock.instant(), dayStart.plus(Duration.ofDays(1)))
                 .seconds.coerceAtLeast(1)
             return Verdict.Limited(retryAfterSeconds = retryAfter, limit = quota, used = used)
-        }
-        if (feature == PlanFeature.PRO_AI) {
-            // Pro дополнительно ограничен месяцем (календарный месяц UTC).
-            val monthQuota = limits.monthlyProAi
-            val monthStart = LocalDate.now(clock).withDayOfMonth(1)
-                .atStartOfDay(ZoneOffset.UTC).toInstant()
-            val monthUsed = usage.countSince(client.clientId, monthStart, feature.key) + pending
-            if (monthUsed >= monthQuota) {
-                val nextMonth = LocalDate.now(clock).withDayOfMonth(1).plusMonths(1)
-                    .atStartOfDay(ZoneOffset.UTC).toInstant()
-                val retryAfter = Duration.between(clock.instant(), nextMonth).seconds.coerceAtLeast(1)
-                return Verdict.Limited(retryAfterSeconds = retryAfter, limit = monthQuota, used = monthUsed)
-            }
         }
         return Verdict.Allowed
     }

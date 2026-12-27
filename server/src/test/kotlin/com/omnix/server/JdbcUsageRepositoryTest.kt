@@ -2,6 +2,7 @@ package com.omnix.server
 
 import com.omnix.server.usage.AiUsageRecord
 import com.omnix.server.usage.JdbcUsageRepository
+import com.omnix.server.usage.ModelTokens
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -95,6 +96,31 @@ class JdbcUsageRepositoryTest : PostgresTestSupport() {
 
         assertEquals(5, repository.all().count { it.requestId == "reused-id" })
         assertEquals(5L, repository.countSince("client-a", since, "base_ai"))
+    }
+
+    /** Общий расход на Claude: по моделям, длинные запросы отдельно (у Haiku они дороже). */
+    @Test
+    fun `provider usage is split by model and prompt length`() = runBlocking {
+        val repository = JdbcUsageRepository(dataSource)
+        val now = Instant.now()
+        fun claude(id: String, model: String, input: Long) = record(id, timestamp = now)
+            .copy(provider = "ANTHROPIC", model = model, inputTokens = input, outputTokens = 10)
+        repository.record(claude("haiku-1", "claude-haiku-5-5", 1_000))
+        repository.record(claude("haiku-2", "claude-haiku-5-5", 2_000))
+        repository.record(claude("haiku-long", "claude-haiku-5-5", 150_000))
+        repository.record(claude("sonnet", "claude-sonnet-5-5", 4_000))
+        repository.record(claude("failed", "claude-sonnet-5-5", 9_000).copy(success = false))
+        repository.record(claude("old", "claude-sonnet-5-5", 9_000).copy(timestamp = now.minus(Duration.ofDays(2))))
+        repository.record(record("other-provider", timestamp = now))
+
+        assertEquals(
+            setOf(
+                ModelTokens("ANTHROPIC", "claude-haiku-5-5", 3_000, 20),
+                ModelTokens("ANTHROPIC", "claude-haiku-5-5", 150_000, 10, longPrompt = true),
+                ModelTokens("ANTHROPIC", "claude-sonnet-5-5", 4_000, 10)
+            ),
+            repository.providerUsageSince("ANTHROPIC", now.minus(Duration.ofDays(1))).toSet()
+        )
     }
 
     @Test

@@ -4,9 +4,11 @@ import com.omnix.assistant.core.license.PlanEntitlements
 
 /**
  * Уровень облачного ответа: что просим у сервера (поле `tier` запроса) и
- * что он фактически отдал (поле `tier` ответа).
+ * что он фактически отдал (поле `tier` ответа: только [FLASH] или [PRO]).
  */
-enum class AiTier(val wireValue: String) {
+enum class AiTier(val wireValue: String?) {
+    /** Поле не отправляется: сервер сам смотрит, сложный ли вопрос. Старый сервер отвечает Flash. */
+    AUTO(null),
     FLASH("flash"),
     PRO("pro");
 
@@ -29,10 +31,13 @@ object AiProAccess {
     /**
      * Какой уровень просить у сервера: Pro — только если он выбран и есть в
      * тарифе. Тариф понизили, а выбор остался Pro — честно просим Flash, а не
-     * получаем отказ на каждый вопрос.
+     * получаем отказ на каждый вопрос. «Авто» оставляет выбор серверу.
      */
-    fun requestedTier(choice: AiModelChoice, entitlements: PlanEntitlements): AiTier =
-        if (choice == AiModelChoice.PRO && isAvailable(entitlements)) AiTier.PRO else AiTier.FLASH
+    fun requestedTier(choice: AiModelChoice, entitlements: PlanEntitlements): AiTier = when {
+        choice == AiModelChoice.AUTO -> AiTier.AUTO
+        choice == AiModelChoice.PRO && isAvailable(entitlements) -> AiTier.PRO
+        else -> AiTier.FLASH
+    }
 }
 
 /** Какой уровень просить у сервера для текущего запроса; читается на каждый запрос. */

@@ -9,6 +9,9 @@
     <string name="pay_line_questions">Вопросы в день: %1$d в чате, %2$d голосом</string>
     <string name="pay_line_smart">Ответы самого умного ИИ: %1$d в день, %2$d в месяц</string>
     <string name="pay_line_smart_none">Без самого умного ИИ</string>
+    <string name="pay_line_answers_about">Ответы ИИ: примерно %1$d в день</string>
+    <string name="pay_line_smart_about">Самый умный ИИ для сложных вопросов: примерно %1$d в день</string>
+    <string name="pay_line_refill">Запас ответов пополняется каждые несколько часов</string>
     <string name="pay_line_agent">Команды телефону: %1$d в день</string>
     <string name="pay_line_automations">Свои сценарии: %1$s</string>
     <string name="pay_unlimited">без ограничений</string>

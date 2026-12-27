@@ -18,6 +18,7 @@ import com.omnix.assistant.core.license.LicenseInfo
 import com.omnix.assistant.core.license.LicenseManager
 import com.omnix.assistant.core.license.LocalAnswer
 import com.omnix.assistant.core.license.QuotaExceeded
+import com.omnix.assistant.core.license.TimedAiLeft
 import kotlinx.coroutines.flow.combine
 import com.omnix.assistant.data.preferences.AiModelChoiceStore
 import com.omnix.assistant.data.preferences.SettingsDataStore
@@ -60,25 +61,31 @@ class AiModelViewModel @Inject constructor(
         .map { AiProAccess.isAvailable(it.entitlements) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), proInPlanNow())
 
-    private fun remainingOf(info: LicenseInfo, answers: List<LocalAnswer>, exhausted: List<QuotaExceeded>) =
-        AiQuotaCalculator.remaining(
-            entitlements = info.entitlements,
-            usage = info.aiUsage,
-            usageAtMs = info.verifiedAt,
-            localAnswers = answers,
-            exhausted = exhausted,
-            nowMs = System.currentTimeMillis()
-        )
+    private fun remainingOf(
+        info: LicenseInfo,
+        answers: List<LocalAnswer>,
+        exhausted: List<QuotaExceeded>,
+        answeredLeft: TimedAiLeft?
+    ) = AiQuotaCalculator.remaining(
+        entitlements = info.entitlements,
+        usage = info.aiUsage,
+        usageAtMs = info.verifiedAt,
+        localAnswers = answers,
+        exhausted = exhausted,
+        nowMs = System.currentTimeMillis(),
+        answeredLeft = answeredLeft
+    )
 
-    /** «Сегодня осталось»: снимок сервера из validate плюс ответы после него. */
+    /** Сколько осталось: снимок сервера из validate и то, что пришло с ответами после него. */
     val remaining: StateFlow<AiQuotaRemaining> = combine(
         licenseManager.licenseFlow,
         tierLedger.answers,
-        tierLedger.exhausted
-    ) { info, answers, exhausted -> remainingOf(info, answers, exhausted) }.stateIn(
+        tierLedger.exhausted,
+        tierLedger.left
+    ) { info, answers, exhausted, left -> remainingOf(info, answers, exhausted, left) }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-        remainingOf(licenseManager.getLicenseInfo(), tierLedger.answers.value, tierLedger.exhausted.value)
+        remainingOf(licenseManager.getLicenseInfo(), tierLedger.answers.value, tierLedger.exhausted.value, tierLedger.left.value)
     )
 
     private val _applying = MutableStateFlow<AiModelChoice?>(null)

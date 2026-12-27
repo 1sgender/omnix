@@ -592,6 +592,7 @@ private fun ChatThread(
                                     adminLabel = state.adminLabels[message.id],
                                     flashFallback = message.id in state.flashFallbackIds,
                                     tier = state.answeredTiers[message.id],
+                                    reserveNote = state.reserveNotes[message.id],
                                     onSwitchToFlash = if (message.id in state.proQuotaIds) onSwitchToFlash else null,
                                     threadWidth = threadWidth,
                                     onRepeat = repeat?.let { { onResend(it.question, it.replaceIds) } },
@@ -919,6 +920,7 @@ private fun MessageRow(
     adminLabel: String? = null,
     flashFallback: Boolean = false,
     tier: com.omnix.assistant.agent.decision.AiTier? = null,
+    reserveNote: com.omnix.assistant.core.license.ReserveNote? = null,
     onSwitchToFlash: (() -> Unit)? = null,
     onAskInAuto: (() -> Unit)? = null,
     onRepeat: (() -> Unit)? = null,
@@ -1135,6 +1137,13 @@ private fun MessageRow(
                     color = colors.textTertiary
                 )
             }
+        }
+        if (reserveNote != null) {
+            Text(
+                text = reserveNoteText(reserveNote),
+                style = TextStyle(fontFamily = OmnixSans, fontSize = 13.sp, lineHeight = 18.sp),
+                color = colors.textSecondary
+            )
         }
     }
     }

@@ -192,8 +192,10 @@ data class AiExecutionResponse(
     /** Только для админа (тест моделей): какой провайдер и модель ответили. */
     @SerialName("provider") val provider: String? = null,
     @SerialName("model") val model: String? = null,
-    /** Фактический уровень ответа: "flash" или "pro" (Pro засчитывается, только если ответил Claude). */
-    @SerialName("tier") val tier: String = "flash"
+    /** Фактический уровень ответа: "pro" — ответила сильная модель, иначе "flash". */
+    @SerialName("tier") val tier: String = "flash",
+    /** Остаток порции после этого ответа; null — у клиента нет бюджета. */
+    @SerialName("aiLeft") val aiLeft: AiLeftDto? = null
 )
 
 /** Одна фраза для распознавания: WAV PCM 16 кГц моно или Opus в Ogg, в base64. */

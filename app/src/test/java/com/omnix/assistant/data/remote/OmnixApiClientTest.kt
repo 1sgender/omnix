@@ -3,6 +3,7 @@ package com.omnix.assistant.data.remote
 import com.omnix.assistant.agent.decision.AiTier
 import com.omnix.assistant.agent.decision.ExecutionType
 import com.omnix.assistant.core.license.AiQuotaBucket
+import com.omnix.assistant.core.license.AiLeft
 import com.omnix.assistant.core.license.AiTierLedger
 import com.omnix.assistant.core.admin.AdminCloudModel
 import com.omnix.assistant.core.admin.AdminModelPin
@@ -554,17 +555,32 @@ class OmnixApiClientTest {
     )
 
     @Test
-    fun `pro choice sends tier pro and flash sends no tier`() = runBlocking {
+    fun `every choice is sent as is and auto sends no tier`() = runBlocking {
         val ok = """{"success":true,"text":"ok","executionType":"CLOUD_AI","requestId":"r","tier":"pro"}"""
-        server.enqueue(MockResponse().setResponseCode(200).setBody(ok))
-        server.enqueue(MockResponse().setResponseCode(200).setBody(ok))
         val api = tierClient(AiTierLedger())
+        for (tier in AiTier.entries) {
+            server.enqueue(MockResponse().setResponseCode(200).setBody(ok))
+            api.execute("вопрос", "CHAT", "NORMAL", requiresWeb = false, tier = tier)
+        }
 
-        api.execute("вопрос", "CHAT", "NORMAL", requiresWeb = false, tier = AiTier.PRO)
-        api.execute("вопрос", "CHAT", "NORMAL", requiresWeb = false)
-
-        assertTrue(server.takeRequest().body.readUtf8().contains("\"tier\":\"pro\""))
         assertFalse(server.takeRequest().body.readUtf8().contains("\"tier\""))
+        assertTrue(server.takeRequest().body.readUtf8().contains("\"tier\":\"flash\""))
+        assertTrue(server.takeRequest().body.readUtf8().contains("\"tier\":\"pro\""))
+    }
+
+    @Test
+    fun `the reserve that came with the answer is remembered`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"success":true,"text":"ok","executionType":"CLOUD_AI","requestId":"r","tier":"flash",""" +
+                    """"aiLeft":{"percent":71,"refill_seconds":18000,"strong":true}}"""
+            )
+        )
+        val ledger = AiTierLedger()
+
+        tierClient(ledger).execute("вопрос", "CHAT", "NORMAL", requiresWeb = false)
+
+        assertEquals(AiLeft(percent = 71, refillSeconds = 18_000, strong = true), ledger.left.value?.left)
     }
 
     @Test

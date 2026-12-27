@@ -1,5 +1,6 @@
 package com.omnix.server.usage
 
+import com.omnix.server.license.AiPrices
 import com.omnix.server.persistence.getInstant
 import com.omnix.server.persistence.setInstant
 import java.sql.Connection
@@ -122,7 +123,7 @@ class JdbcUsageRepository(
             connection.prepareStatement(
                 """
                 SELECT occurred_at, provider, model, COALESCE(input_tokens, 0) AS input_tokens,
-                       COALESCE(output_tokens, 0) AS output_tokens
+                       COALESCE(output_tokens, 0) AS output_tokens, feature
                 FROM ai_usage_records
                 WHERE client_id = ? AND occurred_at >= ? AND success = TRUE AND provider IS NOT NULL
                 ORDER BY occurred_at
@@ -140,7 +141,8 @@ class JdbcUsageRepository(
                                     result.getString("provider"),
                                     result.getString("model"),
                                     result.getLong("input_tokens"),
-                                    result.getLong("output_tokens")
+                                    result.getLong("output_tokens"),
+                                    result.getString("feature")
                                 )
                             )
                         }
@@ -171,20 +173,33 @@ class JdbcUsageRepository(
             }
         }
 
-    override suspend fun tokenTotalsSince(provider: String, since: Instant): TokenTotals =
+    override suspend fun providerUsageSince(provider: String, since: Instant): List<ModelTokens> =
         dataSource.connection.use { connection ->
             connection.prepareStatement(
                 """
-                SELECT COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0)
+                SELECT model, COALESCE(input_tokens, 0) > ?, COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0)
                 FROM ai_usage_records
                 WHERE provider = ? AND occurred_at >= ? AND success = TRUE
+                GROUP BY 1, 2
                 """.trimIndent()
             ).use { statement ->
-                statement.setString(1, provider)
-                statement.setInstant(2, since)
+                statement.setLong(1, AiPrices.LONG_PROMPT_TOKENS)
+                statement.setString(2, provider)
+                statement.setInstant(3, since)
                 statement.executeQuery().use { result ->
-                    result.next()
-                    TokenTotals(result.getLong(1), result.getLong(2))
+                    buildList {
+                        while (result.next()) {
+                            add(
+                                ModelTokens(
+                                    provider = provider,
+                                    model = result.getString(1),
+                                    inputTokens = result.getLong(3),
+                                    outputTokens = result.getLong(4),
+                                    longPrompt = result.getBoolean(2)
+                                )
+                            )
+                        }
+                    }
                 }
             }
         }

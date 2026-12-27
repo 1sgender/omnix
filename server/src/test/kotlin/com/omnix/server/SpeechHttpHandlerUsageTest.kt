@@ -7,6 +7,7 @@ import com.omnix.server.config.RateLimitConfig
 import com.omnix.server.config.ValidationConfig
 import com.omnix.server.http.HttpRequestContext
 import com.omnix.server.http.SpeechHttpHandler
+import com.omnix.server.license.AiPrices
 import com.omnix.server.observability.ConsoleStructuredLogger
 import com.omnix.server.observability.Metrics
 import com.omnix.server.provider.ProviderFailureKind
@@ -14,6 +15,7 @@ import com.omnix.server.ratelimit.SlidingWindowRateLimiter
 import com.omnix.server.stt.SpeechToText
 import com.omnix.server.stt.SttOutcome
 import com.omnix.server.usage.InMemoryUsageRepository
+import com.omnix.server.usage.ModelTokens
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -70,8 +72,9 @@ class SpeechHttpHandlerUsageTest {
         val record = records.single()
         assertEquals(SpeechHttpHandler.STT_FEATURE, record.feature)
         assertEquals("android-1", record.clientId)
-        // Секунда аудио ≈ 32 токена Gemini плюс подсказка: цена не нулевая.
-        assertTrue((record.inputTokens ?: 0) >= 32)
+        // Groq берёт за короткую фразу как за 10 секунд: $0.111 / 3600 × 10.
+        val cost = AiPrices().costUsd(listOf(ModelTokens(record.provider!!, record.model, record.inputTokens!!, record.outputTokens!!)))
+        assertEquals(0.111 / 3600 * 10, cost, 1e-9)
     }
 
     @Test

@@ -4,6 +4,7 @@ import com.omnix.assistant.core.license.PlanEntitlements
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -27,9 +28,17 @@ class AiTierTest {
         assertEquals(AiTier.PRO, AiProAccess.requestedTier(AiModelChoice.PRO, max))
         // Тариф понизили, а выбор остался Pro — просим Flash, а не отказ.
         assertEquals(AiTier.FLASH, AiProAccess.requestedTier(AiModelChoice.PRO, free))
-        for (choice in listOf(AiModelChoice.AUTO, AiModelChoice.ON_DEVICE, AiModelChoice.CLOUD)) {
+        for (choice in listOf(AiModelChoice.ON_DEVICE, AiModelChoice.CLOUD)) {
             assertEquals("choice=$choice", AiTier.FLASH, AiProAccess.requestedTier(choice, max))
         }
+    }
+
+    @Test
+    fun `auto leaves the choice to the server`() {
+        for (plan in listOf(free, pro, max)) {
+            assertEquals(AiTier.AUTO, AiProAccess.requestedTier(AiModelChoice.AUTO, plan))
+        }
+        assertNull("поле не отправляется", AiTier.AUTO.wireValue)
     }
 
     @Test

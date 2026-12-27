@@ -9,6 +9,7 @@ import com.omnix.assistant.agent.tools.intelligence.ServerWebSearch
 import com.omnix.assistant.core.admin.AdminModelPin
 import com.omnix.assistant.core.admin.AdminModelTesting
 import com.omnix.assistant.core.constants.AppConstants
+import com.omnix.assistant.core.license.AiLeft
 import com.omnix.assistant.core.license.AiTierLedger
 import com.omnix.assistant.core.license.QuotaExceeded
 import com.omnix.assistant.core.license.ServerBusy
@@ -100,7 +101,7 @@ data class OmniAiRequestDto(
     @SerialName("history") val history: List<MessageDto> = emptyList(),
     /** Тест моделей: провайдер, закреплённый админом; сервер учтёт его только для админа. */
     @SerialName("adminProvider") val adminProvider: String? = null,
-    /** "pro" — просим Claude (выбран Pro и он есть в тарифе); null — Flash, как раньше. */
+    /** "pro" — просим самую умную модель, "flash" — быструю, null — решает сервер (см. [AiTier]). */
     @SerialName("tier") val tier: String? = null,
     /** Картинки к текущему сообщению (фото из чата); пусто — обычный запрос. */
     @SerialName("images") val images: List<OmniAiImageDto> = emptyList(),
@@ -120,7 +121,9 @@ data class OmniAiResponseDto(
     @SerialName("provider") val provider: String? = null,
     @SerialName("model") val model: String? = null,
     /** Кто ответил: "pro" (Claude) или "flash"; старый сервер поле не шлёт — значит Flash. */
-    @SerialName("tier") val tier: String? = null
+    @SerialName("tier") val tier: String? = null,
+    /** Запас ответов после этого; старый сервер поле не шлёт. */
+    @SerialName("aiLeft") val aiLeft: AiLeft? = null
 )
 
 /** Фраза для распознавания на сервере. Зеркалит server `SttRequest`. */
@@ -322,7 +325,7 @@ class OmnixApiClient @Inject constructor(
          * свежий omx-id здесь.
          */
         requestId: String = RequestIds.newId(),
-        /** Flash (по умолчанию) или Pro. Pro — пожелание: сервер может ответить Flash. */
+        /** Pro — пожелание: сервер может ответить Flash. */
         tier: AiTier = AiTier.FLASH,
         /** Фото к сообщению: сервер отдаст их модели с vision (Gemini/Claude). */
         images: List<OmniAiImageDto> = emptyList(),
@@ -362,7 +365,7 @@ class OmnixApiClient @Inject constructor(
                 // OpenAI-каноничный вид (user/assistant/system).
                 history = history.filter { it.content.isNotBlank() },
                 adminProvider = (adminModels.pin() as? AdminModelPin.Cloud)?.provider?.takeIf { source !in SERVICE_SOURCES },
-                tier = tier.takeIf { it == AiTier.PRO }?.wireValue,
+                tier = tier.wireValue,
                 images = images,
                 attachments = attachments,
                 documents = documents
@@ -378,6 +381,7 @@ class OmnixApiClient @Inject constructor(
         val hasFiles = images.isNotEmpty() || attachments.isNotEmpty() || documents.isNotEmpty()
         val waitSeconds = CALL_TIMEOUT_SECONDS + if (hasFiles) UPLOAD_TIMEOUT_SECONDS else 0L
         // Поиск в интернете, Pro и файлы и без потерь думают дольше: повтор удвоил бы их расход зря.
+        // «Авто» повторять можно: сервер, который сам выбирает умную модель, на повтор второй раз не тратится.
         val mayRepeat = !hasFiles && !requiresWeb && tier != AiTier.PRO && !callContext.service
 
         val request = Request.Builder()
@@ -668,7 +672,8 @@ class OmnixApiClient @Inject constructor(
                     requestId = requestId,
                     requestedPro = call.requestedPro,
                     servedPro = AiTier.fromWire(parsed.tier) == AiTier.PRO,
-                    voice = call.voice
+                    voice = call.voice,
+                    left = parsed.aiLeft
                 )
                 return Resource.Success(parsed.text)
             }

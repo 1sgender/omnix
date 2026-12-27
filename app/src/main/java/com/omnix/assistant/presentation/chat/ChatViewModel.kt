@@ -122,6 +122,8 @@ data class ChatUiState(
     val flashFallbackIds: Set<Long> = emptySet(),
     /** Сообщения «лимит Pro исчерпан»: под ними «Переключиться на Flash». */
     val proQuotaIds: Set<Long> = emptySet(),
+    /** Ответ → «запас заканчивается» или «закончился». */
+    val reserveNotes: Map<Long, com.omnix.assistant.core.license.ReserveNote> = emptyMap(),
     /**
      * Ответ, который нельзя хранить в истории (подтверждённое чтение экрана):
      * виден в ленте до следующего сообщения. Раньше его только озвучивали.
@@ -308,6 +310,11 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch {
             answerOriginStore.proQuotaIds.collectLatest { ids ->
                 _uiState.update { it.copy(proQuotaIds = ids) }
+            }
+        }
+        viewModelScope.launch {
+            answerOriginStore.reserveNotes.collectLatest { notes ->
+                _uiState.update { it.copy(reserveNotes = notes) }
             }
         }
         viewModelScope.launch {

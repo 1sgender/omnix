@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.update
 import com.omnix.assistant.agent.decision.AiTier
 import com.omnix.assistant.agent.decision.ExecutionType
 import com.omnix.assistant.core.admin.AdminModelTesting
+import com.omnix.assistant.core.license.ReserveNote
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -80,6 +81,16 @@ class ChatAnswerOriginStore @Inject constructor(
     /** Переключились на Flash: кнопки под прежними сообщениями о лимите больше не нужны. */
     fun clearProQuota() {
         _proQuotaIds.value = emptySet()
+    }
+
+    private val _reserveNotes = MutableStateFlow<Map<Long, ReserveNote>>(emptyMap())
+
+    /** Ответ, после которого запас стал мал или кончился: под ним строка с остатком. */
+    val reserveNotes: StateFlow<Map<Long, ReserveNote>> = _reserveNotes.asStateFlow()
+
+    fun markReserve(messageId: Long, note: ReserveNote) {
+        if (messageId <= 0L) return
+        _reserveNotes.update { notes -> notes + (messageId to note) }
     }
 
     private val _adminLabels = MutableStateFlow<Map<Long, String>>(emptyMap())

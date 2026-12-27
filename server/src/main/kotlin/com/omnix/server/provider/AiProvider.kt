@@ -183,11 +183,22 @@ data class ProviderRequest(
      * свой суточный лимит, поэтому её сбои не трогают ни ключи, ни здоровье основной модели.
      */
     val smallGroqModel: String? = null,
+    /** Модель Claude для этого запроса (простой вопрос платного тарифа — Haiku); null — сильная модель. */
+    val claudeModel: String? = null,
+    /**
+     * Сколько ждать Claude: сильная модель думает перед ответом и за обычный таймаут не успевает.
+     * null — таймаут из настроек.
+     */
+    val claudeTimeoutMs: Long? = null,
     /** Ответ читает программа: модель обязана вернуть JSON, а не рассуждение словами. */
     val jsonAnswer: Boolean = false
 ) {
     /** Провайдер [id] ответит на этот запрос не основной моделью, а маленькой. */
     fun usesSmallModel(id: ProviderId): Boolean = id == ProviderId.GROQ && smallGroqModel != null
+
+    /** Таймаут одной попытки у провайдера [id]: из настроек, а для сильной модели — не меньше нужного ей. */
+    fun timeoutMs(id: ProviderId, configured: Long): Long =
+        if (id == ProviderId.ANTHROPIC && claudeTimeoutMs != null) maxOf(configured, claudeTimeoutMs) else configured
 }
 
 /** Начало detail, когда модель ответила успешно, но без текста (у gpt-oss на Groq бывает само собой). */

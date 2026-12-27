@@ -1,6 +1,7 @@
 package com.omnix.server.http
 
 import com.omnix.server.admin.AdminModelAccess
+import com.omnix.server.api.AiLeftDto
 import com.omnix.server.api.ApiErrorCode
 import com.omnix.server.api.BillingCheckoutRequest
 import com.omnix.server.api.BillingCheckoutResponse
@@ -34,6 +35,8 @@ import com.omnix.server.billing.WebhookVerificationResult
 import com.omnix.server.clip.JdbcClipDeviceRepository
 import com.omnix.server.clip.toPairDto
 import com.omnix.server.config.ValidationConfig
+import com.omnix.server.license.BudgetWindow
+import com.omnix.server.license.ClaudeAllowance
 import com.omnix.server.license.IssueLicenseCommand
 import com.omnix.server.license.LicenseCrypto
 import com.omnix.server.license.LicenseService
@@ -85,7 +88,9 @@ class LicenseBillingHttpHandler(
     private val usageRepository: UsageRepository? = null,
     private val clock: Clock = Clock.systemUTC(),
     /** Цены моделей для «потрачено ИИ» по окнам — те же, что у AiBudgetGate. */
-    private val aiPrices: com.omnix.server.license.AiPrices = com.omnix.server.license.AiPrices()
+    private val aiPrices: com.omnix.server.license.AiPrices = com.omnix.server.license.AiPrices(),
+    /** Отвечает ли сейчас сильная модель; null = общего предохранителя нет (юнит-тесты). */
+    private val proBudgetGuard: com.omnix.server.license.ProBudgetGuard? = null
 ) {
     private val aiBudget = usageRepository?.let { com.omnix.server.license.AiBudgetGate(it, aiPrices, clock) }
 
@@ -298,7 +303,7 @@ class LicenseBillingHttpHandler(
                         maxPairs = clipPairConfig.maxPairsPerAccount
                     )
                 }
-                val usage = usageFor(client.clientId)
+                val usage = usageFor(client.clientId, result.planId)
                 HttpResponseContext(
                     200,
                     json.encodeToString(
@@ -325,11 +330,11 @@ class LicenseBillingHttpHandler(
     }
 
     /**
-     * Использованные ответы ИИ тем же счётом, что у PlanQuotaGate (сутки и месяц UTC).
+     * Остаток порции ИИ и использованные ответы (сутки и месяц UTC, для прежних версий приложения).
      * Сбой хранилища не ломает validate: лицензия важнее счётчика, клиент
      * просто не покажет остаток.
      */
-    private suspend fun usageFor(clientId: String): PlanUsageDto? {
+    private suspend fun usageFor(clientId: String, planId: String?): PlanUsageDto? {
         val repo = usageRepository ?: return null
         val today = LocalDate.now(clock)
         val dayStart = today.atStartOfDay(ZoneOffset.UTC).toInstant()
@@ -345,11 +350,13 @@ class LicenseBillingHttpHandler(
                     proAi = repo.countSince(clientId, monthStart, PlanFeature.PRO_AI.key)
                 )
             ).let { counts ->
-                val spent = aiBudget?.spent(clientId) ?: return@let counts
+                val allowance = aiBudget?.allowance(clientId, planId) ?: return@let counts
+                val strongAvailable = (proBudgetGuard?.allowance() ?: ClaudeAllowance.FULL) == ClaudeAllowance.FULL
                 counts.copy(
-                    aiSpentMonthUsd = spent.monthUsd,
-                    aiSpent5hUsd = spent.fiveHoursUsd,
-                    aiSpentWeekUsd = spent.weekUsd
+                    aiSpentMonthUsd = allowance.spentUsd(BudgetWindow.MONTH),
+                    aiSpent5hUsd = allowance.spentUsd(BudgetWindow.FIVE_HOURS),
+                    aiSpentWeekUsd = allowance.spentUsd(BudgetWindow.WEEK),
+                    aiLeft = AiLeftDto(aiBudget.left(allowance, planId, strongAvailable))
                 )
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {

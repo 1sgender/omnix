@@ -1,5 +1,6 @@
 package com.omnix.assistant.ai
 
+import com.omnix.assistant.agent.decision.AiTier
 import com.omnix.assistant.agent.decision.AiTierPreference
 import com.omnix.assistant.agent.decision.PrivacyLevel
 import com.omnix.assistant.core.result.Resource
@@ -168,8 +169,7 @@ class OmnixApiAiClient @Inject constructor(
             systemContext = systemPrompt.ifBlank { null },
             cloudExplicitlyAllowed = cloudExplicitlyAllowed,
             requestId = requestId,
-            // Проверка команды всегда быстрая: выбранный в чате Pro к ней не относится.
-            tier = if (source == com.omnix.assistant.data.remote.OmnixApiClient.SOURCE_COMMAND) com.omnix.assistant.agent.decision.AiTier.FLASH else tierPreference.requestedTier(),
+            tier = if (askedByPerson(source, requestId)) tierPreference.requestedTier() else AiTier.FLASH,
             // CR-03: преобразуем доменные Message → DTO, исключаем SYSTEM
             // (systemPrompt отправляется отдельно и серверный базовый промпт
             // не должен дублироваться через историю).
@@ -187,4 +187,12 @@ class OmnixApiAiClient @Inject constructor(
                 }
         )
     }
+
+    /**
+     * Выбор модели в чате относится только к вопросам человека: у них есть свой номер. Проверка команды,
+     * автоответы в мессенджерах и прочие запросы самого приложения всегда идут к быстрой модели, иначе
+     * они незаметно тратили бы запас ответов.
+     */
+    private fun askedByPerson(source: String, requestId: String): Boolean =
+        source != OmnixApiClient.SOURCE_COMMAND && requestId.isNotBlank()
 }

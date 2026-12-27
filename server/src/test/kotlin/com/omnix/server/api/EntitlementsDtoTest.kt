@@ -48,8 +48,8 @@ class EntitlementsDtoTest {
         assertTrue(dto.priorityRouting)
         assertTrue(dto.premiumModels)
         assertEquals(2, dto.maxClips)
-        assertEquals(50, dto.dailyProAi)
-        assertEquals(600, dto.monthlyProAi)
+        assertEquals(40, dto.dailyProAi)
+        assertEquals(400, dto.monthlyProAi)
     }
 
     @Test
@@ -68,8 +68,8 @@ class EntitlementsDtoTest {
         assertFalse(dto.priorityRouting)
         assertFalse(dto.premiumModels)
         assertEquals(1, dto.maxClips)
-        assertEquals(20, dto.dailyProAi)
-        assertEquals(250, dto.monthlyProAi)
+        assertEquals(15, dto.dailyProAi)
+        assertEquals(150, dto.monthlyProAi)
     }
 
     @Test

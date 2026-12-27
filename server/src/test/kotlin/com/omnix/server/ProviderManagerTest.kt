@@ -428,6 +428,19 @@ class ProviderManagerTest {
         assertEquals(0, groqNoWeb.calls.get())
     }
 
+    /** Платный тариф: сначала Claude, остальные — в обычном порядке; без Claude ничего не меняется. */
+    @Test
+    fun `preferred provider goes first and the rest keep their order`() = runBlocking {
+        val groq = FakeAiProvider.ok(ProviderId.GROQ, "groq")
+        val gemini = FakeAiProvider.ok(ProviderId.GEMINI, "gemini")
+        val mgr = manager(listOf(groq, gemini))
+
+        val preferred = mgr.execute(request(), ProviderRequirements(preferred = ProviderId.GEMINI))
+        assertEquals("gemini", (preferred as ManagerOutcome.Success).text)
+        val absent = mgr.execute(request(), ProviderRequirements(preferred = ProviderId.ANTHROPIC))
+        assertEquals("groq", (absent as ManagerOutcome.Success).text)
+    }
+
     /** maxProviderAttempts ограничивает длину цепочки fallback. */
     @Test
     fun `fallback chain respects max provider attempts`() = runBlocking {

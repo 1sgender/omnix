@@ -4,12 +4,29 @@
     <string name="omnix_model_sheet_title">Who answers</string>
     <string name="omnix_model_chip_cd">AI model: %1$s. Change</string>
     <string name="omnix_model_line_auto">Picks itself: phone or cloud</string>
+    <string name="omnix_model_line_auto_smart">Picks itself: quick for simple, smarter for hard</string>
     <string name="omnix_model_line_on_device">Offline, simpler answers</string>
     <string name="omnix_model_line_flash">Fast</string>
     <string name="omnix_model_line_pro">Smarter, thinks longer</string>
+    <string name="omnix_model_line_pro_reserve">Smarter, but uses up answers faster</string>
     <string name="omnix_model_left_today">Left today: %1$d of %2$d</string>
     <string name="omnix_model_limit_today">Today: up to %1$d</string>
     <string name="omnix_model_no_limit">No limit</string>
+    <string name="omnix_reserve_left">Answers left: %1$d%%</string>
+    <string name="omnix_reserve_left_wait">Answers left: %1$d%%. Refills %2$s</string>
+    <string name="omnix_reserve_empty">Used up, simpler answers for now. Refills %1$s</string>
+    <string name="omnix_reserve_strong_wait">Not enough left. Refills %1$s</string>
+    <string name="omnix_reserve_strong_off">Unavailable right now</string>
+    <string name="omnix_reserve_note_low">Your answers are running low: %1$d%% left. They refill %2$s.</string>
+    <string name="omnix_reserve_note_empty">Your answers are used up, so replies are simpler for now. They refill %1$s.</string>
+    <plurals name="omnix_reserve_wait_hours">
+        <item quantity="one">in %1$d hour</item>
+        <item quantity="other">in %1$d hours</item>
+    </plurals>
+    <plurals name="omnix_reserve_wait_days">
+        <item quantity="one">in %1$d day</item>
+        <item quantity="other">in %1$d days</item>
+    </plurals>
     <string name="omnix_model_see_plans">See plans</string>
     <string name="omnix_ai_model_voice_switched">Done, %1$s answers now</string>
     <string name="omnix_ai_model_voice_pro_locked">Pro is in the Pro and Max plans. %1$s keeps answering</string>

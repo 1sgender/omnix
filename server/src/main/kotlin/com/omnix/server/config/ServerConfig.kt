@@ -119,20 +119,20 @@ data class ExecutionPolicyConfig(
 }
 
 /**
- * Уровень Pro (Claude): бюджет и цены для учёта расхода.
+ * Claude: общий месячный бюджет на всех людей и цена модели уровня Pro.
  *
  * Расход считается по токенам успешных ответов Claude за календарный месяц
  * UTC. Когда он доходит до [downgradeAtPercent] от [monthlyBudgetUsd], Pro-запросы
- * автоматически обслуживаются как Flash (квота Pro при этом не тратится).
- * [monthlyBudgetUsd] = 0 — бюджет не ограничен (расход всё равно считается).
+ * обслуживаются обычной моделью (квота Pro при этом не тратится), а когда бюджет кончился,
+ * Claude не зовётся совсем. [monthlyBudgetUsd] = 0 — не ограничен (расход всё равно считается).
  */
 data class ProTierConfig(
     val monthlyBudgetUsd: Double = 0.0,
     val downgradeAtPercent: Int = 90,
-    /** USD за 1 млн входных токенов модели Pro (Sonnet 5.5: 2.0). */
-    val inputUsdPerMillion: Double = 2.0,
-    /** USD за 1 млн выходных токенов модели Pro (Sonnet 5.5: 10.0). */
-    val outputUsdPerMillion: Double = 10.0
+    /** USD за 1 млн входных токенов сильной модели (Opus 5.6: 4.0). */
+    val inputUsdPerMillion: Double = 4.0,
+    /** USD за 1 млн выходных токенов сильной модели (Opus 5.6: 20.0). */
+    val outputUsdPerMillion: Double = 20.0
 ) {
     init {
         require(monthlyBudgetUsd.isFinite() && monthlyBudgetUsd >= 0) { "monthlyBudgetUsd must be non-negative" }
@@ -265,6 +265,8 @@ data class AiGenerationConfig(
      * null = как у всех ([ProviderConfig.model]).
      */
     val freeTierGeminiModel: String? = DEFAULT_FREE_TIER_GEMINI_MODEL,
+    /** Модель Claude для простых вопросов платных тарифов; null — Claude отвечает только на сложные. */
+    val paidClaudeModel: String? = DEFAULT_PAID_CLAUDE_MODEL,
     /** Переводчик (source = TRANSLATE): роль синхрониста вместо роли ассистента. */
     val translateSystemPrompt: String = DEFAULT_TRANSLATE_SYSTEM_PROMPT,
     val translateMaxTokens: Int = 900,
@@ -307,6 +309,9 @@ data class AiGenerationConfig(
                 "Отвечай кратко и по существу: 1-3 предложения. Без markdown, списков и спецсимволов — " +
                 "ответ будет озвучен вслух. " +
                 "${com.omnix.server.search.RetellingSearchProvider.HOME_COUNTRY} В запросе к поиску называй страну."
+
+        /** Самый дешёвый Claude: типичный вопрос около $0.0006, у Sonnet — около $0.012. */
+        const val DEFAULT_PAID_CLAUDE_MODEL = "claude-haiku-5-5"
 
         /** Отвечает за 0,4 с, 25 из 29 проверочных фраз (24.12); лимит отдельный от gpt-oss-120b. */
         const val DEFAULT_COMMAND_GROQ_MODEL = "openai/gpt-oss-20b"
@@ -424,6 +429,8 @@ data class ServerConfig(
     val deployment: DeploymentSecurityConfig = DeploymentSecurityConfig(),
     val concurrency: ConcurrencyConfig = ConcurrencyConfig(),
     val pro: ProTierConfig = ProTierConfig(),
+    /** Поставщики, чьи ключи на бесплатном тарифе (`AI_FREE_KEYS`): их ответы не тратят бюджет. */
+    val freeKeyProviders: Set<ProviderId> = emptySet(),
     /** Persistent licensing/billing; null is accepted only by isolated legacy tests. */
     val licenseSubsystem: LicenseSubsystemConfig? = null,
     /**
@@ -549,17 +556,17 @@ data class ServerConfig(
                     connectTimeoutMs = long("OPENROUTER_CONNECT_TIMEOUT_MS", 2_000),
                     requestTimeoutMs = long("OPENROUTER_REQUEST_TIMEOUT_MS", 10_000)
                 ),
-                // Claude: движок уровня Pro. Выбирается только для запросов Pro
-                // (цепочка Claude → Gemini → Groq), в обычный Flash не попадает.
+                // Claude платных тарифов: эта модель отвечает на сложные вопросы, на простые —
+                // ANTHROPIC_PAID_MODEL. Бесплатному тарифу не достаётся.
                 // Таймаут 13 с (2 попытки укладываются в дедлайн 28 с): после него остаётся ≥10 с серверного
-                // дедлайна на запасной канал.
+                // дедлайна на запасной канал. Сильную модель роутер ждёт дольше (STRONG_TIMEOUT_MS).
                 ProviderConfig(
                     id = ProviderId.ANTHROPIC,
                     enabled = bool("ANTHROPIC_ENABLED", true),
                     priority = int("ANTHROPIC_PRIORITY", 4),
                     apiKey = keyList("ANTHROPIC_API_KEY").firstOrNull(),
                     apiKeys = keyList("ANTHROPIC_API_KEY"),
-                    model = str("ANTHROPIC_MODEL") ?: "claude-sonnet-5-5",
+                    model = str("ANTHROPIC_MODEL") ?: "claude-opus-5-6",
                     baseUrl = str("ANTHROPIC_BASE_URL") ?: "https://api.anthropic.com/v1/messages",
                     connectTimeoutMs = long("ANTHROPIC_CONNECT_TIMEOUT_MS", 2_000),
                     requestTimeoutMs = long("ANTHROPIC_REQUEST_TIMEOUT_MS", 13_000)
@@ -718,6 +725,8 @@ data class ServerConfig(
                     temperature = str("AI_TEMPERATURE")?.toDoubleOrNull() ?: 0.6,
                     freeTierGeminiModel = (str("GEMINI_FREE_MODEL") ?: DEFAULT_FREE_TIER_GEMINI_MODEL)
                         .takeIf { it.isNotBlank() && it != "-" },
+                    paidClaudeModel = (str("ANTHROPIC_PAID_MODEL") ?: AiGenerationConfig.DEFAULT_PAID_CLAUDE_MODEL)
+                        .takeIf { it.isNotBlank() && it != "-" },
                     commandGroqModel = (str("GROQ_COMMAND_MODEL") ?: AiGenerationConfig.DEFAULT_COMMAND_GROQ_MODEL)
                         .takeIf { it.isNotBlank() && it != "-" },
                     memoryGroqModel = (str("GROQ_MEMORY_MODEL") ?: AiGenerationConfig.DEFAULT_MEMORY_GROQ_MODEL)
@@ -727,9 +736,12 @@ data class ServerConfig(
                 pro = ProTierConfig(
                     monthlyBudgetUsd = str("PRO_MONTHLY_BUDGET_USD")?.toDoubleOrNull() ?: 0.0,
                     downgradeAtPercent = int("PRO_DOWNGRADE_AT_PERCENT", 90),
-                    inputUsdPerMillion = str("PRO_INPUT_USD_PER_MILLION")?.toDoubleOrNull() ?: 2.0,
-                    outputUsdPerMillion = str("PRO_OUTPUT_USD_PER_MILLION")?.toDoubleOrNull() ?: 10.0
+                    inputUsdPerMillion = str("PRO_INPUT_USD_PER_MILLION")?.toDoubleOrNull() ?: 4.0,
+                    outputUsdPerMillion = str("PRO_OUTPUT_USD_PER_MILLION")?.toDoubleOrNull() ?: 20.0
                 ),
+                freeKeyProviders = str("AI_FREE_KEYS")
+                    ?.split(',')?.map(String::trim)?.filter(String::isNotEmpty)
+                    ?.map { ProviderId.valueOf(it.uppercase()) }?.toSet() ?: emptySet(),
                 licenseSubsystem = licenseSubsystem,
                 adminAccountIds = com.omnix.server.admin.AdminModelAccess.parseAccountIds(str("ADMIN_ACCOUNT_IDS")),
                 clipPairs = com.omnix.server.clip.ClipPairConfig(

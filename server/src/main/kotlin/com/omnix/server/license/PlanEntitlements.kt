@@ -9,13 +9,15 @@ package com.omnix.server.license
  * (курс 19,5 TMT/USD): при выборке ВСЕХ лимитов сразу тариф не должен уходить в минус.
  * Ниже в списке стоят прежние утверждённые цифры, действуют значения из PlanCatalog:
  * - Free идёт с наушниками навсегда и должен стоить нам ~0 (бесплатные ключи Gemini);
- * - голосовой AI (Flash): 10 / 300 / 1000 в день;
- * - базовый AI (Flash, чат): 10 / 300 / 1000 в день;
- * - Pro (Claude): 0 / 20 в день и 250 в мес. / 50 в день и 600 в мес.;
+ * - вопросы голосом и в чате с 27.12 штуками не считаются: лимит — деньги по токенам
+ *   ([PlanLimits.aiBudgets]), поэтому простой вопрос почти ничего не тратит, а сложный — в десятки
+ *   раз больше. Деньги открываются порциями: за один подход весь месяц не потратить;
+ * - платным тарифам на простое отвечает Claude Haiku, на сложное — Claude Opus, бесплатному —
+ *   Gemini Flash-Lite;
+ * - порция кончилась — ещё [PlanLimits.dailyBasicAi] простых ответов в день на бесплатных ключах;
  * - 7 дней Pro бесплатно при первой привязке наушников (пробная лицензия plan=pro);
- * - сервер считает ТОЛЬКО voice/base (они идут через AiRouter);
- *   остальные квоты (agent/web/translation/ear/automations) и boolean-гейты
- *   везёт клиент: он получает их из validate-ответа (часть 2).
+ * - квоты agent/web/translation/ear/automations и boolean-гейты везёт клиент: он получает
+ *   их из validate-ответа (часть 2).
  *
  * Лимиты меняются серверным деплоем, БЕЗ обновления приложения.
  * Неизвестный planId = лимиты FREE (безопасный дефолт, fail-closed).
@@ -24,14 +26,17 @@ enum class PlanFeature(val key: String) {
     VOICE_AI("voice_ai"),
     BASE_AI("base_ai"),
 
-    /** Ответы уровня Pro (Claude): отдельная корзина, считается только когда ответил Claude. */
+    /** Ответы сильной модели (Claude Opus): отдельная корзина, только для учёта. */
     PRO_AI("pro_ai"),
 
     /**
      * Проверка команд телефона («включи фонарик»). Отдельная корзина: иначе десять команд
      * съедали бы все голосовые вопросы бесплатного тарифа на день. Сюда же идут просьбы к памяти.
      */
-    COMMAND_AI("command_ai")
+    COMMAND_AI("command_ai"),
+
+    /** Простые ответы на бесплатных ключах, когда бюджет человека в деньгах кончился. */
+    BASIC_AI("basic_ai")
 }
 
 data class PlanLimits(
@@ -47,32 +52,55 @@ data class PlanLimits(
     val priorityRouting: Boolean,
     val premiumModels: Boolean,
     val maxClips: Int,
-    /** Pro-ответов в день (Claude); 0 = Pro недоступен на тарифе. */
+    /**
+     * Ответов сильной модели в день и в месяц. С 27.12 их число ограничивают только деньги, цифры
+     * нужны прежним версиям приложения. 0 = сильной модели на тарифе нет.
+     */
     val dailyProAi: Int = 0,
-    /** Pro-ответов в календарный месяц UTC; 0 = Pro недоступен. */
     val monthlyProAi: Int = 0,
     /**
      * Бюджет облачного ИИ на человека в месяц, USD ([AiBudgetGate]): каждый ответ списывает
-     * свою цену по токенам. Главный лимит тарифа; счётчики выше — страховка от злоупотреблений.
-     * 0 = без бюджета.
+     * свою цену по токенам. Главный лимит тарифа. 0 = без бюджета.
      */
     val monthlyAiBudgetUsd: Double = 0.0,
+    /** На сколько порций делится неделя: чем больше, тем ровнее расход. */
+    val portionsPerWeek: Int = 7,
     /** Проверок команд в день. Кончились — телефон выполняет команды сам, без проверки. */
-    val dailyCommandAi: Int = 15
+    val dailyCommandAi: Int = 15,
+    /** Простых ответов в день после того, как кончилась порция: вместо отказа. */
+    val dailyBasicAi: Int = 10,
+    /**
+     * Сколько обычных и сильных ответов в день примерно дают деньги тарифа, если пользоваться им каждый
+     * день. Только для экрана тарифов: человеку понятнее ответы, чем доллары.
+     */
+    val aboutAnswersPerDay: Int = 10,
+    val aboutStrongPerDay: Int = 0
 ) {
+    /** На тарифе отвечает Claude, на сложные вопросы — сильная модель. */
+    val strongModel: Boolean get() = monthlyProAi > 0
+
     /** Бюджет ИИ на скользящую неделю: месячный × 7/30 ([AiBudgetGate]). */
     val weeklyAiBudgetUsd: Double get() = monthlyAiBudgetUsd * DAYS_IN_WEEK / DAYS_IN_MONTH
 
-    /** Бюджет ИИ на скользящие 5 часов: четверть недельного — неделю не потратить за вечер. */
-    val fiveHourAiBudgetUsd: Double get() = weeklyAiBudgetUsd / FIVE_HOUR_SHARES_PER_WEEK
+    /** Одна порция: столько открыто за скользящие 5 часов. */
+    val fiveHourAiBudgetUsd: Double get() = weeklyAiBudgetUsd / portionsPerWeek
 
-    /** Дневная квота, которую считает сервер (null = сервером не считается). */
+    /** Деньги тарифа по окнам: порция, сутки, неделя, месяц. */
+    val aiBudgets: Map<BudgetWindow, Double>
+        get() = mapOf(
+            BudgetWindow.FIVE_HOURS to fiveHourAiBudgetUsd,
+            BudgetWindow.DAY to fiveHourAiBudgetUsd * PORTIONS_PER_DAY,
+            BudgetWindow.WEEK to weeklyAiBudgetUsd,
+            BudgetWindow.MONTH to monthlyAiBudgetUsd
+        )
+
+    /** Дневная квота в штуках, которую считает сервер; null — штуками не считается. */
     fun serverQuota(feature: PlanFeature): Int? =
         when (feature) {
-            PlanFeature.VOICE_AI -> dailyVoiceAi
-            PlanFeature.BASE_AI -> dailyBaseAi
-            PlanFeature.PRO_AI -> dailyProAi
+            PlanFeature.VOICE_AI, PlanFeature.BASE_AI -> null
+            PlanFeature.PRO_AI -> if (strongModel) null else 0
             PlanFeature.COMMAND_AI -> dailyCommandAi
+            PlanFeature.BASIC_AI -> dailyBasicAi
         }
 }
 
@@ -96,7 +124,9 @@ object PlanCatalog {
         maxClips = 1,
         dailyProAi = 0,
         monthlyProAi = 0,
-        monthlyAiBudgetUsd = 0.15
+        monthlyAiBudgetUsd = 0.15,
+        // Порция крупнее: один поиск стоит $0.005 и занимал бы всю седьмую часть недели.
+        portionsPerWeek = 4
     )
 
     private val omnix = PlanLimits(
@@ -113,10 +143,13 @@ object PlanCatalog {
         priorityRouting = true,
         premiumModels = true,
         maxClips = 2,
-        dailyProAi = 50,
-        monthlyProAi = 600,
+        dailyProAi = 40,
+        monthlyProAi = 400,
         monthlyAiBudgetUsd = 6.0,
-        dailyCommandAi = 600
+        dailyCommandAi = 600,
+        dailyBasicAi = 40,
+        aboutAnswersPerDay = 40,
+        aboutStrongPerDay = 5
     )
 
     private val pro = PlanLimits(
@@ -132,10 +165,13 @@ object PlanCatalog {
         priorityRouting = false,
         premiumModels = false,
         maxClips = 1,
-        dailyProAi = 20,
-        monthlyProAi = 250,
+        dailyProAi = 15,
+        monthlyProAi = 150,
         monthlyAiBudgetUsd = 2.5,
-        dailyCommandAi = 250
+        dailyCommandAi = 250,
+        dailyBasicAi = 20,
+        aboutAnswersPerDay = 20,
+        aboutStrongPerDay = 2
     )
 
     fun forPlanId(planId: String): PlanLimits =
@@ -148,4 +184,6 @@ object PlanCatalog {
 
 private const val DAYS_IN_WEEK = 7.0
 private const val DAYS_IN_MONTH = 30.0
-private const val FIVE_HOUR_SHARES_PER_WEEK = 4.0
+
+/** За сутки — две порции: день с длинным разговором можно, неделю за день — нельзя. */
+private const val PORTIONS_PER_DAY = 2

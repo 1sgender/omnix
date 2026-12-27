@@ -35,6 +35,7 @@ import com.omnix.assistant.agent.automation.model.AutomationTriggerLabel
 import com.omnix.assistant.agent.automation.model.LabeledAction
 import com.omnix.assistant.agent.automation.model.RuleLabels
 import com.omnix.assistant.agent.decision.AiModelChoice
+import com.omnix.assistant.agent.decision.AiTier
 import com.omnix.assistant.agent.localai.LocalModelState
 import com.omnix.assistant.agent.memory.copy.MemoryCopyState
 import com.omnix.assistant.agent.memory.v2.FactCategory
@@ -43,8 +44,12 @@ import com.omnix.assistant.agent.tools.accessibility.screen.ScreenRunStep
 import com.omnix.assistant.agent.tools.accessibility.screen.ScreenStep
 import com.omnix.assistant.agent.translator.TranslationLanguages
 import com.omnix.assistant.core.license.AiQuotaRemaining
+import com.omnix.assistant.core.license.AiReserve
 import com.omnix.assistant.core.license.PlanEntitlements
 import com.omnix.assistant.core.license.QuotaLine
+import com.omnix.assistant.core.license.QuotaResetUnit
+import com.omnix.assistant.core.license.ReserveNote
+import com.omnix.assistant.core.license.ResetWait
 import com.omnix.assistant.core.payments.ManualOrder
 import com.omnix.assistant.core.payments.ManualOrderStatus
 import com.omnix.assistant.core.payments.PaymentContact
@@ -62,6 +67,7 @@ import com.omnix.assistant.presentation.chat.ChatAttachSheet
 import com.omnix.assistant.presentation.chat.ChatMessageCallbacks
 import com.omnix.assistant.presentation.chat.ChatMessageMenu
 import com.omnix.assistant.presentation.chat.ChatModelPickerState
+import com.omnix.assistant.presentation.chat.ChatModelSheet
 import com.omnix.assistant.presentation.chat.ChatUiState
 import com.omnix.assistant.presentation.chat.OmnixChatScreen
 import com.omnix.assistant.presentation.chat.ReminderCard
@@ -303,6 +309,10 @@ class ScreenTourTest {
                 )
             }
         },
+        Shot("33_reserve") { ModelSheet(AiReserve(64, ResetWait(QuotaResetUnit.HOURS, 3), strong = true)) },
+        Shot("33_reserve_light", light = true) { ModelSheet(AiReserve(24, ResetWait(QuotaResetUnit.HOURS, 5), strong = false)) },
+        Shot("33_reserve_empty") { ModelSheet(AiReserve(0, ResetWait(QuotaResetUnit.HOURS, 21), strong = false)) },
+        Shot("33_reserve_note") { LocalChat(reserveNotes()) },
         Shot("34_mail") { MailConnectDialog(MailUiState(), onConnect = { _, _, _ -> }, onDisconnect = {}, onDismiss = {}) },
         Shot("35_permission") { PermissionSettingsDialog(accessLabel = "Микрофон", onOpenSettings = {}, onDismiss = {}) },
         Shot("36_offline_pack") { OfflinePackDialog(totalSizeMb = 886, onDownloadAny = {}, onDownloadWifi = {}, onLater = {}) },
@@ -389,12 +399,15 @@ class ScreenTourTest {
                             "pro", "OMNIX Pro", 5_000, "TMT", 30,
                             PlanEntitlements(
                                 dailyBaseAi = 150, dailyVoiceAi = 150, dailyWebSearch = 30, maxAutomations = Int.MAX_VALUE,
-                                uiControl = true, dailyProAi = 15, monthlyProAi = 150
+                                uiControl = true, dailyProAi = 15, monthlyProAi = 150, aboutAnswersPerDay = 20, aboutStrongPerDay = 2
                             )
                         ),
                         TariffPlan(
                             "omnix", "OMNIX", 49_900, "TMT", 30,
-                            PlanEntitlements(dailyBaseAi = 300, dailyWebSearch = 100, maxAutomations = 50, screenReading = true, uiControl = true)
+                            PlanEntitlements(
+                                dailyBaseAi = 300, dailyWebSearch = 100, maxAutomations = 50, screenReading = true, uiControl = true,
+                                dailyProAi = 40, monthlyProAi = 400, aboutAnswersPerDay = 40, aboutStrongPerDay = 5
+                            )
                         )
                     ),
                     contacts = listOf(PaymentContact("PHONE", "+993 00 000000", "Касса")),
@@ -505,6 +518,41 @@ class ScreenTourTest {
             Message(id = 2, role = MessageRole.ERROR, text = stringResource(R.string.api_err_on_device_declined), timestamp = now)
         )
     )
+
+    /** Запас ответов подходит к концу, потом заканчивается: строка под ответом. */
+    private fun reserveNotes() = ChatUiState(
+        messages = listOf(
+            Message(id = 1, role = MessageRole.USER, text = "сравни две квартиры", timestamp = now),
+            Message(id = 2, role = MessageRole.ASSISTANT, text = "Вторая выгоднее: она дешевле на 12 % и ближе к школе.", timestamp = now),
+            Message(id = 3, role = MessageRole.USER, text = "а какая тише?", timestamp = now),
+            Message(id = 4, role = MessageRole.ASSISTANT, text = "Первая: окна выходят во двор.", timestamp = now)
+        ),
+        cloudMessageIds = setOf(2, 4),
+        answeredTiers = mapOf(2L to AiTier.PRO, 4L to AiTier.FLASH),
+        reserveNotes = mapOf(
+            2L to ReserveNote(16, ResetWait(QuotaResetUnit.HOURS, 4)),
+            4L to ReserveNote(0, ResetWait(QuotaResetUnit.HOURS, 4))
+        )
+    )
+
+    /** Кто отвечает и сколько осталось. */
+    @Composable
+    private fun ModelSheet(reserve: AiReserve) {
+        val unused = QuotaLine(limit = 0, remaining = null)
+        ChatModelSheet(
+            state = ChatModelPickerState(
+                choice = AiModelChoice.AUTO,
+                applying = null,
+                failure = null,
+                proAvailable = true,
+                remaining = AiQuotaRemaining(unused, unused, unused, unused, reserve),
+                localModelState = LocalModelState.Ready("", loadTimeMs = 0)
+            ),
+            onSelect = {},
+            onOpenTariffs = {},
+            onDismiss = {}
+        )
+    }
 
     /** Модель на телефоне ещё пишет: видно начало ответа вместо точек. */
     private fun liveAnswer() = ChatUiState(

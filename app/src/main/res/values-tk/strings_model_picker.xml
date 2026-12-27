@@ -4,12 +4,29 @@
     <string name="omnix_model_sheet_title">Kim jogap berýär</string>
     <string name="omnix_model_chip_cd">EA modeli: %1$s. Üýtgetmek</string>
     <string name="omnix_model_line_auto">Özi saýlaýar: telefon ýa-da bulut</string>
+    <string name="omnix_model_line_auto_smart">Özi saýlaýar: ýönekeýine çalt, kynyna akylly</string>
     <string name="omnix_model_line_on_device">Internetsiz, jogaplar ýönekeýräk</string>
     <string name="omnix_model_line_flash">Çalt</string>
     <string name="omnix_model_line_pro">Has akylly, uzagrak pikirlenýär</string>
+    <string name="omnix_model_line_pro_reserve">Has akylly, ýöne ätiýaçlygy çaltrak sarp edýär</string>
     <string name="omnix_model_left_today">Şu gün galdy: %1$d / %2$d</string>
     <string name="omnix_model_limit_today">Şu gün: %1$d çenli</string>
     <string name="omnix_model_no_limit">Çäksiz</string>
+    <string name="omnix_reserve_left">Jogap ätiýaçlygy: %1$d%%</string>
+    <string name="omnix_reserve_left_wait">Jogap ätiýaçlygy: %1$d%%. %2$s dolar</string>
+    <string name="omnix_reserve_empty">Ätiýaçlyk gutardy, jogaplar ýönekeýräk. %1$s dolar</string>
+    <string name="omnix_reserve_strong_wait">Ätiýaçlyk ýetenok. %1$s dolar</string>
+    <string name="omnix_reserve_strong_off">Häzir elýeterli däl</string>
+    <string name="omnix_reserve_note_low">Jogap ätiýaçlygy gutaryp barýar: %1$d%% galdy. %2$s dolar.</string>
+    <string name="omnix_reserve_note_empty">Jogap ätiýaçlygy gutardy, häzirlikçe ýönekeýräk jogap berýärin. %1$s dolar.</string>
+    <plurals name="omnix_reserve_wait_hours">
+        <item quantity="one">%1$d sagatdan</item>
+        <item quantity="other">%1$d sagatdan</item>
+    </plurals>
+    <plurals name="omnix_reserve_wait_days">
+        <item quantity="one">%1$d günden</item>
+        <item quantity="other">%1$d günden</item>
+    </plurals>
     <string name="omnix_model_see_plans">Tarifleri gör</string>
     <string name="omnix_ai_model_voice_switched">Boldy, indi %1$s jogap berýär</string>
     <string name="omnix_ai_model_voice_pro_locked">Pro diňe Pro we Max tariflerinde bar. Häzirlikçe %1$s jogap berýär</string>

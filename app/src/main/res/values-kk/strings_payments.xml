@@ -9,6 +9,9 @@
     <string name="pay_line_questions">Күніне сұрақтар: чатта %1$d, дауыспен %2$d</string>
     <string name="pay_line_smart">Ең ақылды ЖИ жауаптары: күніне %1$d, айына %2$d</string>
     <string name="pay_line_smart_none">Ең ақылды ЖИ кірмейді</string>
+    <string name="pay_line_answers_about">ЖИ жауаптары: күніне шамамен %1$d</string>
+    <string name="pay_line_smart_about">Қиын сұрақтарға ең ақылды ЖИ: күніне шамамен %1$d</string>
+    <string name="pay_line_refill">Жауап қоры бірнеше сағат сайын толады</string>
     <string name="pay_line_agent">Телефонға командалар: күніне %1$d</string>
     <string name="pay_line_automations">Өз сценарийлеріңіз: %1$s</string>
     <string name="pay_unlimited">шектеусіз</string>

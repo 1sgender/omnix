@@ -41,7 +41,9 @@ data class ProviderRequirements(
      * вне цепочки отбрасываются, остальные идут строго в этом порядке.
      * null — порядок задаёт политика отбора.
      */
-    val chain: List<ProviderId>? = null
+    val chain: List<ProviderId>? = null,
+    /** Этого провайдера спросить первым, остальные — в порядке политики отбора. С [chain] не нужен. */
+    val preferred: ProviderId? = null
 )
 
 /**
@@ -186,7 +188,7 @@ class ProviderManager(
         }.let { selected ->
             val chain = requirements.chain
             if (chain == null) {
-                selected
+                selected.sortedBy { it.id != requirements.preferred }
             } else {
                 selected.filter { it.id in chain }.sortedBy { chain.indexOf(it.id) }
             }
@@ -305,6 +307,7 @@ class ProviderManager(
                 // истечёт по общему deadline раньше, чем закончится таймаут
                 // провайдера.
                 val providerTimeoutMs = configs[provider.id]?.requestTimeoutMs
+                    ?.let { request.timeoutMs(provider.id, it) }
                     ?.coerceAtLeast(1L)
                     ?: 30_000L
                 val remainingMs = request.deadlineEpochMs?.let { it - clock() }
