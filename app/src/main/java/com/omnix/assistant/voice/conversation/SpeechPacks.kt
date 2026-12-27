@@ -34,6 +34,9 @@ class SpeechPacks(context: Context) {
     private val main = Handler(Looper.getMainLooper())
     private val onMain = Executor { main.post(it) }
 
+    /** До Android 13 распознаватель не принимает готовую запись, а без сервисов Google его нет вовсе. */
+    val available: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && onDeviceAvailable()
+
     /** Есть ли язык на телефоне. До Android 13 узнать нельзя — [SpeechPackStatus.UNKNOWN]. */
     suspend fun status(languageTag: String): SpeechPackStatus =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && onDeviceAvailable()) {

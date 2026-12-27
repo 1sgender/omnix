@@ -15,7 +15,8 @@ import javax.inject.Singleton
  *
  * 2,4 с нужны, чтобы не оборвать мысль на паузе. Но «выключи фонарик» — законченная команда:
  * добавить к ней нечего, и ждать незачем. Коротко ждём только там, где команда понята целиком
- * и её легко вернуть назад. Звонки, сообщения, напоминания и всё со свободным текстом ждут как раньше.
+ * и её легко вернуть назад. Вопрос тоже обычно закончен, но думают над ним дольше: пауза у него своя
+ * (26.12). Звонки, сообщения, напоминания и всё со свободным текстом ждут как раньше.
  */
 @Singleton
 class CommandPace @Inject constructor(private val router: FastCommandRouter) {
@@ -27,23 +28,39 @@ class CommandPace @Inject constructor(private val router: FastCommandRouter) {
         /** Похоже на конец, но бывает продолжение: «открой ютуб» … «и найди котиков». */
         LIKELY_COMPLETE(1_000L),
 
-        /** Вопрос, свободный текст или обрыв на полуслове. */
-        OPEN(2_400L)
+        /** «Какая столица Франции», «привет»: отвечать нужно словами, и ответ готовится уже во время паузы. */
+        QUESTION(1_200L),
+
+        /** «Расскажи сказку» … «про дракона»: договаривают чаще, чем вопрос. */
+        STORY(1_700L),
+
+        /** Свободный текст или обрыв на полуслове. */
+        OPEN(2_400L);
+
+        /** Отвечает ИИ, а не телефон. */
+        val isTalk: Boolean get() = this == QUESTION || this == STORY
     }
 
     fun readiness(text: String): Readiness {
         if (BargeInPhrases.isCancel(text)) return Readiness.COMPLETE
         val phrase = CommandText.normalize(text).lowercase()
         val words = phrase.split(' ').filter { it.isNotEmpty() }
-        if (words.isEmpty() || words.size > MAX_WORDS || words.last().trimEnd(',') in UNFINISHED) return Readiness.OPEN
-        return CompoundCommand.split(phrase) { callFor(it)?.toolId }.maxOf(::readinessOf)
+        if (words.isEmpty() || words.last().trimEnd(',') in UNFINISHED) return Readiness.OPEN
+        val talk = when (SpokenRequest.kindOf(text)) {
+            SpokenRequest.Kind.QUESTION -> Readiness.QUESTION
+            SpokenRequest.Kind.STORY -> Readiness.STORY
+            null -> Readiness.OPEN
+        }
+        if (words.size > MAX_WORDS) return talk
+        return CompoundCommand.split(phrase) { callFor(it)?.toolId }.maxOf { readinessOf(it, talk) }
     }
 
     private fun callFor(phrase: String): ToolCall? =
         (router.route(phrase) as? FastRouteResult.HandledLocally)?.toolCall
 
-    private fun readinessOf(phrase: String): Readiness {
-        val call = callFor(phrase) ?: return Readiness.OPEN
+    /** [talk] — сколько ждать, если это не команда, которую можно выполнить сразу. */
+    private fun readinessOf(phrase: String, talk: Readiness): Readiness {
+        val call = callFor(phrase) ?: return talk
         fun argument(name: String): String? = call.arguments[name]?.jsonPrimitive?.contentOrNull
         return when (call.toolId) {
             "device.flashlight", "device.dnd", "device.wifi", "device.bluetooth", "device.screenshot",
@@ -60,7 +77,7 @@ class CommandPace @Inject constructor(private val router: FastCommandRouter) {
             // «… и включи первое» — конец; «введи в поиске …» могут продолжить.
             ScreenStepsTool.TOOL_ID ->
                 if (ScreenStepsTool.stepsOf(call)?.lastOrNull() is ScreenStep.Pick) Readiness.LIKELY_COMPLETE else Readiness.OPEN
-            else -> Readiness.OPEN
+            else -> talk
         }
     }
 

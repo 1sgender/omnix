@@ -11,7 +11,10 @@ internal enum class PhraseRoute {
     TURKMEN_ON_PHONE,
 
     /** Остальные языки: сервер распознаёт и называет язык. */
-    SERVER;
+    SERVER,
+
+    /** «Без интернета»: язык собеседника выбран, распознаёт телефон. */
+    PHONE;
 
     companion object {
         private const val TK = RecognitionRouting.LANG_ON_DEVICE_ONLY
@@ -32,6 +35,9 @@ internal enum class PhraseRoute {
             theirs == null && detected in HEARD_AS_TURKMEN -> TURKMEN_ON_PHONE
             else -> SERVER
         }
+
+        /** Без интернета язык фразы называет только сам телефон; не узнал — считаем собеседником. */
+        fun offline(mine: String, detected: String?): PhraseRoute = if (detected == mine) MINE else PHONE
 
         private fun soundsLike(language: String, detected: String?): Boolean = when (detected) {
             null -> false

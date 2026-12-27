@@ -71,6 +71,11 @@ class OfflineVoice @Inject constructor(
         else -> null
     }
 
+    /** Загружает голос заранее. Не вышло — причина всплывёт на первой фразе, её скажет системный голос. */
+    fun getReady(language: AppLanguage) {
+        if (!engines.containsKey(language) && canSpeak(language)) worker.execute { engine(language) }
+    }
+
     /**
      * Ставит фразу в очередь. [language] — язык фразы (голос выбирается по нему, а не по
      * языку интерфейса). [flush] — сначала оборвать всё, что говорится.

@@ -3,6 +3,7 @@ package com.omnix.server.http
 import com.omnix.server.api.AiExecutionRequest
 import com.omnix.server.api.AiExecutionResponse
 import com.omnix.server.api.ApiErrorCode
+import com.omnix.server.api.ApiRequestSource
 import com.omnix.server.auth.AuthResult
 import com.omnix.server.auth.Authenticator
 import com.omnix.server.auth.Authorizer
@@ -97,12 +98,14 @@ class OmnixApiHandler(
     /** Бюджет ИИ в деньгах: поиск тоже его тратит. null — без бюджета (тесты). */
     private val aiBudgetGate: com.omnix.server.license.AiBudgetGate? = null,
     /** Учёт цены поиска для бюджета. */
-    private val usageRepository: com.omnix.server.usage.UsageRepository? = null
+    private val usageRepository: com.omnix.server.usage.UsageRepository? = null,
+    /** Речь и перевод (source = TRANSLATE): свой минутный предел, иначе переводчик глохнет через 40 секунд. */
+    private val translatorRateLimiter: RateLimiter = rateLimiter
 ) {
     private val speechHandler = SpeechHttpHandler(
         authenticator = authenticator,
         authorizer = authorizer,
-        rateLimiter = rateLimiter,
+        rateLimiter = translatorRateLimiter,
         validation = validation,
         logger = logger,
         metrics = metrics,
@@ -285,7 +288,8 @@ class OmnixApiHandler(
         }
 
         // ------------------------------------------------- 4. Rate limit
-        when (val decision = rateLimiter.check(client.clientId)) {
+        val limiter = if (parsed?.source == ApiRequestSource.TRANSLATE) translatorRateLimiter else rateLimiter
+        when (val decision = limiter.check(client.clientId)) {
             is RateLimitDecision.Limited -> {
                 metrics.recordRateLimited()
                 logger.warn(

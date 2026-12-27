@@ -36,6 +36,10 @@ class AIRepositoryImpl @Inject constructor(
     private val dispatchers: CoroutineDispatchers
 ) : AIRepository {
 
+    override fun warmUp() {
+        (aiClient as? ContextualCloudAIClient)?.warmUp()
+    }
+
     override suspend fun generateResponse(
         prompt: String,
         systemPrompt: String,

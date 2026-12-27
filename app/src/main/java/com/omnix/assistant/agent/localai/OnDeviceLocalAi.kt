@@ -102,6 +102,17 @@ class OnDeviceLocalAi @Inject constructor(
         }
     }
 
+    override suspend fun getReady() {
+        try {
+            modelManager.runtimeOrNull()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Причину человек узнает, когда задаст вопрос.
+            Log.w(TAG, "model not ready ahead of the question: ${e.javaClass.simpleName}")
+        }
+    }
+
     override suspend fun execute(request: ExecutionRequest): LocalAiResult {
         // ---------------------------------------------------------- guard: web
         // Локальная модель офлайн и не знает актуальных данных.

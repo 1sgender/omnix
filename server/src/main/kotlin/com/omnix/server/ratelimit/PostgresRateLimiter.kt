@@ -15,6 +15,11 @@ class PostgresRateLimiter(
     private val dataSource: DataSource,
     private val scope: String,
     private val config: RateLimitConfig,
+    /**
+     * Чьи запросы складываются в дневной предел. Минутный у каждого [scope] свой: переводчик шлёт
+     * фразы без пауз и не должен отнимать минуту у чата. Дневной — про деньги, он общий.
+     */
+    private val dayScopes: Set<String> = setOf(scope),
     private val clock: () -> Long = System::currentTimeMillis
 ) : RateLimiter {
     companion object {
@@ -35,13 +40,15 @@ class PostgresRateLimiter(
     }
 
     init {
-        require(scope.matches(Regex("[a-z0-9_-]{1,32}"))) { "invalid rate-limit scope" }
+        require(dayScopes.all { it.matches(Regex("[a-z0-9_-]{1,32}")) }) { "invalid rate-limit scope" }
+        require(scope in dayScopes) { "own scope must count towards the day" }
     }
 
     override fun check(clientId: String): RateLimitDecision {
         val keyHash = MessageDigest.getInstance("SHA-256")
             .digest(clientId.toByteArray(StandardCharsets.UTF_8))
-        val lockKey = "$scope:${keyHash.joinToString("") { "%02x".format(it) }}"
+        // Один замок на всех, кто делит дневной предел: иначе два запроса сразу его превысят.
+        val lockKey = "${dayScopes.min()}:${keyHash.joinToString("") { "%02x".format(it) }}"
         val nowMs = clock()
         val now = Instant.ofEpochMilli(nowMs)
         val minuteStart = Instant.ofEpochMilli(nowMs - MINUTE_MS)
@@ -63,19 +70,21 @@ class PostgresRateLimiter(
             val stats = connection.prepareStatement(
                 """
                 SELECT
-                    count(*) FILTER (WHERE occurred_at >= ?) AS minute_count,
-                    min(occurred_at) FILTER (WHERE occurred_at >= ?) AS minute_oldest,
+                    count(*) FILTER (WHERE scope = ? AND occurred_at >= ?) AS minute_count,
+                    min(occurred_at) FILTER (WHERE scope = ? AND occurred_at >= ?) AS minute_oldest,
                     count(*) AS day_count,
                     min(occurred_at) AS day_oldest
                 FROM license_rate_limit_events
-                WHERE scope = ? AND key_hash = ? AND occurred_at >= ?
+                WHERE scope = ANY (?) AND key_hash = ? AND occurred_at >= ?
                 """.trimIndent()
             ).use {
-                it.setInstant(1, minuteStart)
+                it.setString(1, scope)
                 it.setInstant(2, minuteStart)
                 it.setString(3, scope)
-                it.setBytes(4, keyHash)
-                it.setInstant(5, dayStart)
+                it.setInstant(4, minuteStart)
+                it.setArray(5, connection.createArrayOf("text", dayScopes.toTypedArray()))
+                it.setBytes(6, keyHash)
+                it.setInstant(7, dayStart)
                 it.executeQuery().use { result ->
                     result.next()
                     Stats(

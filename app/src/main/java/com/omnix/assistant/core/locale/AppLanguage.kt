@@ -40,13 +40,16 @@ object SpeechLanguage {
     const val SERVER_HINT_RU = "ru"
 
     /**
-     * Свой захват микрофона: сначала модель на телефоне, затем сервер. Туркменского у
-     * Android-распознавателя нет — он всегда так. Русский — только без интернета: с интернетом
-     * распознаватель Google быстрее (слова на экране по ходу речи) и точнее маленькой модели на
-     * телефоне, которая давала мусор (отчёт владельца 2026-11-27, заменяет решение 2026-11-17).
+     * Свой захват микрофона вместо распознавателя Android. Туркменского у него нет. Русский —
+     * всегда, когда на телефоне есть улучшенная модель ([russianModel]): слова так же появляются
+     * по ходу речи, а бипа, который Android не даёт отключить, нет вовсе (просьба владельца
+     * 25.12). Без неё — только без интернета: маленькая модель давала мусор (отчёт 27.11).
      */
-    fun usesServerRecognition(language: AppLanguage = AppLanguage.current(), online: Boolean = true): Boolean =
-        language == AppLanguage.TK || (language == AppLanguage.RU && !online)
+    fun usesServerRecognition(
+        language: AppLanguage = AppLanguage.current(),
+        russianModel: Boolean = false,
+        online: () -> Boolean = { true }
+    ): Boolean = language == AppLanguage.TK || (language == AppLanguage.RU && (russianModel || !online()))
 
     /** Код языка для распознавания на телефоне и сервере. */
     fun serverHint(language: AppLanguage = AppLanguage.current()): String =
@@ -82,8 +85,12 @@ object SpeechLanguage {
         return when {
             cyrillic >= letters * SCRIPT_SHARE ->
                 if (lower.any { it in KAZAKH_LETTERS }) AppLanguage.KK else AppLanguage.RU
-            latin >= letters * SCRIPT_SHARE -> latinLanguage(lower)
-                ?: if (app == AppLanguage.RU || app == AppLanguage.KK) AppLanguage.EN else app
+            latin >= letters * SCRIPT_SHARE -> latinLanguage(lower) ?: when {
+                app != AppLanguage.RU && app != AppLanguage.KK -> app
+                // «Size kim gerek?»: ни одной особой буквы, но на английский не похоже.
+                LetterTriples.share(lower, LetterTriples.TURKMEN) >= TURKMEN_SHARE -> AppLanguage.TK
+                else -> AppLanguage.EN
+            }
             else -> app
         }
     }
@@ -139,6 +146,9 @@ object SpeechLanguage {
     /** Доля букв одного письма, с которой текст считается написанным им. */
     private const val SCRIPT_SHARE = 0.6
 
+    /** Туркменские фразы без особых букв набирают от 0,8, английские и названия — до 0,7 (26.12). */
+    private const val TURKMEN_SHARE = 0.75
+
     private const val KAZAKH_LETTERS = "әғқңөұүһі"
     private const val TURKMEN_LETTERS = "ňýäž"
     private const val TURKISH_LETTERS = "ğı"
@@ -156,4 +166,8 @@ object SpeechLanguage {
     fun answerHint(language: AppLanguage = AppLanguage.current()): String =
         "Язык интерфейса пользователя — ${language.promptName}. Отвечай на том языке, на котором " +
             "пользователь к тебе обратился; если язык непонятен — на ${language.promptName}."
+
+    /** То же для модели на телефоне: каждое слово правил она читает перед ответом. */
+    fun shortAnswerHint(language: AppLanguage = AppLanguage.current()): String =
+        "Отвечай на языке вопроса, обычно это ${language.promptName}."
 }

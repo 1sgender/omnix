@@ -67,6 +67,16 @@ class AiTierLedger @Inject constructor() {
      */
     fun takeServedPro(requestId: String): Boolean? = synchronized(lock) { servedProByRequest.remove(requestId) }
 
+    /** Ответ приготовлен заранее под номером [from], а пригодился вопросу [to]. Свой ответ вопроса важнее. */
+    fun move(from: String, to: String) = synchronized(lock) {
+        val servedPro = servedProByRequest.remove(from)
+        val wasDowngraded = downgraded.remove(from)
+        if (servedPro != null && to !in servedProByRequest) {
+            servedProByRequest[to] = servedPro
+            if (wasDowngraded) downgraded.addBounded(to)
+        }
+    }
+
     /** Просили Pro, ответил Flash (Pro временно недоступен). Запись забирается. */
     fun takeDowngrade(requestId: String): Boolean = synchronized(lock) { downgraded.remove(requestId) }
 

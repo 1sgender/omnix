@@ -13,6 +13,7 @@ import com.omnix.assistant.domain.models.VoiceSettings
 import com.omnix.assistant.domain.usecases.GetSettingsUseCase
 import com.omnix.assistant.domain.usecases.SendPromptUseCase
 import com.omnix.assistant.voice.audio.BluetoothAudioRouter
+import com.omnix.assistant.voice.audio.SoftChime
 import com.omnix.assistant.voice.stt.SpeechRecognitionEvent
 import com.omnix.assistant.voice.stt.SpeechRecognizerManager
 import com.omnix.assistant.voice.tts.TextToSpeechManager
@@ -20,13 +21,18 @@ import com.omnix.assistant.voice.tts.TtsState
 import com.omnix.assistant.voice.wakeword.WakeWordDetection
 import com.omnix.assistant.voice.wakeword.WakeWordEngine
 import com.omnix.assistant.voice.wakeword.WakeWordEngineError
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import io.mockk.mockkObject
 import io.mockk.Runs
+import io.mockk.unmockkObject
 import io.mockk.verify
+import io.mockk.verifyOrder
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -42,6 +48,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -105,20 +112,33 @@ class WakeWordHandoffTest {
         every { engine.resetDetectionSeries() } just Runs
         every { stt.startListening() } just Runs
         every { stt.stopListening() } just Runs
+        every { stt.soundBackInMs() } returns 0L
+        every { stt.isDictating } returns false
         every { bluetooth.routeAudioToSpeaker() } just Runs
         every { bluetooth.restoreDefaultRouting() } just Runs
         // Маршрут ожидания «Омни» (StandbyMediaRoute): без наушников — обычный режим.
         every { bluetooth.routeAudioToEarbud() } just Runs
         every { bluetooth.checkHeadsetConnection() } returns false
         every { bluetooth.isHeadsetConnected() } returns false
+        coEvery { bluetooth.isMediaPlaying() } returns false
+        coEvery { bluetooth.awaitRouted() } just Runs
         every { toolExecutor.clearPendingConfirmation() } just Runs
+        coEvery { sendPrompt.getReady(any()) } just Runs
+        coEvery { sendPrompt.checkEarly(any()) } just Runs
+        coEvery { sendPrompt.prepareAnswer(any()) } just Runs
+        every { sendPrompt.expectsDictation() } returns false
+        every { tts.getReady() } just Runs
         every { bluetooth.isHeadsetPlugged } returns MutableStateFlow(false)
         every { getSettings() } returns flowOf(VoiceSettings())
-
+        // Часы в тестах стоят, а сигнал один на всё приложение: без подмены он «звучал» бы вечно.
+        mockkObject(SoftChime)
+        every { SoftChime.play(any(), any()) } just Runs
+        every { SoftChime.leftMs() } returns 0L
     }
 
     @After
     fun tearDown() {
+        unmockkObject(SoftChime)
         Dispatchers.resetMain()
     }
 
@@ -183,6 +203,19 @@ class WakeWordHandoffTest {
         verify { stt.startListening() }
     }
 
+    /** Человек диктует сообщение в чат, и в нём есть слово «Омни»: ввод не обрывается. */
+    @Test
+    fun `имя в диктуемом сообщении не вызывает ассистента`() = runTest {
+        every { stt.isDictating } returns true
+        buildOrchestrator()
+        runCurrent()
+        assertTrue(detections.tryEmit(WakeWordDetection("Omni", 0.9f, 12345L)))
+        runCurrent()
+
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        verify(exactly = 0) { stt.startListening() }
+    }
+
     @Test
     fun `долгое нажатие на наушник в STANDBY сразу слушает команду`() = runTest {
         buildOrchestrator()
@@ -197,6 +230,166 @@ class WakeWordHandoffTest {
         assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
         verify { engine.stop() }
         verify(exactly = 1) { stt.startListening() }
+    }
+
+    /** 26.12: первые слова команды не должны уйти в микрофон телефона, пока включается наушник. */
+    @Test
+    fun `с наушниками запись команды начинается, когда готов их микрофон`() = runTest {
+        every { bluetooth.isHeadsetConnected() } returns true
+        val micReady = CompletableDeferred<Boolean>()
+        coEvery { bluetooth.awaitEarbudMic(any()) } coAnswers { micReady.await() }
+        buildOrchestrator()
+        every { latency.nowMs() } returns 0L
+        runCurrent()
+        orchestrator.startServicePipeline()
+        runCurrent()
+
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        verify(exactly = 0) { stt.startListening() }
+
+        micReady.complete(true)
+        runCurrent()
+        verify(exactly = 1) { stt.startListening() }
+        every { tts.stop() } just Runs
+        orchestrator.stopServicePipeline()
+    }
+
+    /** 26.12: сигнал «слушаю» начинался до переключения наушника на микрофон и обрывался на середине. */
+    @Test
+    fun `с наушниками сигнал звучит после включения их микрофона`() = runTest {
+        every { bluetooth.isHeadsetConnected() } returns true
+        val micReady = CompletableDeferred<Boolean>()
+        coEvery { bluetooth.awaitEarbudMic(any()) } coAnswers { micReady.await() }
+        buildOrchestrator()
+        every { latency.nowMs() } returns 0L
+        runCurrent()
+        orchestrator.startServicePipeline()
+        runCurrent()
+
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+        verify(exactly = 0) { SoftChime.play(any(), any()) }
+
+        micReady.complete(true)
+        runCurrent()
+        verifyOrder {
+            bluetooth.routeAudioToEarbud()
+            SoftChime.play(any(), any())
+            stt.startListening()
+        }
+        verify(exactly = 1) { SoftChime.play(any(), any()) }
+        every { tts.stop() } just Runs
+        orchestrator.stopServicePipeline()
+    }
+
+    private fun verifyChimes(count: Int, samples: ShortArray) =
+        verify(exactly = count) { SoftChime.play(match { it.contentEquals(samples) }, any()) }
+
+    private fun TestScope.listenToCommand() {
+        buildOrchestrator()
+        every { latency.nowMs() } returns 0L
+        every { tts.stop() } just Runs
+        runCurrent()
+        orchestrator.startServicePipeline()
+        runCurrent()
+        verifyChimes(0, SoftChime.stopped())
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        verifyChimes(1, SoftChime.wake())
+    }
+
+    /** Просьба владельца 26.12: слышно, что OMNIX перестал слушать. Наушники переключаются после сигнала. */
+    @Test
+    fun `промолчали — звучит «больше не слушаю», и только потом меняется маршрут`() = runTest {
+        every { bluetooth.isHeadsetConnected() } returns true
+        every { bluetooth.checkHeadsetConnection() } returns true
+        coEvery { bluetooth.awaitEarbudMic(any()) } returns true
+        listenToCommand()
+        clearMocks(bluetooth, answers = false)
+        every { SoftChime.leftMs() } returns 400L
+
+        speech.value = SpeechRecognitionEvent.RecognitionError("", SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
+        advanceTimeBy(301)
+        runCurrent()
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        verifyChimes(1, SoftChime.stopped())
+        verify(exactly = 0) { bluetooth.routeAudioToEarbud() }
+
+        advanceTimeBy(400)
+        runCurrent()
+        verify(exactly = 1) { bluetooth.routeAudioToEarbud() }
+        orchestrator.stopServicePipeline()
+    }
+
+    @Test
+    fun `команда принята — звучит «больше не слушаю», когда вернётся громкость`() = runTest {
+        coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } coAnswers { awaitCancellation() }
+        listenToCommand()
+        every { stt.soundBackInMs() } returns 450L
+
+        speech.value = SpeechRecognitionEvent.FinalResult("расскажи о Луне")
+        advanceTimeBy(449)
+        runCurrent()
+        assertEquals(OrchestratorMode.AI_THINKING, orchestrator.currentMode.value)
+        verifyChimes(0, SoftChime.stopped())
+        advanceTimeBy(2)
+        runCurrent()
+        verifyChimes(1, SoftChime.stopped())
+        orchestrator.stopServicePipeline()
+    }
+
+    @Test
+    fun `на «стоп» звучит только сигнал отмены`() = runTest {
+        listenToCommand()
+        speech.value = SpeechRecognitionEvent.FinalResult("стоп")
+        runCurrent()
+        assertEquals(OrchestratorMode.STANDBY_WAKE_WORD, orchestrator.currentMode.value)
+        verifyChimes(1, SoftChime.cancel())
+        verifyChimes(0, SoftChime.stopped())
+        orchestrator.stopServicePipeline()
+    }
+
+    /** Ответ «играет ли музыка» пришёл, когда человек уже говорит: наушник не отбираем. */
+    @Test
+    fun `поздний ответ о музыке не сбивает маршрут начатой команды`() = runTest {
+        every { bluetooth.isHeadsetConnected() } returns true
+        every { bluetooth.checkHeadsetConnection() } returns true
+        coEvery { bluetooth.awaitEarbudMic(any()) } returns true
+        val playing = CompletableDeferred<Boolean>()
+        coEvery { bluetooth.isMediaPlaying() } coAnswers { playing.await() }
+        buildOrchestrator()
+        every { latency.nowMs() } returns 0L
+        runCurrent()
+        orchestrator.startServicePipeline()
+        runCurrent()
+        orchestrator.activateFromHeadsetButton()
+        runCurrent()
+
+        playing.complete(true)
+        runCurrent()
+        verify(exactly = 0) { bluetooth.routeAudioToSpeaker() }
+        verify(exactly = 1) { stt.startListening() }
+        every { tts.stop() } just Runs
+        orchestrator.stopServicePipeline()
+    }
+
+    /** Играет видео — ожидание «Омни» снимает режим звонка, звук в наушниках остаётся полным. */
+    @Test
+    fun `в ожидании при звучащем видео маршрут обычный`() = runTest {
+        every { bluetooth.isHeadsetConnected() } returns true
+        every { bluetooth.checkHeadsetConnection() } returns true
+        coEvery { bluetooth.isMediaPlaying() } returns true
+        buildOrchestrator()
+        runCurrent()
+        orchestrator.startServicePipeline()
+        runCurrent()
+
+        verify(exactly = 1) { bluetooth.routeAudioToSpeaker() }
+        every { tts.stop() } just Runs
+        orchestrator.stopServicePipeline()
     }
 
     @Test
@@ -446,9 +639,8 @@ class WakeWordHandoffTest {
     }
 
     @Test
-    fun `полная команда уходит через полсекунды тишины, вопрос ждёт дольше`() = runTest {
+    fun `полная команда уходит через полсекунды тишины`() = runTest {
         buildOrchestrator()
-        coEvery { sendPrompt.checkEarly(any()) } just Runs
         coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } coAnswers { awaitCancellation() }
         startListeningForCommand()
 
@@ -465,7 +657,6 @@ class WakeWordHandoffTest {
     @Test
     fun `незаконченная фраза ждёт прежние две с половиной секунды`() = runTest {
         buildOrchestrator()
-        coEvery { sendPrompt.checkEarly(any()) } just Runs
         coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } coAnswers { awaitCancellation() }
         startListeningForCommand()
 
@@ -478,6 +669,127 @@ class WakeWordHandoffTest {
         advanceTimeBy(600L)
         runCurrent()
         assertEquals(OrchestratorMode.AI_THINKING, orchestrator.currentMode.value)
+    }
+
+    // ------------------------------------------------ отвечать втрое быстрее (26.12)
+
+    private val question = "какая столица Франции"
+
+    @Test
+    fun `пока человек говорит, готовятся связь и голос`() = runTest {
+        buildOrchestrator()
+        startListeningForCommand()
+        coVerify(exactly = 1) { sendPrompt.getReady(com.omnix.assistant.agent.decision.RequestSource.VOICE) }
+        verify(exactly = 1) { tts.getReady() }
+    }
+
+    @Test
+    fun `на законченный вопрос ИИ отвечает уже во время паузы`() = runTest {
+        buildOrchestrator()
+        var stopped = false
+        coEvery { sendPrompt.prepareAnswer(any()) } coAnswers {
+            try { awaitCancellation() } finally { stopped = true }
+        }
+        coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } coAnswers { awaitCancellation() }
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.PartialResult(question)
+        advanceTimeBy(600L)
+        runCurrent()
+        coVerify(exactly = 0) { sendPrompt.prepareAnswer(any()) }
+        advanceTimeBy(150L)
+        runCurrent()
+        coVerify(exactly = 1) { sendPrompt.prepareAnswer(question) }
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+
+        advanceTimeBy(500L)
+        runCurrent()
+        assertEquals(OrchestratorMode.AI_THINKING, orchestrator.currentMode.value)
+        assertFalse("ответ, который вот-вот придёт, не бросают", stopped)
+    }
+
+    @Test
+    fun `человек замолчал — вопрос уходит раньше, а команда не ждёт заново`() = runTest {
+        buildOrchestrator()
+        coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } coAnswers { awaitCancellation() }
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.PartialResult(question)
+        advanceTimeBy(400L)
+        speech.value = SpeechRecognitionEvent.PartialResult(question, quietMs = 300)
+        advanceTimeBy(250L)
+        runCurrent()
+        coVerify(exactly = 1) { sendPrompt.prepareAnswer(question) }
+        advanceTimeBy(600L)
+        runCurrent()
+        assertEquals("вдох посреди вопроса — ещё не конец", OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        advanceTimeBy(100L)
+        runCurrent()
+        assertEquals(OrchestratorMode.AI_THINKING, orchestrator.currentMode.value)
+    }
+
+    /** Слабый телефон читает слова раз в две секунды: пока человек говорит, короткой паузы быть не может. */
+    @Test
+    fun `пока человек говорит, вопрос не обрывается на середине`() = runTest {
+        buildOrchestrator()
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.PartialResult(question, quietMs = 0)
+        advanceTimeBy(2_300L)
+        runCurrent()
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        coVerify(exactly = 0) { sendPrompt.prepareAnswer(any()) }
+
+        speech.value = SpeechRecognitionEvent.PartialResult("$question и Италии", quietMs = 700)
+        advanceTimeBy(100L)
+        runCurrent()
+        coVerify(exactly = 1) { sendPrompt.prepareAnswer("$question и Италии") }
+        speech.value = SpeechRecognitionEvent.PartialResult("$question и Италии", quietMs = 0)
+        advanceTimeBy(2_000L)
+        runCurrent()
+        assertEquals("заговорил снова", OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+    }
+
+    @Test
+    fun `подтверждённая тишина не продлевает паузу после команды`() = runTest {
+        buildOrchestrator()
+        coEvery { sendPrompt(any(), any(), any(), any(), any(), any(), any()) } coAnswers { awaitCancellation() }
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.PartialResult("выключи фонарик")
+        advanceTimeBy(400L)
+        speech.value = SpeechRecognitionEvent.PartialResult("выключи фонарик", quietMs = 300)
+        advanceTimeBy(250L)
+        runCurrent()
+        assertEquals(OrchestratorMode.AI_THINKING, orchestrator.currentMode.value)
+    }
+
+    @Test
+    fun `паузы посреди мысли не сжигают дневной лимит`() = runTest {
+        buildOrchestrator()
+        startListeningForCommand()
+
+        listOf("какая столица Франции", "Какая столица Франции?", "какая столица Франции и", "какая столица Франции и Италии",
+            "какая столица Франции и Италии сейчас", "какая столица Франции и Италии сейчас зимой").forEach { words ->
+            speech.value = SpeechRecognitionEvent.PartialResult(words)
+            advanceTimeBy(1_000L)
+            runCurrent()
+        }
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        coVerify(exactly = 2) { sendPrompt.prepareAnswer(any()) }
+    }
+
+    @Test
+    fun `текст сообщения договаривают спокойно, даже если он похож на вопрос`() = runTest {
+        buildOrchestrator()
+        every { sendPrompt.expectsDictation() } returns true
+        startListeningForCommand()
+
+        speech.value = SpeechRecognitionEvent.PartialResult("когда ты приедешь")
+        advanceTimeBy(2_200L)
+        runCurrent()
+        assertEquals(OrchestratorMode.LISTENING_USER_QUERY, orchestrator.currentMode.value)
+        coVerify(exactly = 0) { sendPrompt.prepareAnswer(any()) }
     }
 
     @Test

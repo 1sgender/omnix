@@ -1,6 +1,7 @@
 package com.omnix.assistant.agent.memory.v2.recall
 
 import com.omnix.assistant.agent.memory.v2.MemoryText
+import com.omnix.assistant.domain.chat.SmallTalk
 
 /** Что за ответ ждёт вопрос: «сколько» и «когда» почти всегда отвечаются строкой с числом. */
 enum class AnswerShape { NUMBER, ANY }
@@ -75,7 +76,7 @@ data class RecallQuestion(val topic: String, val asksToRecall: Boolean, val shap
         fun startsAsQuestion(text: String): Boolean = text.trimEnd().endsWith("?") || ASKED_FIRST.containsMatchIn(text)
 
         fun of(text: String): RecallQuestion {
-            val topic = text.replace(TALK, " ").replace(QUESTION, " ").trim().takeIf { rest -> rest.any { it.isLetterOrDigit() } }.orEmpty()
+            val topic = SmallTalk.strip(text).replace(TALK, " ").replace(QUESTION, " ").trim().takeIf { rest -> rest.any { it.isLetterOrDigit() } }.orEmpty()
             return RecallQuestion(
                 topic = topic.ifEmpty { text },
                 asksToRecall = ASKS.containsMatchIn(MemoryText.normalize(text)),

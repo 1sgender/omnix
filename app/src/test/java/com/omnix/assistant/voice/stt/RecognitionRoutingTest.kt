@@ -30,6 +30,13 @@ class RecognitionRoutingTest {
     }
 
     @Test
+    fun `the language of a short russian phrase is not guessed`() {
+        assertFalse(RecognitionRouting.canTellLanguage("ru", 2_000))
+        assertTrue(RecognitionRouting.canTellLanguage("ru", 4_000))
+        assertTrue(RecognitionRouting.canTellLanguage("tk", 1_200))
+    }
+
+    @Test
     fun `server never overrides turkmen recognized on the phone`() {
         assertFalse(RecognitionRouting.serverCanImprove("tk"))
         assertTrue(RecognitionRouting.serverCanImprove("ru"))

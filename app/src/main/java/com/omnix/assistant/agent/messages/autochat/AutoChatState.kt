@@ -59,6 +59,9 @@ class AutoChatState @Inject constructor() {
         question = request to nowMs + QUESTION_TTL_MS
     }
 
+    /** Спросили, где переписываться, и ждём ответа. */
+    fun isAsking(nowMs: Long = System.currentTimeMillis()): Boolean = synchronized(this) { question?.let { it.second > nowMs } == true }
+
     /** Забирает вопрос: следующая фраза либо отвечает на него, либо он больше не нужен. */
     fun takeQuestion(nowMs: Long = System.currentTimeMillis()): AutoChatRequest? = synchronized(this) {
         val current = question?.takeIf { it.second > nowMs }?.first

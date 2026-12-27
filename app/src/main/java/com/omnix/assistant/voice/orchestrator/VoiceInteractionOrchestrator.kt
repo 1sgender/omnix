@@ -111,6 +111,17 @@ class VoiceInteractionOrchestrator @Inject constructor(
         /** Слова не меняются столько — спрашиваем ИИ о команде, не дожидаясь конца паузы. */
         private const val EARLY_CHECK_AFTER_MS = 200L
 
+        /**
+         * Вопрос уходит ИИ раньше конца паузы, но не на каждом вдохе: лишний ответ тратит дневной лимит.
+         * Распознаватель Android о тишине не говорит, поэтому без её подтверждения ждём дольше.
+         */
+        private const val EARLY_ANSWER_AFTER_MS = 700L
+        private const val EARLY_ANSWER_QUIET_MS = 500L
+
+        /** Сколько раз за одну реплику ИИ может ответить на вопрос, который потом продолжили. */
+        private const val MAX_EARLY_ANSWERS = 2
+        private val NOT_IN_WORD = Regex("[^\\p{L}\\p{N}]+")
+
         /** Перевод в ухо чуть быстрее обычной речи, чтобы не отставать от собеседника. */
         private const val LIVE_SPEECH_RATE = 1.15f
         private const val LIVE_WATCHDOG_TICK_MS = 1_000L
@@ -229,9 +240,14 @@ class VoiceInteractionOrchestrator @Inject constructor(
     private var aiJob: Job? = null
     private var silenceJob: Job? = null
     private var earlyCheckJob: Job? = null
+
+    /** О чём ИИ уже спросили, не дождавшись конца паузы: те же слова с точкой в конце — не новый вопрос. */
+    private var askedEarly: List<String> = emptyList()
+    private var earlyAnswersLeft = MAX_EARLY_ANSWERS
     private var followUpWindowJob: Job? = null
     private val standbyMediaRoute = com.omnix.assistant.voice.audio.StandbyMediaRoute()
     private var mediaRouteJob: Job? = null
+    private var standbyRouteJob: Job? = null
     private var mediaRouteCallbackRegistered = false
     private val mediaRouteCallback = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configs: MutableList<android.media.AudioPlaybackConfiguration>?) {
@@ -553,9 +569,14 @@ class VoiceInteractionOrchestrator @Inject constructor(
                 if (isServiceActive) {
                     if (isPlugged) {
                         bluetoothAudioRouter.routeAudioToEarbud()
+                        startStandbyMode(stopSignal = false)
                         // Чужие наушники: звук «слушаю» не играем — голос всё равно закрыт.
-                        if (voiceHeadsetGate.isReady()) playWakeChime()
-                        startStandbyMode()
+                        if (voiceHeadsetGate.isReady()) {
+                            standbyRouteJob?.join()
+                            bluetoothAudioRouter.awaitEarbudMic()
+                            Haptics.tick(context)
+                            playWakeChime()
+                        }
                     } else {
                         bluetoothAudioRouter.routeAudioToSpeaker()
                         if (!voiceHeadsetGate.isReady()) {
@@ -589,6 +610,8 @@ class VoiceInteractionOrchestrator @Inject constructor(
         scope.launch {
             wakeWordEngine.detections.collectLatest { detection ->
                 wakeRetryAttempt = 0
+                // Человек диктует сообщение, и в нём есть слово «Омни».
+                if (speechRecognizerManager.isDictating) return@collectLatest
                 // Единственная точка маршрутизации wake-детекта (чистая логика,
                 // JVM-тест): STANDBY — обычное слушание; AI_THINKING — барридж-ин.
                 when (resolveWakeDetectionAction(_currentMode.value)) {
@@ -641,7 +664,8 @@ class VoiceInteractionOrchestrator @Inject constructor(
         }
     }
 
-    fun startStandbyMode() {
+    /** [stopSignal] — если OMNIX слушал, прозвучит «больше не слушаю»; false — вместо него уже есть другой звук или голос. */
+    fun startStandbyMode(stopSignal: Boolean = true) {
         interactionFocus.release()
         if (!isServiceActive) return
 
@@ -679,23 +703,36 @@ class VoiceInteractionOrchestrator @Inject constructor(
         toolExecutor.clearPendingConfirmation()
         isProcessingQuery.set(false)
 
-        // EAR-MODE (speaker): возврат в STANDBY — это и есть «return idle» для
-        // аудио: коммуникационный режим/SCO не живут дольше сессии переводчика.
-        // Владелец 2026-12-07: пока играет видео, режим звонка не держим ([StandbyMediaRoute]).
-        routeForStandby(standbyMediaRoute.enterStandby(mediaPlaying()))
-
+        val wasListening = isListeningToCommand()
         _currentMode.value = OrchestratorMode.STANDBY_WAKE_WORD
-        _assistantState.value = VoiceAssistantState.Idle
         speechRecognizerManager.stopListening()
+        if (wasListening && stopSignal) playStoppedChime()
+        enterStandbyRoute()
+        _assistantState.value = VoiceAssistantState.Idle
         wakeWordEngine.start()
         ensureMediaRouteCallback()
         scheduleMediaRouteCheck()
     }
 
-    /** Звучит ли сейчас видео или музыка (любое приложение). */
-    private fun mediaPlaying(): Boolean =
-        runCatching { (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).isMusicActive }
-            .getOrDefault(false)
+    /**
+     * EAR-MODE (speaker): возврат в STANDBY — это и есть «return idle» для аудио:
+     * коммуникационный режим/SCO не живут дольше сессии переводчика. Владелец 2026-12-07:
+     * пока играет видео, режим звонка не держим ([StandbyMediaRoute]).
+     *
+     * «Играет ли звук» спрашиваем не из потока экрана. Если за это время человек уже позвал
+     * OMNIX, маршрут выбирает [startCommandListening].
+     */
+    private fun enterStandbyRoute() {
+        standbyRouteJob?.cancel()
+        standbyRouteJob = scope.launch {
+            // Сигнал ещё звучит: переключение наушников его оборвало бы.
+            stoppedChimeJob?.join()
+            delay(SoftChime.leftMs())
+            val playing = bluetoothAudioRouter.isMediaPlaying()
+            if (_currentMode.value != OrchestratorMode.STANDBY_WAKE_WORD) return@launch
+            routeForStandby(standbyMediaRoute.enterStandby(playing))
+        }
+    }
 
     /**
      * Маршрут ожидания «Омни»: тихо — микрофон наушника (режим гарнитуры), играет видео или
@@ -728,12 +765,19 @@ class VoiceInteractionOrchestrator @Inject constructor(
                 delay(MEDIA_ROUTE_POLL_MS)
                 if (!isServiceActive || _currentMode.value != OrchestratorMode.STANDBY_WAKE_WORD) return@launch
                 if (!bluetoothAudioRouter.isHeadsetConnected()) return@launch
-                if (standbyMediaRoute.observe(mediaPlaying())) {
+                val playing = bluetoothAudioRouter.isMediaPlaying()
+                if (_currentMode.value != OrchestratorMode.STANDBY_WAKE_WORD) return@launch
+                if (standbyMediaRoute.observe(playing)) {
                     val media = standbyMediaRoute.mediaMode
                     Log.i(TAG, "standby route: media=$media -> ${if (media) "phone mic, full-quality sound" else "earbud mic"}")
                     wakeWordEngine.stop()
                     routeForStandby(media)
-                    if (_currentMode.value == OrchestratorMode.STANDBY_WAKE_WORD) wakeWordEngine.start()
+                    // Отдельной задачей: само переключение будит плееры и отменяет эту проверку,
+                    // а «Омни» обязан снова слушать.
+                    scope.launch {
+                        bluetoothAudioRouter.awaitRouted()
+                        if (_currentMode.value == OrchestratorMode.STANDBY_WAKE_WORD) wakeWordEngine.start()
+                    }
                     return@launch
                 }
             }
@@ -976,13 +1020,12 @@ class VoiceInteractionOrchestrator @Inject constructor(
         _assistantState.value = VoiceAssistantState.Listening
         wakeLabelPending = true
         interactionFocus.hold()
-        playWakeChime()
         Log.i(
             TAG,
             "wakeword '${detection.wakeWord}' score=${detection.score} " +
                 "infer=${detection.inferenceLatencyMs}ms",
         )
-        startCommandListening()
+        startCommandListening(chime = true)
     }
 
     /**
@@ -1009,7 +1052,10 @@ class VoiceInteractionOrchestrator @Inject constructor(
                 activateByUser()
             }
             // Уже слушаем: звук подтверждает, что нажатие услышано.
-            OrchestratorMode.LISTENING_USER_QUERY -> playWakeChime()
+            OrchestratorMode.LISTENING_USER_QUERY -> {
+                Haptics.tick(context)
+                playWakeChime()
+            }
             else -> Log.d(TAG, "headset button ignored in ${_currentMode.value}")
         }
     }
@@ -1042,17 +1088,23 @@ class VoiceInteractionOrchestrator @Inject constructor(
     private fun activateByUser() {
         wakeLabelPending = false
         interactionFocus.hold()
-        playWakeChime()
-        switchToSpeechRecognition()
+        switchToSpeechRecognition(chime = true)
     }
 
     /**
-     * Слушаем команду. Если ожидание шло в режиме «медиа» (звук в полном качестве, «Омни»
-     * слушал микрофон телефона), команду берём микрофоном наушника: музыка уже на паузе, а
-     * телефон может лежать в кармане. Распознаватель стартует, когда микрофон наушника готов.
+     * Слушаем команду. С наушниками команду берём их микрофоном, даже если ожидание шло в
+     * режиме «медиа» (звук в полном качестве, «Омни» слушал микрофон телефона): музыка уже на
+     * паузе, а телефон может лежать в кармане. Распознаватель стартует, когда микрофон наушника
+     * готов; уже включённый микрофон ожидания не добавляет.
+     *
+     * [chime] — сигнал «слушаю». Он звучит, когда микрофон наушника уже включён: само включение
+     * обрывало сигнал на середине (26.12).
      */
-    private fun startCommandListening() {
-        if (!standbyMediaRoute.mediaMode || !bluetoothAudioRouter.checkHeadsetConnection()) {
+    private fun startCommandListening(chime: Boolean = false) {
+        if (chime) Haptics.tick(context)
+        getReadyToAnswer()
+        if (!bluetoothAudioRouter.isHeadsetConnected() || com.omnix.assistant.voice.conversation.TranslatorMicHold.held) {
+            if (chime) playWakeChime()
             speechRecognizerManager.startListening()
             return
         }
@@ -1062,9 +1114,18 @@ class VoiceInteractionOrchestrator @Inject constructor(
             val ready = bluetoothAudioRouter.awaitEarbudMic()
             if (!ready) Log.w(TAG, "earbud mic not ready in time, listening anyway")
             if (sessionEpoch.get() == epoch && _currentMode.value == OrchestratorMode.LISTENING_USER_QUERY) {
+                if (chime) playWakeChime()
                 speechRecognizerManager.startListening()
             }
         }
+    }
+
+    /** Пока человек говорит, открывается связь с сервером или загружается модель на телефоне, а с ней и голос. */
+    private fun getReadyToAnswer() {
+        earlyAnswersLeft = MAX_EARLY_ANSWERS
+        askedEarly = emptyList()
+        textToSpeechManager.getReady()
+        scope.launch { sendPromptUseCase.getReady(RequestSource.VOICE) }
     }
 
     /**
@@ -1087,12 +1148,12 @@ class VoiceInteractionOrchestrator @Inject constructor(
         }
     }
 
-    private fun switchToSpeechRecognition() {
+    private fun switchToSpeechRecognition(chime: Boolean = false) {
         wakeWordEngine.stop()
         wakeDetectedAtMs = latencyMetrics.nowMs()
         _currentMode.value = OrchestratorMode.LISTENING_USER_QUERY
         _assistantState.value = VoiceAssistantState.Listening
-        startCommandListening()
+        startCommandListening(chime)
     }
 
     private fun observeSpeechRecognizer() {
@@ -1116,13 +1177,28 @@ class VoiceInteractionOrchestrator @Inject constructor(
                             // Человек говорит в окне продолжения — не обрываем его на середине.
                             if (_currentMode.value == OrchestratorMode.CONTINUOUS_CONVERSATION) armFollowUpWindow()
                             _assistantState.value = VoiceAssistantState.Recognizing(event.partialText)
+                            val sameWords = cleaned == _lastQuery.value
                             _lastQuery.value = cleaned
 
-                            silenceJob?.cancel()
                             val readiness = commandPace.readiness(cleaned)
-                            checkEarly(cleaned, readiness)
+                                .let { if (it.isTalk && sendPromptUseCase.expectsDictation()) CommandPace.Readiness.OPEN else it }
+                            val forOmnix = !bargeInPending && (_currentMode.value == OrchestratorMode.LISTENING_USER_QUERY ||
+                                isAddressedFollowUp(event.partialText, cleaned))
+                            val quietMs = event.quietMs
+                            checkEarly(cleaned, readiness, quietMs, mayAnswer = forOmnix)
+                            // Человек замолчал, слова те же: пауза после команды уже идёт.
+                            if (quietMs != null && quietMs > 0 && sameWords && !readiness.isTalk && silenceJob?.isActive == true) return@collectLatest
+                            silenceJob?.cancel()
                             silenceJob = scope.launch {
-                                delay(readiness.silenceMs)
+                                delay(
+                                    when {
+                                        !readiness.isTalk || quietMs == null -> readiness.silenceMs
+                                        // Ещё говорит: на слабом телефоне следующие слова придут нескоро, и короткая
+                                        // пауза оборвала бы вопрос на середине.
+                                        quietMs == 0 -> CommandPace.Readiness.OPEN.silenceMs
+                                        else -> (readiness.silenceMs - quietMs).coerceAtLeast(0L)
+                                    }
+                                )
                                 val current = _currentMode.value
                                 val listening = current == OrchestratorMode.LISTENING_USER_QUERY ||
                                     current == OrchestratorMode.CONTINUOUS_CONVERSATION
@@ -1293,13 +1369,33 @@ class VoiceInteractionOrchestrator @Inject constructor(
         }
     }
 
-    /** Пока идёт пауза, ИИ уже проверяет команду. Сказали что-то ещё — вопрос устарел и отменяется. */
-    private fun checkEarly(phrase: String, readiness: CommandPace.Readiness) {
+    /**
+     * Пока идёт пауза, ИИ уже проверяет команду или отвечает на вопрос. Сказали что-то ещё — вопрос
+     * устарел и отменяется. [quietMs] — сколько он уже молчит, см. [SpeechRecognitionEvent.PartialResult].
+     * [mayAnswer] false — фраза может быть не к OMNIX: заранее она никуда не уходит.
+     */
+    private fun checkEarly(phrase: String, readiness: CommandPace.Readiness, quietMs: Int?, mayAnswer: Boolean) {
+        val words = phrase.lowercase().split(NOT_IN_WORD).filter { it.isNotEmpty() }
+        if (words.isNotEmpty() && words == askedEarly) return
         earlyCheckJob?.cancel()
+        askedEarly = emptyList()
         if (readiness == CommandPace.Readiness.OPEN || BargeInPhrases.isCancel(phrase)) return
+        if (readiness.isTalk && quietMs == 0) return
         earlyCheckJob = scope.launch {
-            delay(EARLY_CHECK_AFTER_MS)
+            delay(
+                when {
+                    !readiness.isTalk -> EARLY_CHECK_AFTER_MS
+                    quietMs == null -> EARLY_ANSWER_AFTER_MS
+                    else -> (EARLY_ANSWER_QUIET_MS - quietMs).coerceAtLeast(0L)
+                }
+            )
+            askedEarly = words
             sendPromptUseCase.checkEarly(phrase)
+            // Каждый такой вопрос тратит дневной лимит: человек, который думает вслух, не должен сжечь его паузами.
+            if (readiness.isTalk && mayAnswer && earlyAnswersLeft > 0) {
+                earlyAnswersLeft--
+                sendPromptUseCase.prepareAnswer(phrase)
+            }
         }
     }
 
@@ -1348,7 +1444,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
         // собеседника в наушник, «стоп» — выход). Старый режим со своим распознавателем
         // на телефоне владельца не слышал речь (17.12).
         if (LiveInterpretCommand.parse(clean) != null) {
-            TranslatorScreenRequest.open(context, LiveInterpretCommand.namedLanguage(clean))
+            TranslatorScreenRequest.open(context, LiveInterpretCommand.namedLanguage(clean), LiveInterpretCommand.parseMic(clean))
             startStandbyMode()
             return
         }
@@ -1365,8 +1461,13 @@ class VoiceInteractionOrchestrator @Inject constructor(
         silenceJob?.cancel()
         followUpWindowJob?.cancel()
         confirmationTimeoutJob?.cancel()
+        // Следующая реплика — новый разговор. Сам ответ, который уже готовится, не отменяется: он сейчас пригодится.
+        askedEarly = emptyList()
+        earlyAnswersLeft = MAX_EARLY_ANSWERS
 
+        val wasListening = isListeningToCommand()
         _currentMode.value = OrchestratorMode.AI_THINKING
+        if (wasListening) playStoppedChime()
         _assistantState.value = VoiceAssistantState.Thinking
         _lastQuery.value = clean
         // Fresh query ⇒ the previous action display is stale: without this a
@@ -2009,7 +2110,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
         if (mode != OrchestratorMode.TTS_SPEAKING && mode != OrchestratorMode.AWAITING_CONFIRMATION) return
         // Без наушников ответ идёт из динамика телефона, и микрофон слышит самого OMNIX:
         // «перебивание» срабатывало на собственный голос и обрывало ответ.
-        if (!headsetOutputConnected()) return
+        if (!bluetoothAudioRouter.isHeadsetConnected()) return
         speakingStartedAt = latencyMetrics.nowMs()
         bargeInStartJob?.cancel()
         bargeInStartJob = scope.launch {
@@ -2031,18 +2132,6 @@ class VoiceInteractionOrchestrator @Inject constructor(
             bargeInListener = listener
         }
     }
-
-    private fun headsetOutputConnected(): Boolean = runCatching {
-        val am = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
-        am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).any {
-            it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-                it.type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET ||
-                it.type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
-                it.type == android.media.AudioDeviceInfo.TYPE_USB_HEADSET ||
-                (android.os.Build.VERSION.SDK_INT >= 31 && it.type == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET)
-        }
-    }.getOrDefault(true)
 
     /** OMNIX договорил (или его остановили): слушать перебивание больше не нужно. */
     private fun onSpeechStoppedForBargeIn() {
@@ -2208,7 +2297,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
     private fun handleCancel() {
         cancelInFlightInteraction()
         playCancelChime()
-        startStandbyMode()
+        startStandbyMode(stopSignal = false)
     }
 
     /**
@@ -2249,7 +2338,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
      * self-voice guard'ом и включается снова по её окончании ([resumeWakeWordAfterSpeech]).
      */
     private fun announceFailure(message: String, kind: VoiceErrorKind? = null) {
-        startStandbyMode()
+        startStandbyMode(stopSignal = false)
         if (_currentMode.value != OrchestratorMode.STANDBY_WAKE_WORD) return
         val shown = VoiceAssistantState.Error(message, kind = kind)
         _lastAnswer.value = message
@@ -2267,7 +2356,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
     /**
      * «Omni» в фазе AI_THINKING — голосовой barge-in: отменяем in-flight
      * запрос и СРАЗУ слушаем новую команду (пользователь сказал wake word,
-     * чтобы сказать что-то новое — повторять его не заставляем). Chime —
+     * чтобы сказать что-то новое — повторять его не заставляем). Сигнал —
      * wake, а не cancel: для пользователя это сработавший wake word.
      * Движок гасится в switchToSpeechRecognition (STT забирает микрофон).
      */
@@ -2279,17 +2368,30 @@ class VoiceInteractionOrchestrator @Inject constructor(
                 "infer=${detection.inferenceLatencyMs}ms)",
         )
         cancelInFlightInteraction()
-        playWakeChime()
-        switchToSpeechRecognition()
+        switchToSpeechRecognition(chime = true)
     }
 
     private val wakeChime by lazy { SoftChime.wake() }
     private val cancelChime by lazy { SoftChime.cancel() }
+    private val stoppedChime by lazy { SoftChime.stopped() }
+    private var stoppedChimeJob: Job? = null
+
+    private fun isListeningToCommand(): Boolean =
+        _currentMode.value == OrchestratorMode.LISTENING_USER_QUERY || _currentMode.value == OrchestratorMode.CONTINUOUS_CONVERSATION
+
+    /** «Больше не слушаю»: команда принята или человек промолчал. Если уже слушаем снова или отвечаем — лишний. */
+    private fun playStoppedChime() {
+        stoppedChimeJob?.cancel()
+        stoppedChimeJob = scope.launch {
+            delay(speechRecognizerManager.soundBackInMs())
+            if (isListeningToCommand() || textToSpeechManager.ttsState.value is TtsState.Speaking) return@launch
+            runCatching { SoftChime.play(stoppedChime) }.onFailure { Log.e(TAG, "stopped chime failed", it) }
+        }
+    }
 
     private fun playWakeChime() {
         try {
             SoftChime.play(wakeChime)
-            Haptics.tick(context)
         } catch (e: Exception) {
             Log.e(TAG, "playWakeChime: не удалось проиграть звук", e)
         }

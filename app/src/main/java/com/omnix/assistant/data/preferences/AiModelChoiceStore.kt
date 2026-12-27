@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
@@ -53,6 +54,11 @@ class AiModelChoiceStore @Inject constructor(
     /** Кончился лимит Pro: одно нажатие — и дальше отвечает Flash. */
     override suspend fun switchToFlash() {
         if (choice.value == AiModelChoice.PRO) set(AiModelChoice.CLOUD)
+    }
+
+    override suspend fun switchToAuto() {
+        set(AiModelChoice.AUTO)
+        choice.first { it == AiModelChoice.AUTO }
     }
 
     suspend fun set(choice: AiModelChoice) {

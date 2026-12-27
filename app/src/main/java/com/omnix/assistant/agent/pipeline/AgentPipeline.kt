@@ -84,6 +84,15 @@ class AgentPipeline @Inject constructor(
     /** Проверка команды у ИИ, пока человек договаривает фразу. */
     suspend fun checkEarly(request: ExecutionRequest) = decisionEngine.checkEarly(request)
 
+    /** Ответ на вопрос готовится, пока идёт пауза после него. */
+    suspend fun prepareAnswer(request: ExecutionRequest) = decisionEngine.prepareAnswer(request)
+
+    /** Человек начал говорить или печатать. */
+    suspend fun getReady(source: RequestSource) = decisionEngine.getReady(source)
+
+    /** Следующая фраза — текст сообщения, а не вопрос. */
+    fun expectsDictation(): Boolean = decisionEngine.expectsDictation()
+
     /** Основной вход на едином контракте v0.2. */
     suspend fun process(request: ExecutionRequest): Resource<PromptExecutionResult> =
         when (val result = decisionEngine.execute(request)) {

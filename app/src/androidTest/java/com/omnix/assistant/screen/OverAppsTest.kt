@@ -68,12 +68,12 @@ class OverAppsTest {
         shell("settings put secure enabled_accessibility_services $service")
         shell("settings put secure accessibility_enabled 1")
         waitFor("служба не включилась") { OmnixAccessibilityService.isServiceRunning() }
-        shell("input keyevent KEYCODE_HOME")
+        goHome()
     }
 
     @After
     fun turnServiceOff() {
-        shell("input keyevent KEYCODE_HOME")
+        goHome()
         shell("settings delete secure enabled_accessibility_services")
         shell("settings put secure accessibility_enabled 0")
         waitFor("служба не выключилась") { !OmnixAccessibilityService.isServiceRunning() }
@@ -158,6 +158,14 @@ class OverAppsTest {
             width = find("ABS_MT_POSITION_X.*max (\\d+)")?.toInt() ?: return null,
             height = find("ABS_MT_POSITION_Y.*max (\\d+)")?.toInt() ?: return null
         )
+    }
+
+    /**
+     * Не кнопкой «Домой»: её Android разбирает уже после ответа, и главный экран закрывал приложение,
+     * которое OMNIX успел открыть. Здесь к ответу главный экран уже поставлен наверх.
+     */
+    private fun goHome() {
+        shell("am start -a android.intent.action.MAIN -c android.intent.category.HOME")
     }
 
     private fun statusBarHeight(): Int = app.getSystemService(WindowManager::class.java)

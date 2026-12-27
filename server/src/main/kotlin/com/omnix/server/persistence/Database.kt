@@ -113,7 +113,6 @@ class DatabaseMigrator(private val dataSource: DataSource) {
         val sql = javaClass.getResourceAsStream(migration.resource)?.use {
             String(it.readBytes(), StandardCharsets.UTF_8)
         } ?: error("Missing migration resource ${migration.resource}")
-        val checksum = sha256(sql)
 
         val existing = connection.prepareStatement(
             "SELECT checksum FROM schema_migrations WHERE version = ?"
@@ -122,7 +121,7 @@ class DatabaseMigrator(private val dataSource: DataSource) {
             statement.executeQuery().use { result -> if (result.next()) result.getString(1) else null }
         }
         if (existing != null) {
-            check(MessageDigest.isEqual(existing.toByteArray(), checksum.toByteArray())) {
+            check(MigrationChecksum.matches(existing, sql)) {
                 "Migration V${migration.version} checksum mismatch"
             }
             return
@@ -148,7 +147,7 @@ class DatabaseMigrator(private val dataSource: DataSource) {
             ).use { statement ->
                 statement.setInt(1, migration.version)
                 statement.setString(2, migration.description)
-                statement.setString(3, checksum)
+                statement.setString(3, MigrationChecksum.of(sql))
                 statement.setInstant(4, Instant.now())
                 statement.executeUpdate()
             }
@@ -158,6 +157,23 @@ class DatabaseMigrator(private val dataSource: DataSource) {
             throw failure
         } finally {
             connection.autoCommit = previousAutoCommit
+        }
+    }
+}
+
+/**
+ * Контрольная сумма миграции не зависит от концов строк. Один и тот же файл, собранный на Windows
+ * и на Linux, отличается только ими, и из-за этого сервер отказывался запускаться (26.12: V15 на
+ * рабочей базе записана с CRLF). Любая другая правка применённой миграции по-прежнему останавливает запуск.
+ */
+internal object MigrationChecksum {
+
+    fun of(sql: String): String = sha256(sql.replace("\r\n", "\n"))
+
+    fun matches(stored: String, sql: String): Boolean {
+        val unix = sql.replace("\r\n", "\n")
+        return listOf(unix, unix.replace("\n", "\r\n")).any {
+            MessageDigest.isEqual(stored.toByteArray(), sha256(it).toByteArray())
         }
     }
 

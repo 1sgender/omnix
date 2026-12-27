@@ -21,6 +21,15 @@ class VoiceSegmentsTest {
     }
 
     @Test
+    fun `an answer keeps its voice to the end`() {
+        // Предложение без особых букв и просто число: голос тот же, что начал ответ.
+        assertEquals(listOf("Bolar, 15:30." to TK), VoiceSegments.next("Bolar, 15:30.", TK, RU).map { it.text to it.language })
+        assertEquals(listOf("15:30." to TK), VoiceSegments.next("15:30.", TK, RU).map { it.text to it.language })
+        assertEquals("другой язык виден по тексту", listOf("Готово." to RU), VoiceSegments.next("Готово.", TK, RU).map { it.text to it.language })
+        assertEquals("ответ только начинается", listOf("Hello there." to EN), VoiceSegments.next("Hello there.", null, RU).map { it.text to it.language })
+    }
+
+    @Test
     fun `russian message is read in one go`() {
         val text = "Мама в Telegram: «Ты где?». Ответить?"
         assertEquals(listOf(text to RU), split(text))

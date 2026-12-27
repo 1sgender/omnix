@@ -36,6 +36,7 @@ import okhttp3.Response
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -206,6 +207,11 @@ class OmnixApiClient @Inject constructor(
         const val EXECUTE_PATH = "/v1/ai/execute"
         const val STT_PATH = "/v1/stt/transcribe"
         const val SEARCH_PATH = "/v1/search"
+        const val HEALTH_PATH = "/v1/health"
+
+        /** Соединение, которым пользовались только что, ещё живо: открывать новое незачем. */
+        private const val STILL_WARM_MS = 45_000L
+        private const val WARM_UP_TIMEOUT_SECONDS = 10L
 
         /** Поисковик, пересказ отрывков и медленный VPN: за 9 с ответ не успевал (23.12). */
         private const val SEARCH_TIMEOUT_SECONDS = 16L
@@ -253,6 +259,36 @@ class OmnixApiClient @Inject constructor(
 
     @VisibleForTesting
     internal var repeatAfterMs = REPEAT_AFTER_MS
+
+    /** Когда сервер последний раз ответил; 0 — ещё ни разу. */
+    @Volatile
+    private var answeredAtNanos = 0L
+    private val warmingUp = AtomicBoolean(false)
+
+    /**
+     * Человек начал говорить или печатать: соединение с сервером открывается сейчас, а не вместе с
+     * вопросом. Новое через VPN занимает 1,6–4,4 с, а сам ответ по открытому — 0,5–2,2 с (замер 26.12).
+     * Текста человека в этом запросе нет; не вышло — вопрос откроет соединение сам, как раньше.
+     */
+    fun warmUp() {
+        val idleMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - answeredAtNanos)
+        if (answeredAtNanos != 0L && idleMs < STILL_WARM_MS || !warmingUp.compareAndSet(false, true)) return
+        val call = spareConnection.live.newCall(Request.Builder().url("$BASE_URL$HEALTH_PATH").get().build())
+        call.timeout().timeout(WARM_UP_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                warmingUp.set(false)
+                Log.d(TAG, "warm-up failed | type=${e.javaClass.simpleName}")
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                // Недочитанный ответ закрыл бы соединение, а оно и нужно.
+                runCatching { response.use { it.body?.readUtf8Bounded(MAX_RESPONSE_BYTES) } }
+                    .onSuccess { answeredAtNanos = System.nanoTime() }
+                warmingUp.set(false)
+            }
+        })
+    }
 
     /** VPN принимает фото сразу, а передаёт минуту: всё это время от сервера тишина, и она не должна обрывать запрос. */
     private val uploadHttpClient = (CALL_TIMEOUT_SECONDS + UPLOAD_TIMEOUT_SECONDS).let { seconds ->
@@ -419,6 +455,7 @@ class OmnixApiClient @Inject constructor(
                     try {
                         response.use { resp ->
                             val body = resp.body?.readUtf8Bounded(MAX_RESPONSE_BYTES).orEmpty()
+                            answeredAtNanos = System.nanoTime()
                             Log.i(TAG, "api response | requestId=${context.requestId} | http=${resp.code}")
                             cont.resume(parseHttpResponse(resp, body, context))
                         }

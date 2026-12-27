@@ -28,8 +28,10 @@ class AppLanguageTest {
     fun `turkmen and russian use own capture, not the Android recogniser`() {
         assertEquals(true, SpeechLanguage.usesServerRecognition(AppLanguage.TK))
         // Русский: с интернетом — распознаватель Google, без интернета — модель на телефоне.
-        assertEquals(false, SpeechLanguage.usesServerRecognition(AppLanguage.RU, online = true))
-        assertEquals(true, SpeechLanguage.usesServerRecognition(AppLanguage.RU, online = false))
+        assertEquals(false, SpeechLanguage.usesServerRecognition(AppLanguage.RU, online = { true }))
+        assertEquals(true, SpeechLanguage.usesServerRecognition(AppLanguage.RU, online = { false }))
+        // Своя русская модель на телефоне — распознаватель Android с его бипом не нужен и в сети.
+        assertEquals(true, SpeechLanguage.usesServerRecognition(AppLanguage.RU, russianModel = true, online = { true }))
         assertEquals("ru", SpeechLanguage.serverHint(AppLanguage.RU))
         assertEquals("tk", SpeechLanguage.serverHint(AppLanguage.TK))
         assertEquals(false, SpeechLanguage.usesServerRecognition(AppLanguage.UZ))

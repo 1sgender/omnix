@@ -19,23 +19,30 @@ class RecognizerBeepMuter(context: Context) {
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val main = Handler(Looper.getMainLooper())
     private val muted = mutableSetOf<Int>()
+
+    /** Когда звук вернётся (uptimeMillis). */
+    private var unmuteAtMs = 0L
     private val unmuteNow = Runnable { unmute() }
     private val muteMusicLater = Runnable { audio?.let { muteStream(it, AudioManager.STREAM_MUSIC) } }
+
+    /** Через сколько вернётся музыка: свой сигнал OMNIX звучит на её громкости и раньше не слышен. */
+    @Synchronized
+    fun musicBackInMs(): Long =
+        if (AudioManager.STREAM_MUSIC in muted) (unmuteAtMs - SystemClock.uptimeMillis()).coerceAtLeast(0L) else 0L
 
     /** Приглушить на время бипа; вернётся само не позже чем через [MAX_MUTE_MS]. */
     @Synchronized
     fun mute(includeMusic: Boolean = true) {
         val am = audio ?: return
         // Свой сигнал OMNIX («слушаю») играет на громкости медиа: её глушим только после него.
-        val chimeLeft = SoftChime.playingUntilMs - SystemClock.uptimeMillis()
+        val chimeLeft = SoftChime.leftMs()
         main.removeCallbacks(muteMusicLater)
         if (chimeLeft > 0 && includeMusic) main.postDelayed(muteMusicLater, chimeLeft)
         for (stream in STREAMS) {
             if (stream == AudioManager.STREAM_MUSIC && (chimeLeft > 0 || !includeMusic)) continue
             muteStream(am, stream)
         }
-        main.removeCallbacks(unmuteNow)
-        main.postDelayed(unmuteNow, MAX_MUTE_MS + maxOf(0L, chimeLeft))
+        unmuteAfter(MAX_MUTE_MS + chimeLeft)
     }
 
     @Synchronized
@@ -53,7 +60,9 @@ class RecognizerBeepMuter(context: Context) {
     }
 
     /** Вернуть звук через [delayMs] (бип короткий, но играет уже после события распознавателя). */
+    @Synchronized
     fun unmuteAfter(delayMs: Long) {
+        unmuteAtMs = SystemClock.uptimeMillis() + delayMs
         main.removeCallbacks(unmuteNow)
         main.postDelayed(unmuteNow, delayMs)
     }

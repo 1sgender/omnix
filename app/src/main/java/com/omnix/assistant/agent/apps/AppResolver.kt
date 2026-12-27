@@ -30,6 +30,9 @@ class AppResolver @Inject constructor(
     /** Системные действия без launch intent (настройки, камера). */
     val systemActions: Map<String, String> get() = cascade.systemActions
 
+    /** Пакеты, под которыми известно приложение: «gallery» → галереи Samsung, Google и AOSP. */
+    fun knownPackages(alias: String): List<String> = cascade.knownPackages[alias].orEmpty()
+
     fun resolve(rawQuery: String): AppResolution =
         cascade.resolve(installedApps(), rawQuery)
 

@@ -36,6 +36,9 @@ interface LocalAiExecutor {
      * правила узнают только точные слова. null — модели нет или исправлять нечего.
      */
     suspend fun repairSpelling(text: String): String? = null
+
+    /** Человек начал говорить или печатать: модель загружается сейчас, а не вместе с вопросом. */
+    suspend fun getReady() = Unit
 }
 
 /** Исход попытки локальной обработки. */
@@ -90,6 +93,12 @@ interface CloudAiExecutor {
     fun toolsBlockedMessage(): String? = null
 
     suspend fun complete(request: ExecutionRequest): Resource<String>
+
+    /** Человек начал говорить или печатать: связь с сервером открывается сейчас. Ничего о нём не отправляет. */
+    fun warmUp() = Unit
+
+    /** Ответ, приготовленный заранее под номером [preparedId], достался вопросу [askedId]. */
+    fun onPreparedAnswerUsed(preparedId: String, askedId: String) = Unit
 
     /** Об этом ли действии просит человек; ответ разбирает [CommandVerdict.parse]. */
     suspend fun checkCommand(request: ExecutionRequest, guess: CommandGuess): Resource<String> =

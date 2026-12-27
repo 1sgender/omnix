@@ -52,7 +52,7 @@ internal class BackgroundLaunchExecutor(private val context: Context) {
             val verification = if (route == Route.DIRECT) {
                 Verification.UNKNOWN
             } else {
-                verify(targetPackage, accessibility)
+                verify(targetPackage, accessibility, BackgroundLaunchPolicy.waitMs(plan, route))
             }
             if (BackgroundLaunchPolicy.afterAttempt(route, verification) == Step.DONE) return Result.Started
         }
@@ -92,14 +92,10 @@ internal class BackgroundLaunchExecutor(private val context: Context) {
      * Проверка по активному окну службы доступности: оно знает пакет на экране.
      * Без службы проверить нечем ([Verification.UNKNOWN]).
      */
-    private suspend fun verify(targetPackage: String?, accessibilityConnected: Boolean): Verification {
+    private suspend fun verify(targetPackage: String?, accessibilityConnected: Boolean, waitMs: Long): Verification {
         if (!accessibilityConnected || targetPackage == null) return Verification.UNKNOWN
-        return OmnixAccessibilityService.awaitOnScreen(VERIFY_TIMEOUT_MS) {
+        return OmnixAccessibilityService.awaitOnScreen(waitMs) {
             Verification.CONFIRMED.takeIf { OmnixAccessibilityService.activePackage() == targetPackage }
         } ?: Verification.NOT_CONFIRMED
-    }
-
-    private companion object {
-        const val VERIFY_TIMEOUT_MS = 2_000L
     }
 }

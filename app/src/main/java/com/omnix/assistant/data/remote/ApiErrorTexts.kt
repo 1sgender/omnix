@@ -35,6 +35,9 @@ interface ApiErrorTexts {
         /** Офлайн-модель повторила реплику пользователя вместо ответа. */
         LOCAL_NOT_UNDERSTOOD,
 
+        /** Голосом расслышали две-три буквы: действовать по ним нельзя. Вопрос в конце — OMNIX слушает дальше. */
+        HEARD_ONLY_A_SCRAP,
+
         /** Вопрос о фактах без облака: маленькая модель выдумывает названия, имена и даты. */
         LOCAL_FACTS_NEED_CLOUD,
 
@@ -88,11 +91,12 @@ interface ApiErrorTexts {
             Local.PRIVACY_BLOCKED ->
                 "Запрос содержит приватные данные или не прошёл проверку приватности. Во внешний сервис он не отправлен."
             Local.ON_DEVICE_DECLINED ->
-                "Модель на телефоне не может ответить на этот запрос. Выберите «Авто» в списке моделей в чате."
+                "Сейчас выбрано «Локально», а для этого нужен интернет. Включите «Авто»."
             Local.ON_DEVICE_UNAVAILABLE -> "Модель на телефоне сейчас недоступна"
             Local.EMPTY_REQUEST -> "Запрос не может быть пустым."
             Local.LOCAL_CALM_REPLY -> "Давайте без грубостей. Чем могу помочь?"
             Local.LOCAL_NOT_UNDERSTOOD -> "Не совсем понял. Скажите, пожалуйста, по-другому."
+            Local.HEARD_ONLY_A_SCRAP -> "Не расслышал. Можете повторить?"
             Local.LOCAL_FACTS_NEED_CLOUD ->
                 "Без интернета я могу перепутать названия, имена и даты, поэтому гадать не буду. Включите «Авто» — отвечу точно."
             Local.CLOUD_SILENT_LOCAL_ANSWER -> "Сеть не отвечает, отвечаю сам."
@@ -160,6 +164,7 @@ class AndroidApiErrorTexts @Inject constructor(
             ApiErrorTexts.Local.EMPTY_REQUEST -> R.string.api_err_empty_request
             ApiErrorTexts.Local.LOCAL_CALM_REPLY -> R.string.api_err_local_calm_reply
             ApiErrorTexts.Local.LOCAL_NOT_UNDERSTOOD -> R.string.api_err_local_not_understood
+            ApiErrorTexts.Local.HEARD_ONLY_A_SCRAP -> R.string.api_err_heard_only_a_scrap
             ApiErrorTexts.Local.LOCAL_FACTS_NEED_CLOUD -> R.string.api_err_local_facts_need_cloud
             ApiErrorTexts.Local.CLOUD_SILENT_LOCAL_ANSWER -> R.string.api_err_cloud_silent_local_answer
             ApiErrorTexts.Local.CLOUD_NEEDED_FILE -> R.string.api_err_cloud_needed_file

@@ -63,7 +63,8 @@
 ### 3.3 Насыщение rate-limit
 
 1. Кто лимитируется: логи `rate limit exceeded` + `client_id`.
-2. Легитимный клиент вырос → поднять `RATE_LIMIT_PER_MINUTE/DAY`.
+2. Легитимный клиент вырос → поднять `RATE_LIMIT_PER_MINUTE/DAY`. У речи и переводчика
+   минутный предел свой — `RATE_LIMIT_TRANSLATOR_PER_MINUTE` (60), дневной общий.
 3. Аномалия (один client_id флудит) → отозвать токен (§3.8).
 
 ### 3.4 Всплеск 401

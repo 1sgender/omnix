@@ -26,8 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -43,26 +41,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import com.omnix.assistant.presentation.design.OmnixTheme
-import com.omnix.assistant.voice.audio.Haptics
 
 /** Карточка подвкладки: одно скругление и одна тонкая рамка на всех экранах. */
 val OmnixCardShape = RoundedCornerShape(20.dp)
@@ -137,67 +129,6 @@ fun OmnixProgressBar(fraction: Float, modifier: Modifier = Modifier) {
             }
     )
 }
-
-/** Выбор одного из двух-трёх коротких вариантов: заливка переезжает к выбранному, остальные видны рядом. */
-@Composable
-fun <T> OmnixSegments(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
-    val colors = OmnixTheme.colors
-    val context = LocalContext.current
-    val index = options.indexOfFirst { it.first == selected }
-    val place = animateFloatAsState(index.coerceAtLeast(0).toFloat(), OmnixTheme.motion.snappy.spec(), label = "omnixSegmentPlace")
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(colors.surfaceElevated, RoundedCornerShape(14.dp))
-            .padding(4.dp)
-            .drawBehind {
-                if (index < 0) return@drawBehind
-                val gap = SEGMENT_GAP.toPx()
-                val width = (size.width - gap * (options.size - 1)) / options.size
-                drawRoundRect(
-                    color = colors.actionPrimary,
-                    topLeft = Offset(place.value * (width + gap), 0f),
-                    size = Size(width, size.height),
-                    cornerRadius = CornerRadius(SEGMENT_CORNER.toPx())
-                )
-            }
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(SEGMENT_GAP)
-    ) {
-        options.forEach { (value, label) ->
-            val active = value == selected
-            val ink by animateColorAsState(
-                if (active) colors.onActionPrimary else colors.textSecondary,
-                tween(OmnixTheme.motion.contentFadeMs),
-                label = "omnixSegment"
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(SEGMENT_CORNER))
-                    .selectable(selected = active, role = Role.RadioButton) {
-                        if (!active) Haptics.select(context)
-                        onSelect(value)
-                    }
-                    .heightIn(min = 44.dp)
-                    .padding(horizontal = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = label,
-                    style = OmnixTheme.typography.subheadline.copy(fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal),
-                    color = ink,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
-private val SEGMENT_GAP = 4.dp
-private val SEGMENT_CORNER = 11.dp
 
 /** Как дела у раздела: всё готово, нужно действие или что-то сломалось. */
 enum class OmnixTone { READY, WAITING, PROBLEM }

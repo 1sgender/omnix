@@ -97,7 +97,7 @@ class ChatViewModelSendFailureTest {
     fun `exception from the send pipeline does not crash and puts an error bubble in the chat`() = runTest {
         val vm = createViewModel()
         coEvery {
-            sendPrompt.invoke(any(), any(), any(), any(), any(), any())
+            sendPrompt.invoke(any(), any(), any(), any(), any(), any(), any())
         } throws IllegalStateException("pipeline blew up")
         val saved = mutableListOf<com.omnix.assistant.domain.models.Message>()
         coEvery { messageRepository.insertMessage(capture(saved)) } returns 1L

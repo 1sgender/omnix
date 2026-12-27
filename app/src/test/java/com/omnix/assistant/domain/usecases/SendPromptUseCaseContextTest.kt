@@ -1,5 +1,8 @@
 package com.omnix.assistant.domain.usecases
 
+import com.omnix.assistant.agent.memory.v2.recall.SaidTurn
+import com.omnix.assistant.agent.memory.manager.TalkMemory
+import com.omnix.assistant.agent.memory.manager.TalkContext
 import android.content.Context
 import com.omnix.assistant.agent.decision.ExecutionRequest
 import com.omnix.assistant.agent.decision.PrivacyLevel
@@ -38,6 +41,9 @@ class SendPromptUseCaseContextTest {
     private val remembered = mutableListOf<String>()
     private val searched = mutableListOf<String>()
     private val answers = ArrayDeque<String>()
+    private val prepared = mutableListOf<ExecutionRequest>()
+    private var memoryRequest = false
+    private var quote: SaidTurn? = null
     private val memory = WorkingMemory(ReferenceResolver())
     private lateinit var useCase: SendPromptUseCase
 
@@ -76,7 +82,17 @@ class SendPromptUseCaseContextTest {
             Resource.Success(PromptExecutionResult.DirectAnswer(answers.removeFirstOrNull() ?: "Хорошо."))
         }
 
-        useCase = SendPromptUseCase(context, messages, settings, memoryManager, pipeline, localModel, ChatAnswerOriginStore())
+        coEvery { pipeline.prepareAnswer(any()) } answers {
+            prepared += firstArg<ExecutionRequest>()
+            Unit
+        }
+        val talks = object : TalkMemory {
+            override fun hasMemoryRequest(text: String) = memoryRequest
+            override suspend fun context(question: String, facts: Pair<String, String>, skip: Set<Long>, about: String) =
+                TalkContext("видно ${skip.size - chat.count { it.id in skip && it.text == question }}", "", quote)
+        }
+
+        useCase = SendPromptUseCase(context, messages, settings, memoryManager, pipeline, localModel, ChatAnswerOriginStore(), talks = talks)
     }
 
     @After
@@ -116,6 +132,38 @@ class SendPromptUseCaseContextTest {
 
         assertEquals("где живёт мой брат?\nа где он жил раньше?", searched.last())
         assertEquals("а где он жил раньше?", sent.last().text)
+    }
+
+    /** Ответ, приготовленный во время паузы, годится, только если ИИ видел ровно то же, что увидел бы потом. */
+    @Test
+    fun `the question prepared ahead is the question that is asked`() = runTest {
+        answers += "В Ашхабаде."
+        ask("где живёт мой брат?")
+        val before = chat.toList()
+
+        useCase.prepareAnswer("а где он жил раньше?")
+        assertEquals("в чат ничего не написано", before, chat)
+        assertEquals(1, remembered.size)
+        useCase("а где он жил раньше?", RequestSource.VOICE)
+
+        val early = prepared.single()
+        val asked = sent.last()
+        assertEquals(asked.text, early.text)
+        assertEquals(asked.source, early.source)
+        assertEquals(asked.memoryContext, early.memoryContext)
+        assertEquals(asked.effectivePrivacyLevel, early.effectivePrivacyLevel)
+        assertEquals(asked.history.map { it.role to it.text }, early.history.map { it.role to it.text })
+    }
+
+    @Test
+    fun `memory requests and answers from memory are never prepared ahead`() = runTest {
+        memoryRequest = true
+        useCase.prepareAnswer("забудь где живёт мой брат")
+        memoryRequest = false
+        quote = SaidTurn(id = 1, conversationId = 1, atMs = 1, text = "я должен Давуту 500 манат")
+        useCase.prepareAnswer("сколько я должен Давуту?")
+        useCase.prepareAnswer("  ")
+        assertEquals(emptyList<ExecutionRequest>(), prepared)
     }
 
     @Test

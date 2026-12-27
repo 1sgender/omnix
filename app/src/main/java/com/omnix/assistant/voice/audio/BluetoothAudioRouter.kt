@@ -17,7 +17,9 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.omnix.assistant.R
@@ -30,10 +32,16 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.android.asCoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -60,6 +68,7 @@ class BluetoothAudioRouter @Inject constructor(
         private const val TAG = "BluetoothAudioRouter"
         /** Сколько дать SCO-каналу подняться после выбора наушника устройством связи. */
         private const val SCO_SETTLE_MS = 300L
+        private const val EARBUD_MIC_POLL_MS = 50L
         // TYPE_BLE_HEADSET (API 31) — просто число: на Android 10–11 таких
         // устройств нет, и с ним ничего не совпадёт.
         @SuppressLint("InlinedApi")
@@ -68,10 +77,41 @@ class BluetoothAudioRouter @Inject constructor(
             AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
             AudioDeviceInfo.TYPE_BLE_HEADSET,
         )
+        /** Устройства связи, у которых есть свой микрофон. */
+        @SuppressLint("InlinedApi")
+        private val HEADSET_MIC_TYPES = setOf(
+            AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+            AudioDeviceInfo.TYPE_BLE_HEADSET,
+            AudioDeviceInfo.TYPE_WIRED_HEADSET,
+        )
     }
 
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val disposed = AtomicBoolean(false)
+
+    /**
+     * Свой поток звука. Пока Android перестраивает звук, любой вопрос к AudioManager ждёт до
+     * секунды, поэтому из потока экрана их не задаём: он читает последнее известное состояние
+     * ([isHeadsetConnected], [addresses]), а события и переключения идут здесь.
+     */
+    private val audioThread = HandlerThread("omnix-audio-route").apply { start() }
+    private val audioHandler = Handler(audioThread.looper)
+    private val audioDispatcher = audioHandler.asCoroutineDispatcher("omnix-audio-route")
+    private val routes = AudioRouteQueue(
+        post = { change -> audioHandler.post(change) },
+        onQueueThread = { Looper.myLooper() == audioThread.looper },
+        onMainThread = ::onMainThread
+    )
+    private val refreshHeadset = Runnable { readHeadset() }
+    private val refreshAddresses = Runnable { readAddresses() }
+
+    /** Адреса подключённых наушников на момент последней проверки. */
+    @Volatile
+    private var addresses: Set<String> = emptySet()
+
+    /** Когда OMNIX выбрал микрофон наушника (elapsedRealtime); 0 — сейчас обычный режим. */
+    @Volatile
+    private var earbudSinceMs = 0L
 
     /**
      * Режим связи (MODE_IN_COMMUNICATION/SCO) включил сам OMNIX. Только тогда события
@@ -81,6 +121,7 @@ class BluetoothAudioRouter @Inject constructor(
     private val ownsCommunicationRoute = AtomicBoolean(false)
 
     private var bluetoothAdapter: BluetoothAdapter? = null
+    @Volatile
     private var bluetoothHeadset: BluetoothHeadset? = null
 
     // CR-13: Structured concurrency — SupervisorJob + CEH. Исключения в launch
@@ -95,6 +136,7 @@ class BluetoothAudioRouter @Inject constructor(
     private var scope: CoroutineScope? = CoroutineScope(
         requireNotNull(routerJob) + Dispatchers.IO + exceptionHandler
     )
+    private val audioScope = CoroutineScope(SupervisorJob() + audioDispatcher + exceptionHandler)
 
     private val _audioState = MutableStateFlow<BluetoothAudioState>(BluetoothAudioState.Disconnected)
     val audioState: StateFlow<BluetoothAudioState> = _audioState.asStateFlow()
@@ -121,7 +163,16 @@ class BluetoothAudioRouter @Inject constructor(
     }
 
     private val profileListener = object : BluetoothProfile.ServiceListener {
+        // Система зовёт слушателя в потоке экрана — вся работа уходит в поток звука.
         override fun onServiceConnected(profile: Int, proxy: BluetoothProfile?) {
+            audioHandler.post { onProfileConnected(profile, proxy) }
+        }
+
+        override fun onServiceDisconnected(profile: Int) {
+            audioHandler.post { onProfileDisconnected(profile) }
+        }
+
+        private fun onProfileConnected(profile: Int, proxy: BluetoothProfile?) {
             if (disposed.get()) {
                 // CR-12: если connect пришёл после dispose — сразу закрываем,
                 // не оставляем висячий proxy.
@@ -130,6 +181,7 @@ class BluetoothAudioRouter @Inject constructor(
             }
             if (profile == BluetoothProfile.HEADSET) {
                 bluetoothHeadset = proxy as? BluetoothHeadset
+                readAddresses()
                 // N-05: connectedDevices / .name требуют BLUETOOTH_CONNECT на API 31+.
                 // SecurityException обрабатываем явно (TOCTOU: разрешение могли
                 // отозвать между проверкой и вызовом) — тот же паттерн, что и для
@@ -153,10 +205,11 @@ class BluetoothAudioRouter @Inject constructor(
             }
         }
 
-        override fun onServiceDisconnected(profile: Int) {
+        private fun onProfileDisconnected(profile: Int) {
             if (disposed.get()) return
             if (profile == BluetoothProfile.HEADSET) {
                 bluetoothHeadset = null
+                readAddresses()
                 _audioState.value = BluetoothAudioState.Disconnected
                 releaseOwnedRoute()
                 checkHeadsetConnection()
@@ -189,6 +242,7 @@ class BluetoothAudioRouter @Inject constructor(
                         // слушает getDevices(GET_DEVICES_OUTPUTS), а не ACL).
                         // Имя берём только у аудиоустройства: при подключённых
                         // наушниках стилус S Pen показывался вместо них («SPEN NA»).
+                        readAddresses()
                         if (checkHeadsetConnection()) {
                             if (isAudioDevice(device)) markBluetoothConnected(name)
                         }
@@ -196,6 +250,7 @@ class BluetoothAudioRouter @Inject constructor(
                     BluetoothDevice.ACTION_ACL_DISCONNECTED,
                     AudioManager.ACTION_AUDIO_BECOMING_NOISY -> {
                         releaseOwnedRoute()
+                        readAddresses()
                         checkHeadsetConnection()
                     }
                     Intent.ACTION_HEADSET_PLUG -> {
@@ -253,6 +308,7 @@ class BluetoothAudioRouter @Inject constructor(
     private fun onAudioOutputsChanged(added: Array<out AudioDeviceInfo>) {
         if (disposed.get()) return
         runCatching {
+            readAddresses()
             val wasConnected = isBluetoothConnected()
             if (!checkHeadsetConnection()) {
                 if (wasConnected) releaseOwnedRoute()
@@ -285,9 +341,12 @@ class BluetoothAudioRouter @Inject constructor(
         triggerHeadphoneAutomation()
     }
 
-    /** Наушники пропали: режим связи снимаем, только если его включил OMNIX. */
+    /**
+     * Наушники пропали: режим связи снимаем, только если его включил OMNIX. Зовут события
+     * системы, они уже в потоке звука; просьбы из очереди выполнятся следом.
+     */
     private fun releaseOwnedRoute() {
-        if (ownsCommunicationRoute.get()) routeAudioToSpeaker()
+        if (ownsCommunicationRoute.get()) switchToSpeaker()
     }
 
     init {
@@ -313,9 +372,11 @@ class BluetoothAudioRouter @Inject constructor(
                 addAction(Intent.ACTION_HEADSET_PLUG)
                 addAction(AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED)
             }
-            context.registerReceiver(receiver, filter)
-            audioManager?.registerAudioDeviceCallback(audioDeviceCallback, Handler(Looper.getMainLooper()))
-            checkHeadsetConnection()
+            context.registerReceiver(receiver, filter, null, audioHandler)
+            audioManager?.registerAudioDeviceCallback(audioDeviceCallback, audioHandler)
+            // Один раз при создании: состояние нужно сразу, а звук ещё никто не переключает.
+            readAddresses()
+            readHeadset()
         } catch (e: Exception) {
             Log.e(TAG, "registerConnectionReceiver: не удалось зарегистрировать ресивер", e)
         }
@@ -333,18 +394,34 @@ class BluetoothAudioRouter @Inject constructor(
         }
     }
 
+    /**
+     * Подключены ли наушники. Фоновый поток получает свежую проверку, поток экрана — последнее
+     * известное состояние (его ведут события системы) и просьбу перепроверить.
+     */
     fun checkHeadsetConnection(): Boolean {
-        var connected = false
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val devices = audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS) ?: emptyArray()
-            connected = devices.any {
-                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                    it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
-                    it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
-                    it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
-                    it.type == AudioDeviceInfo.TYPE_USB_HEADSET
-            }
+        if (!onMainThread()) return readHeadset()
+        refreshSoon(refreshHeadset)
+        return isHeadsetConnected()
+    }
+
+    private fun onMainThread(): Boolean = Looper.myLooper() == Looper.getMainLooper()
+
+    /** Перепроверить в потоке звука; частые просьбы сливаются в одну. */
+    private fun refreshSoon(check: Runnable) {
+        audioHandler.removeCallbacks(check)
+        audioHandler.post(check)
+    }
+
+    @Synchronized
+    private fun readHeadset(): Boolean {
+        val devices = audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS) ?: emptyArray()
+        val connected = devices.any {
+            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                it.type == AudioDeviceInfo.TYPE_USB_HEADSET
         }
         _isHeadsetPlugged.value = connected
         if (!connected) {
@@ -363,13 +440,23 @@ class BluetoothAudioRouter @Inject constructor(
      * (адрес BT-выхода). Заглушки вроде 02:00:00:00:00:00 отсеивает
      * вызывающий (ClipPairGate.normalize). Без разрешения — то, что
      * отдают аудиовыходы, иначе пусто: гейт закрыт, а не открыт.
+     *
+     * Поток экрана получает адреса последней проверки и просьбу перепроверить: и гейт, и
+     * оркестратор спрашивают повторно, пока наушники не подтвердятся.
      */
     fun connectedAudioAddresses(): Set<String> {
-        val addresses = linkedSetOf<String>()
+        if (!onMainThread()) return readAddresses()
+        refreshSoon(refreshAddresses)
+        return addresses
+    }
+
+    @Synchronized
+    private fun readAddresses(): Set<String> {
+        val found = linkedSetOf<String>()
         try {
             if (hasBluetoothConnectPermission()) {
                 bluetoothHeadset?.connectedDevices.orEmpty().forEach { device ->
-                    device.address.orEmpty().takeIf { it.isNotBlank() }?.let(addresses::add)
+                    device.address.orEmpty().takeIf { it.isNotBlank() }?.let(found::add)
                 }
             }
         } catch (_: SecurityException) {
@@ -377,16 +464,27 @@ class BluetoothAudioRouter @Inject constructor(
         }
         audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)?.forEach { output ->
             if (output.type in BLUETOOTH_OUTPUT_TYPES) {
-                output.address.orEmpty().takeIf { it.isNotBlank() }?.let(addresses::add)
+                output.address.orEmpty().takeIf { it.isNotBlank() }?.let(found::add)
             }
         }
-        return addresses
+        addresses = found
+        return found
+    }
+
+    /** Звучит ли сейчас видео или музыка (любое приложение). */
+    suspend fun isMediaPlaying(): Boolean = withContext(audioDispatcher) {
+        runCatching { audioManager?.isMusicActive }.getOrNull() ?: false
     }
 
     private fun isBluetoothConnected(): Boolean = _audioState.value is BluetoothAudioState.Connected
 
+    /** Звук и микрофон — наушник. Поток экрана не ждёт; готовность — [awaitEarbudMic]. */
     fun routeAudioToEarbud() {
         if (disposed.get()) return
+        routes.switch(::switchToEarbud)
+    }
+
+    private fun switchToEarbud() {
         try {
             audioManager?.let { am ->
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -401,9 +499,14 @@ class BluetoothAudioRouter @Inject constructor(
                         it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET
                     }
                     if (headset != null) {
+                        val already = ownsCommunicationRoute.get() && earbudSinceMs > 0 &&
+                            am.communicationDevice?.id == headset.id &&
+                            am.mode == AudioManager.MODE_IN_COMMUNICATION
+                        if (already) return
                         am.setCommunicationDevice(headset)
                         am.mode = AudioManager.MODE_IN_COMMUNICATION
                         ownsCommunicationRoute.set(true)
+                        earbudSinceMs = SystemClock.elapsedRealtime()
                         Log.d(TAG, "Communication device routed to headset: ${headset.productName}")
                         return
                     }
@@ -413,6 +516,7 @@ class BluetoothAudioRouter @Inject constructor(
                     // без гарнитуры (в т.ч. на каждую переведённую фразу) медиа и
                     // TTS уходили в телефонное ухо, а SCO долбился в пустоту.
                     Log.w(TAG, "routeAudioToEarbud: гарнитура не найдена — остаёмся в MODE_NORMAL")
+                    if (ownsCommunicationRoute.get()) switchToSpeaker()
                     return
                 }
 
@@ -429,6 +533,7 @@ class BluetoothAudioRouter @Inject constructor(
                 am.isSpeakerphoneOn = false
                 am.startBluetoothSco()
                 am.isBluetoothScoOn = true
+                earbudSinceMs = SystemClock.elapsedRealtime()
                 Log.d(TAG, "Bluetooth SCO started")
             }
         } catch (e: Exception) {
@@ -439,25 +544,33 @@ class BluetoothAudioRouter @Inject constructor(
     /**
      * Ждёт после [routeAudioToEarbud], пока микрофон наушника станет устройством связи, и
      * даёт SCO-каналу подняться. Без этого распознаватель, запущенный сразу, пишет первые
-     * доли секунды с микрофона телефона. @return false — не дождались за [timeoutMs].
+     * доли секунды с микрофона телефона. Уже работающий микрофон наушника ожидания не добавляет.
+     * @return false — микрофона у наушников нет или он не готов за [timeoutMs].
      */
     suspend fun awaitEarbudMic(timeoutMs: Long = 1_200L): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            kotlinx.coroutines.delay(SCO_SETTLE_MS)
-            return true
+        // Отдельная задача: поток звука может быть занят переключением дольше, чем готовы ждать.
+        val ready = audioScope.async { earbudMicReady() }
+        return try {
+            withTimeoutOrNull(timeoutMs) { ready.await() } ?: false
+        } finally {
+            ready.cancel()
         }
-        val am = audioManager ?: return false
-        val deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs
-        while (android.os.SystemClock.elapsedRealtime() < deadline) {
-            val type = runCatching { am.communicationDevice?.type }.getOrNull()
-            if (type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || type == AudioDeviceInfo.TYPE_BLE_HEADSET) {
-                kotlinx.coroutines.delay(SCO_SETTLE_MS)
-                return true
-            }
-            kotlinx.coroutines.delay(50)
-        }
-        return false
     }
+
+    private suspend fun earbudMicReady(): Boolean {
+        val am = audioManager ?: return false
+        if (!ownsCommunicationRoute.get()) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            while (runCatching { am.communicationDevice?.type }.getOrNull() !in HEADSET_MIC_TYPES) {
+                delay(EARBUD_MIC_POLL_MS)
+            }
+        }
+        delay((earbudSinceMs + SCO_SETTLE_MS - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+        return true
+    }
+
+    /** Дождаться, пока применятся уже запрошенные переключения. */
+    suspend fun awaitRouted() = withContext(audioDispatcher) { }
 
     /**
      * EAR-MODE: вернуть роутинг к состоянию по умолчанию — наушники, если
@@ -467,11 +580,16 @@ class BluetoothAudioRouter @Inject constructor(
      */
     fun restoreDefaultRouting() {
         if (disposed.get()) return
-        if (checkHeadsetConnection()) routeAudioToEarbud() else routeAudioToSpeaker()
+        routes.switch { if (readHeadset()) switchToEarbud() else switchToSpeaker() }
     }
 
+    /** Обычный режим: звук и микрофон телефона. Поток экрана не ждёт. */
     fun routeAudioToSpeaker() {
         if (disposed.get()) return
+        routes.switch(::switchToSpeaker)
+    }
+
+    private fun switchToSpeaker() {
         try {
             audioManager?.let { am ->
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -484,6 +602,7 @@ class BluetoothAudioRouter @Inject constructor(
                 am.mode = AudioManager.MODE_NORMAL
                 am.isSpeakerphoneOn = false
                 ownsCommunicationRoute.set(false)
+                earbudSinceMs = 0L
                 Log.d(TAG, "Audio routed back to normal speaker/mic")
             }
         } catch (e: Exception) {
@@ -496,11 +615,16 @@ class BluetoothAudioRouter @Inject constructor(
      * даже когда наушники подключены. Работает в паре с TTS на STREAM_VOICE_CALL:
      * коммуникационный поток следует за выбранным здесь устройством.
      */
-    @Suppress("DEPRECATION") // SCO и speakerphone — единственный путь до API 31
     fun routeAudioToPhoneSpeaker() {
         if (disposed.get()) return
+        routes.switch(::switchToPhoneSpeaker)
+    }
+
+    @Suppress("DEPRECATION") // SCO и speakerphone — единственный путь до API 31
+    private fun switchToPhoneSpeaker() {
         try {
             audioManager?.let { am ->
+                earbudSinceMs = 0L
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     val speaker = am.availableCommunicationDevices.firstOrNull {
                         it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
@@ -540,7 +664,8 @@ class BluetoothAudioRouter @Inject constructor(
         routerJob = null
         scope = null
 
-        runCatching { routeAudioToSpeaker() }
+        audioScope.cancel()
+        routes.switch(::switchToSpeaker)
 
         connectionReceiver?.let { receiver ->
             runCatching { context.unregisterReceiver(receiver) }
@@ -554,6 +679,8 @@ class BluetoothAudioRouter @Inject constructor(
             bluetoothHeadset = null
         }
         bluetoothAdapter = null
+        // Уже поставленное в очередь (возврат в обычный режим) ещё выполнится.
+        audioThread.quitSafely()
 
         _audioState.value = BluetoothAudioState.Disconnected
         _isHeadsetPlugged.value = false

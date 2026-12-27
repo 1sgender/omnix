@@ -9,6 +9,9 @@ package com.omnix.assistant.voice.stt
  *  - слова-паразиты и заикание в начале фразы («эээ ну позвони позвони маме»);
  *  - слово вызова «Оми/Омме/омни» → «Омни»;
  *  - «позвони маме» → «позвони мама» (имя контакта в телефонной книге в именительном падеже);
+ *  - громкость, яркость и номер телефона словами → цифры («громкость на пятьдесят» → «на 50»,
+ *    «набери восемь шестьдесят пять…» → «набери 865…»), «вай фай» → «Wi-Fi»: модель на телефоне
+ *    пишет всё словами, а команды ждут цифр;
  *  - время и числа словами → цифры для напоминаний («в шесть вечера» → «в 6 вечера»,
  *    «восемнадцать ноль ноль» → «18:00», «через двадцать минут» → «через 20 минут»);
  *    туркменский: «sagat alty otuz» → «sagat 6:30».
@@ -47,6 +50,20 @@ object AsrPostProcessor {
         zeros = setOf("ноль", "нуль"),
         clockPreps = setOf("в", "к", "до", "после", "около", "ровно", "на")
     )
+
+    private val RU_HUNDREDS = mapOf(
+        "сто" to 100, "двести" to 200, "триста" to 300, "четыреста" to 400, "пятьсот" to 500,
+        "шестьсот" to 600, "семьсот" to 700, "восемьсот" to 800, "девятьсот" to 900
+    )
+
+    /** Рядом с этими словами число — уровень: «громкость тридцать», «тише на десять». */
+    private val LEVEL_STEMS = listOf("громк", "яркост", "громче", "тише", "ярче", "темнее", "звук")
+    private const val PERCENT_STEM = "процент"
+    private const val FULL_LEVEL = 100
+
+    /** Короче — не номер, а число: «набери два». */
+    private const val MIN_PHONE_DIGITS = 5
+    private val PHONE_LEADS = setOf("на", "по", "номер", "номеру")
 
     private val TK = Lexicon(
         units = mapOf(
@@ -112,7 +129,9 @@ object AsrPostProcessor {
         words = normalizeWakeWord(words)
         words = dropLeadingFillers(words, wakeLength(words))
         words = collapseLeadingRepeats(words)
+        words = joinWiFi(words)
         words = fixCallPhrases(words)
+        words = dialledNumber(words)
         words = convertNumbers(words)
 
         if (words.isEmpty()) return collapsed
@@ -176,14 +195,53 @@ object AsrPostProcessor {
     private fun restoreCase(original: String, replacement: String): String =
         if (original.first().isUpperCase()) replacement.replaceFirstChar { it.uppercaseChar() } else replacement
 
+    private fun joinWiFi(words: List<Word>): List<Word> {
+        val at = words.zipWithNext().indexOfFirst { (a, b) -> a.lower in WAY && b.lower == "фай" }
+        if (at < 0) return words
+        return words.take(at) + Word("Wi-Fi", words[at + 1].tail) + words.drop(at + 2)
+    }
+
+    private val WAY = setOf("вай", "ви", "вэй")
+
     // ------------------------------------------------------------------- числа
+
+    /** «набери плюс девятьсот девяносто три…» → «набери +993…»: номер продиктовали группами. */
+    private fun dialledNumber(words: List<Word>): List<Word> {
+        val verb = wakeLength(words)
+        if (words.getOrNull(verb)?.lower !in CALL_VERBS) return words
+        var i = verb + 1
+        while (words.getOrNull(i)?.lower in PHONE_LEADS) i++
+        val digits = StringBuilder()
+        if (words.getOrNull(i)?.lower == "плюс") {
+            digits.append('+')
+            i++
+        }
+        while (i < words.size) {
+            val group = phoneGroup(words, i) ?: return words
+            digits.append(group.first)
+            i += group.second
+        }
+        if (digits.count { it.isDigit() } < MIN_PHONE_DIGITS) return words
+        return words.take(verb + 1) + Word(digits.toString())
+    }
+
+    /** Одна группа номера: «девятьсот шестнадцать» → 916, «ноль» → 0, готовые цифры как есть. */
+    private fun phoneGroup(words: List<Word>, i: Int): Pair<String, Int>? {
+        val word = words[i]
+        if (word.core.isNotEmpty() && word.core.all { it.isDigit() }) return word.core to 1
+        if (word.lower in RU.zeros) return "0" to 1
+        val hundred = RU_HUNDREDS[word.lower] ?: return parseNumber(words, i, RU)?.let { it.first.toString() to it.second }
+        val rest = if (word.tail.isEmpty() && i + 1 < words.size) parseNumber(words, i + 1, RU) else null
+        return (hundred + (rest?.first ?: 0)).toString() to 1 + (rest?.second ?: 0)
+    }
 
     private fun convertNumbers(words: List<Word>): List<Word> {
         val reminderContext = words.any { w -> REMINDER_STEMS.any { w.lower.startsWith(it) } }
+        val levelContext = !reminderContext && words.any { w -> LEVEL_STEMS.any { w.lower.startsWith(it) } }
         val out = ArrayList<Word>(words.size)
         var i = 0
         while (i < words.size) {
-            val converted = convertAt(words, i, out.lastOrNull(), reminderContext)
+            val converted = convertAt(words, i, out.lastOrNull(), reminderContext) ?: level(words, i, levelContext)
             if (converted == null) {
                 out += words[i]
                 i++
@@ -193,6 +251,15 @@ object AsrPostProcessor {
             }
         }
         return out
+    }
+
+    /** «пятьдесят», «сто» рядом с громкостью или перед «процентов». */
+    private fun level(words: List<Word>, i: Int, levelContext: Boolean): Pair<Word, Int>? {
+        val (value, count) = if (words[i].lower == "сто") FULL_LEVEL to 1 else parseNumber(words, i, RU) ?: return null
+        val next = words.getOrNull(i + count)?.lower.orEmpty()
+        // «в три раза громче» — не уровень.
+        val isLevel = next.startsWith(PERCENT_STEM) || (levelContext && next !in NOT_A_CLOCK)
+        return if (isLevel) Word(value.toString(), words[i + count - 1].tail) to count else null
     }
 
     /** Замена слов числа в позиции [i]: слово и сколько слов съедено, либо null. */

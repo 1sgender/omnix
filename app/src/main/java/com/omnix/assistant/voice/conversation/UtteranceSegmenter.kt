@@ -64,6 +64,15 @@ class UtteranceSegmenter(
     /** true, пока идёт фраза: экран показывает «слушаю». */
     val isCapturing: Boolean get() = inSpeech
 
+    /** Сколько отсчётов от начала фразы до последнего слышного звука. Растёт, пока человек говорит. */
+    val spokenSamples: Int get() = utteranceSamples - silenceSamples
+
+    /** Сколько миллисекунд человек уже молчит внутри фразы. */
+    val quietMs: Int get() = silenceSamples / (sampleRate / 1000)
+
+    /** Всё, что сказано к этой минуте: слова на экране появляются, не дожидаясь конца фразы. */
+    fun spokenSoFar(): ShortArray = flatten(utteranceSamples)
+
     fun accept(frame: ShortArray): ShortArray? {
         val level = rms(frame)
         if (floor != null) noiseLevel = max(floor.accept(level), absoluteFloor / 3)
@@ -108,11 +117,18 @@ class UtteranceSegmenter(
         if (!ended && !tooLong) return null
         if (!ended && quickEndAfterMs != null) return splitAtQuietest()
 
+        return endPhrase(if (ended) withShortTail() else utteranceSamples)
+    }
+
+    /** Человек сам закончил («Готово»): всё, что он успел сказать, паузу не ждём. */
+    fun finish(): ShortArray? = if (inSpeech) endPhrase(withShortTail()) else null
+
+    /** Хвост тишины не нужен распознавателю — оставляем 200 мс. */
+    private fun withShortTail(): Int = spokenSamples + ms(200)
+
+    private fun endPhrase(samples: Int): ShortArray? {
+        val result = if (speechSamples >= ms(minSpeechMs)) flatten(samples.coerceAtMost(utteranceSamples)) else null
         inSpeech = false
-        val enoughSpeech = speechSamples >= ms(minSpeechMs)
-        // Хвост тишины не нужен распознавателю — оставляем 200 мс.
-        val keep = if (ended) utteranceSamples - silenceSamples + ms(200) else utteranceSamples
-        val result = if (enoughSpeech) flatten(keep.coerceAtMost(utteranceSamples)) else null
         utterance.clear()
         utteranceSamples = 0
         speechSamples = 0

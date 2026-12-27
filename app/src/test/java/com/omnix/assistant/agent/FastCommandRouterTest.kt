@@ -654,6 +654,20 @@ class FastCommandRouterTest {
     }
 
     @Test
+    fun `a scenario may be introduced by its name`() {
+        listOf(
+            "Создай сценарий: когда подключу наушники, включи музыку",
+            "сделай новый протокол когда подключатся наушники включи музыку"
+        ).forEach { phrase ->
+            val call = (router.route(phrase) as FastRouteResult.HandledLocally).toolCall!!
+            assertEquals(phrase, "productivity.create_automation", call.toolId)
+            assertEquals(phrase, "HEADPHONES_CONNECTED", call.arguments["trigger_type"]?.jsonPrimitive?.content)
+        }
+        // Музыка не должна заиграть сейчас: такое событие разберёт ИИ.
+        assertTrue(router.route("создай сценарий: когда приду домой включи музыку") is FastRouteResult.ForwardToLlm)
+    }
+
+    @Test
     fun `pause automation on headphones removal keeps both the trigger and the action`() {
         for (phrase in listOf(
             "когда сниму наушники поставь музыку на паузу",

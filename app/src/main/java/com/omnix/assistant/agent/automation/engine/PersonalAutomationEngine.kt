@@ -38,7 +38,7 @@ import javax.inject.Singleton
  */
 /** Исчерпан лимит автоматизаций тарифа (маппится в честный failure tool). */
 class AutomationLimitReachedException(val max: Int) :
-    IllegalStateException("План позволяет максимум $max автоматизаций")
+    IllegalStateException("План позволяет максимум $max сценариев")
 
 // @Singleton стоял над классом исключения, и движок не был синглтоном: у каждой
 // точки внедрения — свой экземпляр и свой мьютекс инициализации.
@@ -240,7 +240,7 @@ class PersonalAutomationEngine @Inject constructor(
     }
 
     /**
-     * «Проверить» на экране протоколов: выполнить протокол сейчас, без события и
+     * «Проверить сейчас» на экране сценариев: выполнить сценарий сразу, без события и
      * без паузы между срабатываниями, — чтобы сразу услышать, правильно ли понят.
      */
     suspend fun runRuleNow(ruleId: String): Boolean = withContext(Dispatchers.IO) {

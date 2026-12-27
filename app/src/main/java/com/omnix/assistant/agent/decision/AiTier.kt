@@ -48,14 +48,19 @@ fun interface AiTierPreference {
     }
 }
 
-/** Переключение с Pro на Flash одним нажатием (кончился лимит Pro). */
+/** Смена модели одной кнопкой под сообщением. */
 interface AiTierSwitch {
+    /** Кончился лимит Pro. */
     suspend fun switchToFlash()
+
+    /** «Локально» просьбу не выполняет. Возвращается, когда «Авто» уже действует: следом повторяют вопрос. */
+    suspend fun switchToAuto()
 
     companion object {
         /** Ничего не переключает (тесты без DI). */
         val NONE: AiTierSwitch = object : AiTierSwitch {
             override suspend fun switchToFlash() = Unit
+            override suspend fun switchToAuto() = Unit
         }
     }
 }

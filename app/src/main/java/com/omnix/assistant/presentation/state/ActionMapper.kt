@@ -26,6 +26,7 @@ object ActionMapper {
         "productivity.reminder" to ActionType.ALARM,
         "productivity.calendar" to ActionType.CALENDAR,
         "productivity.create_automation" to ActionType.AUTOMATION,
+        "productivity.scenarios" to ActionType.Generic,
         "productivity.ear_briefing" to ActionType.Generic,
         "location.navigation" to ActionType.NAVIGATION,
         "intelligence.weather" to ActionType.WEATHER,

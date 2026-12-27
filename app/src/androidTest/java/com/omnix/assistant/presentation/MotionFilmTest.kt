@@ -29,6 +29,8 @@ import com.omnix.assistant.agent.media.hinlen.HlTrack
 import com.omnix.assistant.domain.models.Message
 import com.omnix.assistant.domain.models.MessageRole
 import com.omnix.assistant.presentation.chat.ChatUiState
+import com.omnix.assistant.presentation.chat.DictationControls
+import com.omnix.assistant.presentation.chat.DictationPhase
 import com.omnix.assistant.presentation.chat.OmnixChatScreen
 import com.omnix.assistant.presentation.components.OmnixSheet
 import com.omnix.assistant.presentation.components.OmnixSheetHost
@@ -48,6 +50,8 @@ import com.omnix.assistant.presentation.navigation.screenMove
 import com.omnix.assistant.presentation.settings.OmnixToggleRow
 import com.omnix.assistant.presentation.state.OmnixUiState
 import java.io.File
+import kotlin.math.abs
+import kotlin.math.sin
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -128,6 +132,16 @@ class MotionFilmTest {
     }
 
     @Test
+    fun voiceFillsTheChatField() {
+        var state by mutableStateOf(ChatUiState(messages = history, currentConversationId = 1))
+        var moment = 0
+        show { Chat(state, voice = { 0.5f * abs(sin(++moment * 0.3f)) }) }
+        film("dictation_start") { state = state.copy(dictation = DictationPhase.LISTENING) }
+        film("dictation_words") { state = state.copy(inputText = "Напомни завтра утром купить молоко и позвонить в аптеку") }
+        film("dictation_done") { state = state.copy(dictation = DictationPhase.OFF) }
+    }
+
+    @Test
     fun switchAndNoticeMove() {
         var on by mutableStateOf(false)
         var notice by mutableStateOf<HomeNotice?>(null)
@@ -201,7 +215,7 @@ class MotionFilmTest {
     }
 
     @Composable
-    private fun Chat(state: ChatUiState) {
+    private fun Chat(state: ChatUiState, voice: () -> Float = { 0f }) {
         OmnixChatScreen(
             state = state,
             isOnline = true,
@@ -216,7 +230,7 @@ class MotionFilmTest {
             onDeleteConversation = {},
             onAllowCloud = {},
             onKeepLocal = {},
-            onToggleDictation = {}
+            dictation = DictationControls(level = voice)
         )
     }
 

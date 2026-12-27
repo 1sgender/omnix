@@ -47,6 +47,19 @@ class FreshMessagesTest {
     }
 
     @Test
+    fun `an answer that was read as it was written does not rise again`() {
+        fresh.observe(threadId = 7, lastId = 40, sending = false)
+        assertTrue(fresh.claimLive())
+        assertFalse(fresh.claimLive())
+        assertFalse(fresh.claim(41, answer = true))
+        assertTrue("следующий ответ", fresh.claim(42, answer = true))
+
+        fresh.claimLive()
+        assertTrue("ответ остановили, это новый вопрос", fresh.claim(43))
+        assertTrue(fresh.claim(44, answer = true))
+    }
+
+    @Test
     fun `an answer kept out of history rises once per text`() {
         assertTrue(fresh.claimNote("На экране открыт чат"))
         assertFalse(fresh.claimNote("На экране открыт чат"))

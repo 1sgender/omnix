@@ -12,6 +12,7 @@ import com.omnix.assistant.BuildConfig
 import com.omnix.assistant.R
 import com.omnix.assistant.core.locale.AppLanguage
 import com.omnix.assistant.presentation.components.OmnixAppearanceLineIcon
+import com.omnix.assistant.presentation.components.OmnixComputerLineIcon
 import com.omnix.assistant.presentation.components.OmnixFolderLineIcon
 import com.omnix.assistant.presentation.components.OmnixHeadphonesLineIcon
 import com.omnix.assistant.presentation.components.OmnixKeyLineIcon
@@ -76,7 +77,8 @@ fun MeRoute(
             listOf(
                 MeRow(OmnixHeadphonesLineIcon, stringResource(R.string.omnix_nav_headphones), "", OmnixDestination.Devices),
                 sectionRow(OmnixVoiceLineIcon, R.string.omnix_voice_title, SECTION_VOICE),
-                sectionRow(OmnixMailLineIcon, R.string.omnix_messages_title, SECTION_MESSAGES)
+                sectionRow(OmnixMailLineIcon, R.string.omnix_messages_title, SECTION_MESSAGES),
+                sectionRow(OmnixComputerLineIcon, R.string.omnix_pc_title, SECTION_COMPUTER)
             ),
             listOf(
                 sectionRow(OmnixLanguageLineIcon, R.string.omnix_me_row_language, SECTION_LANGUAGE, AppLanguage.current().nativeName),

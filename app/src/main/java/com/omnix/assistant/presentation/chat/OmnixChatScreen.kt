@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.State
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -27,7 +28,6 @@ import com.omnix.assistant.presentation.components.OmnixMorph
 import com.omnix.assistant.presentation.components.OmnixPresence
 import com.omnix.assistant.presentation.components.OmnixSwapIcon
 import com.omnix.assistant.presentation.components.omnixArrive
-import com.omnix.assistant.presentation.components.omnixBreathe
 import com.omnix.assistant.presentation.components.omnixDimmed
 import com.omnix.assistant.presentation.components.omnixPressScale
 import com.omnix.assistant.presentation.components.omnixTap
@@ -62,11 +62,9 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Article
 import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.PictureAsPdf
@@ -156,6 +154,7 @@ import com.omnix.assistant.presentation.components.OmnixMenuLineIcon
 import com.omnix.assistant.presentation.components.OmnixMicLineIcon
 import com.omnix.assistant.presentation.components.OmnixMoreIcon
 import com.omnix.assistant.presentation.components.OmnixNewChatLineIcon
+import com.omnix.assistant.presentation.components.OmnixPaperclipLineIcon
 import com.omnix.assistant.presentation.components.OmnixPrimaryButton
 import com.omnix.assistant.presentation.components.OmnixSecondaryButton
 import com.omnix.assistant.presentation.components.OmnixSendLineIcon
@@ -199,12 +198,13 @@ fun OmnixChatScreen(
     onDeleteConversation: (Long) -> Unit,
     onAllowCloud: () -> Unit,
     onKeepLocal: () -> Unit,
-    onToggleDictation: () -> Unit,
+    dictation: DictationControls = DictationControls(),
     pinnedIds: Set<Long> = emptySet(),
     onTogglePin: (Long) -> Unit = {},
     customTitles: Map<Long, String> = emptyMap(),
     onRename: (Long, String) -> Unit = { _, _ -> },
     onSwitchToFlash: () -> Unit = {},
+    onAskInAuto: (String, List<Long>) -> Unit = { _, _ -> },
     modelPicker: ChatModelPickerState? = null,
     onSelectModel: (com.omnix.assistant.agent.decision.AiModelChoice) -> Unit = {},
     onOpenTariffs: () -> Unit = {},
@@ -244,6 +244,7 @@ fun OmnixChatScreen(
         if (saved && target != null) onImagePicked(target)
     }
     var modelSheetOpen by remember { mutableStateOf(false) }
+    var attachSheetOpen by remember { mutableStateOf(false) }
 
     // Список чатов выезжает слева, и лента уступает ему место: видно, что она осталась под ним.
     val motion = OmnixTheme.motion
@@ -258,28 +259,13 @@ fun OmnixChatScreen(
             onOpenHistory = onOpenHistory,
             onAllowCloud = onAllowCloud,
             onKeepLocal = onKeepLocal,
-            onToggleDictation = onToggleDictation,
+            dictation = dictation,
             onSwitchToFlash = onSwitchToFlash,
+            onAskInAuto = onAskInAuto,
             modelPicker = modelPicker,
             onOpenModelSheet = { modelSheetOpen = true },
-            onAttach = { attachPicker.launch(arrayOf("*/*")) },
+            onAttach = { attachSheetOpen = true },
             onClearAttachment = onClearAttachment,
-            onPickPhoto = {
-                photoPicker.launch(
-                    androidx.activity.result.PickVisualMediaRequest(
-                        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
-                    )
-                )
-            },
-            onTakePhoto = {
-                val target = com.omnix.assistant.data.files.ChatImageStore.newCameraUri(chatContext)
-                cameraUri = target
-                try {
-                    cameraLauncher.launch(target)
-                } catch (_: android.content.ActivityNotFoundException) {
-                    // Нет приложения камеры: остаётся галерея.
-                }
-            },
             onClearImage = onClearImage,
             onCancelReminder = onCancelReminder,
             onEditReminder = onEditReminder,
@@ -350,6 +336,28 @@ fun OmnixChatScreen(
         }
     }
 
+    if (attachSheetOpen) {
+        ChatAttachSheet(
+            onDismiss = { attachSheetOpen = false },
+            onTakePhoto = {
+                val target = com.omnix.assistant.data.files.ChatImageStore.newCameraUri(chatContext)
+                cameraUri = target
+                try {
+                    cameraLauncher.launch(target)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    // Нет приложения камеры: остаётся галерея.
+                }
+            },
+            onPickPhoto = {
+                photoPicker.launch(
+                    androidx.activity.result.PickVisualMediaRequest(
+                        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
+                    )
+                )
+            },
+            onPickFile = { attachPicker.launch(arrayOf("*/*")) }
+        )
+    }
     // Лист выбора модели: заголовок «Omnix ▾» в шапке → «Кто отвечает».
     if (modelSheetOpen && modelPicker != null) {
         ChatModelSheet(
@@ -387,14 +395,13 @@ private fun ChatThread(
     onOpenHistory: () -> Unit,
     onAllowCloud: () -> Unit,
     onKeepLocal: () -> Unit,
-    onToggleDictation: () -> Unit,
+    dictation: DictationControls,
     onSwitchToFlash: () -> Unit,
+    onAskInAuto: (String, List<Long>) -> Unit,
     modelPicker: ChatModelPickerState?,
     onOpenModelSheet: () -> Unit,
     onAttach: () -> Unit,
     onClearAttachment: () -> Unit,
-    onPickPhoto: () -> Unit,
-    onTakePhoto: () -> Unit,
     onClearImage: () -> Unit,
     onCancelReminder: (Long) -> Unit,
     onEditReminder: (Long, Int, Int) -> Unit,
@@ -412,18 +419,21 @@ private fun ChatThread(
     // The thinking row closes the list while a round trip is in flight; the
     // confirmation paths replace it with their own surfaces. Only in the
     // conversation that is waiting: «Новый чат» mid-request shows no dots.
-    val showThinking = state.isSending &&
-        (state.sendingConversationId ?: state.currentConversationId) == state.currentConversationId &&
+    val waitingHere = (state.sendingConversationId ?: state.currentConversationId) == state.currentConversationId
+    // Модель на телефоне уже пишет: вместо точек — начало её ответа.
+    val live = state.liveAnswer?.takeIf { waitingHere }
+    val showThinking = state.isSending && waitingHere && live == null &&
         state.pendingConfirmation == null &&
         state.pendingCloudConsent == null
     val localOnly = state.localOnlyAnswer
-    val rowCount = state.messages.size + (if (showThinking) 1 else 0) + (if (localOnly != null) 1 else 0)
+    val rowCount = state.messages.size + listOf(showThinking, live != null, localOnly != null).count { it }
 
     // Открыт другой разговор (или чат только что открыт) — сразу в конец, без
     // долгой анимации через всю ленту; новое сообщение в том же — плавно.
     // Разговор берём из самих сообщений: они приходят позже смены разговора.
     var scrolledThread by remember { mutableStateOf<Long?>(null) }
     var seenMessage by remember { mutableLongStateOf(0L) }
+    var readingLive by remember { mutableStateOf(false) }
     val threadId = state.messages.firstOrNull()?.conversationId
     val lastMessage = state.messages.lastOrNull()
     val earlierRows = if (state.hasEarlier) 1 else 0
@@ -431,7 +441,7 @@ private fun ChatThread(
     fresh.observe(threadId, lastMessage?.id ?: 0L, state.isSending)
     val motion = OmnixTheme.motion
     val answerPeekPx = with(LocalDensity.current) { ANSWER_PEEK.roundToPx() }
-    LaunchedEffect(threadId, lastMessage?.id, showThinking, localOnly) {
+    LaunchedEffect(threadId, lastMessage?.id, showThinking, localOnly, live) {
         if (rowCount == 0) return@LaunchedEffect
         val lastIndex = earlierRows + rowCount - 1
         val lastId = lastMessage?.id ?: 0L
@@ -442,15 +452,30 @@ private fun ChatThread(
             return@LaunchedEffect
         }
         if (showThinking) {
+            readingLive = false
             // Ответ уже в ленте, точки вот-вот исчезнут: прокрутит следующий шаг.
             val answerArrived = lastMessage?.role != MessageRole.USER && lastId > seenMessage
             if (!answerArrived) listState.animateScrollToItem(lastIndex)
+            return@LaunchedEffect
+        }
+        if (live != null) {
+            // Новое предложение не должно уйти под поле ввода, но и начало ответа, который читают,
+            // не дёргаем: отлистали — лента стоит.
+            val visible = listState.layoutInfo.visibleItemsInfo
+            val follows = !readingLive || visible.lastOrNull()?.index == lastIndex && visible.first().index < lastIndex
+            readingLive = true
+            seenMessage = lastId
+            if (follows) listState.animateScrollToItem(lastIndex, -answerPeekPx)
             return@LaunchedEffect
         }
         // Удалили сообщение — лента остаётся на месте.
         if (lastId <= seenMessage && localOnly == null) return@LaunchedEffect
         seenMessage = lastId
         val answered = lastMessage?.role != MessageRole.USER
+        // Сохранённый ответ встал на место своего начала: человек его уже читает.
+        val continuesLive = readingLive && answered
+        readingLive = false
+        if (continuesLive) return@LaunchedEffect
         val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
         // Пока OMNIX думал, пользователь ушёл читать выше: не выдёргиваем его вниз.
         if (answered && lastVisible < lastIndex - 2) return@LaunchedEffect
@@ -495,6 +520,9 @@ private fun ChatThread(
 
     // Для «Ещё раз»: к каждому ответу — последний вопрос пользователя перед ним.
     val repeatTargets = remember(state.messages) { chatRepeatTargets(state.messages) }
+    // «Повторить» в том же «Локально» даст тот же отказ: вместо неё — «Включить «Авто»».
+    val localRefusal = stringResource(R.string.api_err_on_device_declined)
+        .takeIf { modelPicker?.choice == com.omnix.assistant.agent.decision.AiModelChoice.ON_DEVICE }
 
     Column(
         modifier = Modifier
@@ -540,7 +568,7 @@ private fun ChatThread(
                     }
                     itemsIndexed(state.messages, key = { _, message -> "msg-${message.id}" }) { index, message ->
                         val previous = state.messages.getOrNull(index - 1)
-                        val arrived = remember { fresh.claim(message.id) }
+                        val arrived = remember { fresh.claim(message.id, answer = message.role == MessageRole.ASSISTANT) }
                         Column(
                             modifier = Modifier.omnixArrive(arrived, origin = if (message.role == MessageRole.USER) MineOrigin else TheirsOrigin),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
@@ -567,6 +595,7 @@ private fun ChatThread(
                                     onSwitchToFlash = if (message.id in state.proQuotaIds) onSwitchToFlash else null,
                                     threadWidth = threadWidth,
                                     onRepeat = repeat?.let { { onResend(it.question, it.replaceIds) } },
+                                    onAskInAuto = repeat?.takeIf { message.text == localRefusal }?.let { { onAskInAuto(it.question, it.replaceIds) } },
                                     editing = message.id == state.editingMessageId,
                                     onEdit = { onEditMessage(message.id) },
                                     busy = state.isSending,
@@ -592,6 +621,18 @@ private fun ChatThread(
                             }
                         }
                     }
+                    if (live != null) {
+                        item(key = "omnix-live") {
+                            val arrived = remember { fresh.claimLive() }
+                            Box(Modifier.omnixArrive(arrived, origin = TheirsOrigin)) {
+                                MessageRow(
+                                    message = Message(role = MessageRole.ASSISTANT, text = live, timestamp = 0L),
+                                    fromCloud = false,
+                                    threadWidth = threadWidth
+                                )
+                            }
+                        }
+                    }
                     if (showThinking) {
                         item(key = "omnix-thinking") { ThinkingRow() }
                     }
@@ -611,10 +652,11 @@ private fun ChatThread(
         ChatComposer(
             text = state.inputText,
             isSending = state.isSending,
-            isDictating = state.isVoiceDictating,
             onTextChange = onInputChange,
             onSend = onSend,
-            onToggleDictation = onToggleDictation,
+            dictationPhase = state.dictation,
+            dictationProblem = state.dictationProblem,
+            dictation = dictation,
             attachment = state.attachment,
             attachmentError = state.attachmentError,
             attachmentProcessing = state.attachmentProcessing,
@@ -623,8 +665,6 @@ private fun ChatThread(
             imageId = state.pendingImageId,
             imageProcessing = state.imageProcessing,
             imageError = state.imageError,
-            onPickPhoto = onPickPhoto,
-            onTakePhoto = onTakePhoto,
             onClearImage = onClearImage,
             editingMessageId = state.editingMessageId,
             onCancelEditing = onCancelEditing,
@@ -880,6 +920,7 @@ private fun MessageRow(
     flashFallback: Boolean = false,
     tier: com.omnix.assistant.agent.decision.AiTier? = null,
     onSwitchToFlash: (() -> Unit)? = null,
+    onAskInAuto: (() -> Unit)? = null,
     onRepeat: (() -> Unit)? = null,
     editing: Boolean = false,
     onEdit: (() -> Unit)? = null,
@@ -1006,7 +1047,9 @@ private fun MessageRow(
                 val retry = onRepeat.takeIf { !busy }
                 if (retry != null || onSwitchToFlash != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (retry != null) {
+                        if (retry != null && onAskInAuto != null) {
+                            ErrorAction(text = stringResource(R.string.omnix_tier_switch_to_auto), onClick = onAskInAuto)
+                        } else if (retry != null) {
                             ErrorAction(text = stringResource(R.string.omnix_chat_retry), onClick = retry)
                         }
                         // Кончился лимит Pro: одно нажатие — и дальше отвечает Flash.
@@ -1346,20 +1389,21 @@ private fun PrivacyBadge(level: PrivacyLevel) {
 }
 
 /**
- * Поле ввода как в ChatGPT: одна «пилюля», внутри — текст, микрофон диктовки
- * и круглая кнопка отправки (появляется, когда есть текст). Enter переносит
- * строку, отправляет кнопка. Диктовка дописывает текст в поле; отправляет
- * пользователь. Поле растёт до шести строк и остаётся редактируемым, пока
- * идёт запрос; двойную отправку отсекает ViewModel.
+ * Поле ввода как в ChatGPT: одна «пилюля», внутри — текст, микрофон и круглая кнопка отправки
+ * (появляется, когда есть текст). Enter переносит строку, отправляет кнопка. Пока человек
+ * говорит, слова появляются в поле, а вместо кнопок бежит волна его голоса ([DictationBar]);
+ * отправляет он сам. Поле растёт до шести строк и остаётся редактируемым, пока идёт запрос;
+ * двойную отправку отсекает ViewModel.
  */
 @Composable
 private fun ChatComposer(
     text: String,
     isSending: Boolean,
-    isDictating: Boolean,
     onTextChange: (String) -> Unit,
     onSend: () -> Unit,
-    onToggleDictation: () -> Unit,
+    dictationPhase: DictationPhase,
+    dictationProblem: String?,
+    dictation: DictationControls,
     attachment: PendingAttachmentUi? = null,
     attachmentError: com.omnix.assistant.domain.files.FileTextExtractor.Reason? = null,
     attachmentProcessing: AttachmentWork? = null,
@@ -1368,8 +1412,6 @@ private fun ChatComposer(
     imageId: String? = null,
     imageProcessing: Boolean = false,
     imageError: com.omnix.assistant.domain.files.ChatImageRules.Reject? = null,
-    onPickPhoto: () -> Unit = {},
-    onTakePhoto: () -> Unit = {},
     onClearImage: () -> Unit = {},
     editingMessageId: Long? = null,
     onCancelEditing: () -> Unit = {},
@@ -1394,11 +1436,14 @@ private fun ChatComposer(
         }
     }
     val hasText = text.isNotBlank() || attachment != null || imageId != null
-    var attachMenuOpen by remember { mutableStateOf(false) }
-    val attachLabel = stringResource(R.string.omnix_chat_attach)
-    val dictationLabel = stringResource(
-        if (isDictating) R.string.omnix_chat_dictation_stop else R.string.omnix_chat_dictation_start
-    )
+    val motion = OmnixTheme.motion
+    val room = motion.snappy.spec(IntSize.VisibilityThreshold)
+    val dictating = dictationPhase != DictationPhase.OFF
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(dictating) {
+        // Клавиатура голосу не нужна: без неё видна переписка.
+        if (dictating) focusManager.clearFocus()
+    }
 
     Column(modifier = Modifier.fillMaxWidth()) {
     OmnixPresence(editingMessageId) { EditingStrip(onCancel = onCancelEditing) }
@@ -1406,7 +1451,8 @@ private fun ChatComposer(
     OmnixMorph(Triple(attachment, attachmentError, attachmentProcessing)) { (file, error, processing) ->
         AttachmentStrip(file, error, processing, onClearAttachment)
     }
-    Row(
+    OmnixPresence(dictationProblem) { ComposerProblem(it) }
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 10.dp)
@@ -1414,18 +1460,18 @@ private fun ChatComposer(
             .clip(ComposerShape)
             .background(colors.surface)
             .border(BorderStroke(1.dp, colors.border), ComposerShape)
-            .padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.Bottom
+            .padding(6.dp)
     ) {
+    Row(verticalAlignment = Alignment.Bottom) {
         Box(
             modifier = Modifier
                 .weight(1f)
-                .padding(top = 8.dp, bottom = 8.dp),
+                .padding(start = 12.dp, end = if (dictating) 12.dp else 0.dp, top = 8.dp, bottom = 8.dp),
             contentAlignment = Alignment.CenterStart
         ) {
             if (field.text.isEmpty()) {
                 Text(
-                    text = stringResource(R.string.omnix_chat_input_hint),
+                    text = stringResource(if (dictating) R.string.omnix_chat_dictation_hint else R.string.omnix_chat_input_hint),
                     style = FieldText,
                     color = colors.textTertiary,
                     maxLines = 1,
@@ -1443,6 +1489,7 @@ private fun ChatComposer(
                     }
                 },
                 singleLine = false,
+                readOnly = dictating,
                 textStyle = FieldText.copy(color = colors.textPrimary),
                 cursorBrush = SolidColor(colors.textPrimary),
                 keyboardOptions = KeyboardOptions(
@@ -1458,84 +1505,66 @@ private fun ChatComposer(
             )
         }
 
-        // Скрепка: меню «Файл / Фото из галереи / Снимок»; выбранное уйдёт со следующим сообщением.
-        Box(
-            modifier = Modifier
-                .omnixTap(pressedScale = 0.86f) { attachMenuOpen = true }
-                .size(40.dp)
-                .clearAndSetSemantics {
-                    contentDescription = attachLabel
-                    role = Role.Button
-                },
-            contentAlignment = Alignment.Center
+        AnimatedVisibility(
+            visible = !dictating,
+            enter = motion.pop() + expandHorizontally(room, expandFrom = Alignment.Start, clip = false),
+            exit = motion.unpop() + shrinkHorizontally(room, shrinkTowards = Alignment.Start, clip = false)
         ) {
-            Icon(
-                imageVector = Icons.Outlined.AttachFile,
-                contentDescription = null,
-                tint = colors.textSecondary,
-                modifier = Modifier.size(22.dp)
-            )
-            androidx.compose.material3.DropdownMenu(
-                expanded = attachMenuOpen,
-                onDismissRequest = { attachMenuOpen = false }
-            ) {
-                androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(stringResource(R.string.omnix_chat_attach_file)) },
-                    leadingIcon = { Icon(Icons.Outlined.Description, contentDescription = null) },
-                    onClick = {
-                        attachMenuOpen = false
-                        onAttach()
-                    }
-                )
-                androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(stringResource(R.string.omnix_chat_attach_photo)) },
-                    leadingIcon = { Icon(Icons.Outlined.Image, contentDescription = null) },
-                    onClick = {
-                        attachMenuOpen = false
-                        onPickPhoto()
-                    }
-                )
-                androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(stringResource(R.string.omnix_chat_attach_camera)) },
-                    leadingIcon = { Icon(Icons.Outlined.PhotoCamera, contentDescription = null) },
-                    onClick = {
-                        attachMenuOpen = false
-                        onTakePhoto()
-                    }
+            Row(verticalAlignment = Alignment.Bottom) {
+                AttachButton(onAttach)
+                MicButton(onClick = dictation.onStart)
+                SendButton(
+                    visible = hasText || isSending,
+                    sending = isSending,
+                    onClick = if (isSending) onStop else onSend
                 )
             }
         }
+    }
+    OmnixPresence(dictationPhase.takeIf { dictating }) { phase -> DictationBar(phase, dictation) }
+    }
+    }
+}
 
-        // Диктовка: текст дописывается в поле, отправляет пользователь.
-        val change = tween<Color>(OmnixTheme.motion.contentFadeMs)
-        val micFill by animateColorAsState(if (isDictating) colors.accentBrandSoft else colors.actionPrimary, change, label = "omnixMicFill")
-        val micInk by animateColorAsState(if (isDictating) colors.accentBrand else colors.onActionPrimary, change, label = "omnixMicInk")
-        Box(
-            modifier = Modifier
-                .omnixBreathe(isDictating)
-                .omnixTap(onClick = onToggleDictation)
-                .size(40.dp)
-                .drawBehind { drawRect(micFill) }
-                .clearAndSetSemantics {
-                    contentDescription = dictationLabel
-                    role = Role.Button
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = OmnixMicLineIcon,
-                contentDescription = null,
-                tint = micInk,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-
-        SendButton(
-            visible = hasText || isSending,
-            sending = isSending,
-            onClick = if (isSending) onStop else onSend
+/** Скрепка: открывает [ChatAttachSheet]; выбранное уйдёт со следующим сообщением. */
+@Composable
+private fun AttachButton(onClick: () -> Unit) {
+    val attachLabel = stringResource(R.string.omnix_chat_attach)
+    Box(
+        modifier = Modifier
+            .omnixTap(pressedScale = 0.86f, onClick = onClick)
+            .size(40.dp)
+            .clearAndSetSemantics {
+                contentDescription = attachLabel
+                role = Role.Button
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = OmnixPaperclipLineIcon,
+            contentDescription = null,
+            tint = OmnixTheme.colors.textSecondary,
+            modifier = Modifier.size(22.dp)
         )
     }
+}
+
+@Composable
+private fun MicButton(onClick: () -> Unit) {
+    val colors = OmnixTheme.colors
+    val label = stringResource(R.string.omnix_chat_dictation_start)
+    Box(
+        modifier = Modifier
+            .omnixTap(onClick = onClick)
+            .size(40.dp)
+            .background(colors.actionPrimary)
+            .clearAndSetSemantics {
+                contentDescription = label
+                role = Role.Button
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(OmnixMicLineIcon, contentDescription = null, tint = colors.onActionPrimary, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -1709,8 +1738,8 @@ private fun AttachmentStrip(
             modifier = Modifier.padding(start = 20.dp, top = 6.dp)
         )
     } else if (error != null) {
-        Text(
-            text = stringResource(
+        ComposerProblem(
+            stringResource(
                 when (error) {
                     com.omnix.assistant.domain.files.FileTextExtractor.Reason.TOO_LARGE -> R.string.omnix_chat_attach_too_large
                     com.omnix.assistant.domain.files.FileTextExtractor.Reason.UNSUPPORTED -> R.string.omnix_chat_attach_unsupported
@@ -1719,19 +1748,28 @@ private fun AttachmentStrip(
                     com.omnix.assistant.domain.files.FileTextExtractor.Reason.TRANSCRIPTION_FAILED ->
                         R.string.omnix_chat_attach_transcription_failed
                 }
-            ),
-            style = FieldText.copy(fontSize = 14.sp, lineHeight = 20.sp),
-            color = colors.stateError,
-            softWrap = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 6.dp)
-                .clip(ErrorShape)
-                .background(colors.surface)
-                .border(BorderStroke(1.dp, colors.stateError.copy(alpha = 0.4f)), ErrorShape)
-                .padding(horizontal = 14.dp, vertical = 10.dp)
+            )
         )
     }
+}
+
+/** Над полем ввода: файл, фото или голос не получились, и почему. */
+@Composable
+private fun ComposerProblem(text: String) {
+    val colors = OmnixTheme.colors
+    Text(
+        text = text,
+        style = FieldText.copy(fontSize = 14.sp, lineHeight = 20.sp),
+        color = colors.stateError,
+        softWrap = true,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 6.dp)
+            .clip(ErrorShape)
+            .background(colors.surface)
+            .border(BorderStroke(1.dp, colors.stateError.copy(alpha = 0.4f)), ErrorShape)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    )
 }
 
 /** Поле ввода чата; в боковом меню есть второе поле — поиск. */
@@ -1926,24 +1964,14 @@ private fun ImageStrip(
             modifier = Modifier.padding(start = 20.dp, top = 6.dp)
         )
     } else if (error != null) {
-        Text(
-            text = stringResource(
+        ComposerProblem(
+            stringResource(
                 when (error) {
                     com.omnix.assistant.domain.files.ChatImageRules.Reject.UNSUPPORTED -> R.string.omnix_chat_image_unsupported
                     com.omnix.assistant.domain.files.ChatImageRules.Reject.TOO_LARGE -> R.string.omnix_chat_image_too_large
                     com.omnix.assistant.domain.files.ChatImageRules.Reject.UNREADABLE -> R.string.omnix_chat_image_unreadable
                 }
-            ),
-            style = FieldText.copy(fontSize = 14.sp, lineHeight = 20.sp),
-            color = colors.stateError,
-            softWrap = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 6.dp)
-                .clip(ErrorShape)
-                .background(colors.surface)
-                .border(BorderStroke(1.dp, colors.stateError.copy(alpha = 0.4f)), ErrorShape)
-                .padding(horizontal = 14.dp, vertical = 10.dp)
+            )
         )
     }
 }

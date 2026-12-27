@@ -46,6 +46,9 @@ interface ContextualCloudAIClient {
         /** OBSERVABILITY: сквозной request id; пусто = OmnixApiClient сгенерирует omx-id. */
         requestId: String = ""
     ): Resource<String>
+
+    /** Открывает соединение заранее; текста человека не отправляет. */
+    fun warmUp() = Unit
 }
 
 @Singleton
@@ -60,6 +63,8 @@ class OmnixApiAiClient @Inject constructor(
     private val documentSource: com.omnix.assistant.domain.files.ChatDocumentSource =
         com.omnix.assistant.domain.files.ChatDocumentSource.NONE
 ) : AIClient, ContextualCloudAIClient {
+
+    override fun warmUp() = apiClient.warmUp()
 
     override suspend fun complete(
         prompt: String,

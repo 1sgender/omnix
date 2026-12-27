@@ -25,6 +25,15 @@ package com.omnix.assistant.agent.tools.device
 object BackgroundLaunchPolicy {
     private const val FIRST_RESTRICTED_SDK = 29
 
+    /** Столько ждём, пока есть другой путь: быстрее попробовать его, чем стоять. */
+    private const val NEXT_ROUTE_MS = 2_000L
+
+    /** Столько ждём на последнем пути: тяжёлое приложение на слабом телефоне появляется не сразу. */
+    private const val LAST_ROUTE_MS = 8_000L
+
+    /** Время инструменту, который открывает чужой экран: оба пути целиком и запас на поиск приложения. */
+    const val BUDGET_MS = NEXT_ROUTE_MS + LAST_ROUTE_MS + 2_000L
+
     enum class Route { DIRECT, ACCESSIBILITY, OVERLAY }
 
     /** Удалось ли убедиться, что нужное приложение действительно вышло на экран. */
@@ -44,6 +53,9 @@ object BackgroundLaunchPolicy {
             if (canDrawOverlays) add(Route.OVERLAY)
         }
     }
+
+    /** Сколько ждать приложение на экране, прежде чем считать путь [route] закрытым. */
+    fun waitMs(plan: List<Route>, route: Route): Long = if (route == plan.lastOrNull()) LAST_ROUTE_MS else NEXT_ROUTE_MS
 
     /**
      * Что делать после попытки. Прямой запуск не проверяем (видимое окно —

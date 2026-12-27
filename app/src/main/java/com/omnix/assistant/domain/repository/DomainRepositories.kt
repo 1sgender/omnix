@@ -53,6 +53,9 @@ interface AIRepository {
         /** OBSERVABILITY: сквозной id (`omx_…`); пусто = реализация сгенерирует свой. */
         requestId: String = ""
     ): Resource<String>
+
+    /** Открывает соединение с сервером заранее, пока человек ещё говорит или печатает. */
+    fun warmUp() = Unit
 }
 
 interface SettingsRepository {

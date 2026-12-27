@@ -4,6 +4,7 @@ import com.omnix.assistant.agent.memory.v2.MemoryPrivacy
 import com.omnix.assistant.agent.memory.v2.MemoryText
 import com.omnix.assistant.agent.memory.v2.Predicates
 import com.omnix.assistant.agent.memory.v2.Sensitivity
+import com.omnix.assistant.domain.chat.SmallTalk
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -110,6 +111,8 @@ class SaidMemory(
      * @param about по чему искать: для «а где он жил раньше?» — вместе с прошлым вопросом.
      */
     suspend fun recall(question: String, skip: Set<Long>, cloud: RecallBudget, local: RecallBudget, about: String = question): SaidExcerpts {
+        // На «привет» вспоминать нечего: иначе находится любая старая реплика с этим словом.
+        if (SmallTalk.isOnly(question)) return SaidExcerpts()
         val asked = RecallQuestion.of(question).asksToRecall
         val floor = if (asked) ASKED_RELEVANCE else HINT_RELEVANCE
         val found = search(about).asSequence().filter { it.segment.turn.id !in skip && it.relevance >= floor }.take(BEST).toList()

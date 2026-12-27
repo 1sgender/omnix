@@ -10,6 +10,7 @@ import com.omnix.assistant.agent.core.CapabilityAwareTool
 import com.omnix.assistant.agent.core.ToolCategory
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.model.ToolRisk
+import com.omnix.assistant.agent.tools.device.BackgroundLaunchPolicy
 import com.omnix.assistant.agent.tools.device.ScreenLauncher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.json.*
@@ -28,6 +29,7 @@ class LocationNavigationTool @Inject constructor(
     override val riskLevel: ToolRisk = ToolRisk.LOW
     override val isOffline: Boolean = false
     override val requiresForeground: Boolean = true
+    override val executionTimeoutMs: Long = BackgroundLaunchPolicy.BUDGET_MS
 
     // Открытие карт не требует разрешения на локацию (её запрашивает само
     // навигационное приложение), поэтому листовых гейтов нет — группа

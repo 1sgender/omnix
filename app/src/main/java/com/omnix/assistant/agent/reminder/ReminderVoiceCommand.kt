@@ -147,7 +147,7 @@ object ReminderVoiceCommand {
         return null
     }
 
-    private fun normalize(text: String): String = text.lowercase()
+    internal fun normalize(text: String): String = text.lowercase()
         .replace(APOSTROPHES, "")
         .replace(PUNCTUATION, " ")
         .replace(SPACES, " ")
@@ -170,7 +170,7 @@ object ReminderVoiceCommand {
     )
 
     /** Слова вокруг, с которыми это всё ещё просьба показать, а не поставить или убрать. */
-    private val LIST_FILLER = setOf(
+    internal val LIST_FILLER = setOf(
         "покажи", "покажите", "назови", "перечисли", "прочитай", "скажи", "расскажи", "какие", "сколько", "есть", "ли",
         "у", "меня", "мне", "мои", "моих", "все", "всё", "список", "всех", "стоят", "стоит", "поставлены", "поставлено",
         "запланированы", "запланировано", "активные", "ближайшие", "сейчас", "сегодня", "завтра", "на", "неделю", "эту",

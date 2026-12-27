@@ -50,6 +50,19 @@ class SaidMemoryTest {
         assertEquals("", recall("Сколько будет два плюс два?").cloud)
     }
 
+    /** Скриншот 26.12: на «привет» нашлось старое «напиши Осману привет, я приду», и модель ответила им. */
+    @Test
+    fun `a greeting does not bring back an old message`() = runTest {
+        say("Напиши Осману привет, я приду")
+        say("Мой брат живёт в Мары")
+        for (greeting in listOf("привет", "Привет!", "Омни, привет", "привет, как дела?", "salam", "спасибо")) {
+            assertEquals(greeting, SaidExcerpts(), recall(greeting))
+        }
+        val found = recall("Привет, где живёт мой брат?").cloud
+        assertTrue(found, found.contains("Мары") && !found.contains("Осману"))
+        assertTrue(recall("Что я писал Осману?").cloud.contains("я приду"))
+    }
+
     @Test
     fun `a question about him is searched with the question before it`() = runTest {
         say("Мой брат раньше жил в Мары")

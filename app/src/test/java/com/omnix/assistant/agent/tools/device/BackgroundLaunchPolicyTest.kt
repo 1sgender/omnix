@@ -58,6 +58,18 @@ class BackgroundLaunchPolicyTest {
         assertEquals(Step.DONE, BackgroundLaunchPolicy.afterAttempt(Route.DIRECT, Verification.NOT_CONFIRMED))
     }
 
+    /** «Не могу открыть» через две секунды — неправда, если приложение просто долго запускается. */
+    @Test
+    fun `last route waits for a slow app and the earlier one gives way quickly`() {
+        val both = listOf(Route.ACCESSIBILITY, Route.OVERLAY)
+        val quick = BackgroundLaunchPolicy.waitMs(both, Route.ACCESSIBILITY)
+        val patient = BackgroundLaunchPolicy.waitMs(both, Route.OVERLAY)
+
+        assertTrue("$quick < $patient", quick < patient)
+        assertEquals(patient, BackgroundLaunchPolicy.waitMs(listOf(Route.ACCESSIBILITY), Route.ACCESSIBILITY))
+        assertTrue("инструмент оборвут раньше, чем он дождётся", quick + patient < BackgroundLaunchPolicy.BUDGET_MS)
+    }
+
     @Test
     fun `overlay launch without any way to verify counts as done`() {
         assertEquals(Step.DONE, BackgroundLaunchPolicy.afterAttempt(Route.OVERLAY, Verification.UNKNOWN))

@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -55,6 +56,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.coerceIn
@@ -153,12 +155,14 @@ fun HomeScreen(
             compactLogo -> (maxHeight * 0.36f).coerceIn(LOGO_COMPACT_MIN, LOGO_COMPACT_MAX)
             else -> (maxHeight * 0.44f).coerceIn(LOGO_MIN, LOGO_MAX)
         }
-        val logoSize by animateDpAsState(
+        // Размеры читаются при раскладке, а не при сборке: иначе весь экран пересобирался на
+        // каждый кадр, пока логотип растёт, — а растёт он как раз в момент вызова OMNIX.
+        val logoSize = animateDpAsState(
             targetValue = targetLogo,
             animationSpec = motion.smooth.spec(Dp.VisibilityThreshold),
             label = "home_logo_size"
         )
-        val messageGap by animateDpAsState(
+        val messageGap = animateDpAsState(
             targetValue = if (message) 10.dp else 0.dp,
             animationSpec = motion.smooth.spec(Dp.VisibilityThreshold),
             label = "home_message_gap"
@@ -180,7 +184,7 @@ fun HomeScreen(
 
             Spacer(Modifier.weight(1f))
 
-            PowerLogo(state = state, size = logoSize, onTap = onLogoTap)
+            PowerLogo(state = state, size = { logoSize.value }, onTap = onLogoTap)
 
             Spacer(Modifier.height(12.dp))
 
@@ -238,7 +242,10 @@ fun HomeScreen(
             }
 
             Spacer(Modifier.weight(0.8f))
-            Spacer(Modifier.height(messageGap))
+            Spacer(Modifier.layout { measurable, constraints ->
+                val gap = measurable.measure(constraints)
+                layout(gap.width, messageGap.value.roundToPx()) { gap.place(0, 0) }
+            })
 
             AnimatedVisibility(
                 visible = showCards,
@@ -333,6 +340,8 @@ private fun HomeHeader(
     }
 }
 
+private val SILENCE: () -> Float = { 0f }
+
 private val OmnixPhase.isHearing: Boolean
     get() = this is OmnixPhase.Listening || this is OmnixPhase.Recognizing
 
@@ -344,7 +353,7 @@ private val OmnixPhase.isHearing: Boolean
  * speaks.
  */
 @Composable
-internal fun PowerLogo(state: OmnixUiState, size: Dp, onTap: () -> Unit) {
+internal fun PowerLogo(state: OmnixUiState, size: () -> Dp, onTap: () -> Unit) {
     val colors = OmnixTheme.colors
     val motion = OmnixTheme.motion
     val reduced = OmnixTheme.reducedMotion
@@ -358,7 +367,7 @@ internal fun PowerLogo(state: OmnixUiState, size: Dp, onTap: () -> Unit) {
     )
     val busy = power == AssistantPower.STARTING || power == AssistantPower.STOPPING
     val mode = markMode(power, state.phase)
-    val level = if (state.phase.isHearing) state.audioLevel else 0f
+    val level = if (state.phase.isHearing) state.audioLevel else SILENCE
 
     val onLabel = stringResource(R.string.omnix_home_power_on_state)
     val offLabel = stringResource(R.string.omnix_home_power_off_state)
@@ -367,7 +376,11 @@ internal fun PowerLogo(state: OmnixUiState, size: Dp, onTap: () -> Unit) {
 
     Box(
         modifier = Modifier
-            .size(size)
+            .layout { measurable, _ ->
+                val side = size().roundToPx()
+                val logo = measurable.measure(Constraints.fixed(side, side))
+                layout(side, side) { logo.place(0, 0) }
+            }
             .omnixPressScale(interaction)
             .clip(CircleShape)
             .clickable(interactionSource = interaction, indication = null, enabled = !busy, onClick = onTap)

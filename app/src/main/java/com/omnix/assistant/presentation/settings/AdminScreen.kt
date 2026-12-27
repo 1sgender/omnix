@@ -19,7 +19,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.omnix.assistant.BuildConfig
 import com.omnix.assistant.R
 import com.omnix.assistant.presentation.components.OmnixCheckLineIcon
-import com.omnix.assistant.presentation.components.OmnixComputerLineIcon
 import com.omnix.assistant.presentation.components.OmnixEyeLineIcon
 import com.omnix.assistant.presentation.components.OmnixIconButton
 import com.omnix.assistant.presentation.components.OmnixInfoLineIcon
@@ -100,7 +99,6 @@ internal fun AdminScreen(
 private fun AdminPages(onOpen: (OmnixDestination) -> Unit) {
     val pages = listOf(
         Triple(OmnixMemoryLineIcon, R.string.omnix_me_row_memory, OmnixDestination.Memory),
-        Triple(OmnixComputerLineIcon, R.string.omnix_pc_title, OmnixDestination.SettingsSection(SECTION_COMPUTER)),
         Triple(OmnixOnDeviceLineIcon, R.string.omnix_offline_title, OmnixDestination.SettingsSection(SECTION_OFFLINE_SPEECH)),
         Triple(OmnixSparkLineIcon, R.string.omnix_ai_title, OmnixDestination.SettingsSection(SECTION_ANSWER_STYLE)),
         Triple(OmnixCheckLineIcon, R.string.omnix_confirmations_title, OmnixDestination.Confirmations),

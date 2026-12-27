@@ -133,7 +133,8 @@ class ChatViewModelPrivacyConsentTest {
                     privacyLevel = any(),
                     cloudExplicitlyAllowed = capture(flags),
                     originTimestampMs = any(),
-                    requestId = any()
+                    requestId = any(),
+                    onSentence = any()
                 )
             } coAnswers {
                 sendCalls++
@@ -180,7 +181,7 @@ class ChatViewModelPrivacyConsentTest {
 
         var sendCalls = 0
         coEvery {
-            sendPrompt.invoke(any(), any(), any(), any(), any(), any())
+            sendPrompt.invoke(any(), any(), any(), any(), any(), any(), any())
         } coAnswers {
             sendCalls++
             Resource.NeedsConsent(
@@ -245,11 +246,11 @@ class ChatViewModelPrivacyConsentTest {
         val vm = createViewModel()
         advanceUntilIdle()
 
-        vm.toggleVoiceDictation()
+        vm.dictation.start()
         speech.value = SpeechRecognitionEvent.FinalResult("напиши сообщение сердару")
         advanceUntilIdle()
 
-        assertEquals("напиши сообщение сердару", vm.uiState.value.inputText)
+        assertEquals("Напиши сообщение сердару", vm.uiState.value.inputText)
         assertFalse(vm.uiState.value.isVoiceDictating)
         coVerify(exactly = 0) {
             sendPrompt.invoke(

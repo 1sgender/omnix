@@ -9,6 +9,7 @@ import com.omnix.assistant.agent.fast.FastCommandRouter
 import com.omnix.assistant.agent.fast.FastRouteResult
 import com.omnix.assistant.agent.fast.MEMORY_IS_NOT_DELETED
 import com.omnix.assistant.agent.fast.SmsDialogManager
+import com.omnix.assistant.agent.fast.SpokenRequest
 import com.omnix.assistant.agent.journal.JournalStorage
 import com.omnix.assistant.agent.journal.JournalStore
 import com.omnix.assistant.agent.journal.JournalVoiceCommand
@@ -41,6 +42,7 @@ import com.omnix.assistant.data.remote.NetworkErrorMessages
 import com.omnix.assistant.domain.chat.FollowUp
 import com.omnix.assistant.domain.files.ChatAttachmentCodec
 import com.omnix.assistant.domain.files.ChatImageCodec
+import com.omnix.assistant.domain.models.MessageRole
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -139,12 +141,81 @@ class ExecutionDecisionEngine @Inject constructor(
         val verdict = CompletableDeferred<CommandVerdict?>()
 
         fun isFor(phrase: String, action: String) = action == this.action && wordsOf(phrase) == words
-
-        /** Распознавание под конец меняет заглавные буквы и точки — фраза от этого не другая. */
-        private fun wordsOf(phrase: String) = phrase.lowercase().split(NOT_IN_WORD).filter { it.isNotEmpty() }
     }
 
     private val earlyCheck = AtomicReference<EarlyCheck?>(null)
+
+    /** Ответ, который облако готовит во время паузы после вопроса. */
+    private class EarlyAnswer(val request: ExecutionRequest, private val askedAtMs: Long) {
+        val reply = CompletableDeferred<Resource<String>?>()
+
+        /** Тот же вопрос с той же историей и памятью: другой ответ облако бы и не дало. */
+        fun isFor(other: ExecutionRequest, nowMs: Long) =
+            nowMs - askedAtMs < EARLY_ANSWER_TTL_MS &&
+                wordsOf(other.text) == wordsOf(request.text) &&
+                other.source == request.source &&
+                other.requiresWeb == request.requiresWeb &&
+                other.effectivePrivacyLevel == request.effectivePrivacyLevel &&
+                other.memoryContext == request.memoryContext &&
+                other.history.map { it.role to it.text } == request.history.map { it.role to it.text }
+    }
+
+    private val earlyAnswer = AtomicReference<EarlyAnswer?>(null)
+
+    /** Человек начал говорить или печатать: то, чем будем отвечать, готовится сейчас. */
+    suspend fun getReady(source: RequestSource) {
+        val choice = modelChoice.current()
+        if (choice != AiModelChoice.ON_DEVICE && cloudAi.isAvailableFor(source)) cloudAi.warmUp()
+        else if (!choice.cloudOnly) localAi.getReady()
+    }
+
+    /** OMNIX спросил, что написать или кому: следующая фраза — текст человека, торопить его нельзя. */
+    fun expectsDictation(): Boolean = messageStore.peekReplyDialog() != null || smsDialog.isWaiting() || autoChat.isAsking()
+
+    /**
+     * Вопрос похож на законченный, но человек ещё может его продолжить: облако отвечает, пока идёт
+     * пауза (26.12). Ответ ждёт в [readyAnswer] — здесь ничего не звучит и не выполняется; скажут
+     * дальше другое, и он не пригодится. Заранее уходит только то, что и так ушло бы в облако.
+     */
+    suspend fun prepareAnswer(request: ExecutionRequest) {
+        val choice = modelChoice.current()
+        val cloudAnswers = choice.cloudOnly || choice == AiModelChoice.AUTO && config.autoPrefersCloud
+        if (!cloudAnswers || !request.isCloudAllowed || !cloudAi.isAvailableFor(request.source) || !isTalk(request)) return
+        val early = EarlyAnswer(request, latency.nowMs())
+        earlyAnswer.set(early)
+        try {
+            early.reply.complete(cloudAi.complete(request))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "early answer failed: ${e.javaClass.simpleName}")
+        } finally {
+            // Отменили или не вышло — спросим, когда человек договорит.
+            early.reply.complete(null)
+        }
+    }
+
+    /** Фразу не возьмут ни правила, ни начатый диалог: на неё ответит ИИ. */
+    private fun isTalk(request: ExecutionRequest): Boolean {
+        val text = CommandText.normalize(request.text)
+        if (text.isBlank() || clarificationPrompt(request.text) != null) return false
+        if (expectsDictation() || autoChat.active || journal.peekPromise() != null) return false
+        val rules = AutoChatCommand.parse(text) != null || JournalVoiceCommand.parse(text) != null ||
+            PcCommand.isAboutPc(text) || PcCommand.parse(text) != null ||
+            listOf(text, CommandFuzzy.correct(text)).any { MessengerVoiceCommand.parse(it) != null } ||
+            fastCommandRouter.route(text) is FastRouteResult.HandledLocally
+        return !rules && agentExecutor.planFor(request) == null
+    }
+
+    /** Ответ, приготовленный во время паузы, — один раз и только на тот же вопрос. */
+    private suspend fun readyAnswer(request: ExecutionRequest): Resource<String>? {
+        val early = earlyAnswer.get()?.takeIf { it.isFor(request, latency.nowMs()) } ?: return null
+        earlyAnswer.compareAndSet(early, null)
+        val reply = early.reply.await() as? Resource.Success
+        Log.i(TAG, "route=CLOUD_AI early=${if (reply != null) "USED" else "FAILED"}")
+        if (reply != null) cloudAi.onPreparedAnswerUsed(early.request.requestId, request.requestId)
+        return reply
+    }
 
     /**
      * Человек ещё может говорить, но фраза уже похожа на законченную команду: спрашиваем ИИ сразу,
@@ -187,6 +258,9 @@ class ExecutionDecisionEngine @Inject constructor(
         private val PHONE_TOOLS = listOf("device.", "system.")
         private const val FORGET_TOOL = "memory.forget"
 
+        /** Столько букв бывает у обрывка фразы: «та», «угу», «ну». */
+        private const val SCRAP_LETTERS = 3
+
         /** Исходы инструментов, о которых OMNIX сообщает обычным ответом, а не ошибкой. */
         val CONVERSATIONAL_TOOL_OUTCOMES = setOf(
             "APP_NOT_INSTALLED", "AMBIGUOUS_APP", "APP_UNKNOWN", "MISSING_PARAM",
@@ -195,6 +269,12 @@ class ExecutionDecisionEngine @Inject constructor(
 
         private const val TAG = "DecisionEngine"
         private val NOT_IN_WORD = Regex("[^\\p{L}\\p{N}%+-]+")
+
+        /** Распознавание под конец меняет заглавные буквы и точки — фраза от этого не другая. */
+        private fun wordsOf(phrase: String) = phrase.lowercase().split(NOT_IN_WORD).filter { it.isNotEmpty() }
+
+        /** Дольше пауза не длится: такой ответ приготовлен к другому разговору. */
+        private const val EARLY_ANSWER_TTL_MS = 15_000L
 
         private const val JOURNAL_PREVIEW_CHARS = 60
 
@@ -452,7 +532,10 @@ class ExecutionDecisionEngine @Inject constructor(
         // Без облака (нет сети или выбрано «На телефоне») опечатку в команде исправляет модель
         // на телефоне, и команда идёт по исправленной фразе (17.12: «ошибся на букву — команда
         // не выполнилась»). С облаком опечатки понимает облачная модель.
-        if (modelChoice.current() == AiModelChoice.ON_DEVICE || !cloudAi.isAvailableFor(request.source)) {
+        // В вопросе исправлять нечего: модель читала его дважды, и ответ ждали вдвое дольше (26.12).
+        if ((modelChoice.current() == AiModelChoice.ON_DEVICE || !cloudAi.isAvailableFor(request.source)) &&
+            SpokenRequest.kindOf(request.text) == null
+        ) {
             repairedCommand(command, decidedAt)?.let { return it }
         }
 
@@ -1039,6 +1122,18 @@ class ExecutionDecisionEngine @Inject constructor(
     // =====================================================================
     // PRIORITY 3 — Cloud AI (+ privacy gate)
     // =====================================================================
+    /**
+     * Из сказанного вслух расслышан один обрывок. ИИ угадывает по нему действие: «та» он принял
+     * за «включи музыку» (26.12). Известные короткие команды до ИИ не доходят, а короткий ответ
+     * на вопрос самого OMNIX («Включить?» — «да») обрывком не считается.
+     */
+    private fun isScrap(request: ExecutionRequest): Boolean {
+        if (request.source != RequestSource.VOICE || request.text.any(Char::isDigit)) return false
+        if (request.text.count(Char::isLetter) > SCRAP_LETTERS) return false
+        val asked = request.history.lastOrNull { it.role == MessageRole.ASSISTANT }?.text ?: return true
+        return '?' !in asked || asked == texts.local(ApiErrorTexts.Local.HEARD_ONLY_A_SCRAP)
+    }
+
     private suspend fun runCloud(
         request: ExecutionRequest,
         routing: CommandRoutingResult,
@@ -1124,6 +1219,10 @@ class ExecutionDecisionEngine @Inject constructor(
                 llmPlan?.let { plan -> messengerCheck.refusal(request.text, plan.steps.map { it.toolCall.toolId }) }?.let { why ->
                     Log.i(TAG, "route=BLOCKED reason=MESSENGER_CANNOT_WRITE")
                     return messengerText(request, why)
+                }
+                if (llmPlan != null && isScrap(request)) {
+                    Log.i(TAG, "route=BLOCKED reason=ONLY_A_SCRAP_WAS_HEARD")
+                    return ExecutionResult.ClarificationRequired(texts.local(ApiErrorTexts.Local.HEARD_ONLY_A_SCRAP))
                 }
                 // «Сделай ярче экран на компьютере»: ИИ знает только инструменты телефона (23.12).
                 if (llmPlan != null && PcCommand.isAboutPc(request.text) &&
@@ -1287,10 +1386,11 @@ class ExecutionDecisionEngine @Inject constructor(
      * сервер, телефон сменил сеть. Ответ, который уже звучит, не повторяется.
      */
     private suspend fun askCloud(request: ExecutionRequest): Resource<String> {
+        readyAnswer(request)?.let { return it }
         val startedAt = latency.nowMs()
         val first = cloudAi.complete(request)
         val dropped = first is Resource.Error && NetworkErrorMessages.isDropped(first.exception)
-        if (!dropped || request.onSentence != null || latency.nowMs() - startedAt > DROPPED_RETRY_WINDOW_MS) return first
+        if (!dropped || request.source == RequestSource.VOICE || latency.nowMs() - startedAt > DROPPED_RETRY_WINDOW_MS) return first
         Log.w(TAG, "route=CLOUD_AI connection dropped, one retry")
         delay(DROPPED_RETRY_DELAY_MS)
         return cloudAi.complete(request)
@@ -1346,7 +1446,13 @@ class ExecutionDecisionEngine @Inject constructor(
     private suspend fun phoneAnswer(request: ExecutionRequest): String? {
         // Файл или просьба что-то сделать: модель на телефоне не справится, ждём облако.
         if (cloudOnlyTask(request) != null) return null
-        val forced = request.copy(localOnly = true, preferCloud = false, requiresWeb = false)
+        val forced = request.copy(
+            localOnly = true,
+            preferCloud = false,
+            requiresWeb = false,
+            // Отказ «без интернета гадать не буду» звучал сразу, и пришедший следом ответ облака молчал (26.12).
+            onSentence = request.onSentence?.takeUnless { LocalReplyGuard.isFactQuestion(request.text) }
+        )
         val local = try {
             localAi.tryHandle(forced)
         } catch (e: CancellationException) {

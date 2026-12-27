@@ -27,6 +27,17 @@ object CommandText {
         return t
     }
 
+    /**
+     * «Включи на моём телефоне музыку» → «включи музыку»: команда и так для этого телефона. Лишние слова
+     * мешали её узнать, и «Локально» отказывало (26.12). Вопросы («сколько памяти на телефоне») не меняются.
+     */
+    fun withoutThisPhone(q: String): String {
+        val turkic = TURKIC_PHONE.find(q)
+        if (turkic != null) return q.substring(turkic.range.last + 1)
+        if (q.endsWith('?') || !STARTS_WITH_ORDER.containsMatchIn(q)) return q
+        return q.replace(ORDER_ON_PHONE, "$1 ").replace(ON_MY_PHONE, "").replace(ON_PHONE_LAST, "").trim()
+    }
+
     private fun datesToDigits(text: String): String = DATE_WORDS.replace(text) { m ->
         val ten = m.groupValues[1].lowercase()
         val day = DAY_ORDINALS.indexOf(m.groupValues[2].lowercase().replace('ё', 'е')) + 1
@@ -50,6 +61,16 @@ object CommandText {
     }
 
     private val SPACES = Regex("\\s+")
+
+    private const val ORDER = "(?:включи|включить|выключи|выключить|отключи|поставь|запусти|открой|открыть|вруби|выруби|останови|" +
+        "сделай|убавь|прибавь|увеличь|уменьши|play|open|turn|start|stop|set)"
+    private const val AT_MINE = "(?:у\\s+меня\\s+)?"
+    private val STARTS_WITH_ORDER = Regex("^$ORDER(?!\\p{L})")
+    private val ORDER_ON_PHONE = Regex("^($ORDER)\\s+${AT_MINE}на\\s+(?:телефоне|смартфоне)\\s+")
+    private val ON_MY_PHONE =
+        Regex("\\s+$AT_MINE(?:на|в)\\s+(?:мо[её]м|этом|сво[её]м)\\s+(?:телефоне|смартфоне)(?!\\p{L})|\\s+on\\s+(?:my|this|the)\\s+phone(?!\\p{L})")
+    private val ON_PHONE_LAST = Regex("\\s+${AT_MINE}на\\s+(?:телефоне|смартфоне)$")
+    private val TURKIC_PHONE = Regex("^(?:(?:meni[ňn]|benim|mening|менің)\\s+)?(?:telefon[yui]mda|телефонымда)\\s+")
     private val LEADING_PARTICLE = Regex("^(?:(?:а|ну|так|ладно|слушай|эй)(?:[,\\s]+|$))+", RegexOption.IGNORE_CASE)
 
     private val WAKE_PREFIX = Regex(

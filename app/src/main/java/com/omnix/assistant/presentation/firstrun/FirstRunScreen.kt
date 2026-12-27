@@ -263,7 +263,7 @@ private fun TurnOnStep(
     StepBody(
         visual = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                PowerLogo(state = state, size = visualSize, onTap = onLogoTap)
+                PowerLogo(state = state, size = { visualSize }, onTap = onLogoTap)
                 Spacer(Modifier.height(16.dp))
                 HeadphonesLine(clip = state.clip, onOpenBluetooth = onOpenBluetooth)
             }

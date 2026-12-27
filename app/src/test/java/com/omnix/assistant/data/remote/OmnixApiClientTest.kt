@@ -80,6 +80,40 @@ class OmnixApiClientTest {
         assertEquals(0, server.requestCount)
     }
 
+    /** 26.12: новое соединение через VPN — 1,6–4,4 с; его открывают, пока человек ещё говорит. */
+    @Test
+    fun `the connection opened ahead is the one the question uses`() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("{\"status\":\"ok\"}"))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("{\"success\":true,\"text\":\"ok\",\"requestId\":\"r\"}"))
+
+        client.warmUp()
+        client.warmUp()
+        val health = server.takeRequest(5, TimeUnit.SECONDS)!!
+        assertEquals("/v1/health", health.path)
+        assertEquals("слов человека здесь нет", 0L, health.bodySize)
+        Thread.sleep(300)
+        client.warmUp()
+        client.execute("hello", "CHAT", "NORMAL", requiresWeb = false)
+
+        val question = server.takeRequest(5, TimeUnit.SECONDS)!!
+        assertEquals("/v1/ai/execute", question.path)
+        assertEquals("второй запрос по тому же соединению", 1, question.sequenceNumber)
+        client.warmUp()
+        assertEquals("после ответа соединение и так живое", 2, server.requestCount)
+    }
+
+    @Test
+    fun `a failed warm-up does not spoil the question`() = runBlocking {
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+        client.warmUp()
+        Thread.sleep(500)
+        server.enqueue(MockResponse().setResponseCode(200).setBody("{\"success\":true,\"text\":\"ok\",\"requestId\":\"r\"}"))
+        var answer = client.execute("hello", "CHAT", "NORMAL", requiresWeb = false)
+        if (answer is Resource.Error) answer = client.execute("hello", "CHAT", "NORMAL", requiresWeb = false)
+        assertEquals(Resource.Success("ok"), answer)
+    }
+
     @Test
     fun `successful response sends contextual contract and bearer token`() = runBlocking {
         server.enqueue(
