@@ -13,8 +13,8 @@ import com.omnix.assistant.agent.core.ToolCategory
 import com.omnix.assistant.agent.media.MediaIntent
 import com.omnix.assistant.agent.media.MediaIntentParser
 import com.omnix.assistant.agent.media.hinlen.HinlenClient
-import com.omnix.assistant.agent.media.hinlen.HinlenPlayer
-import com.omnix.assistant.agent.media.hinlen.HlPlayResult
+import com.omnix.assistant.agent.media.player.MusicPlayer
+import com.omnix.assistant.agent.media.player.MusicPlayResult
 import com.omnix.assistant.agent.media.hinlen.HlResult
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.model.ToolRisk
@@ -33,16 +33,16 @@ import javax.inject.Singleton
  *    уведомлениям). Поэтому формулировки фиксируют СДЕЛАННОЕ ДЕЙСТВИЕ
  *    («команда отправлена плееру»), а не неподтверждаемый результат
  *    («поставлена на паузу») — без Fake Success;
- *  - когда играет встроенный плеер Hiňlen ([HinlenPlayer]), команды
+ *  - когда играет встроенный плеер ([MusicPlayer]), команды
  *    идут прямо в него, и результат известен точно;
  *  - «включи музыку», когда плеер OMNIX не играет, запускает топ Hiňlen
- *    (музыка — только Hiňlen), а не системную клавишу чужому плееру.
+ *    (подборки есть только у него), а не системную клавишу чужому плееру.
  */
 @Singleton
 class MediaControlTool @Inject constructor(
     @ApplicationContext private val context: Context,
     private val client: HinlenClient,
-    private val musicPlayer: HinlenPlayer
+    private val musicPlayer: MusicPlayer
 ) : CapabilityAwareTool {
 
     override val toolId: String = "media.control"
@@ -185,7 +185,7 @@ class MediaControlTool @Inject constructor(
             is HlResult.Ok -> musicPlayer.play(top.value)
             HlResult.NoResults, HlResult.Unavailable -> null
         }
-        if (played !is HlPlayResult.Started) {
+        if (played !is MusicPlayResult.Started) {
             return ToolExecutionResult.failure(musicUnavailable(context), "MUSIC_UNAVAILABLE")
         }
         val track = played.track
@@ -235,12 +235,12 @@ class MediaControlTool @Inject constructor(
         )
     }
 
-    private fun trackChange(result: HlPlayResult?): ToolExecutionResult = when (result) {
-        is HlPlayResult.Started -> ToolExecutionResult.success(
+    private fun trackChange(result: MusicPlayResult?): ToolExecutionResult = when (result) {
+        is MusicPlayResult.Started -> ToolExecutionResult.success(
             "Играю «${result.track.title}» — ${result.track.artistLine}",
             data = buildJsonObject { put("target", "OMNIX_PLAYER") }
         )
-        is HlPlayResult.Failed -> ToolExecutionResult.failure("Не получилось включить другой трек", "MEDIA_PLAYER_ERROR")
+        is MusicPlayResult.Failed -> ToolExecutionResult.failure("Не получилось включить другой трек", "MEDIA_PLAYER_ERROR")
         null -> ToolExecutionResult.success("Очередь закончилась, музыка остановлена")
     }
 }

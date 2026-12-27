@@ -159,11 +159,11 @@ class MusicSearchTest {
     @Test
     fun `style results are mixed from every query without duplicates`() {
         fun t(id: Long, title: String) =
-            com.omnix.assistant.agent.media.hinlen.HlTrack(id, title, listOf("A"), null, "/uploads/track/$id/", null)
+            com.omnix.assistant.agent.media.player.MusicTrack(id.toString(), title, listOf("A"), null, null)
         val mixed = MusicSearchPlan.mixStyleResults(
             listOf(listOf(t(1, "One"), t(2, "Two")), listOf(t(2, "Two"), t(3, "Three")), listOf(t(4, "one"))),
             kotlin.random.Random(7)
         )
-        assertEquals(setOf(1L, 2L, 3L), mixed.map { it.id }.toSet())
+        assertEquals(setOf("1", "2", "3"), mixed.map { it.id }.toSet())
     }
 }

@@ -609,6 +609,44 @@ class OmnixApiClient @Inject constructor(
         }
     }
 
+    /** Ответ сервера как есть; что он значит, решает тот, кто спрашивал. */
+    class ServerReply(val code: Int, val body: String)
+
+    /**
+     * Короткий запрос к серверу под токеном этого телефона. null — нет активации или связи.
+     * Содержимое в журнал не пишется: в нём слова человека.
+     */
+    suspend fun post(path: String, payload: String, timeoutSeconds: Long): ServerReply? = withContext(Dispatchers.IO) {
+        val token = securityManager.getAccessToken()
+        if (!AccessTokenPolicy.isValid(token)) return@withContext null
+        val request = Request.Builder()
+            .url("$BASE_URL$path")
+            .header("Authorization", "Bearer $token")
+            .post(payload.toRequestBody(mediaType))
+            .build()
+        val call = apiHttpClient.newCall(request)
+        call.timeout().timeout(timeoutSeconds, TimeUnit.SECONDS)
+        suspendCancellableCoroutine { cont ->
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    Log.i(TAG, "$path failed | type=${e.javaClass.simpleName}")
+                    if (cont.isActive) cont.resume(null)
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    val reply = try {
+                        response.use { ServerReply(it.code, it.body?.readUtf8Bounded(MAX_RESPONSE_BYTES).orEmpty()) }
+                    } catch (_: IOException) {
+                        null
+                    }
+                    Log.i(TAG, "$path answered | http=${response.code}")
+                    if (cont.isActive) cont.resume(reply)
+                }
+            })
+        }
+    }
+
     private fun parseSearch(body: String): ServerSearchOutcome {
         val parsed = json.decodeFromString(SearchResponseDto.serializer(), body)
         val results = parsed.results.filter { it.url.isNotBlank() }

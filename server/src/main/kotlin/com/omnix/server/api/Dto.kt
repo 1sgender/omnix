@@ -242,6 +242,47 @@ data class SearchResponse(
     @SerialName("requestId") val requestId: String
 )
 
+/** Поиск песни: слова человека без «включи». */
+@Serializable
+data class MusicSearchRequest(
+    @SerialName("query") val query: String,
+    @SerialName("requestId") val requestId: String? = null
+)
+
+@Serializable
+data class MusicTrackDto(
+    @SerialName("id") val id: String,
+    @SerialName("title") val title: String,
+    @SerialName("artists") val artists: List<String>,
+    @SerialName("durationMs") val durationMs: Long? = null,
+    @SerialName("coverUrl") val coverUrl: String? = null,
+    @SerialName("thumbUrl") val thumbUrl: String? = null
+)
+
+@Serializable
+data class MusicSearchResponse(
+    /** Пустой список — песни в каталоге нет. */
+    @SerialName("tracks") val tracks: List<MusicTrackDto>,
+    @SerialName("success") val success: Boolean = true,
+    @SerialName("requestId") val requestId: String
+)
+
+@Serializable
+data class MusicLinkRequest(
+    @SerialName("trackId") val trackId: String,
+    @SerialName("requestId") val requestId: String? = null
+)
+
+/** Временная ссылка на файл: телефон играет её сразу и не хранит. */
+@Serializable
+data class MusicLinkResponse(
+    @SerialName("url") val url: String,
+    /** Длина звука по размеру файла; намного короче песни — это отрывок. */
+    @SerialName("soundMs") val soundMs: Long? = null,
+    @SerialName("success") val success: Boolean = true,
+    @SerialName("requestId") val requestId: String
+)
+
 /** Облачная модель, доступная админу для теста (см. AdminModelAccess). */
 @Serializable
 data class AdminCloudModelDto(
@@ -300,6 +341,15 @@ enum class ApiErrorCode(val httpStatus: Int, val safeMessage: String) {
     PAYLOAD_TOO_LARGE(413, "Request payload too large"),
     /** Веб-поиск не настроен или все его провайдеры недоступны: клиент уходит на запасной путь. */
     SEARCH_UNAVAILABLE(503, "Web search is not available"),
+    /** Музыка на сервере не подключена: телефон сразу идёт во второй каталог. */
+    MUSIC_DISABLED(503, "Music is not configured"),
+    /** Каталог закрыт для страны сервера: повторять скоро нет смысла. */
+    MUSIC_REGION_BLOCKED(503, "Music catalog is not available in this region"),
+    /** Одна песня закрыта, остальные могут играть. */
+    MUSIC_TRACK_UNAVAILABLE(404, "Track is not available"),
+    /** Вместо песен отдаются отрывки. */
+    MUSIC_PREVIEW_ONLY(503, "Only track previews are available"),
+    MUSIC_UNAVAILABLE(503, "Music catalog is not available"),
     CLIP_UNKNOWN(404, "Clip is not provisioned"),
     CLIP_ALREADY_PROVISIONED(409, "Clip identity is already provisioned"),
     CLIP_REVOKED(403, "Clip identity is revoked"),

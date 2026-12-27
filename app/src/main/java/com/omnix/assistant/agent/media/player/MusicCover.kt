@@ -1,7 +1,8 @@
-package com.omnix.assistant.agent.media.hinlen
+package com.omnix.assistant.agent.media.player
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import com.omnix.assistant.agent.media.hinlen.HinlenProtocol
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -10,7 +11,7 @@ import java.net.URL
  * не качает картинку по http-адресу сам, поэтому качаем её мы и отдаём готовым Bitmap.
  * Сеть — звать не из главного потока. Любая ошибка — null: без обложки музыка играет так же.
  */
-internal object HinlenCover {
+internal object MusicCover {
 
     private const val TIMEOUT_MS = 6_000
     private const val MAX_BYTES = 2 * 1024 * 1024
@@ -21,7 +22,7 @@ internal object HinlenCover {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = TIMEOUT_MS
             readTimeout = TIMEOUT_MS
-            setRequestProperty("Referer", HinlenProtocol.REFERER)
+            HinlenProtocol.headersFor(url).forEach { (name, value) -> setRequestProperty(name, value) }
         }
         try {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) return null

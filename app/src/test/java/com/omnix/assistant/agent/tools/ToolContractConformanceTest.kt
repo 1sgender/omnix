@@ -5,8 +5,9 @@ import android.media.AudioManager
 import com.omnix.assistant.agent.capability.DeviceCapabilityRegistry
 import com.omnix.assistant.agent.core.CapabilityAwareTool
 import com.omnix.assistant.agent.core.OmniTool
+import com.omnix.assistant.agent.media.SongFinder
 import com.omnix.assistant.agent.media.hinlen.HinlenClient
-import com.omnix.assistant.agent.media.hinlen.HinlenPlayer
+import com.omnix.assistant.agent.media.player.MusicPlayer
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.model.ToolExecutionStatus
 import com.omnix.assistant.agent.safety.PreflightVerdict
@@ -70,12 +71,12 @@ class ToolContractConformanceTest {
     }
 
     @Test
-    fun `hinlen music tools get a budget for network search and stream preparation`() {
+    fun `music tools get a budget for network search and stream preparation`() {
         val context = mockk<Context>(relaxed = true)
         val client = mockk<HinlenClient>(relaxed = true)
-        val player = mockk<HinlenPlayer>(relaxed = true)
+        val player = mockk<MusicPlayer>(relaxed = true)
         val musicTools: List<OmniTool> = listOf(
-            MusicSearchTool(context, client, player),
+            MusicSearchTool(context, client, mockk<SongFinder>(relaxed = true), player),
             MediaControlTool(context, client, player)
         )
         // Общие 4 с обрывали включение песни посреди подготовки HLS-потока.

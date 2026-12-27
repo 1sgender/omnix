@@ -90,10 +90,10 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.omnix.assistant.R
-import com.omnix.assistant.agent.media.hinlen.HinlenCover
-import com.omnix.assistant.agent.media.hinlen.HlPlayerState
-import com.omnix.assistant.agent.media.hinlen.HlTrack
-import com.omnix.assistant.agent.media.hinlen.MusicScreenRequest
+import com.omnix.assistant.agent.media.player.MusicCover
+import com.omnix.assistant.agent.media.player.MusicPlayerState
+import com.omnix.assistant.agent.media.player.MusicTrack
+import com.omnix.assistant.agent.media.player.MusicScreenRequest
 import com.omnix.assistant.presentation.components.OmnixChevronDownLineIcon
 import com.omnix.assistant.presentation.components.OmnixCloseLineIcon
 import com.omnix.assistant.presentation.components.OmnixMorph
@@ -119,7 +119,7 @@ import kotlinx.coroutines.withContext
  * Полноэкранный плеер поверх всего приложения (владелец 13.12: «нажимаешь на панель —
  * плеер на весь экран, максимально красиво»). Открывается из мини-плеера, уведомления и
  * карточки плеера в шторке ([MusicScreenRequest]); закрывается шевроном, «назад» или
- * свайпом вниз. Сам плеер тот же — [MusicMiniPlayerViewModel] → HinlenPlayer.
+ * свайпом вниз. Сам плеер тот же — [MusicMiniPlayerViewModel] → MusicPlayer.
  */
 @Composable
 fun MusicFullPlayerHost() {
@@ -153,7 +153,7 @@ fun MusicFullPlayerHost() {
 
 @Composable
 fun MusicFullPlayer(
-    state: HlPlayerState,
+    state: MusicPlayerState,
     positionMs: () -> Long,
     onToggle: () -> Unit,
     onNext: () -> Unit,
@@ -271,7 +271,7 @@ fun MusicFullPlayer(
 }
 
 /** Что стоит в центре плеера: по [track] видно, что трек сменился, по [index] — в какую сторону. */
-private data class Playing(val track: Long?, val index: Int, val cover: ImageBitmap?)
+private data class Playing(val track: String?, val index: Int, val cover: ImageBitmap?)
 
 /** Фон в цветах альбома: огромная размытая обложка под вуалью цвета экрана; без обложки — фирменное свечение. */
 @Composable
@@ -390,7 +390,7 @@ private fun BigCover(cover: ImageBitmap?, playing: Boolean, size: Dp) {
 }
 
 @Composable
-private fun TrackTitle(state: HlPlayerState) {
+private fun TrackTitle(state: MusicPlayerState) {
     val colors = OmnixTheme.colors
     val track = state.track
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -428,7 +428,7 @@ private fun TrackTitle(state: HlPlayerState) {
 
 /** Полоса перемотки: тонкая в покое, толще под пальцем; тап или протяжка — перемотать. */
 @Composable
-private fun SeekBar(state: HlPlayerState, positionMs: () -> Long, onSeek: (Long) -> Unit) {
+private fun SeekBar(state: MusicPlayerState, positionMs: () -> Long, onSeek: (Long) -> Unit) {
     val colors = OmnixTheme.colors
     val duration = state.durationMs
     var position by remember { mutableLongStateOf(0L) }
@@ -582,7 +582,7 @@ private fun TransportButton(icon: ImageVector, label: String, onClick: () -> Uni
 
 /** «Дальше в очереди»: следующие треки стеклянной карточкой, нажатие — сразу играть. */
 @Composable
-private fun UpNext(tracks: List<HlTrack>, firstIndex: Int, onPlayAt: (Int) -> Unit) {
+private fun UpNext(tracks: List<MusicTrack>, firstIndex: Int, onPlayAt: (Int) -> Unit) {
     val colors = OmnixTheme.colors
     Column(
         modifier = Modifier
@@ -678,7 +678,7 @@ private object QueueThumbCache {
     fun cached(url: String?): ImageBitmap? = url?.let { cache.get(it) }
 
     fun load(url: String): ImageBitmap? =
-        cache.get(url) ?: HinlenCover.load(url)?.asImageBitmap()?.also { cache.put(url, it) }
+        cache.get(url) ?: MusicCover.load(url)?.asImageBitmap()?.also { cache.put(url, it) }
 }
 
 /** Ручка и подсказка внизу: экран сворачивается свайпом вниз. */

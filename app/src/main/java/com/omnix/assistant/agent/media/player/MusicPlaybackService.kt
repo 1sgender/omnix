@@ -1,4 +1,4 @@
-package com.omnix.assistant.agent.media.hinlen
+package com.omnix.assistant.agent.media.player
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -22,18 +22,18 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * Foreground-сервис плеера Hiňlen: уведомление с кнопками
- * «назад / пауза / дальше / стоп». Сама музыка играет в [HinlenPlayer];
+ * Foreground-сервис плеера OMNIX: уведомление с кнопками
+ * «назад / пауза / дальше / стоп». Сама музыка играет в [MusicPlayer];
  * сервис держит процесс живым и рисует уведомление по состоянию плеера.
  */
 @AndroidEntryPoint
-class HinlenPlaybackService : Service() {
+class MusicPlaybackService : Service() {
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(OwnAppLocale.wrap(newBase))
     }
 
-    @Inject lateinit var player: HinlenPlayer
+    @Inject lateinit var player: MusicPlayer
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var watcher: Job? = null
@@ -78,7 +78,7 @@ class HinlenPlaybackService : Service() {
         getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
     }
 
-    private fun buildNotification(state: HlPlayerState): Notification {
+    private fun buildNotification(state: MusicPlayerState): Notification {
         val track = state.track
         // Нажатие на уведомление открывает полноэкранный плеер OMNIX.
         val open = MusicScreenRequest.pendingIntent(this) ?: PendingIntent.getActivity(
@@ -110,7 +110,7 @@ class HinlenPlaybackService : Service() {
 
     private fun action(icon: Int, title: String, action: String): Notification.Action {
         val pending = PendingIntent.getService(
-            this, action.hashCode(), Intent(this, HinlenPlaybackService::class.java).setAction(action),
+            this, action.hashCode(), Intent(this, MusicPlaybackService::class.java).setAction(action),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         return Notification.Action.Builder(

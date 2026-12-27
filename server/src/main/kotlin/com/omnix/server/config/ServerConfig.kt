@@ -162,6 +162,8 @@ data class ConcurrencyConfig(
     val maxSttInFlight: Int = 8,
     /** Одновременные /v1/search. */
     val maxSearchInFlight: Int = 16,
+    /** Одновременные /v1/music/…: зависший каталог песен не должен занять весь сервер. */
+    val maxMusicInFlight: Int = 16,
     /** Что сказать клиенту в Retry-After при отказе, секунды. */
     val busyRetryAfterSeconds: Int = 3
 ) {
@@ -170,6 +172,7 @@ data class ConcurrencyConfig(
         require(maxAiInFlight in 1..10_000) { "maxAiInFlight must be in 1..10000" }
         require(maxSttInFlight in 1..10_000) { "maxSttInFlight must be in 1..10000" }
         require(maxSearchInFlight in 1..10_000) { "maxSearchInFlight must be in 1..10000" }
+        require(maxMusicInFlight in 1..10_000) { "maxMusicInFlight must be in 1..10000" }
         require(busyRetryAfterSeconds in 1..120) { "busyRetryAfterSeconds must be in 1..120" }
     }
 }
@@ -437,6 +440,10 @@ data class ServerConfig(
     val adminAccountIds: Set<java.util.UUID> = emptySet(),
     /** V012: реестр пар OMNIX Clip (CLIP_MAX_PAIRS_PER_ACCOUNT, CLIP_PAIR_REQUIRED). */
     val clipPairs: com.omnix.server.clip.ClipPairConfig = com.omnix.server.clip.ClipPairConfig(),
+    /** Ключ Яндекс Музыки (YANDEX_MUSIC_TOKEN), один на всех; null — музыка на сервере выключена. */
+    val yandexMusicKey: com.omnix.server.music.MusicKey? = null,
+    /** Песня — это поиск и ссылка, поэтому минуты хватает и на листание очереди. */
+    val musicRateLimit: RateLimitConfig = RateLimitConfig(perMinute = 40, perDay = 1_000),
     /**
      * Токены клиентов: token → clientId.
      * В проде заменяется на БД/Secret Manager (см. AuthService).
@@ -681,6 +688,7 @@ data class ServerConfig(
                     perMinute = int("RATE_LIMIT_TRANSLATOR_PER_MINUTE", 60),
                     perDay = int("RATE_LIMIT_PER_DAY", 500)
                 ),
+                yandexMusicKey = com.omnix.server.music.MusicKey.parse(str("YANDEX_MUSIC_TOKEN")),
                 circuitBreaker = CircuitBreakerConfig(
                     failureThreshold = int("CB_FAILURE_THRESHOLD", 3),
                     openCooldownMs = long("CB_OPEN_COOLDOWN_MS", 60_000),

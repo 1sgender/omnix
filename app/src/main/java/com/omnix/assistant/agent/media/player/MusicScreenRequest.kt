@@ -1,4 +1,4 @@
-package com.omnix.assistant.agent.media.hinlen
+package com.omnix.assistant.agent.media.player
 
 import android.app.PendingIntent
 import android.content.Context
