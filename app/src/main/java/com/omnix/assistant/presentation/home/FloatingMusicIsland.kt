@@ -195,7 +195,7 @@ private fun MusicBubble(
     playing: Boolean,
     durationMs: Long,
     positionMs: () -> Long,
-    trackKey: Long?,
+    trackKey: String?,
     onTap: () -> Unit
 ) {
     val colors = OmnixTheme.colors

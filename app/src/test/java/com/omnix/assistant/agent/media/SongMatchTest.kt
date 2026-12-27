@@ -28,6 +28,8 @@ class SongMatchTest {
         assertTrue(matches("билли джин", "Billie Jean", "Michael Jackson"))
         assertTrue(matches("шейп оф ю", "Shape of You", "Ed Sheeran"))
         assertTrue(matches("титаника", "Titanic", "James Horner"))
+        assertTrue(matches("бтс динамит", "Dynamite", "BTS"))
+        assertTrue(matches("блэкпинк", "How You Like That", "BLACKPINK"))
     }
 
     @Test

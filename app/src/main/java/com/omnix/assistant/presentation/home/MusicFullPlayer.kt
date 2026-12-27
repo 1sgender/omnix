@@ -271,7 +271,7 @@ fun MusicFullPlayer(
 }
 
 /** Что стоит в центре плеера: по [track] видно, что трек сменился, по [index] — в какую сторону. */
-private data class Playing(val track: Long?, val index: Int, val cover: ImageBitmap?)
+private data class Playing(val track: String?, val index: Int, val cover: ImageBitmap?)
 
 /** Фон в цветах альбома: огромная размытая обложка под вуалью цвета экрана; без обложки — фирменное свечение. */
 @Composable
