@@ -1,0 +1,27 @@
+{
+  "id": "omnix",
+  "name": "OMNIX",
+  "version": "0.1.0",
+  "description": "Колонка отвечает голосом OMNIX: распознаёт речь и думает сервер OMNIX.",
+  "author": "1sgender",
+  "homepage": "https://github.com/1sgender/omnix",
+  "kind": "lua",
+  "main": "main.lua",
+  "api": 1,
+  "category": "assistant",
+  "icon": "icon.svg",
+  "provides": ["llm", "stt"],
+  "permissions": ["network", "storage", "timers"],
+  "network_allow": ["omnix.144.31.14.236.sslip.io"],
+  "min_core": "0.11.6",
+  "settings": [
+    {
+      "key": "code",
+      "label": "Код OMNIX",
+      "type": "password",
+      "hint": "Отдельный код для колонки. Код от телефона не подойдёт: каждый код работает на одном устройстве.",
+      "required": true
+    }
+  ],
+  "actions": [{ "id": "check", "label": "Проверить связь" }]
+}

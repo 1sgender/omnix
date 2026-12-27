@@ -8,6 +8,16 @@ versions or dates.
 The format is based on Keep a Changelog, but semantic-version release history
 must be added only when the repository owner creates an actual release.
 
+### Added (OMNIX on a Yandex Station, `tools/station`)
+
+- Дополнение для открытого проекта YaJarvis: колонка просыпается на «Омни», вопрос распознаёт и
+  обдумывает сервер OMNIX, действия колонки (свет, музыка, таймеры) вызываются по его ответу.
+  Нужен отдельный код OMNIX; сервер менять не пришлось.
+- `omni.bin`: слово «Омни» в формате колонки. Учитель: модель приложения; примеры обычной речи:
+  русская, туркменская и английская.
+- `station.yml`: дополнение и слово проверяются внутри настоящего YaJarvis закреплённой версии.
+- Нужна своя колонка с открытыми правами администратора; для продажи покупателям способ не годится.
+
 ### Changed (limits follow the cost of a question, given out in portions; Claude on paid plans)
 
 - Лимит считается по цене ответа, а не по числу вопросов. Месячный потолок на человека прежний
