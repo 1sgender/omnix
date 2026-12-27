@@ -1,5 +1,6 @@
 package com.omnix.assistant.agent.media.hinlen
 
+import com.omnix.assistant.agent.media.player.MusicTrack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -17,7 +18,8 @@ sealed interface HlResult<out T> {
     data object Unavailable : HlResult<Nothing>
 }
 
-/** Клиент API Hiňlen: поиск треков и топ. Звук играет [HinlenPlayer] по ссылке из [HinlenProtocol.streamUrl]. */
+/** Клиент API Hiňlen: поиск треков и топ. Звук играет общий плеер
+ * [com.omnix.assistant.agent.media.player.MusicPlayer] по ссылке из [HinlenProtocol.streamUrl]. */
 @Singleton
 class HinlenClient internal constructor(
     private val http: OkHttpClient,
@@ -35,7 +37,7 @@ class HinlenClient internal constructor(
         HinlenProtocol.BASE_URL
     )
 
-    suspend fun search(query: String, limit: Int = PAGE_SIZE): HlResult<List<HlTrack>> {
+    suspend fun search(query: String, limit: Int = PAGE_SIZE): HlResult<List<MusicTrack>> {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addPathSegments("api/v1/track/")
             .addQueryParameter("search", query)
@@ -61,7 +63,7 @@ class HinlenClient internal constructor(
     }
 
     /** Треки исполнителя из каталога. */
-    suspend fun artistTracks(artistId: Long, limit: Int = PAGE_SIZE): HlResult<List<HlTrack>> {
+    suspend fun artistTracks(artistId: Long, limit: Int = PAGE_SIZE): HlResult<List<MusicTrack>> {
         val url = baseUrl.toHttpUrl().newBuilder()
             .addPathSegments("api/v1/track/")
             .addQueryParameter("artist_id", artistId.toString())
@@ -76,7 +78,7 @@ class HinlenClient internal constructor(
         }
     }
 
-    suspend fun top(): HlResult<List<HlTrack>> {
+    suspend fun top(): HlResult<List<MusicTrack>> {
         val url = baseUrl.toHttpUrl().newBuilder().addPathSegments("api/v1/top-tracks/").build()
         return when (val body = get(url)) {
             is HlResult.Ok -> HinlenProtocol.playableQueue(HinlenProtocol.parseTop(body.value), TOP_SIZE)

@@ -19,6 +19,7 @@ class RequestBulkheads(private val config: ConcurrencyConfig) {
     private val ai = Semaphore(config.maxAiInFlight)
     private val stt = Semaphore(config.maxSttInFlight)
     private val search = Semaphore(config.maxSearchInFlight)
+    private val music = Semaphore(config.maxMusicInFlight)
 
     /** Занятое место; [close] освобождает его ровно один раз. */
     inner class Permit internal constructor(private val heavy: Semaphore?) : AutoCloseable {
@@ -39,6 +40,7 @@ class RequestBulkheads(private val config: ConcurrencyConfig) {
             OmnixApiHandler.PATH_EXECUTE -> ai
             OmnixApiHandler.PATH_STT -> stt
             OmnixApiHandler.PATH_SEARCH -> search
+            OmnixApiHandler.PATH_MUSIC_SEARCH, OmnixApiHandler.PATH_MUSIC_LINK -> music
             else -> null
         }
         if (heavy != null && !heavy.tryAcquire()) {

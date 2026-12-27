@@ -8,15 +8,15 @@ import com.omnix.assistant.agent.capability.OmniCapability
 import com.omnix.assistant.agent.capability.ToolCapabilityContract
 import com.omnix.assistant.agent.core.CapabilityAwareTool
 import com.omnix.assistant.agent.core.ToolCategory
-import com.omnix.assistant.agent.media.ArtistMatch
 import com.omnix.assistant.agent.media.MusicSearchPlan
 import com.omnix.assistant.agent.media.MusicStyle
+import com.omnix.assistant.agent.media.SongFinder
+import com.omnix.assistant.agent.media.SongResult
 import com.omnix.assistant.agent.media.hinlen.HinlenClient
-import com.omnix.assistant.agent.media.hinlen.HinlenPlayer
-import com.omnix.assistant.agent.media.hinlen.HlPlayResult
+import com.omnix.assistant.agent.media.player.MusicPlayer
+import com.omnix.assistant.agent.media.player.MusicPlayResult
 import com.omnix.assistant.agent.media.hinlen.HlResult
-import com.omnix.assistant.agent.media.hinlen.HlTrack
-import com.omnix.assistant.agent.media.hinlen.MusicFailure
+import com.omnix.assistant.agent.media.player.MusicTrack
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.model.ToolRisk
 import com.omnix.assistant.core.network.isVpnOn
@@ -38,14 +38,15 @@ import javax.inject.Singleton
 /**
  * Поиск песни по названию или исполнителю: «найди песню X», «включи Jelil», «поставь X», «включи топ».
  *
- * Музыка — каталог Hiňlen (решение владельца 2026-11-30, Яндекс Музыка убрана), играет внутри OMNIX
- * ([HinlenPlayer]); ответ «Играю …» даётся только после того, как плеер реально запустил звук.
+ * Песню и исполнителя ищет [SongFinder]: сначала Яндекс, потом Hiňlen. Топ и стили — подборки Hiňlen.
+ * Играет внутри OMNIX ([MusicPlayer]); ответ «Играю …» даётся только после того, как звук реально пошёл.
  */
 @Singleton
 class MusicSearchTool @Inject constructor(
     @ApplicationContext private val context: Context,
     private val client: HinlenClient,
-    private val player: HinlenPlayer
+    private val songs: SongFinder,
+    private val player: MusicPlayer
 ) : CapabilityAwareTool {
 
     override val toolId: String = "media.play_search"
@@ -57,15 +58,15 @@ class MusicSearchTool @Inject constructor(
     override val riskLevel: ToolRisk = ToolRisk.LOW
     override val isOffline: Boolean = false
 
-    /** Название песни уходит в Hiňlen: секреты блокирует фильтр приватности. */
+    /** Название песни уходит на сервер, в Яндекс и Hiňlen: секреты блокирует фильтр приватности. */
     override val mayDiscloseUserContentExternally: Boolean = true
     override val requiresForeground: Boolean = true
 
     /**
-     * Запрос в Hiňlen и подготовка HLS-потока (до трёх треков подряд) по мобильной сети не укладываются
-     * в общие 4 с: раньше вызов обрывался «Превышен таймаут…», хотя песня вот-вот бы заиграла.
+     * Поиск и подготовка звука по мобильной сети не укладываются в общие 4 с: раньше вызов обрывался
+     * «Превышен таймаут…», хотя песня вот-вот бы заиграла. С двумя каталогами подряд — до минуты.
      */
-    override val executionTimeoutMs: Long = 50_000L
+    override val executionTimeoutMs: Long = 65_000L
 
     override val capabilityContract = ToolCapabilityContract(
         capabilities = setOf(DeviceCapability.CONTROL_MEDIA),
@@ -97,73 +98,53 @@ class MusicSearchTool @Inject constructor(
             ?: return ToolExecutionResult.failure("Не указано, какую песню искать", "MISSING_QUERY")
 
         val style = MusicSearchPlan.styleOf(query, arguments["style"]?.jsonPrimitive?.contentOrNull)
-        val found = when {
-            style != null -> searchStyle(style)
-            MusicSearchPlan.isTopRequest(query) -> client.top()
-            else -> searchSongOrArtist(query)
+        val result = when {
+            style != null -> playList(searchStyle(style))
+            MusicSearchPlan.isTopRequest(query) -> playList(client.top())
+            else -> songs.play(query)
         }
-        val failure = when (found) {
-            is HlResult.Ok -> when (val played = player.play(found.value)) {
-                is HlPlayResult.Started -> {
-                    val track = played.track
-                    val summary = if (track.artists.isEmpty()) {
-                        context.getString(R.string.music_now_playing_no_artist, track.title)
-                    } else {
-                        context.getString(R.string.music_now_playing, track.title, track.artistLine)
-                    }
-                    return ToolExecutionResult.success(
-                        summary = summary,
-                        data = buildJsonObject {
-                            put("query", query)
-                            style?.let { put("style", it.name) }
-                            put("track", track.title)
-                            put("artist", track.artistLine)
-                            put("target", "OMNIX_PLAYER")
-                        }
-                    )
+        return when (result) {
+            is SongResult.Started -> {
+                val track = result.track
+                val summary = if (track.artists.isEmpty()) {
+                    context.getString(R.string.music_now_playing_no_artist, track.title)
+                } else {
+                    context.getString(R.string.music_now_playing, track.title, track.artistLine)
                 }
-                is HlPlayResult.Failed -> played.failure
+                ToolExecutionResult.success(
+                    summary = summary,
+                    data = buildJsonObject {
+                        put("query", query)
+                        style?.let { put("style", it.name) }
+                        put("track", track.title)
+                        put("artist", track.artistLine)
+                        put("target", "OMNIX_PLAYER")
+                    }
+                )
             }
-            HlResult.NoResults -> MusicFailure.NO_RESULTS
-            HlResult.Unavailable -> MusicFailure.UNAVAILABLE
-        }
-        return when (failure) {
-            MusicFailure.NO_RESULTS -> ToolExecutionResult.failure(
+            SongResult.NotFound -> ToolExecutionResult.failure(
                 context.getString(R.string.music_not_found, style?.spokenRu ?: query), "MUSIC_NOT_FOUND"
             )
-            MusicFailure.UNAVAILABLE -> ToolExecutionResult.failure(
+            SongResult.Unavailable -> ToolExecutionResult.failure(
                 musicUnavailable(context), "MUSIC_UNAVAILABLE"
             )
         }
     }
 
-    /**
-     * Песня или исполнитель: оба поиска сразу. Назвали исполнителя из каталога («мэдкид» → madk1d,
-     * «джелил» → Jelil) — играем его треки; иначе — поиск по названию песни, как раньше.
-     */
-    private suspend fun searchSongOrArtist(query: String): HlResult<List<HlTrack>> = coroutineScope {
-        val songs = async { client.search(query) }
-        val latin = ArtistMatch.latin(query)
-        val artists = listOf(query, latin).distinct()
-            .map { q -> async { client.searchArtists(q) } }
-            .awaitAll().flatten().distinctBy { it.id }
-        val artist = ArtistMatch.best(query, artists)
-        val songResult = songs.await()
-        val exactSong = (songResult as? HlResult.Ok)?.value?.take(3)
-            ?.any { ArtistMatch.canonical(it.title) == ArtistMatch.canonical(query) } == true
-        val exactArtist = artist != null && ArtistMatch.canonical(artist.name) == ArtistMatch.canonical(query)
-        if (artist != null && (exactArtist || !exactSong)) {
-            val byArtist = client.artistTracks(artist.id)
-            if (byArtist is HlResult.Ok) return@coroutineScope byArtist
+    private suspend fun playList(found: HlResult<List<MusicTrack>>): SongResult = when (found) {
+        is HlResult.Ok -> when (val played = player.play(found.value)) {
+            is MusicPlayResult.Started -> SongResult.Started(played.track)
+            is MusicPlayResult.Failed -> SongResult.Unavailable
         }
-        songResult
+        HlResult.NoResults -> SongResult.NotFound
+        HlResult.Unavailable -> SongResult.Unavailable
     }
 
     /**
      * Стиль раскрывается в несколько запросов Hiňlen одновременно; треки смешиваются,
      * чтобы «восточная музыка» не была десятью версиями одной песни.
      */
-    private suspend fun searchStyle(style: MusicStyle): HlResult<List<HlTrack>> = coroutineScope {
+    private suspend fun searchStyle(style: MusicStyle): HlResult<List<MusicTrack>> = coroutineScope {
         val results = style.queries.map { q -> async { client.search(q) } }.awaitAll()
         val tracks = MusicSearchPlan.mixStyleResults(results.map { if (it is HlResult.Ok) it.value else emptyList() })
         when {

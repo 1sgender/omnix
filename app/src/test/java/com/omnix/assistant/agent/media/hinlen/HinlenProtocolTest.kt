@@ -55,6 +55,21 @@ class HinlenProtocolTest {
     }
 
     @Test
+    fun `queue for the player has ready addresses and no repeats`() {
+        val tracks = HinlenProtocol.parseTop(top) + HinlenProtocol.parseTop(top) + HlTrack(1, "x", emptyList(), null, "bad", null)
+        val queued = HinlenProtocol.playableQueue(tracks).single()
+        assertEquals("378201", queued.id)
+        assertEquals(HinlenProtocol.streamUrl(tracks.first().path), queued.streamUrl)
+    }
+
+    @Test
+    fun `only Hinlen itself gets the referer`() {
+        assertEquals(HinlenProtocol.REFERER, HinlenProtocol.headersFor("https://api.hinlen.com/media/a.webp")["Referer"])
+        assertTrue(HinlenProtocol.headersFor("https://api.hinlen.com.evil.example/a").isEmpty())
+        assertTrue(HinlenProtocol.headersFor("https://files.example/a.mp3").isEmpty())
+    }
+
+    @Test
     fun `broken json gives empty results`() {
         assertTrue(HinlenProtocol.parseSearch("not json").tracks.isEmpty())
         assertTrue(HinlenProtocol.parseTop("{}").isEmpty())

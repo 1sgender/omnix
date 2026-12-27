@@ -30,7 +30,7 @@ object ArtistMatch {
     internal fun canonical(text: String): String =
         latin(text).map { DIGITS[it] ?: it }.joinToString("").filter { it.isLetterOrDigit() }
 
-    private fun words(text: String): List<String> =
+    internal fun words(text: String): List<String> =
         latin(text).split(Regex("[^\\p{L}\\d]+")).filter { it.isNotEmpty() }.map(::canonical)
 
     /** «династия» = «Династия Шанхая»: запрос — первые слова имени, и не короче [MIN_PREFIX]. */
@@ -38,7 +38,7 @@ object ArtistMatch {
         query.isNotEmpty() && query.size < name.size && query.joinToString("").length >= MIN_PREFIX &&
             query.indices.all { query[it] == name[it] }
 
-    private fun close(a: String, b: String): Boolean {
+    internal fun close(a: String, b: String): Boolean {
         val allowed = when {
             maxOf(a.length, b.length) >= LONG_NAME -> 2
             maxOf(a.length, b.length) >= MIN_LENGTH + 1 -> 1

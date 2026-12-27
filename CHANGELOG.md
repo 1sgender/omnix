@@ -8,6 +8,21 @@ versions or dates.
 The format is based on Keep a Changelog, but semantic-version release history
 must be added only when the repository owner creates an actual release.
 
+### Added (music: Yandex Music through the server, Hiňlen second)
+
+- «Включи песню X» и «включи исполнителя» сначала ищут в Яндекс Музыке, потом в Hiňlen. Ключ Яндекса
+  один на всех и есть только на сервере (`YANDEX_MUSIC_TOKEN`); без него музыка играет из Hiňlen, как раньше.
+- Сервер: `POST /v1/music/search` (песни) и `POST /v1/music/link` (временная ссылка на одну песню), доступ
+  и тариф как у остальных `/v1`, свой предел 40 запросов в минуту и 1000 в сутки. Поиск помнится
+  10 минут, не больше 200 запросов. Звук телефон берёт прямо у Яндекса, через сервер он не идёт.
+  Коды отказов: `MUSIC_DISABLED`, `MUSIC_REGION_BLOCKED`, `MUSIC_PREVIEW_ONLY`, `MUSIC_TRACK_UNAVAILABLE`,
+  `MUSIC_UNAVAILABLE`. Ключ и название песни в журнал и ответы не попадают.
+- К Hiňlen переходим, если в Яндексе пусто или нашлась непохожая песня, он закрыт для страны, ключа нет,
+  отдаётся отрывок, звук не открылся или нет связи. Недоступный Яндекс 10 минут не спрашиваем.
+- Непохожая песня больше не включается: OMNIX отвечает, что не нашёл.
+- «Стоп», нажатый, пока песня загружается, больше не заканчивается тем, что она всё равно включается.
+- Топ («включи музыку») и стили по-прежнему играют подборки Hiňlen.
+
 ### Fixed (server refuses to start after an update built on another system)
 
 - Сервер сверял применённые миграции базы до байта, и один и тот же файл с концами строк Windows

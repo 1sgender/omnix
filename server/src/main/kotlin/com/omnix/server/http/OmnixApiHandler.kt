@@ -100,7 +100,11 @@ class OmnixApiHandler(
     /** Учёт цены поиска для бюджета. */
     private val usageRepository: com.omnix.server.usage.UsageRepository? = null,
     /** Речь и перевод (source = TRANSLATE): свой минутный предел, иначе переводчик глохнет через 40 секунд. */
-    private val translatorRateLimiter: RateLimiter = rateLimiter
+    private val translatorRateLimiter: RateLimiter = rateLimiter,
+    /** Каталог песен; null — ключа нет, эндпоинты музыки отвечают MUSIC_DISABLED. */
+    private val musicCatalog: com.omnix.server.music.MusicCatalog? = null,
+    /** Музыка ничего не стоит и запросы ИИ отнимать не должна: у неё свой предел. */
+    private val musicRateLimiter: RateLimiter = rateLimiter
 ) {
     private val speechHandler = SpeechHttpHandler(
         authenticator = authenticator,
@@ -130,12 +134,26 @@ class OmnixApiHandler(
         usageRepository = usageRepository
     )
 
+    private val musicHandler = MusicHttpHandler(
+        authenticator = authenticator,
+        authorizer = authorizer,
+        rateLimiter = musicRateLimiter,
+        validation = validation,
+        logger = logger,
+        metrics = metrics,
+        json = json,
+        entitlementChecker = entitlementChecker,
+        catalog = musicCatalog
+    )
+
     /** Внешний (main-kickoff) вход в health — то же самое, что и PATH_HEALTH. */
     fun healthSnapshot(): String = (healthProviderFunc ?: healthProvider)()
     companion object {
         const val PATH_EXECUTE = "/v1/ai/execute"
         const val PATH_STT = "/v1/stt/transcribe"
         const val PATH_SEARCH = "/v1/search"
+        const val PATH_MUSIC_SEARCH = "/v1/music/search"
+        const val PATH_MUSIC_LINK = "/v1/music/link"
 
         /** Заголовок идентификатора устройства для привязки токена (V007). */
         const val HEADER_DEVICE_ID = "X-Omnix-Device"
@@ -177,8 +195,16 @@ class OmnixApiHandler(
             path == PATH_SEARCH && method == "POST" ->
                 searchHandler.handle(request)
 
+            path == PATH_MUSIC_SEARCH && method == "POST" ->
+                musicHandler.search(request)
+
+            path == PATH_MUSIC_LINK && method == "POST" ->
+                musicHandler.link(request)
+
             path == PATH_STT ||
                 path == PATH_SEARCH ||
+                path == PATH_MUSIC_SEARCH ||
+                path == PATH_MUSIC_LINK ||
                 path == PATH_EXECUTE ||
                 path == PATH_ADMIN_METRICS ||
                 path == PATH_ADMIN_METRICS_PROMETHEUS ||

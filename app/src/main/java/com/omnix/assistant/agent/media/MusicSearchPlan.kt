@@ -1,11 +1,11 @@
 package com.omnix.assistant.agent.media
 
-import com.omnix.assistant.agent.media.hinlen.HlTrack
+import com.omnix.assistant.agent.media.player.MusicTrack
 import kotlin.random.Random
 
 /**
- * Подготовка запроса «включи песню X». Музыка — каталог Hiňlen (плеер внутри OMNIX,
- * [com.omnix.assistant.agent.media.hinlen.HinlenPlayer]); Яндекс Музыка убрана 2026-11-30.
+ * Подготовка просьбы о музыке: песня, топ или стиль. Песню ищет [SongFinder], топ и стили — подборки
+ * Hiňlen; играет всё [com.omnix.assistant.agent.media.player.MusicPlayer].
  */
 object MusicSearchPlan {
 
@@ -33,10 +33,10 @@ object MusicSearchPlan {
     }
 
     /** Треки нескольких запросов стиля: по очереди из каждого списка, без повторов, затем перемешать. */
-    fun mixStyleResults(lists: List<List<HlTrack>>, random: Random = Random.Default): List<HlTrack> {
-        val seen = HashSet<Long>()
+    fun mixStyleResults(lists: List<List<MusicTrack>>, random: Random = Random.Default): List<MusicTrack> {
+        val seen = HashSet<String>()
         val seenTitles = HashSet<String>()
-        val mixed = ArrayList<HlTrack>()
+        val mixed = ArrayList<MusicTrack>()
         val maxLen = lists.maxOfOrNull { it.size } ?: 0
         for (i in 0 until maxLen) {
             for (list in lists) {
