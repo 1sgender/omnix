@@ -225,6 +225,9 @@ abstract class SecurityAndNetworkBindingModule {
     @Binds @IntoSet abstract fun bindScreenshotTool(tool: ScreenshotTool): OmniTool
     @Binds @IntoSet abstract fun bindMediaControlTool(tool: MediaControlTool): OmniTool
     @Binds @IntoSet abstract fun bindMusicSearchTool(tool: MusicSearchTool): OmniTool
+    @Binds abstract fun bindTrackLinks(
+        client: com.omnix.assistant.agent.media.yandex.YandexMusicClient
+    ): com.omnix.assistant.agent.media.player.TrackLinks
     @Binds abstract fun bindServerWebSearch(client: com.omnix.assistant.data.remote.OmnixApiClient): com.omnix.assistant.agent.tools.intelligence.ServerWebSearch
     @Binds abstract fun bindApiErrorTexts(
         impl: com.omnix.assistant.data.remote.AndroidApiErrorTexts

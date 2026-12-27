@@ -143,9 +143,9 @@ class MainActivity : ComponentActivity() {
 
     /** Нажатие на уведомление / карточку плеера в шторке: открыть полноэкранный плеер. */
     private fun handleMusicExtra(intent: Intent?) {
-        if (intent?.getBooleanExtra(com.omnix.assistant.agent.media.hinlen.MusicScreenRequest.EXTRA_OPEN_PLAYER, false) == true) {
-            intent.removeExtra(com.omnix.assistant.agent.media.hinlen.MusicScreenRequest.EXTRA_OPEN_PLAYER)
-            com.omnix.assistant.agent.media.hinlen.MusicScreenRequest.request()
+        if (intent?.getBooleanExtra(com.omnix.assistant.agent.media.player.MusicScreenRequest.EXTRA_OPEN_PLAYER, false) == true) {
+            intent.removeExtra(com.omnix.assistant.agent.media.player.MusicScreenRequest.EXTRA_OPEN_PLAYER)
+            com.omnix.assistant.agent.media.player.MusicScreenRequest.request()
         }
     }
 

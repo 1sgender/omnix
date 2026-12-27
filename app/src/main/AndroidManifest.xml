@@ -166,9 +166,9 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- Background Voice Service for Ear Mode -->
-        <!-- Плеер Hiňlen внутри OMNIX: уведомление с управлением. -->
+        <!-- Плеер внутри OMNIX: уведомление с управлением. -->
         <service
-            android:name=".agent.media.hinlen.HinlenPlaybackService"
+            android:name=".agent.media.player.MusicPlaybackService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 

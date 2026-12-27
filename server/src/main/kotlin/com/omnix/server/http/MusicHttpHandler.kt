@@ -142,6 +142,7 @@ class MusicHttpHandler(
             when (kind) {
                 MusicFailureKind.REGION_BLOCKED -> ApiErrorCode.MUSIC_REGION_BLOCKED
                 MusicFailureKind.TRACK_UNAVAILABLE -> ApiErrorCode.MUSIC_TRACK_UNAVAILABLE
+                MusicFailureKind.PREVIEW_ONLY -> ApiErrorCode.MUSIC_PREVIEW_ONLY
                 MusicFailureKind.KEY_REJECTED, MusicFailureKind.UNAVAILABLE -> ApiErrorCode.MUSIC_UNAVAILABLE
             },
             requestId

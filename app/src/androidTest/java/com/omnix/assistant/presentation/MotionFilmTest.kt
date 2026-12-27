@@ -24,8 +24,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.omnix.assistant.agent.media.hinlen.HlPlayerState
-import com.omnix.assistant.agent.media.hinlen.HlTrack
+import com.omnix.assistant.agent.media.player.MusicPlayerState
+import com.omnix.assistant.agent.media.player.MusicTrack
 import com.omnix.assistant.domain.models.Message
 import com.omnix.assistant.domain.models.MessageRole
 import com.omnix.assistant.presentation.chat.ChatUiState
@@ -157,8 +157,8 @@ class MotionFilmTest {
 
     @Test
     fun nextTrackPushesTheCover() {
-        val queue = List(4) { HlTrack(id = it + 1L, title = "Песня ${it + 1}", artists = listOf("Артист"), durationMs = 200_000, path = "", coverUrl = null) }
-        var state by mutableStateOf(HlPlayerState(active = true, playing = true, track = queue[0], queue = queue, index = 0, durationMs = 200_000))
+        val queue = List(4) { MusicTrack(id = "${it + 1}", title = "Песня ${it + 1}", artists = listOf("Артист"), durationMs = 200_000, coverUrl = null) }
+        var state by mutableStateOf(MusicPlayerState(active = true, playing = true, track = queue[0], queue = queue, index = 0, durationMs = 200_000))
         show {
             MusicFullPlayer(
                 state = state,

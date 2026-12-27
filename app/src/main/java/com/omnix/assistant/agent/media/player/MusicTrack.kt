@@ -1,6 +1,6 @@
 package com.omnix.assistant.agent.media.player
 
-/** Песня в очереди. Ссылки на звук здесь нет: она живёт минуты и берётся прямо перед песней ([StreamLinks]). */
+/** Песня в очереди плеера, из какого бы каталога она ни пришла. */
 data class MusicTrack(
     val id: String,
     val title: String,
@@ -9,39 +9,38 @@ data class MusicTrack(
     /** Большая обложка — для плеера на весь экран и шторки. */
     val coverUrl: String?,
     /** Маленькая обложка — для строк очереди. */
-    val thumbUrl: String? = null
+    val thumbUrl: String? = null,
+    /** Постоянный адрес звука; null — адрес живёт минуты и берётся прямо перед песней ([TrackLinks]). */
+    val streamUrl: String? = null
 ) {
     val artistLine: String get() = artists.joinToString(", ")
+
+    /** Вместо песни отдали отрывок: звук намного короче самой песни. */
+    fun isCutShort(soundMs: Long?): Boolean =
+        durationMs != null && soundMs != null && soundMs > 0 && soundMs < durationMs * WHOLE_SONG_SHARE
+
+    private companion object {
+        /** Длина по размеру файла приблизительная: небольшое расхождение — не отрывок. */
+        const val WHOLE_SONG_SHARE = 0.7
+    }
 }
 
-/** Исполнитель каталога: по id берутся его песни. */
-data class MusicArtist(val id: String, val name: String)
+/** Временная ссылка на звук песни: берётся перед самым проигрыванием, иначе протухнет в очереди. */
+interface TrackLinks {
+    /** null — песня сейчас не отдаётся. */
+    suspend fun link(track: MusicTrack): String?
+}
 
-/** Почему музыка не включилась: у каждой причины свои слова и своё действие. */
+/** Почему песня не заиграла. */
 enum class MusicFailure {
-    /** Человек ещё не подключил музыку. */
-    NO_KEY,
+    /** Ссылку на звук не дали. */
+    NO_LINK,
 
-    /** Ключ больше не подходит. */
-    KEY_REJECTED,
-
-    /** Сервис не работает в стране, из которой виден телефон. */
-    BLOCKED_HERE,
-    NO_RESULTS,
-    NO_CONNECTION,
-
-    /** Сервис ответил непонятно или отказал. */
-    UNAVAILABLE,
-
-    /** Песня нашлась, но звук не открылся. */
-    SOUND;
-
-    /** Следующая песня очереди споткнётся о то же самое. */
-    val stopsQueue: Boolean get() = this == NO_KEY || this == KEY_REJECTED || this == BLOCKED_HERE
+    /** Ссылка есть, но звук не открылся или это отрывок. */
+    BAD_SOUND
 }
 
-/** Итог сетевого шага. */
-sealed interface MusicResult<out T> {
-    data class Ok<T>(val value: T) : MusicResult<T>
-    data class Failed(val reason: MusicFailure) : MusicResult<Nothing>
+sealed interface MusicPlayResult {
+    data class Started(val track: MusicTrack) : MusicPlayResult
+    data class Failed(val failure: MusicFailure) : MusicPlayResult
 }

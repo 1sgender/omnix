@@ -343,8 +343,10 @@ enum class ApiErrorCode(val httpStatus: Int, val safeMessage: String) {
     MUSIC_DISABLED(503, "Music is not configured"),
     /** Каталог закрыт для страны сервера: повторять скоро нет смысла. */
     MUSIC_REGION_BLOCKED(503, "Music catalog is not available in this region"),
-    /** Одна песня не отдаётся целиком, остальные могут играть. */
+    /** Одна песня закрыта, остальные могут играть. */
     MUSIC_TRACK_UNAVAILABLE(404, "Track is not available"),
+    /** Вместо песен отдаются отрывки. */
+    MUSIC_PREVIEW_ONLY(503, "Only track previews are available"),
     MUSIC_UNAVAILABLE(503, "Music catalog is not available"),
     CLIP_UNKNOWN(404, "Clip is not provisioned"),
     CLIP_ALREADY_PROVISIONED(409, "Clip identity is already provisioned"),

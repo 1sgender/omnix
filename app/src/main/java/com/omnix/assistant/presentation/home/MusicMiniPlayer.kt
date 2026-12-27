@@ -56,9 +56,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.omnix.assistant.R
-import com.omnix.assistant.agent.media.hinlen.HinlenPlayer
-import com.omnix.assistant.agent.media.hinlen.HlPlayerState
-import com.omnix.assistant.agent.media.hinlen.MusicScreenRequest
+import com.omnix.assistant.agent.media.player.MusicPlayer
+import com.omnix.assistant.agent.media.player.MusicPlayerState
+import com.omnix.assistant.agent.media.player.MusicScreenRequest
 import com.omnix.assistant.presentation.components.OmnixCloseLineIcon
 import com.omnix.assistant.presentation.components.OmnixNextLineIcon
 import com.omnix.assistant.presentation.components.OmnixPauseLineIcon
@@ -74,12 +74,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Состояние и кнопки мини-плеера главного экрана: тот же [HinlenPlayer], что играет по голосовой команде. */
+/** Состояние и кнопки мини-плеера главного экрана: тот же [MusicPlayer], что играет по голосовой команде. */
 @HiltViewModel
 class MusicMiniPlayerViewModel @Inject constructor(
-    private val player: HinlenPlayer
+    private val player: MusicPlayer
 ) : ViewModel() {
-    val state: StateFlow<HlPlayerState> = player.state
+    val state: StateFlow<MusicPlayerState> = player.state
 
     fun toggle() {
         viewModelScope.launch { player.togglePlayPause() }
@@ -121,7 +121,7 @@ class MusicMiniPlayerViewModel @Inject constructor(
  */
 @Composable
 fun MusicMiniPlayer(
-    state: HlPlayerState,
+    state: MusicPlayerState,
     onToggle: () -> Unit,
     onNext: () -> Unit,
     onStop: () -> Unit,

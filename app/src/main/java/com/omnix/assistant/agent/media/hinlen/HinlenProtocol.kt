@@ -1,5 +1,6 @@
 package com.omnix.assistant.agent.media.hinlen
 
+import com.omnix.assistant.agent.media.player.MusicTrack
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -52,6 +53,10 @@ object HinlenProtocol {
         return BASE_URL + dir + PLAYLIST
     }
 
+    /** Без этого заголовка Hiňlen не отдаёт звук и обложки; другим сайтам он не нужен. */
+    fun headersFor(url: String): Map<String, String> =
+        if (url.startsWith("$BASE_URL/")) mapOf("Referer" to REFERER) else emptyMap()
+
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     fun parseSearch(body: String): HlPage {
@@ -77,9 +82,21 @@ object HinlenProtocol {
             ?.mapNotNull { ((it as? JsonObject)?.get("track") as? JsonObject)?.toTrack() }
             .orEmpty()
 
-    /** Не больше [limit] треков, без повторов и без треков без звука. */
-    fun playableQueue(tracks: List<HlTrack>, limit: Int = 20): List<HlTrack> =
-        tracks.filter { streamUrl(it.path) != null }.distinctBy { it.id }.take(limit)
+    /** Очередь для плеера: не больше [limit] треков, без повторов и без треков без звука. */
+    fun playableQueue(tracks: List<HlTrack>, limit: Int = 20): List<MusicTrack> =
+        tracks.distinctBy { it.id }.mapNotNull { track ->
+            streamUrl(track.path)?.let { url ->
+                MusicTrack(
+                    id = track.id.toString(),
+                    title = track.title,
+                    artists = track.artists,
+                    durationMs = track.durationMs,
+                    coverUrl = track.coverUrl,
+                    thumbUrl = track.thumbUrl,
+                    streamUrl = url
+                )
+            }
+        }.take(limit)
 
     private fun parseObject(body: String): JsonObject? =
         try { json.parseToJsonElement(body) as? JsonObject } catch (_: Exception) { null }

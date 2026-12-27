@@ -60,7 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.omnix.assistant.R
-import com.omnix.assistant.agent.media.hinlen.MusicScreenRequest
+import com.omnix.assistant.agent.media.player.MusicScreenRequest
 import com.omnix.assistant.presentation.components.omnixPressScale
 import com.omnix.assistant.presentation.design.OmnixTheme
 import kotlinx.coroutines.delay

@@ -7,10 +7,10 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import com.omnix.assistant.R
 import com.omnix.assistant.agent.media.hinlen.HinlenClient
-import com.omnix.assistant.agent.media.hinlen.HinlenPlayer
-import com.omnix.assistant.agent.media.hinlen.HlPlayResult
+import com.omnix.assistant.agent.media.player.MusicPlayer
+import com.omnix.assistant.agent.media.player.MusicPlayResult
 import com.omnix.assistant.agent.media.hinlen.HlResult
-import com.omnix.assistant.agent.media.hinlen.HlTrack
+import com.omnix.assistant.agent.media.player.MusicTrack
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -26,12 +26,11 @@ import org.junit.Test
 /** «Включи музыку», когда плеер OMNIX молчит: играет топ Hiňlen, а не системная клавиша чужому плееру. */
 class MediaControlToolTest {
 
-    private val track = HlTrack(
-        id = 1L,
+    private val track = MusicTrack(
+        id = "1",
         title = "Barsam bolýamy",
         artists = listOf("Jelil"),
         durationMs = null,
-        path = "/uploads/track/x/",
         coverUrl = null
     )
 
@@ -43,7 +42,7 @@ class MediaControlToolTest {
         every { ctx.getString(R.string.music_unavailable_vpn) } returns "VPN"
     }
     private val client = mockk<HinlenClient>()
-    private val player = mockk<HinlenPlayer>(relaxed = true)
+    private val player = mockk<MusicPlayer>(relaxed = true)
     private val tool = MediaControlTool(context, client, player)
 
     private fun control(action: String) = runBlocking { tool.execute(buildJsonObject { put("action", action) }) }
@@ -52,7 +51,7 @@ class MediaControlToolTest {
     fun `play without active OMNIX player starts the Hinlen top`() {
         every { player.isActive } returns false
         coEvery { client.top() } returns HlResult.Ok(listOf(track))
-        coEvery { player.play(listOf(track)) } returns HlPlayResult.Started(track)
+        coEvery { player.play(listOf(track)) } returns MusicPlayResult.Started(track)
 
         val result = control("play")
 
@@ -104,7 +103,7 @@ class MediaControlToolTest {
     fun `next after the music was stopped continues the remembered queue`() {
         every { player.isActive } returns false
         every { player.canRestore } returns true
-        coEvery { player.restore(1) } returns HlPlayResult.Started(track)
+        coEvery { player.restore(1) } returns MusicPlayResult.Started(track)
 
         val result = control("next")
 

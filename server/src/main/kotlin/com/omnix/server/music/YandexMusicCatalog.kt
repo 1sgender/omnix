@@ -65,6 +65,7 @@ class YandexMusicCatalog(
         // 403 на одну песню — нет прав на неё, а не плохой ключ: остальные могут играть.
         if (response.status == 403 || response.status == 404) return failed(MusicFailureKind.TRACK_UNAVAILABLE)
         failureOf(response.status)?.let { return failed(it) }
+        if (YandexMusicProtocol.isPreview(response.body)) return failed(MusicFailureKind.PREVIEW_ONLY)
         val link = YandexMusicProtocol.parseLink(response.body)
             ?: return failed(MusicFailureKind.TRACK_UNAVAILABLE)
         return MusicOutcome.Ok(link)

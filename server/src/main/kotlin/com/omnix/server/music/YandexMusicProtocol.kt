@@ -53,13 +53,17 @@ internal object YandexMusicProtocol {
             .take(limit)
     }
 
-    /** Ответ /get-file-info; null — играть нечем: ссылки нет, звук зашифрован или это отрывок. */
+    /** Каталог сам помечает отрывок вместо песни. */
+    fun isPreview(body: String): Boolean =
+        parseObject(body)?.obj("result")?.obj("downloadInfo")?.flag("preview") == true
+
+    /** Ответ /get-file-info; null — играть нечем: ссылки нет или звук зашифрован. */
     fun parseLink(body: String): TrackLink? {
         val info = parseObject(body)?.obj("result")?.obj("downloadInfo") ?: return null
         val url = info.str("url")?.takeIf { it.startsWith("https://") } ?: return null
         val transport = info.str("transport")
         if (transport != null && transport != TRANSPORT) return null
-        if (!info.str("key").isNullOrBlank() || info.flag("preview") == true) return null
+        if (!info.str("key").isNullOrBlank()) return null
         return TrackLink(url, soundMs(info.number("size"), info.number("bitrate")))
     }
 
