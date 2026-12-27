@@ -3,8 +3,8 @@ FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae78
 WORKDIR /app
 COPY requirements.txt voice.py ./
 RUN pip install --no-cache-dir --only-binary :all: --require-hashes -r requirements.txt \
-    && useradd --system --uid 10002 --create-home voice \
-    && install -d -o voice /voice
+    && useradd --system --uid 10002 --create-home omnix \
+    && install -d -o omnix /voice
 USER 10002:10002
 ENV PYTHONUNBUFFERED=1
 VOLUME /voice
