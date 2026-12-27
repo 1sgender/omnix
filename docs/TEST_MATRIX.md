@@ -151,8 +151,8 @@ preflight-тесты падают при утечке; `ToolExecutorBehaviorTest
 |---|----------|----------|----------|
 | W01 | DetectionPolicy: patience | срабатывание только после N хитов подряд; одиночный всплеск молчит | PG (`DetectionPolicyTest`) |
 | W02 | DetectionPolicy: threshold+cooldown | ниже порога — сброс серии; дубликат в cooldown молчит | PG (`DetectionPolicyTest`) |
-| W03 | OpenWakeWordPipeline: шейпы | mel [1,N]→[T,32], emb [1,76,32,1]→[B,96], clf [1,16,96]→скор; чанки 1280/480/76/8/16 | PG (`OpenWakeWordPipelineTest`, фейковые сессии) |
-| W04 | OpenWakeWordPipeline: холодный старт | первые кадры без контекста не детектят; reset() чистит буферы | PG (`OpenWakeWordPipelineTest`) |
+| W03 | OpenWakeWordPipeline: шейпы | mel [1,N]→[T,32], emb (потоковая) 8 новых строк [1,8,32,1] + состояние → [1,96], clf [1,16,96]→скор; чанки 1280/480/76/8/16 | PG (`OpenWakeWordPipelineTest`, фейковые сессии) + эмулятор (`OwwPipelineInstrumentedTest`, настоящие модели, эталон прежней сети) |
+| W04 | OpenWakeWordPipeline: холодный старт | первые кадры без контекста не детектят; reset() чистит буферы и состояние потоковой сети | PG (`OpenWakeWordPipelineTest`) + эмулятор (`OwwPipelineInstrumentedTest`) |
 | W05 | AudioRingBuffer | кольцо 640 мс, snapshotLast, clear без аллокаций на запись | PG (`AudioRingBufferTest`) |
 | W06 | WakeWordMetrics | счётчики кадров/детекций, maxScore, средние задержки стадий | PG (`WakeWordMetricsTest`) |
 | W07 | Orchestrator handoff | detection → engine.stop() → chime → STT; после STT — engine.start(); защита от дублей (stale) | PG (`WakeWordHandoffTest`, mockk) |

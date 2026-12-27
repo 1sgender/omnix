@@ -60,7 +60,13 @@ On-device model
 - openWakeWord frontend models (melspectrogram.onnx, embedding_model.onnx,
   v0.5.1) — dscripka/openWakeWord — reused as the acoustic frontend; the
   embedding network comes from Google's speech_embedding (TF Hub), Apache
-  License 2.0. Bundled under app/src/main/assets/wakeword/. The openWakeWord
+  License 2.0. The app bundles melspectrogram.onnx and embedding_stream.onnx
+  under app/src/main/assets/wakeword/. embedding_stream.onnx is a modified
+  version of embedding_model.onnx made for this project: same weights, the
+  graph rebuilt by scripts/wake_stream_model.py to keep state between calls;
+  it stays under the same license (Apache License 2.0). The unmodified
+  embedding_model.onnx is kept in training/wakeword_models/ and is not part of
+  the app. The openWakeWord
   pre-trained WAKE-WORD models (e.g. hey_jarvis) are CC BY-NC-SA 4.0 and are
   therefore not distributed with the app. SHA256 pins: see SHA256SUMS in the
   same directory.

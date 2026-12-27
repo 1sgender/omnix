@@ -5,6 +5,9 @@
 
 Пороги и правило берутся прямо из кода приложения (WakeVerifier.kt, WakeTextRule.kt), модели —
 из app/src/main/assets/wakeword, поэтому проверяется ровно то, что уйдёт в релиз.
+Одно отличие от приложения: мел считается по всей записи сразу и всегда с одной и той же фазой кадров, а в
+телефоне — кусками по 80 мс со случайной. Числа зависят от фазы (docs/WAKEWORD_NEURAL.md, «Шлюз и фаза
+кадров»), поэтому сравнивать их можно только с порогами, снятыми этим же скриптом.
 
 Использование:
   python scripts/wake_gate.py --testset <папка с wav> --gigaam <папка GigaAM: model.int8.onnx, tokens.txt>
@@ -63,14 +66,24 @@ def load(p):
 class Oww:
     def __init__(self, model=MODEL):
         self.mel = ort.InferenceSession(os.path.join(ASSETS, "melspectrogram.onnx"))
-        self.emb = ort.InferenceSession(os.path.join(ASSETS, "embedding_model.onnx"))
+        self.emb = ort.InferenceSession(os.path.join(ASSETS, "embedding_stream.onnx"))
         self.clf = ort.InferenceSession(model)
-        self.mi, self.ei, self.ci = (s.get_inputs()[0].name for s in (self.mel, self.emb, self.clf))
+        self.mi, self.ci = (s.get_inputs()[0].name for s in (self.mel, self.clf))
+
+    def embeddings(self, m):
+        """Отпечатки по окнам из 76 мел-кадров, кончающимся на 76, 84, 92… Сеть получает по 8 новых кадров, как
+        в приложении; 4 нуля в начале ставят границы групп туда, где пороги были замерены на полной сети."""
+        m = np.concatenate([np.zeros((4, 32), np.float32), m])
+        state = np.zeros((1, self.emb.get_inputs()[1].shape[1]), np.float32)
+        out = []
+        for k in range(8, len(m) + 1, 8):
+            e, state = self.emb.run(None, {"mel": m[k - 8:k][None, :, :, None], "state": state})
+            if k - 4 >= 76:
+                out.append(e[0])
+        return np.array(out)
 
     def scores(self, x):
-        m = self.mel.run(None, {self.mi: x[None, :]})[0].squeeze() / 10 + 2
-        e = np.array([self.emb.run(None, {self.ei: m[k - 76:k][None, :, :, None].astype(np.float32)})[0].reshape(-1)
-                      for k in range(76, m.shape[0] + 1, 8)])
+        e = self.embeddings((self.mel.run(None, {self.mi: x[None, :]})[0].squeeze() / 10 + 2).astype(np.float32))
         if len(e) < 16:
             return np.zeros(0)
         return np.array([float(self.clf.run(None, {self.ci: e[i - 16:i][None].astype(np.float32)})[0].reshape(-1)[0])

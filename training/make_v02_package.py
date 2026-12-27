@@ -2,7 +2,7 @@
 """Собрать v0.2-package.zip для обучения на Kaggle/Colab (см. RUN_V0.2.md).
 
 Структура архива повторяет репозиторий, чтобы скрипты находили свои пути:
-  training/*.py, app/src/main/assets/wakeword/*.onnx, features_v2/, raw_v2/test/,
+  training/*.py, training/wakeword_models/, app/src/main/assets/wakeword/*.onnx, features_v2/, raw_v2/test/,
   live_test/ (личные записи владельца!), RUN.md, DATA_REPORT.md.
 Пакет содержит живой голос: не коммитить, на Kaggle датасет только Private.
 
@@ -20,7 +20,8 @@ ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
 SCRIPTS = ["train_omni.py", "oww_train.py", "eval_streaming.py", "eval_live.py",
            "verify_model.py", "requirements.txt"]
-APK_FILES = ["melspectrogram.onnx", "embedding_model.onnx", "omni_v0.2fp.onnx"]
+APK_FILES = ["melspectrogram.onnx", "omni_v0.2fp.onnx"]
+EMBEDDING = "wakeword_models/embedding_model.onnx"
 
 
 def data_report(work):
@@ -49,6 +50,7 @@ def main():
             z.write(ROOT / s, f"training/{s}")
         for a in APK_FILES:
             z.write(REPO / "app/src/main/assets/wakeword" / a, f"app/src/main/assets/wakeword/{a}")
+        z.write(ROOT / EMBEDDING, f"training/{EMBEDDING}")
         for p in sorted((work / "features_v2").glob("*.npy")) + [work / "features_v2" / "stats.json"]:
             z.write(p, f"features_v2/{p.name}")
         for p in sorted((work / "raw_v2" / "test").rglob("*.wav")):

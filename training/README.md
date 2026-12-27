@@ -24,7 +24,8 @@ legacy-фразу «Hey Jarvis») сохранена в assets как фолбэ
 ## Обучение (референсный путь openWakeWord)
 
 1. Эмбеддинги через `openwakeword.utils` (melspectrogram + embedding модели
-   v0.5.1 — те же, что в APK).
+   v0.5.1: melspectrogram — из APK, embedding — `wakeword_models/embedding_model.onnx`;
+   в APK лежит её потоковая версия с теми же весами, `scripts/wake_stream_model.py`).
 2. Классификатор по `openwakeword.train`: вход `[16, 96]`, выход скор.
 3. Экспорт в ONNX строго с контрактом: вход float32 `[1, 16, 96]`
    (batch динамический допустим), выход `[1, 1]`.
@@ -52,7 +53,7 @@ legacy-фразу «Hey Jarvis») сохранена в assets как фолбэ
 1. `python3 training/gen_raw.py` — Phase A: синтез raw-данных Piper TTS.
    Нужны голоса: каталог `training/voices/` или переменная `PIPER_VOICES`.
 2. `python3 training/make_features.py` — Phase B: аугментация + фичи
-   (melspectrogram/embedding — те же модели, что в APK).
+   (melspectrogram из APK, embedding из `wakeword_models/`).
 3. `python3 training/train_omni.py` — Phase C+D: обучение DNN-головы,
    merge лучших чекпойнтов, подбор порога, экспорт ONNX `[?,16,96] -> [?,1]`.
 4. `python3 training/eval_streaming.py [модель.onnx]` — стриминговый eval

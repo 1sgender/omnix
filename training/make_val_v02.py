@@ -1,6 +1,6 @@
 """Валидация для train_fpfix.py. Пути берутся из окружения:
   OMNI_FEATURES - каталог features_v2 (внутри bg/ от make_features_v02.py)
-  OMNI_APK_WAKEWORD - app/src/main/assets/wakeword (melspectrogram/embedding), по умолчанию из репозитория
+  OMNI_APK_WAKEWORD - app/src/main/assets/wakeword (melspectrogram), по умолчанию из репозитория
 mkhn: python make_val_v02.py hn <raw_hn> <hn_features.npy> 6
 mkval: python make_val_v02.py stream <dir с raw_hn>  -> <dir>/val_stream.npy
 """
@@ -17,7 +17,7 @@ if mode=="hn":
     import make_features as mf
     from openwakeword.utils import AudioFeatures
     apk=_APK
-    F=AudioFeatures(melspec_model_path=str(apk/"melspectrogram.onnx"),embedding_model_path=str(apk/"embedding_model.onnx"),ncpu=2)
+    F=AudioFeatures(melspec_model_path=str(apk/"melspectrogram.onnx"),embedding_model_path=str(mf.EMBEDDING),ncpu=2)
     bgs=sorted((_FEAT/"bg").glob("*.wav")); print(len(bgs))
     paths=sorted(Path(sys.argv[1]).glob("train/negative/*.wav")); print(len(paths))
     rng=random.Random(4242); random.seed(4242); np.random.seed(4242)
@@ -31,7 +31,7 @@ else:
     from openwakeword.utils import AudioFeatures
     S=Path(sys.argv[1])
     apk=_APK
-    F=AudioFeatures(melspec_model_path=str(apk/"melspectrogram.onnx"),embedding_model_path=str(apk/"embedding_model.onnx"),ncpu=2)
+    F=AudioFeatures(melspec_model_path=str(apk/"melspectrogram.onnx"),embedding_model_path=str(mf.EMBEDDING),ncpu=2)
     mf.RAW=S/"raw_hn"; mf.BG=_FEAT/"bg"
     random.seed(1);np.random.seed(1)
     st=mf.make_negative_segments(random.Random(778),30)
