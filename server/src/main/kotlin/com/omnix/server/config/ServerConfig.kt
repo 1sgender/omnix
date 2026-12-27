@@ -129,10 +129,10 @@ data class ExecutionPolicyConfig(
 data class ProTierConfig(
     val monthlyBudgetUsd: Double = 0.0,
     val downgradeAtPercent: Int = 90,
-    /** USD за 1 млн входных токенов модели Pro (Sonnet 5.5: 2.0). */
-    val inputUsdPerMillion: Double = 2.0,
-    /** USD за 1 млн выходных токенов модели Pro (Sonnet 5.5: 10.0). */
-    val outputUsdPerMillion: Double = 10.0
+    /** USD за 1 млн входных токенов сильной модели (Opus 5.6: 4.0). */
+    val inputUsdPerMillion: Double = 4.0,
+    /** USD за 1 млн выходных токенов сильной модели (Opus 5.6: 20.0). */
+    val outputUsdPerMillion: Double = 20.0
 ) {
     init {
         require(monthlyBudgetUsd.isFinite() && monthlyBudgetUsd >= 0) { "monthlyBudgetUsd must be non-negative" }
@@ -262,7 +262,7 @@ data class AiGenerationConfig(
      * null = как у всех ([ProviderConfig.model]).
      */
     val freeTierGeminiModel: String? = DEFAULT_FREE_TIER_GEMINI_MODEL,
-    /** Модель Claude для обычных вопросов платных тарифов; null — Claude только за кнопкой Pro. */
+    /** Модель Claude для простых вопросов платных тарифов; null — Claude отвечает только на сложные. */
     val paidClaudeModel: String? = DEFAULT_PAID_CLAUDE_MODEL,
     /** Переводчик (source = TRANSLATE): роль синхрониста вместо роли ассистента. */
     val translateSystemPrompt: String = DEFAULT_TRANSLATE_SYSTEM_PROMPT,
@@ -549,17 +549,17 @@ data class ServerConfig(
                     connectTimeoutMs = long("OPENROUTER_CONNECT_TIMEOUT_MS", 2_000),
                     requestTimeoutMs = long("OPENROUTER_REQUEST_TIMEOUT_MS", 10_000)
                 ),
-                // Claude платных тарифов: эта модель — за кнопкой Pro, обычные вопросы отвечает
+                // Claude платных тарифов: эта модель отвечает на сложные вопросы, на простые —
                 // ANTHROPIC_PAID_MODEL. Бесплатному тарифу не достаётся.
                 // Таймаут 13 с (2 попытки укладываются в дедлайн 28 с): после него остаётся ≥10 с серверного
-                // дедлайна на запасной канал.
+                // дедлайна на запасной канал. Сильную модель роутер ждёт дольше (STRONG_TIMEOUT_MS).
                 ProviderConfig(
                     id = ProviderId.ANTHROPIC,
                     enabled = bool("ANTHROPIC_ENABLED", true),
                     priority = int("ANTHROPIC_PRIORITY", 4),
                     apiKey = keyList("ANTHROPIC_API_KEY").firstOrNull(),
                     apiKeys = keyList("ANTHROPIC_API_KEY"),
-                    model = str("ANTHROPIC_MODEL") ?: "claude-sonnet-5-5",
+                    model = str("ANTHROPIC_MODEL") ?: "claude-opus-5-6",
                     baseUrl = str("ANTHROPIC_BASE_URL") ?: "https://api.anthropic.com/v1/messages",
                     connectTimeoutMs = long("ANTHROPIC_CONNECT_TIMEOUT_MS", 2_000),
                     requestTimeoutMs = long("ANTHROPIC_REQUEST_TIMEOUT_MS", 13_000)
@@ -728,8 +728,8 @@ data class ServerConfig(
                 pro = ProTierConfig(
                     monthlyBudgetUsd = str("PRO_MONTHLY_BUDGET_USD")?.toDoubleOrNull() ?: 0.0,
                     downgradeAtPercent = int("PRO_DOWNGRADE_AT_PERCENT", 90),
-                    inputUsdPerMillion = str("PRO_INPUT_USD_PER_MILLION")?.toDoubleOrNull() ?: 2.0,
-                    outputUsdPerMillion = str("PRO_OUTPUT_USD_PER_MILLION")?.toDoubleOrNull() ?: 10.0
+                    inputUsdPerMillion = str("PRO_INPUT_USD_PER_MILLION")?.toDoubleOrNull() ?: 4.0,
+                    outputUsdPerMillion = str("PRO_OUTPUT_USD_PER_MILLION")?.toDoubleOrNull() ?: 20.0
                 ),
                 freeKeyProviders = str("AI_FREE_KEYS")
                     ?.split(',')?.map(String::trim)?.filter(String::isNotEmpty)

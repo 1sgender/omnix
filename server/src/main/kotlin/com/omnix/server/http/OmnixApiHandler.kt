@@ -14,6 +14,7 @@ import com.omnix.server.observability.StructuredLogger
 import com.omnix.server.ratelimit.RateLimitDecision
 import com.omnix.server.ratelimit.RateLimiter
 import com.omnix.server.router.AiRouter
+import com.omnix.server.router.RepeatedQuestions
 import com.omnix.server.router.RouterResult
 import kotlinx.serialization.json.Json
 import kotlin.text.Charsets
@@ -129,6 +130,8 @@ class OmnixApiHandler(
         aiBudgetGate = aiBudgetGate,
         usageRepository = usageRepository
     )
+
+    private val repeatedQuestions = RepeatedQuestions()
 
     /** Внешний (main-kickoff) вход в health — то же самое, что и PATH_HEALTH. */
     fun healthSnapshot(): String = (healthProviderFunc ?: healthProvider)()
@@ -320,14 +323,18 @@ class OmnixApiHandler(
         // ------------------------------------------------- 5. AI Router
         // CR-06: прокидываем deadline из HttpRequestContext (выставлен
         // Main.kt на основании X-Request-Deadline / server default).
-        return when (val result = router.execute(parsed, client, requestId, request.deadlineEpochMs)) {
+        val result = repeatedQuestions.answerOnce(client.clientId, parsed) {
+            router.execute(parsed, client, requestId, request.deadlineEpochMs)
+        }
+        return when (result) {
             is RouterResult.Success -> {
                 val payload = AiExecutionResponse(
                     text = result.text,
                     requestId = result.requestId,
                     provider = result.provider,
                     model = result.model,
-                    tier = result.tier
+                    tier = result.tier,
+                    aiLeft = result.aiLeft?.let { com.omnix.server.api.AiLeftDto(it) }
                 )
                 HttpResponseContext(
                     status = 200,

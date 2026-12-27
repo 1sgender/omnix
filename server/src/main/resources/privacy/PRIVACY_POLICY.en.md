@@ -1,6 +1,6 @@
 # OMNIX Privacy Policy
 
-Version 1.4. Effective date: 26 December 2026. The Russian text is the primary version; this is a faithful translation.
+Version 1.4. Effective date: 27 December 2026. The Russian text is the primary version; this is a faithful translation.
 
 OMNIX is a voice AI assistant for OMNIX earbuds: an Android app plus our server. This document describes what data is actually processed, why, who receives it and how long it is kept. It is written from the product code; if the code differs from what is said here, that is a defect, and you can report it at {{CONTACT_EMAIL}}.
 
@@ -24,7 +24,7 @@ When a request goes to the cloud, the following is sent to our server:
 - photos and files you attached to the message: a photo is reduced on the phone, and the contents of a file are sent. Our server passes them to the model provider and does not store them;
 - a system instruction for the model, descriptions of available tools and, when relevant, up to 1600 characters from the assistant memory that match the question: entries (for example your name or preferences) and excerpts from your past conversations with the assistant;
 - if you ask to forget something or not to use it for now ("forget my address"): the text of that request and up to 7000 characters of lines from past conversations related to it, so that the model can find which words to hide. Our server does not store these lines;
-- technical fields: source (voice or chat), the request privacy level, the selected tier (Flash or Pro), a request identifier.
+- technical fields: source (voice or chat), the request privacy level, the selected tier (Auto, Flash or Pro), a request identifier.
 
 Entries and conversation lines in which the phone recognised health, money, documents, passwords or card numbers by keywords are not sent from memory to the cloud. This check is incomplete: it can miss something said in other words. You can turn off sending personal memory in the app's "Privacy" section; in "Local" mode nothing is sent from memory.
 
@@ -74,19 +74,21 @@ Server logs contain the same technical fields (request identifier, privacy level
 We use external providers as processors to obtain model answers:
 
 - Google (Gemini models): receives the request text and context if the request is routed to Gemini. The free plan is answered mainly through it, using Google's free access. Under Google's terms such requests may be used to improve its products and may be read by people who check quality. On the free plan, do not write anything you are not ready to share.
-- Anthropic (Claude models): receives the request text and context on the paid plans, both for everyday questions and for the Pro tier; it may also be used as a fallback.
+- Anthropic (Claude models): receives the request text and context on the paid plans, both for everyday questions and for hard ones; it may also be used as a fallback. Under its own terms Anthropic keeps requests to the stronger Claude model, usually for up to 30 days.
 - Groq: receives the request text and context if the request is routed to Groq, and speech audio for server-side recognition (Whisper).
 - OpenRouter: an intermediary through which a request to a third-party model may be served; receives the request text and context.
 
-Which provider answers a particular request is decided by the server based on availability, cost and load; you choose only the tier (Flash or Pro). On the free plan the answers come from Gemini, Groq and OpenRouter. On the paid plans Claude answers first: a simpler model for everyday questions, a stronger one for the Pro tier. If Claude is unavailable, another provider may serve the request, in which case it is not counted as Pro. When the monthly limit of a paid plan is used up, further answers come from Gemini and Groq through their free access, under the same conditions as on the free plan. Phone commands ("turn on the flashlight") are checked by Groq and Gemini on every plan. Each provider processes data under its own terms; we do not control how long they keep it.
+Which provider answers a particular request is decided by the server based on availability, cost and load; you choose only the tier (Auto, Flash or Pro). On the free plan the answers come from Gemini, Groq and OpenRouter. On the paid plans Claude answers first: a simpler model for everyday questions, a stronger one for hard ones. In the Auto tier our server decides how hard a question is from its text, by itself, without another provider; in the Pro tier the stronger model answers every question. If Claude is unavailable, another provider may serve the request, in which case it is not counted as an answer of the stronger model. The plan's supply of answers is given out in portions and refills after a few hours. While it is empty, answers come from Gemini and Groq through their free access, under the same conditions as on the free plan. Phone commands ("turn on the flashlight") are checked by Groq and Gemini on every plan. Each provider processes data under its own terms; we do not control how long they keep it.
 
 Web search goes through our server: the search phrase is sent to Brave Search or, if it is unavailable, to another connected search provider (Google Gemini or Serper). The server writes only the length of the phrase to its database, not the text. The phrase and the answer found are kept in the server's memory for up to 12 hours so that the same search is not repeated.
+
+Music ("play the song …") is searched in Yandex Music through our server: the name of the song or artist is sent there, without information about you. The phone downloads the song found directly from Yandex, so Yandex sees the phone's network address. The name is written neither to the server's database nor to its logs; the list found is kept in the server's memory for up to 10 minutes.
 
 Sent directly from your phone, bypassing our server:
 
 - weather requests to MET Norway and Open-Meteo (a city name or coordinates);
 - the search phrase to DuckDuckGo and Wikipedia if our server is unavailable or refused the search;
-- music requests to Hiňlen (the name of a song or artist);
+- music requests to Hiňlen (the name of a song or artist) if the song was not found in Yandex Music or did not open, and collections without a song name;
 - connections to your mail server, if you have set up mail;
 - downloads of models for working without the internet (our server, GitHub, Hugging Face): your data is not sent, only the network address is visible;
 - an encrypted copy of memory to Google Drive or another cloud, if you chose a place for it there yourself (section 4): without your code neither we nor Google can read it;

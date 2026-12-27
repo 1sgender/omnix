@@ -3,6 +3,7 @@ package com.omnix.server.license
 import com.omnix.server.auth.AuthSource
 import com.omnix.server.auth.AuthenticatedClient
 import com.omnix.server.auth.ClientTier
+import com.omnix.server.cost.AnswerCostEstimator
 import com.omnix.server.provider.ProviderId
 import com.omnix.server.usage.AiUsageRecord
 import com.omnix.server.usage.InMemoryUsageRepository
@@ -19,7 +20,7 @@ import java.time.ZoneOffset
 import java.util.UUID
 
 /**
- * Бюджет ИИ в деньгах по окнам, как у Claude: 5 часов, неделя и месяц.
+ * Бюджет ИИ в деньгах по окнам: порция (5 часов), сутки, неделя и месяц.
  * Списывается цена по токенам, а не «один ответ».
  */
 class AiBudgetGateTest {
@@ -34,7 +35,8 @@ class AiBudgetGateTest {
         output: Long,
         at: Instant = now,
         success: Boolean = true,
-        clientId: String = "acct-1"
+        clientId: String = "acct-1",
+        feature: String = "voice_ai"
     ) = AiUsageRecord(
         requestId = UUID.randomUUID().toString(),
         clientId = clientId,
@@ -49,7 +51,7 @@ class AiBudgetGateTest {
         promptChars = 10,
         responseChars = 10,
         timestamp = at,
-        feature = "voice_ai"
+        feature = feature
     )
 
     /** $0.006 на Gemini Flash: 2 000 × 1.5 + 400 × 7.5 (за 1 млн). */
@@ -85,7 +87,7 @@ class AiBudgetGateTest {
         assertEquals(0.6, perMillion("ANTHROPIC", "claude-haiku-5-5"), 1e-9)
         assertEquals(6.0, perMillion("ANTHROPIC", "claude-haiku-4-5"), 1e-9)
         assertEquals(12.0, perMillion("ANTHROPIC", "claude-sonnet-5-5"), 1e-9)
-        assertEquals(30.0, perMillion("ANTHROPIC", "claude-opus-5-6"), 1e-9)
+        assertEquals(24.0, perMillion("ANTHROPIC", "claude-opus-5-6"), 1e-9)
     }
 
     @Test
@@ -115,7 +117,22 @@ class AiBudgetGateTest {
         val pro = PlanCatalog.forPlanId(PlanCatalog.PRO)
         assertEquals(2.5, pro.monthlyAiBudgetUsd, 1e-9)
         assertEquals(2.5 * 7 / 30, pro.weeklyAiBudgetUsd, 1e-9)
-        assertEquals(2.5 * 7 / 30 / 4, pro.fiveHourAiBudgetUsd, 1e-9)
+        assertEquals(2.5 / 30, pro.fiveHourAiBudgetUsd, 1e-9)
+        assertEquals(2.5 / 30 * 2, pro.aiBudgets.getValue(BudgetWindow.DAY), 1e-9)
+    }
+
+    /** Экран тарифов не обещает больше, чем оплачено: обещанного хватает на каждый день месяца. */
+    @Test
+    fun `the answers promised on the plan screen fit its money`() {
+        val prices = AiPrices()
+        val ordinary = prices.costUsd(TimedTokens(now, "ANTHROPIC", "claude-haiku-5-5", 3_200, 230))
+        val strong = AnswerCostEstimator.typicalStrongUsd(prices.strong)
+        for (plan in listOf(PlanCatalog.FREE, PlanCatalog.PRO, PlanCatalog.OMNIX)) {
+            val limits = PlanCatalog.forPlanId(plan)
+            val dayUsd = limits.aboutAnswersPerDay * ordinary + limits.aboutStrongPerDay * strong
+            assertTrue("$plan: $dayUsd", dayUsd <= limits.monthlyAiBudgetUsd / 30)
+            assertEquals(plan, limits.strongModel, limits.aboutStrongPerDay > 0)
+        }
     }
 
     @Test
@@ -133,17 +150,15 @@ class AiBudgetGateTest {
         // Первый ответ выйдет из окна через час — и бюджета снова хватит.
         assertEquals(3_600L, verdict.retryAfterSeconds)
 
-        val spent = gate.spent("acct-1")
-        assertEquals(0.012, spent.fiveHoursUsd, 1e-9)
-        assertEquals(0.012, spent.weekUsd, 1e-9)
-        assertEquals(0.012, spent.monthUsd, 1e-9)
+        val spent = gate.allowance("acct-1", null)!!
+        BudgetWindow.entries.forEach { assertEquals(it.key, 0.012, spent.spentUsd(it), 1e-9) }
     }
 
     @Test
     fun `week window closes a steady heavy user until the oldest day leaves`() = runBlocking {
         val usage = InMemoryUsageRepository()
         val gate = gate(usage)
-        // Pro: неделя = $0.583, 5 часов = $0.146. По $0.13 в день 5 дней — каждые 5 часов в норме.
+        // Pro: неделя = $0.583, сутки = $0.167. По $0.13 в день 5 дней — каждые сутки в норме.
         for (days in 6 downTo 2) usage.record(claude013(now.minus(Duration.ofDays(days.toLong()))))
         val verdict = gate.check(client(PlanCatalog.PRO)) as AiBudgetGate.Verdict.Exhausted
         assertEquals(BudgetWindow.WEEK, verdict.window)
@@ -155,8 +170,9 @@ class AiBudgetGateTest {
         val usage = InMemoryUsageRepository()
         val gate = gate(usage)
         // Max: месяц $6; два ответа по $3.25 в начале месяца, вне недельного окна.
-        usage.record(record("ANTHROPIC", "claude", 1_000_000, 125_000, at = Instant.parse("2026-12-01T10:00:00Z")))
-        usage.record(record("ANTHROPIC", "claude", 1_000_000, 125_000, at = Instant.parse("2026-12-02T10:00:00Z")))
+        listOf("2026-12-01T10:00:00Z", "2026-12-02T10:00:00Z").forEach {
+            usage.record(record("ANTHROPIC", "claude-sonnet-5-5", 1_000_000, 125_000, at = Instant.parse(it)))
+        }
         val verdict = gate.check(client(PlanCatalog.OMNIX)) as AiBudgetGate.Verdict.Exhausted
         assertEquals(BudgetWindow.MONTH, verdict.window)
         // До 2027-01-01T00:00Z: 20 дней и 14 часов.
@@ -170,7 +186,7 @@ class AiBudgetGateTest {
         usage.record(record("ANTHROPIC", "claude", 1_000_000, 100_000, at = Instant.parse("2026-11-30T23:00:00Z")))
         usage.record(record("ANTHROPIC", "claude", 1_000_000, 100_000, success = false))
         usage.record(record("ANTHROPIC", "claude", 1_000_000, 100_000, clientId = "other"))
-        assertEquals(0.0, gate.spent("acct-1").monthUsd, 1e-9)
+        assertEquals(0.0, gate.allowance("acct-1", PlanCatalog.PRO)!!.spentUsd(BudgetWindow.MONTH), 1e-9)
         assertEquals(AiBudgetGate.Verdict.Allowed, gate.check(client(PlanCatalog.PRO)))
 
         usage.record(record("ANTHROPIC", "claude", 1_000_000, 100_000))
@@ -210,6 +226,73 @@ class AiBudgetGateTest {
         val verdict = gate.check(client(null)) as AiBudgetGate.Verdict.Exhausted
         assertEquals(BudgetWindow.FIVE_HOURS, verdict.window)
         assertEquals(0.017, verdict.spentUsd, 1e-9)
+    }
+
+    /** Ответы Free нам ничего не стоят, но без списания лимита у тарифа не было бы совсем. */
+    @Test
+    fun `free answers are charged as cheap claude and paid plans get free keys for nothing`() = runBlocking {
+        val usage = InMemoryUsageRepository()
+        val gate = AiBudgetGate(usage, AiPrices(freeKeys = setOf(ProviderId.GEMINI, ProviderId.GROQ)), clock)
+        // Обычный ответ: 3 200 × 0.1 + 230 × 0.5 (за 1 млн) = $0.000435, в порцию входит 20.
+        repeat(20) { usage.record(record("GEMINI", "gemini-3.5-flash-lite", 3_200, 230)) }
+        assertEquals(AiBudgetGate.Verdict.Allowed, gate.check(client(null)))
+        usage.record(record("GEMINI", "gemini-3.5-flash-lite", 3_200, 230))
+        assertEquals(BudgetWindow.FIVE_HOURS, (gate.check(client(null)) as AiBudgetGate.Verdict.Exhausted).window)
+        assertEquals(100, gate.allowance("acct-1", PlanCatalog.PRO)!!.percentLeft)
+    }
+
+    /** Команды и простые ответы сверх порции считаются штуками: порцию на бесплатных ключах они не трогают. */
+    @Test
+    fun `commands, answers over the portion and hearing do not touch the free portion`() = runBlocking {
+        val usage = InMemoryUsageRepository()
+        val gate = AiBudgetGate(usage, AiPrices(freeKeys = setOf(ProviderId.GEMINI, ProviderId.GROQ)), clock)
+        listOf("command_ai", "basic_ai").forEach {
+            usage.record(record("GROQ", "openai/gpt-oss-20b", 1_000_000, 1_000_000, feature = it))
+        }
+        usage.record(record("GROQ", AiPrices.SPEECH_MODEL, 1_000_000, 0, feature = "stt"))
+        assertEquals(100, gate.allowance("acct-1", null)!!.percentLeft)
+    }
+
+    @Test
+    fun `hearing works after the portion ends and stops with the week`() = runBlocking {
+        val usage = InMemoryUsageRepository()
+        val gate = gate(usage)
+        usage.record(claude013(now))
+        assertTrue(gate.check(client(PlanCatalog.PRO)) is AiBudgetGate.Verdict.Exhausted)
+        assertEquals(AiBudgetGate.Verdict.Allowed, gate.check(client(PlanCatalog.PRO), BudgetWindow.LONG))
+        repeat(4) { usage.record(claude013(now)) }
+        val verdict = gate.check(client(PlanCatalog.PRO), BudgetWindow.LONG) as AiBudgetGate.Verdict.Exhausted
+        assertEquals(BudgetWindow.WEEK, verdict.window)
+    }
+
+    /** Деньги откладываются до ответа: пачка одновременных вопросов не тратит одну порцию несколько раз. */
+    @Test
+    fun `money held for one answer is not available to another`() = runBlocking {
+        val gate = gate(InMemoryUsageRepository())
+        val person = client(PlanCatalog.PRO)
+        val first = gate.hold(person).apply { keep(0.05) }
+        val second = gate.hold(person)
+        val portion = PlanCatalog.forPlanId(PlanCatalog.PRO).fiveHourAiBudgetUsd
+
+        assertEquals(portion, first.allowance()!!.leftUsd, 1e-9)
+        assertEquals(portion - 0.05, second.allowance()!!.leftUsd, 1e-9)
+        first.keep(0.01)
+        assertEquals(portion - 0.01, second.allowance()!!.leftUsd, 1e-9)
+        first.release()
+        first.release()
+        assertEquals(portion, second.allowance()!!.leftUsd, 1e-9)
+    }
+
+    @Test
+    fun `the app learns whether a strong answer still fits`() = runBlocking {
+        val gate = gate(InMemoryUsageRepository())
+        val pro = gate.allowance("acct-1", PlanCatalog.PRO)!!
+        assertEquals(AiLeft(100, 0, strong = true), gate.left(pro, PlanCatalog.PRO, strongAvailable = true))
+        assertEquals(false, gate.left(pro, PlanCatalog.PRO, strongAvailable = false).strong)
+        assertEquals(false, gate.left(pro.after(0.05), PlanCatalog.PRO, strongAvailable = true).strong)
+        val free = gate.allowance("acct-1", null)!!
+        assertEquals(false, gate.left(free, null, strongAvailable = true).strong)
+        assertEquals(null, gate.hold(client(null, AuthSource.STATIC, ClientTier.ADMIN)).allowance())
     }
 
     private fun searchRecord(servedBy: String, at: Instant) = AiUsageRecord(

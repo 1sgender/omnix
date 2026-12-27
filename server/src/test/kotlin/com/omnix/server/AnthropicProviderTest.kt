@@ -30,6 +30,7 @@ class AnthropicProviderTest {
         var url: String? = null
         var headers: Map<String, String> = emptyMap()
         var body: String? = null
+        var timeoutMs: Long = 0
 
         override suspend fun post(
             url: String,
@@ -41,6 +42,7 @@ class AnthropicProviderTest {
             this.url = url
             this.headers = headers
             this.body = body
+            timeoutMs = requestTimeoutMs
             return response
         }
     }
@@ -103,11 +105,22 @@ class AnthropicProviderTest {
 
         assertFalse(bodyFor("claude-haiku-4-5").containsKey("thinking"))
 
-        val sonnet = bodyFor("claude-sonnet-5-6")
-        assertFalse(sonnet.containsKey("thinking"))
-        assertEquals("low", sonnet["output_config"]!!.jsonObject["effort"]!!.jsonPrimitive.content)
-        // Размышления входят в max_tokens: без запаса ответ обрывался бы.
-        assertEquals("2321", sonnet["max_tokens"]!!.jsonPrimitive.content)
+        listOf("claude-opus-5-6", "claude-sonnet-5-6").map { bodyFor(it) }.forEach { body ->
+            assertFalse(body.containsKey("thinking"))
+            assertEquals("low", body["output_config"]!!.jsonObject["effort"]!!.jsonPrimitive.content)
+            // Размышления входят в max_tokens: без запаса ответ обрывался бы.
+            assertEquals("2321", body["max_tokens"]!!.jsonPrimitive.content)
+        }
+    }
+
+    @Test
+    fun `the strong model is waited for longer than the settings say`() = runBlocking {
+        val transport = FakeTransport(ok("""[{"type":"text","text":"ответ"}]"""))
+        val provider = AnthropicProvider(config, transport, json)
+        provider.execute(request())
+        assertEquals(200L, transport.timeoutMs)
+        provider.execute(request().copy(claudeTimeoutMs = 19_000))
+        assertEquals(19_000L, transport.timeoutMs)
     }
 
     @Test

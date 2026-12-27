@@ -103,8 +103,22 @@ data class PlanUsageDto(
     /** Потрачено за скользящие 5 часов, USD. */
     @SerialName("ai_spent_5h_usd") val aiSpent5hUsd: Double? = null,
     /** Потрачено за скользящие 7 дней, USD. */
-    @SerialName("ai_spent_week_usd") val aiSpentWeekUsd: Double? = null
+    @SerialName("ai_spent_week_usd") val aiSpentWeekUsd: Double? = null,
+    /** Остаток порции: его и показывает приложение. */
+    @SerialName("ai_left") val aiLeft: AiLeftDto? = null
 )
+
+/** Остаток порции ИИ. Приходит и с проверкой лицензии, и с каждым ответом. */
+@Serializable
+data class AiLeftDto(
+    @SerialName("percent") val percent: Int,
+    /** Через сколько секунд порция восстановится (не меньше четырёх пятых); 0 — уже так. */
+    @SerialName("refill_seconds") val refillSeconds: Long,
+    /** Хватит ли остатка на ответ сильной модели. */
+    @SerialName("strong") val strong: Boolean
+) {
+    constructor(left: com.omnix.server.license.AiLeft) : this(left.percent, left.refillSeconds, left.strong)
+}
 
 @Serializable
 data class UsedTodayDto(
@@ -142,7 +156,11 @@ data class PlanEntitlementsDto(
     /** Бюджет на скользящую неделю, USD. */
     @SerialName("weekly_ai_budget_usd") val weeklyAiBudgetUsd: Double = 0.0,
     /** Бюджет на скользящие 5 часов, USD. */
-    @SerialName("five_hour_ai_budget_usd") val fiveHourAiBudgetUsd: Double = 0.0
+    @SerialName("five_hour_ai_budget_usd") val fiveHourAiBudgetUsd: Double = 0.0,
+    /** Примерно столько обычных ответов в день: строка на экране тарифов. */
+    @SerialName("about_answers_per_day") val aboutAnswersPerDay: Int = 0,
+    /** Примерно столько ответов сильной модели в день; 0 = её на тарифе нет. */
+    @SerialName("about_strong_per_day") val aboutStrongPerDay: Int = 0
 )
 
 /** Маппинг PlanLimits → DTO (api зависит от license, не наоборот). */
@@ -163,7 +181,9 @@ fun PlanLimits.toDto(): PlanEntitlementsDto = PlanEntitlementsDto(
     monthlyProAi = monthlyProAi,
     monthlyAiBudgetUsd = monthlyAiBudgetUsd,
     weeklyAiBudgetUsd = weeklyAiBudgetUsd,
-    fiveHourAiBudgetUsd = fiveHourAiBudgetUsd
+    fiveHourAiBudgetUsd = fiveHourAiBudgetUsd,
+    aboutAnswersPerDay = aboutAnswersPerDay,
+    aboutStrongPerDay = aboutStrongPerDay
 )
 
 @Serializable

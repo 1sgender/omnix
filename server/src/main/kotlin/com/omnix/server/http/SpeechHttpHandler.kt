@@ -89,8 +89,9 @@ class SpeechHttpHandler(
 
         // Раньше распознавание не проверяло бюджет и не писало расход: любой тариф мог
         // слать по 500 фраз в сутки за счёт сервера (аудит 13.12).
+        // Конец пятичасовой порции слух не отключает: команды телефон выполняет и без ответа ИИ.
         if (aiBudgetGate != null) {
-            val budget = aiBudgetGate.check(client)
+            val budget = aiBudgetGate.check(client, com.omnix.server.license.BudgetWindow.LONG)
             if (budget is com.omnix.server.license.AiBudgetGate.Verdict.Exhausted) {
                 logger.warn(
                     "stt blocked by ai budget",

@@ -331,9 +331,16 @@ object ServerBootstrap {
         // модели только для этих аккаунтов.
         val adminAccess = com.omnix.server.admin.AdminModelAccess(config.adminAccountIds, config.providers)
 
-        // Бюджет ИИ на человека в деньгах (5 часов, неделя, месяц): общий для ответов ИИ и поиска.
+        // Бюджет ИИ на человека в деньгах, порциями: общий для ответов ИИ, поиска и распознавания речи.
         val aiPrices = com.omnix.server.license.AiPrices(config.pro, config.freeKeyProviders)
         val aiBudgetGate = com.omnix.server.license.AiBudgetGate(usageRepository, aiPrices)
+        val proBudgetGuard = com.omnix.server.license.ProBudgetGuard(
+            usageRepository,
+            config.pro,
+            claudeConfigured = config.providers.any {
+                it.id == com.omnix.server.provider.ProviderId.ANTHROPIC && it.enabled && it.hasKey
+            }
+        )
         val router = AiRouter(
             providerManager = providerManager,
             usageRepository = usageRepository,
@@ -346,7 +353,7 @@ object ServerBootstrap {
             // Дневные квоты тарифа поверх Postgres (authoritative подсчёт).
             planQuotaGate = PlanQuotaGate(usageRepository),
             adminAccess = adminAccess,
-            proBudgetGuard = com.omnix.server.license.ProBudgetGuard(usageRepository, config.pro),
+            proBudgetGuard = proBudgetGuard,
             aiBudgetGate = aiBudgetGate,
             freeKeyProviders = config.freeKeyProviders
         )
@@ -458,7 +465,8 @@ object ServerBootstrap {
             adminAccess = adminAccess,
             clipPairConfig = config.clipPairs,
             usageRepository = usageRepository,
-            aiPrices = aiPrices
+            aiPrices = aiPrices,
+            proBudgetGuard = proBudgetGuard
         )
 
         // CR-15: health-лямбда и metrics-лямбда вынесены в явные функции для

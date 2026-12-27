@@ -307,6 +307,7 @@ class ProviderManager(
                 // истечёт по общему deadline раньше, чем закончится таймаут
                 // провайдера.
                 val providerTimeoutMs = configs[provider.id]?.requestTimeoutMs
+                    ?.let { request.timeoutMs(provider.id, it) }
                     ?.coerceAtLeast(1L)
                     ?: 30_000L
                 val remainingMs = request.deadlineEpochMs?.let { it - clock() }

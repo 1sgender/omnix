@@ -82,13 +82,15 @@ data class ModelTokens(
     val longPrompt: Boolean = false
 )
 
-/** Токены одного успешного ответа со временем: для скользящих окон бюджета (5 часов, неделя). */
+/** Токены одного успешного ответа со временем: для скользящих окон бюджета (5 часов, сутки, неделя). */
 data class TimedTokens(
     val at: Instant,
     val provider: String,
     val model: String?,
     val inputTokens: Long,
-    val outputTokens: Long
+    val outputTokens: Long,
+    /** Корзина ответа ([com.omnix.server.license.PlanFeature.key]); у старых записей null. */
+    val feature: String? = null
 )
 
 /**
@@ -172,7 +174,9 @@ class InMemoryUsageRepository(
             records.filter { it.success && it.clientId == clientId && !it.timestamp.isBefore(since) }
                 .mapNotNull { row ->
                     row.provider?.let { provider ->
-                        TimedTokens(row.timestamp, provider, row.model, row.inputTokens ?: 0L, row.outputTokens ?: 0L)
+                        TimedTokens(
+                            row.timestamp, provider, row.model, row.inputTokens ?: 0L, row.outputTokens ?: 0L, row.feature
+                        )
                     }
                 }
                 .sortedBy { it.at }

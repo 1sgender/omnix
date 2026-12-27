@@ -92,8 +92,8 @@ private data class AnthropicResponse(
 // =============================================================== Anthropic (Claude)
 
 /**
- * Claude (Anthropic Messages API) — модель платных тарифов: Sonnet за кнопкой Pro
- * ([ProviderConfig.model]), Haiku для обычных вопросов ([ProviderRequest.claudeModel]).
+ * Claude (Anthropic Messages API) — модель платных тарифов: Opus на сложные вопросы
+ * ([ProviderConfig.model]), Haiku на простые ([ProviderRequest.claudeModel]).
  *
  * Бесплатному тарифу роутер его не даёт (см. [ProviderRequirements.allowedProviders]).
  * Ключ идёт в заголовке `x-api-key`, версия API фиксируется `anthropic-version`.

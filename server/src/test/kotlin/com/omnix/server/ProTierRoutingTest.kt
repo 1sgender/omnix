@@ -33,15 +33,16 @@ import com.omnix.server.router.QUOTA_SCOPE_PRO
 import com.omnix.server.router.RouterResult
 import com.omnix.server.usage.AiUsageRecord
 import com.omnix.server.usage.InMemoryUsageRepository
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.Clock
 import java.time.Instant
 import java.util.UUID
 
-/** Уровни Flash/Pro: цепочки, квоты, понижение по бюджету, учёт корзины. */
+/** Какая модель отвечает: сложность вопроса, остаток порции, общий бюджет и учёт. */
 class ProTierRoutingTest {
 
     private fun cfg(id: ProviderId, priority: Int) = ProviderConfig(
@@ -71,7 +72,8 @@ class ProTierRoutingTest {
         providers: List<AiProvider>,
         usage: InMemoryUsageRepository = InMemoryUsageRepository(),
         pro: ProTierConfig = ProTierConfig(),
-        freeKeys: Set<ProviderId> = emptySet()
+        freeKeys: Set<ProviderId> = emptySet(),
+        claudeConfigured: Boolean = true
     ): Rig {
         val health = ProviderHealthTracker(CircuitBreakerConfig())
         val manager = ProviderManager(
@@ -92,7 +94,7 @@ class ProTierRoutingTest {
             logger = ConsoleStructuredLogger(sink = {}),
             metrics = Metrics(),
             planQuotaGate = PlanQuotaGate(usage),
-            proBudgetGuard = ProBudgetGuard(usage, pro),
+            proBudgetGuard = ProBudgetGuard(usage, pro, claudeConfigured = claudeConfigured),
             aiBudgetGate = AiBudgetGate(usage, AiPrices(pro, freeKeys)),
             freeKeyProviders = freeKeys
         )
@@ -107,11 +109,16 @@ class ProTierRoutingTest {
         planId = planId
     )
 
-    private fun request(tier: String?) = AiExecutionRequest(
-        text = "Расскажи, как приготовить плов",
+    private fun request(tier: String?, text: String = "Расскажи, как приготовить плов") = AiExecutionRequest(
+        text = text,
         privacyLevel = ApiPrivacyLevel.NORMAL,
         tier = tier
     )
+
+    private fun hard(tier: String? = null) = request(tier, "Реши уравнение 2x + 3 = 7 и объясни по шагам")
+
+    private suspend fun Rig.ask(request: AiExecutionRequest, planId: String): RouterResult =
+        router.execute(request, client(planId), UUID.randomUUID().toString())
 
     private fun usageRecord(
         feature: String,
@@ -230,6 +237,95 @@ class ProTierRoutingTest {
         val claude = FakeAiProvider.ok(ProviderId.ANTHROPIC)
         rig(listOf(claude)).router.execute(request("pro"), client("pro"), "req-1")
         assertEquals(null, claude.lastRequest!!.claudeModel)
+        // Сильная модель думает перед ответом: обычного таймаута ей мало.
+        assertEquals(19_000L, claude.lastRequest!!.timeoutMs(ProviderId.ANTHROPIC, 13_000L))
+        assertEquals(10_000L, claude.lastRequest!!.timeoutMs(ProviderId.GEMINI, 10_000L))
+    }
+
+    @Test
+    fun `a hard question goes to the strong model by itself`() = runBlocking {
+        val claude = FakeAiProvider.ok(ProviderId.ANTHROPIC, "от claude")
+        val rig = rig(listOf(claude, FakeAiProvider.ok(ProviderId.GEMINI, "от gemini")))
+
+        val answer = rig.ask(hard(), "pro") as RouterResult.Success
+        assertEquals("pro", answer.tier)
+        assertEquals(null, claude.lastRequest!!.claudeModel)
+        // Человек выбрал обычные ответы — сервер не решает за него.
+        assertEquals("flash", (rig.ask(hard("flash"), "pro") as RouterResult.Success).tier)
+        assertEquals(HAIKU, claude.lastRequest!!.claudeModel)
+        // На бесплатном тарифе сложный вопрос — не повод для отказа.
+        assertEquals("от gemini", (rig.ask(hard(), "free") as RouterResult.Success).text)
+    }
+
+    @Test
+    fun `translation never uses the strong model`() = runBlocking {
+        val claude = FakeAiProvider.ok(ProviderId.ANTHROPIC)
+        rig(listOf(claude)).ask(hard("pro").copy(source = ApiRequestSource.TRANSLATE), "pro")
+        assertEquals(HAIKU, claude.lastRequest!!.claudeModel)
+    }
+
+    /** Сильный ответ не помещается в остаток — отвечает простая модель, а не отказ. */
+    @Test
+    fun `when little is left of the portion the cheap model answers a hard question`() = runBlocking {
+        val usage = InMemoryUsageRepository()
+        // $0.05 из порции $0.083.
+        usage.record(usageRecord("pro_ai", inputTokens = 0, outputTokens = 2_500))
+        val claude = FakeAiProvider.ok(ProviderId.ANTHROPIC, "от claude")
+
+        val answer = rig(listOf(claude), usage).ask(hard("pro"), "pro") as RouterResult.Success
+
+        assertEquals("flash", answer.tier)
+        assertEquals(HAIKU, claude.lastRequest!!.claudeModel)
+        assertEquals(false, answer.aiLeft!!.strong)
+        assertEquals(39, answer.aiLeft!!.percent)
+    }
+
+    @Test
+    fun `the answer tells how much of the portion is left`() = runBlocking {
+        // 2 000 × 4 + 800 × 20 (за 1 млн) = $0.024 из $0.0833.
+        val claude = FakeAiProvider(
+            ProviderId.ANTHROPIC, listOf(ProviderResult.Success("ответ", "claude-opus-5-6", 2_000, 800, 2_800))
+        )
+        val left = (rig(listOf(claude)).ask(hard(), "pro") as RouterResult.Success).aiLeft!!
+        assertEquals(71, left.percent)
+        assertEquals(true, left.strong)
+        assertEquals(5L * 3_600, left.refillSeconds)
+    }
+
+    /** Пять сложных вопросов разом: сильных ответов столько, сколько помещается в порцию. */
+    @Test
+    fun `a burst of hard questions cannot spend the portion several times`() = runBlocking {
+        val claude = FakeAiProvider(
+            ProviderId.ANTHROPIC, listOf(ProviderResult.Success("ответ", "m", 3_000, 700, 3_700)), delayMs = 100
+        )
+        val rig = rig(listOf(claude))
+        val tiers = List(5) { async { (rig.ask(hard(), "pro") as RouterResult.Success).tier } }.awaitAll()
+        assertEquals(2, tiers.count { it == "pro" })
+        assertEquals(3, tiers.count { it == "flash" })
+    }
+
+    /** Команды проверяются на бесплатных ключах: конец порции их не трогает. */
+    @Test
+    fun `commands are still checked when the portion is over`() = runBlocking {
+        val usage = InMemoryUsageRepository()
+        usage.record(usageRecord("pro_ai", inputTokens = 1_000_000, outputTokens = 100_000))
+        val command = request(null).copy(source = ApiRequestSource.COMMAND)
+        val groq = FakeAiProvider.ok(ProviderId.GROQ, "да")
+
+        val free = rig(listOf(groq), usage, freeKeys = setOf(ProviderId.GROQ, ProviderId.GEMINI))
+        assertEquals("да", (free.ask(command, "pro") as RouterResult.Success).text)
+        val paidKeys = rig(listOf(groq), usage)
+        assertEquals(QUOTA_SCOPE_BUDGET, (paidKeys.ask(command, "pro") as RouterResult.Failure).quotaScope)
+    }
+
+    @Test
+    fun `without a claude key nobody is promised the strong model`() = runBlocking {
+        val usage = InMemoryUsageRepository()
+        val gemini = FakeAiProvider.ok(ProviderId.GEMINI, "от gemini")
+        val answer = rig(listOf(gemini), usage, claudeConfigured = false).ask(hard("pro"), "pro") as RouterResult.Success
+        assertEquals("от gemini", answer.text)
+        assertEquals("flash", answer.tier)
+        assertEquals(false, answer.aiLeft!!.strong)
     }
 
     @Test
@@ -297,12 +393,12 @@ class ProTierRoutingTest {
         assertEquals(0, gemini.calls.get())
     }
 
-    /** Порог общего бюджета: Sonnet отдыхает, Haiku ещё отвечает. */
+    /** Порог общего бюджета: Opus отдыхает, Haiku ещё отвечает. */
     @Test
     fun `near the end of the common budget pro is answered by the cheap claude`() = runBlocking {
         val usage = InMemoryUsageRepository()
-        // 1M входных + 750K выходных = 2 + 7.5 = $9.5 при бюджете $10 и пороге 90%.
-        usage.record(usageRecord("pro_ai", inputTokens = 1_000_000, outputTokens = 750_000).copy(clientId = "other"))
+        // 1M входных + 270K выходных = 4 + 5.4 = $9.4 при бюджете $10 и пороге 90%.
+        usage.record(usageRecord("pro_ai", inputTokens = 1_000_000, outputTokens = 270_000).copy(clientId = "other"))
         val claude = FakeAiProvider.ok(ProviderId.ANTHROPIC, "от claude")
         val rig = rig(listOf(claude), usage, ProTierConfig(monthlyBudgetUsd = 10.0, downgradeAtPercent = 90))
 
@@ -312,42 +408,20 @@ class ProTierRoutingTest {
         assertEquals(HAIKU, claude.lastRequest!!.claudeModel)
     }
 
+    /** Лимит — деньги: короткие сильные ответы почти ничего не тратят, и число им не мешает. */
     @Test
-    fun `pro daily quota is enforced`() = runBlocking {
+    fun `the number of strong answers does not matter, their price does`() = runBlocking {
         val usage = InMemoryUsageRepository()
-        repeat(15) { usage.record(usageRecord("pro_ai")) }
-        val claude = FakeAiProvider.ok(ProviderId.ANTHROPIC)
-        val rig = rig(listOf(claude), usage)
-
-        val result = rig.router.execute(request("pro"), client("pro"), "req-1")
-
-        assertEquals(ApiErrorCode.QUOTA_EXCEEDED, (result as RouterResult.Failure).code)
-        assertEquals(0, claude.calls.get())
-    }
-
-    @Test
-    fun `pro monthly quota is enforced even when the day is free`() = runBlocking {
-        val usage = InMemoryUsageRepository()
-        // 150 ответов за этот месяц, но ни одного сегодня: суточная квота свободна.
-        val monthStart = java.time.LocalDate.now(Clock.systemUTC()).withDayOfMonth(1)
-            .atStartOfDay(java.time.ZoneOffset.UTC).toInstant()
-        val dayStart = java.time.LocalDate.now(Clock.systemUTC())
-            .atStartOfDay(java.time.ZoneOffset.UTC).toInstant()
-        if (!monthStart.isBefore(dayStart)) return@runBlocking // 1-е число: «вчера» в этом месяце нет
-        repeat(150) { usage.record(usageRecord("pro_ai", at = dayStart.minusSeconds(60).coerceAtLeast(monthStart))) }
-        val claude = FakeAiProvider.ok(ProviderId.ANTHROPIC)
-        val rig = rig(listOf(claude), usage)
-
-        val result = rig.router.execute(request("pro"), client("pro"), "req-1")
-
-        assertEquals(ApiErrorCode.QUOTA_EXCEEDED, (result as RouterResult.Failure).code)
+        repeat(50) { usage.record(usageRecord("pro_ai")) }
+        val result = rig(listOf(FakeAiProvider.ok(ProviderId.ANTHROPIC)), usage).ask(request("pro"), "pro")
+        assertEquals("pro", (result as RouterResult.Success).tier)
     }
 
     @Test
     fun `budget threshold downgrades pro to flash without calling claude`() = runBlocking {
         val usage = InMemoryUsageRepository()
-        // 1M входных + 800K выходных = 2 + 8 = $10 при бюджете $10 и пороге 90%.
-        usage.record(usageRecord("pro_ai", inputTokens = 1_000_000, outputTokens = 800_000).copy(clientId = "other"))
+        // 1M входных + 300K выходных = 4 + 6 = $10 при бюджете $10 и пороге 90%.
+        usage.record(usageRecord("pro_ai", inputTokens = 1_000_000, outputTokens = 300_000).copy(clientId = "other"))
         val claude = FakeAiProvider.ok(ProviderId.ANTHROPIC)
         val gemini = FakeAiProvider.ok(ProviderId.GEMINI, "от gemini")
         val rig = rig(
@@ -392,8 +466,6 @@ class ProTierRoutingTest {
 
         assertEquals("pro", (result as RouterResult.Success).tier)
     }
-
-    private fun Instant.coerceAtLeast(min: Instant): Instant = if (isBefore(min)) min else this
 
     private companion object {
         const val HAIKU = AiGenerationConfig.DEFAULT_PAID_CLAUDE_MODEL

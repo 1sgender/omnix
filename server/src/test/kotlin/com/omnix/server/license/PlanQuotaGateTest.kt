@@ -17,7 +17,7 @@ import java.time.ZoneOffset
 import java.util.UUID
 
 /**
- * Дневные квоты тарифа: гейт + подсчёт корзин.
+ * Дневные квоты тарифа в штуках: проверки команд и простые ответы сверх порции.
  * Чистый unit-тест без Postgres (InMemoryUsageRepository).
  */
 class PlanQuotaGateTest {
@@ -55,143 +55,81 @@ class PlanQuotaGateTest {
         planId = planId
     )
 
+    /** Вопросы ограничивают деньги ([AiBudgetGate]), а не их число. */
     @Test
-    fun `free voice quota allows under limit`() = runBlocking {
+    fun `questions are not counted by the piece`() = runBlocking {
         val usage = InMemoryUsageRepository()
-        repeat(9) { usage.record(record("acct-1", "voice_ai")) }
+        listOf("voice_ai", "base_ai", "pro_ai").forEach { feature ->
+            repeat(500) { usage.record(record("acct-1", feature)) }
+        }
         val gate = PlanQuotaGate(usage, clock)
 
-        assertTrue(gate.check(client("free"), PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Allowed)
+        for (plan in listOf("free", "pro", "omnix")) {
+            assertEquals(PlanQuotaGate.Verdict.Allowed, gate.check(client(plan), PlanFeature.VOICE_AI))
+            assertEquals(PlanQuotaGate.Verdict.Allowed, gate.check(client(plan), PlanFeature.BASE_AI))
+        }
+        assertEquals(PlanQuotaGate.Verdict.Allowed, gate.check(client("pro"), PlanFeature.PRO_AI))
     }
 
-    /** Команды телефона не съедают голосовые вопросы бесплатного тарифа. */
     @Test
-    fun `command checks have their own bucket`() = runBlocking {
-        val usage = InMemoryUsageRepository()
-        repeat(15) { usage.record(record("acct-1", "command_ai")) }
-        val gate = PlanQuotaGate(usage, clock)
+    fun `the strong model is not in the free plan`() = runBlocking {
+        val verdict = PlanQuotaGate(InMemoryUsageRepository(), clock).check(client("free"), PlanFeature.PRO_AI)
+        assertEquals(0, (verdict as PlanQuotaGate.Verdict.Limited).limit)
+    }
 
-        assertTrue(gate.check(client("free"), PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Allowed)
+    @Test
+    fun `command checks end at the boundary of the plan`() = runBlocking {
+        val usage = InMemoryUsageRepository()
+        repeat(14) { usage.record(record("acct-1", "command_ai")) }
+        val gate = PlanQuotaGate(usage, clock)
+        assertEquals(PlanQuotaGate.Verdict.Allowed, gate.check(client("free"), PlanFeature.COMMAND_AI))
+
+        usage.record(record("acct-1", "command_ai"))
+        val limited = gate.check(client("free"), PlanFeature.COMMAND_AI) as PlanQuotaGate.Verdict.Limited
+        assertEquals(15, limited.limit)
+        assertEquals(15, limited.used)
+        // До полуночи UTC: 14 часов.
+        assertEquals(14L * 3_600, limited.retryAfterSeconds)
+        assertEquals(PlanQuotaGate.Verdict.Allowed, gate.check(client("pro"), PlanFeature.COMMAND_AI))
+        // Незнакомый тариф живёт по правилам бесплатного.
+        assertTrue(gate.check(client("earclip-monthly"), PlanFeature.COMMAND_AI) is PlanQuotaGate.Verdict.Limited)
+        // У простых ответов своя корзина.
+        assertEquals(PlanQuotaGate.Verdict.Allowed, gate.check(client("free"), PlanFeature.BASIC_AI))
+    }
+
+    @Test
+    fun `failed and yesterday's checks do not count, old rows without a mark do`() = runBlocking {
+        val usage = InMemoryUsageRepository()
+        val yesterday = LocalDate.now(clock).minusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().plusSeconds(3600)
+        repeat(100) {
+            usage.record(record("acct-1", "command_ai", success = false))
+            usage.record(record("acct-1", "command_ai", at = yesterday))
+        }
+        val gate = PlanQuotaGate(usage, clock)
+        assertEquals(PlanQuotaGate.Verdict.Allowed, gate.check(client("free"), PlanFeature.COMMAND_AI))
+        repeat(15) { usage.record(record("acct-1", null)) }
         assertTrue(gate.check(client("free"), PlanFeature.COMMAND_AI) is PlanQuotaGate.Verdict.Limited)
-        assertTrue(gate.check(client("pro"), PlanFeature.COMMAND_AI) is PlanQuotaGate.Verdict.Allowed)
     }
 
     @Test
-    fun `free voice quota limits at boundary`() = runBlocking {
+    fun `operator tokens bypass quotas and a static free token does not`() = runBlocking {
         val usage = InMemoryUsageRepository()
-        repeat(10) { usage.record(record("acct-1", "voice_ai")) }
+        repeat(700) { usage.record(record("ops", "command_ai")) }
         val gate = PlanQuotaGate(usage, clock)
+        fun static(tier: ClientTier) =
+            AuthenticatedClient(clientId = "ops", tier = tier, authSource = AuthSource.STATIC, planId = null)
 
-        val verdict = gate.check(client("free"), PlanFeature.VOICE_AI)
-        assertTrue(verdict is PlanQuotaGate.Verdict.Limited)
-        val limited = verdict as PlanQuotaGate.Verdict.Limited
-        assertEquals(10, limited.limit)
-        assertEquals(10, limited.used)
-        assertTrue(limited.retryAfterSeconds > 0)
-    }
-
-    @Test
-    fun `buckets are independent per feature`() = runBlocking {
-        val usage = InMemoryUsageRepository()
-        repeat(30) { usage.record(record("acct-1", "voice_ai")) }
-        val gate = PlanQuotaGate(usage, clock)
-
-        // Голос исчерпан, чат свободен.
-        assertTrue(gate.check(client("free"), PlanFeature.BASE_AI) is PlanQuotaGate.Verdict.Allowed)
-    }
-
-    @Test
-    fun `failed requests do not consume quota`() = runBlocking {
-        val usage = InMemoryUsageRepository()
-        repeat(100) { usage.record(record("acct-1", "voice_ai", success = false)) }
-        val gate = PlanQuotaGate(usage, clock)
-
-        assertTrue(gate.check(client("free"), PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Allowed)
-    }
-
-    @Test
-    fun `legacy rows without feature count conservatively`() = runBlocking {
-        val usage = InMemoryUsageRepository()
-        repeat(10) { usage.record(record("acct-1", null)) }
-        val gate = PlanQuotaGate(usage, clock)
-
-        // Строки без feature засчитываются в КАЖДУЮ корзину: обе исчерпаны.
-        assertTrue(gate.check(client("free"), PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Limited)
-        assertTrue(gate.check(client("free"), PlanFeature.BASE_AI) is PlanQuotaGate.Verdict.Limited)
-        // Платный тариф с большей квотой те же строки не исчерпывают.
-        assertTrue(gate.check(client("pro"), PlanFeature.BASE_AI) is PlanQuotaGate.Verdict.Allowed)
-    }
-
-    @Test
-    fun `pro quota is larger than free`() = runBlocking {
-        val usage = InMemoryUsageRepository()
-        repeat(100) { usage.record(record("acct-1", "voice_ai")) }
-        val gate = PlanQuotaGate(usage, clock)
-
-        assertTrue(gate.check(client("pro"), PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Allowed)
-        assertTrue(gate.check(client("free"), PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Limited)
-    }
-
-    @Test
-    fun `unknown plan falls back to free limits`() = runBlocking {
-        val usage = InMemoryUsageRepository()
-        repeat(30) { usage.record(record("acct-1", "voice_ai")) }
-        val gate = PlanQuotaGate(usage, clock)
-
-        assertTrue(
-            gate.check(client("earclip-monthly"), PlanFeature.VOICE_AI)
-                is PlanQuotaGate.Verdict.Limited
-        )
-    }
-
-    @Test
-    fun `static operator tokens bypass quotas`() = runBlocking {
-        val usage = InMemoryUsageRepository()
-        repeat(5000) { usage.record(record("ops", "voice_ai")) }
-        val gate = PlanQuotaGate(usage, clock)
-        val ops = AuthenticatedClient(
-            clientId = "ops",
-            tier = ClientTier.INTERNAL,
-            authSource = AuthSource.STATIC,
-            planId = null
-        )
-
-        assertTrue(gate.check(ops, PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Allowed)
-    }
-
-    @Test
-    fun `static free token is still quota-capped`() = runBlocking {
-        val usage = InMemoryUsageRepository()
-        repeat(30) { usage.record(record("test-free", "voice_ai")) }
-        val gate = PlanQuotaGate(usage, clock)
-        val free = AuthenticatedClient(
-            clientId = "test-free",
-            tier = ClientTier.FREE,
-            authSource = AuthSource.STATIC,
-            planId = null
-        )
-
-        assertTrue(gate.check(free, PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Limited)
-    }
-
-    @Test
-    fun `yesterday usage does not count`() = runBlocking {
-        val usage = InMemoryUsageRepository()
-        val yesterday = LocalDate.now(clock).minusDays(1)
-            .atStartOfDay(ZoneOffset.UTC).toInstant().plusSeconds(3600)
-        repeat(100) { usage.record(record("acct-1", "voice_ai", at = yesterday)) }
-        val gate = PlanQuotaGate(usage, clock)
-
-        assertTrue(gate.check(client("free"), PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Allowed)
+        assertEquals(PlanQuotaGate.Verdict.Allowed, gate.check(static(ClientTier.INTERNAL), PlanFeature.COMMAND_AI))
+        assertTrue(gate.check(static(ClientTier.FREE), PlanFeature.COMMAND_AI) is PlanQuotaGate.Verdict.Limited)
     }
 
     @Test
     fun `parallel requests cannot pass the quota before their usage is recorded`() = runBlocking {
-        // Аудит 13.12: при used = 9 из 10 вся пачка параллельных запросов видела 9 и проходила.
+        // Аудит 13.12: при used = 14 из 15 вся пачка параллельных запросов видела 14 и проходила.
         val usage = InMemoryUsageRepository()
-        repeat(9) { usage.record(record("acct-1", "voice_ai")) }
+        repeat(14) { usage.record(record("acct-1", "command_ai")) }
         val gate = PlanQuotaGate(usage, clock)
-        val verdicts = (1..5).map { gate.acquire(client("free"), PlanFeature.VOICE_AI) }
+        val verdicts = (1..5).map { gate.acquire(client("free"), PlanFeature.COMMAND_AI) }
         assertEquals(1, verdicts.count { it is PlanQuotaGate.Verdict.Allowed })
         assertTrue(verdicts.drop(1).all { it is PlanQuotaGate.Verdict.Limited })
     }
@@ -199,17 +137,17 @@ class PlanQuotaGateTest {
     @Test
     fun `released reservation frees the place again`() = runBlocking {
         val usage = InMemoryUsageRepository()
-        repeat(9) { usage.record(record("acct-1", "voice_ai")) }
+        repeat(14) { usage.record(record("acct-1", "command_ai")) }
         val gate = PlanQuotaGate(usage, clock)
-        assertTrue(gate.acquire(client("free"), PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Allowed)
+        assertTrue(gate.acquire(client("free"), PlanFeature.COMMAND_AI) is PlanQuotaGate.Verdict.Allowed)
         // Запрос упал у провайдера: в usage успеха нет, место возвращается.
-        gate.release(client("free"), PlanFeature.VOICE_AI)
-        assertTrue(gate.acquire(client("free"), PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Allowed)
+        gate.release(client("free"), PlanFeature.COMMAND_AI)
+        assertTrue(gate.acquire(client("free"), PlanFeature.COMMAND_AI) is PlanQuotaGate.Verdict.Allowed)
         // Лишний release не уводит счётчик в минус и не даёт обойти лимит.
-        gate.release(client("free"), PlanFeature.VOICE_AI)
-        gate.release(client("free"), PlanFeature.VOICE_AI)
-        assertTrue(gate.acquire(client("free"), PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Allowed)
-        assertTrue(gate.acquire(client("free"), PlanFeature.VOICE_AI) is PlanQuotaGate.Verdict.Limited)
+        gate.release(client("free"), PlanFeature.COMMAND_AI)
+        gate.release(client("free"), PlanFeature.COMMAND_AI)
+        assertTrue(gate.acquire(client("free"), PlanFeature.COMMAND_AI) is PlanQuotaGate.Verdict.Allowed)
+        assertTrue(gate.acquire(client("free"), PlanFeature.COMMAND_AI) is PlanQuotaGate.Verdict.Limited)
     }
 
     /** Проверки команд идут из того же денежного бюджета: на чат должно остаться не меньше 70%. */

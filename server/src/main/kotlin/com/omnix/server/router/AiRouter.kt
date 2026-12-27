@@ -10,7 +10,13 @@ import com.omnix.server.auth.AuthenticatedClient
 import com.omnix.server.config.AiGenerationConfig
 import com.omnix.server.config.PrivacyPolicyConfig
 import com.omnix.server.config.ValidationConfig
+import com.omnix.server.cost.AnswerCostEstimator
+import com.omnix.server.cost.QuestionDifficulty
+import com.omnix.server.license.AiBudgetGate
+import com.omnix.server.license.AiLeft
+import com.omnix.server.license.AiPrices
 import com.omnix.server.license.ClaudeAllowance
+import com.omnix.server.license.PersonalAllowance
 import com.omnix.server.license.PlanCatalog
 import com.omnix.server.license.PlanFeature
 import com.omnix.server.license.PlanQuotaGate
@@ -29,6 +35,7 @@ import com.omnix.server.privacy.PromptPrivacyClassifier
 import com.omnix.server.privacy.ServerPrivacyClassifier
 import com.omnix.server.usage.AiUsageRecord
 import com.omnix.server.usage.AsyncUsageTracker
+import com.omnix.server.usage.TimedTokens
 import com.omnix.server.usage.UsageLimitResult
 import com.omnix.server.usage.UsageRepository
 import java.time.Instant
@@ -36,7 +43,7 @@ import java.time.Instant
 /** Rough characters-per-token ratio used only when a provider reports no token usage. */
 private const val APPROX_CHARS_PER_TOKEN = 4
 
-/** Цепочка Pro: Claude Sonnet, затем запасные каналы. */
+/** Сложный вопрос платного тарифа: Claude Opus, затем запасные каналы. */
 private val PRO_CHAIN = listOf(ProviderId.ANTHROPIC, ProviderId.GEMINI, ProviderId.GROQ)
 
 /**
@@ -59,17 +66,20 @@ private const val COMMAND_DEADLINE_MS = 6_000L
 private val MEMORY_CHAIN = listOf(ProviderId.GROQ, ProviderId.GEMINI)
 private const val MEMORY_DEADLINE_MS = 8_000L
 
+/** Сильная модель думает перед ответом; после неё запасной ещё успевает в серверные 28 секунд. */
+private const val STRONG_TIMEOUT_MS = 19_000L
+
 /** Кому отвечает бесплатный тариф: Claude в этот список не входит. */
 private val FLASH_PROVIDERS: Set<ProviderId> = ProviderId.entries.toSet() - ProviderId.ANTHROPIC
 
 /** Результат работы роутера — уже нормализован для отдачи клиенту. */
-/** Кончилась квота Pro (Claude): клиент может предложить переключиться на Flash. */
+/** Сильной модели на тарифе нет: клиент предложит обычный ответ. */
 const val QUOTA_SCOPE_PRO = "pro"
 
-/** Кончилась дневная квота Flash (голос или текст). */
+/** Кончились проверки команд на сегодня. */
 const val QUOTA_SCOPE_FLASH = "flash"
 
-/** Кончился бюджет ИИ в деньгах (AiBudgetGate: 5 часов, неделя или месяц); когда откроется — Retry-After. */
+/** Кончилась порция ИИ (AiBudgetGate: 5 часов, сутки, неделя или месяц); когда откроется — Retry-After. */
 const val QUOTA_SCOPE_BUDGET = "budget"
 
 sealed class RouterResult {
@@ -79,8 +89,10 @@ sealed class RouterResult {
         /** Только для админа (тест моделей); обычному клиенту — null. */
         val provider: String? = null,
         val model: String? = null,
-        /** Фактический уровень ответа: "pro" только если ответила модель Pro (Sonnet), иначе "flash". */
-        val tier: String = "flash"
+        /** Фактический уровень ответа: "pro" — ответила сильная модель, иначе "flash". */
+        val tier: String = "flash",
+        /** Остаток порции после ответа; null — у клиента нет бюджета. */
+        val aiLeft: AiLeft? = null
     ) : RouterResult()
     data class Failure(
         val code: ApiErrorCode,
@@ -118,14 +130,14 @@ class AiRouter(
     private val metrics: Metrics,
     private val privacyClassifier: ServerPrivacyClassifier = PromptPrivacyClassifier,
     private val clock: () -> Long = System::currentTimeMillis,
-    /** Дневные квоты тарифа; null = гейт отключён (тесты без квот). */
+    /** Квоты тарифа в штуках; null = гейт отключён (тесты без квот). */
     private val planQuotaGate: PlanQuotaGate? = null,
     /** Тест моделей админом; null = админов нет, поле запроса игнорируется. */
     private val adminAccess: AdminModelAccess? = null,
-    /** Предохранитель месячного бюджета Pro; null = без понижения по бюджету. */
+    /** Предохранитель общего бюджета на Claude; null = без понижения по бюджету. */
     private val proBudgetGuard: ProBudgetGuard? = null,
     /** Месячный бюджет ИИ на человека в деньгах; null = без бюджета (тесты). */
-    private val aiBudgetGate: com.omnix.server.license.AiBudgetGate? = null,
+    private val aiBudgetGate: AiBudgetGate? = null,
     /** Поставщики с бесплатными ключами: они отвечают, когда бюджет человека кончился. */
     private val freeKeyProviders: Set<ProviderId> = emptySet()
 ) {
@@ -141,13 +153,15 @@ class AiRouter(
         requestId: String,
         deadlineEpochMs: Long? = null
     ): RouterResult {
-        // Места квоты, занятые этим запросом (PlanQuotaGate.acquire), освобождаются при любом
-        // исходе: ответ записан в usage или запрос не удался.
+        // Места квоты и отложенные деньги этого запроса освобождаются при любом исходе: ответ
+        // записан в usage или запрос не удался.
         val held = mutableListOf<PlanFeature>()
+        val money = aiBudgetGate?.hold(client)
         try {
-            return executeWithQuota(request, client, requestId, deadlineEpochMs, held)
+            return executeWithQuota(request, client, requestId, deadlineEpochMs, held, money)
         } finally {
             held.forEach { planQuotaGate?.release(client, it) }
+            money?.release()
         }
     }
 
@@ -156,7 +170,8 @@ class AiRouter(
         client: AuthenticatedClient,
         requestId: String,
         deadlineEpochMs: Long?,
-        held: MutableList<PlanFeature>
+        held: MutableList<PlanFeature>,
+        money: AiBudgetGate.Hold?
     ): RouterResult {
         val startedAt = clock()
         metrics.recordRequest()
@@ -204,55 +219,29 @@ class AiRouter(
 
         val pinned = pinnedProvider(request, client, requestId)
 
-        // Бюджет ИИ на человека в деньгах — главный лимит тарифа (окна 5 часов, неделя,
-        // месяц, как у Claude): длинный разговор стоит дороже короткого вопроса.
-        // Кончился — не отказ, а простые ответы на бесплатных ключах: денег они не тратят.
-        var basic = false
-        if (pinned == null && aiBudgetGate != null) {
-            val budget = aiBudgetGate.check(client)
-            if (budget is com.omnix.server.license.AiBudgetGate.Verdict.Exhausted) {
-                logger.warn(
-                    "ai budget exhausted",
-                    "requestId" to requestId,
-                    "clientId" to client.clientId,
-                    "planId" to (client.planId ?: "free"),
-                    "window" to budget.window.key,
-                    "spentUsd" to "%.4f".format(java.util.Locale.US, budget.spentUsd),
-                    "budgetUsd" to budget.budgetUsd.toString(),
-                    "retryAfter" to budget.retryAfterSeconds.toString()
-                )
-                basic = canAnswerForFree(request) &&
-                    planQuotaGate?.acquire(client, PlanFeature.BASIC_AI) == PlanQuotaGate.Verdict.Allowed
-                if (!basic) {
-                    metrics.recordFailure()
-                    return RouterResult.Failure(
-                        ApiErrorCode.QUOTA_EXCEEDED,
-                        requestId,
-                        retryAfterSeconds = budget.retryAfterSeconds,
-                        quotaScope = QUOTA_SCOPE_BUDGET
-                    )
-                }
-                held += PlanFeature.BASIC_AI
-            }
+        // Кто ответит: решают тариф, остаток порции человека и сложность вопроса. Админский pin
+        // провайдера обходит уровни: это тест конкретной модели, а не продуктовый запрос.
+        // Отклонённые здесь запросы не пишутся в usage и ничего не тратят.
+        val systemPrompt = buildSystemPrompt(request)
+        val plan = if (pinned != null) {
+            AnswerPlan()
+        } else {
+            planAnswer(request, client, requestId, systemPrompt.length, money)
         }
+        if (plan.refusal != null) {
+            metrics.recordFailure()
+            return plan.refusal
+        }
+        val basic = plan.level == AnswerLevel.BASIC
+        val servePro = plan.level == AnswerLevel.STRONG
+        if (basic) held += PlanFeature.BASIC_AI
 
-        // Дневная квота тарифа (voice_ai / base_ai по source запроса).
-        // После AR-05 (fail-fast дешёвых проверок), до privacy: отклонённые
-        // здесь запросы НЕ пишутся в usage и НЕ тратят квоту.
+        // Команды телефона считаются штуками, вопросы — деньгами (выше).
         if (planQuotaGate != null && !basic) {
             val feature = quotaFeature(request.source)
             when (val quota = planQuotaGate.acquire(client, feature)) {
                 is PlanQuotaGate.Verdict.Limited -> {
-                    logger.warn(
-                        "plan quota exceeded",
-                        "requestId" to requestId,
-                        "clientId" to client.clientId,
-                        "planId" to (client.planId ?: "free"),
-                        "feature" to feature.key,
-                        "used" to quota.used.toString(),
-                        "limit" to quota.limit.toString(),
-                        "retryAfter" to quota.retryAfterSeconds.toString()
-                    )
+                    logQuota("plan quota exceeded", client, requestId, feature, quota)
                     metrics.recordFailure()
                     return RouterResult.Failure(
                         ApiErrorCode.QUOTA_EXCEEDED,
@@ -262,44 +251,6 @@ class AiRouter(
                     )
                 }
                 PlanQuotaGate.Verdict.Allowed -> held += feature
-            }
-        }
-
-        // Уровень Pro (Claude): отдельная квота (день + месяц) и предохранитель
-        // месячного бюджета. Админский pin провайдера обходит уровни: это тест
-        // конкретной модели, а не продуктовый запрос.
-        var servePro = false
-        // Служебные запросы — всегда Flash: на них ответы Pro не тратятся.
-        val asksPro = request.tier?.trim()?.equals("pro", ignoreCase = true) == true
-        if (pinned == null && asksPro && !basic && !request.source.isService) {
-            val proVerdict = planQuotaGate?.acquire(client, PlanFeature.PRO_AI)
-            if (proVerdict == PlanQuotaGate.Verdict.Allowed) held += PlanFeature.PRO_AI
-            if (proVerdict is PlanQuotaGate.Verdict.Limited) {
-                logger.warn(
-                    "pro quota exceeded",
-                    "requestId" to requestId,
-                    "clientId" to client.clientId,
-                    "planId" to (client.planId ?: "free"),
-                    "used" to proVerdict.used.toString(),
-                    "limit" to proVerdict.limit.toString(),
-                    "retryAfter" to proVerdict.retryAfterSeconds.toString()
-                )
-                metrics.recordFailure()
-                return RouterResult.Failure(
-                    ApiErrorCode.QUOTA_EXCEEDED,
-                    requestId,
-                    retryAfterSeconds = proVerdict.retryAfterSeconds,
-                    quotaScope = QUOTA_SCOPE_PRO
-                )
-            }
-            if (claudeAllowance() != ClaudeAllowance.FULL) {
-                logger.warn(
-                    "pro monthly budget threshold reached; serving as flash",
-                    "requestId" to requestId,
-                    "clientId" to client.clientId
-                )
-            } else {
-                servePro = true
             }
         }
 
@@ -375,7 +326,7 @@ class AiRouter(
             ).toString()
         )
         val isAdmin = adminAccess?.isAdmin(client.accountId) == true
-        // Обычный вопрос и перевод платного тарифа — Claude Haiku, пока цел общий бюджет.
+        // Простой вопрос и перевод платного тарифа — Claude Haiku, пока цел общий бюджет.
         val paidClaude = generation.paidClaudeModel?.takeIf {
             pinned == null && !servePro && !basic && !request.source.isService && isPaid(client.planId) &&
                 claudeAllowance() != ClaudeAllowance.NONE
@@ -419,7 +370,7 @@ class AiRouter(
         val providerRequest = ProviderRequest(
             requestId = requestId,
             prompt = request.text,
-            systemPrompt = buildSystemPrompt(request),
+            systemPrompt = systemPrompt,
             history = providerHistory(request, requestId),
             requiresWeb = request.requiresWeb,
             images = request.images.map {
@@ -462,6 +413,7 @@ class AiRouter(
                 ?.takeIf { pinned == null && !servePro && (basic || servesLite(request.source, client.planId)) },
             quickModel = generation.freeTierGeminiModel,
             claudeModel = paidClaude,
+            claudeTimeoutMs = STRONG_TIMEOUT_MS.takeIf { servePro },
             smallGroqModel = when (request.source) {
                 ApiRequestSource.COMMAND -> generation.commandGroqModel
                 ApiRequestSource.MEMORY -> generation.memoryGroqModel
@@ -484,8 +436,7 @@ class AiRouter(
 
         return when (outcome) {
             is ManagerOutcome.Success -> {
-                // Pro засчитывается и показывается клиенту, только если
-                // ответил Sonnet; при запасном канале это обычный Flash.
+                // Сильной клиент видит только ответ самой сильной модели: запасной канал — обычный ответ.
                 val servedPro = servePro && outcome.providerId == ProviderId.ANTHROPIC
                 metrics.recordSuccess(outcome.totalTokens)
                 // Feed the in-memory daily caps (requests / tokens / cost) that preflight()
@@ -501,26 +452,28 @@ class AiRouter(
                     outputTokens = outcome.outputTokens ?: (outcome.text.length / APPROX_CHARS_PER_TOKEN).toLong(),
                     providerCostPer1k = null
                 )
+                val bucket = when {
+                    servedPro -> PlanFeature.PRO_AI
+                    basic -> PlanFeature.BASIC_AI
+                    else -> quotaFeature(request.source)
+                }
+                // Gemini с поиском Google платит за сам поиск: метка в модели, бюджет добавит его цену.
+                val billedModel = if (request.requiresWeb && outcome.providerId == ProviderId.GEMINI) {
+                    AiPrices.withSearch(outcome.model)
+                } else {
+                    outcome.model
+                }
                 recordUsage(
                     requestId = requestId,
                     client = client,
                     provider = outcome.providerId.name,
-                    // Gemini с поиском Google платит за сам поиск: метка в модели, бюджет добавит его цену.
-                    model = if (request.requiresWeb && outcome.providerId == com.omnix.server.provider.ProviderId.GEMINI) {
-                        com.omnix.server.license.AiPrices.withSearch(outcome.model)
-                    } else {
-                        outcome.model
-                    },
+                    model = billedModel,
                     latencyMs = totalLatency,
                     tokens = Triple(outcome.inputTokens, outcome.outputTokens, outcome.totalTokens),
                     request = request,
                     responseChars = outcome.text.length,
                     errorCode = null,
-                    bucket = when {
-                        servedPro -> PlanFeature.PRO_AI
-                        basic -> PlanFeature.BASIC_AI
-                        else -> null
-                    }
+                    bucket = bucket
                 )
                 logger.info(
                     "ai request completed",
@@ -537,7 +490,19 @@ class AiRouter(
                     requestId = requestId,
                     provider = if (isAdmin) outcome.providerId.name else null,
                     model = if (isAdmin) outcome.model else null,
-                    tier = if (servedPro) "pro" else "flash"
+                    tier = if (servedPro) "pro" else "flash",
+                    aiLeft = leftAfter(
+                        plan.allowance,
+                        client,
+                        TimedTokens(
+                            at = Instant.ofEpochMilli(clock()),
+                            provider = outcome.providerId.name,
+                            model = billedModel,
+                            inputTokens = outcome.inputTokens ?: 0,
+                            outputTokens = outcome.outputTokens ?: 0,
+                            feature = bucket.key
+                        )
+                    )
                 )
             }
 
@@ -569,10 +534,123 @@ class AiRouter(
         }
     }
 
+    private enum class AnswerLevel {
+        /** Сильная модель: сложный вопрос или просьба человека. */
+        STRONG,
+
+        /** Обычная модель тарифа. */
+        ORDINARY,
+
+        /** Порция кончилась: простой ответ на бесплатном ключе. */
+        BASIC
+    }
+
+    private class AnswerPlan(
+        val level: AnswerLevel = AnswerLevel.ORDINARY,
+        /** Остаток до ответа; null — у клиента нет бюджета. */
+        val allowance: PersonalAllowance? = null,
+        val refusal: RouterResult.Failure? = null
+    )
+
     /**
-     * Провайдер, закреплённый админом за запросом (тест моделей); null — обычный
-     * выбор сервера. Просьба не-админа логируется и игнорируется.
+     * Деньги на ответ откладываются до вопроса к модели, по оценке. Не хватает на сильную модель —
+     * отвечает обычная, кончилась порция — простые ответы на бесплатных ключах: отказ только в конце.
      */
+    private suspend fun planAnswer(
+        request: AiExecutionRequest,
+        client: AuthenticatedClient,
+        requestId: String,
+        systemPromptChars: Int,
+        money: AiBudgetGate.Hold?
+    ): AnswerPlan {
+        val asksStrong = asksStrong(request)
+        if (asksStrong) {
+            val verdict = planQuotaGate?.check(client, PlanFeature.PRO_AI)
+            if (verdict is PlanQuotaGate.Verdict.Limited) {
+                logQuota("strong model is not in the plan", client, requestId, PlanFeature.PRO_AI, verdict)
+                return AnswerPlan(refusal = quotaRefusal(requestId, verdict.retryAfterSeconds, QUOTA_SCOPE_PRO))
+            }
+        }
+        val strong = (asksStrong || seemsHard(request, client)) && claudeAllowance() == ClaudeAllowance.FULL
+        val level = if (strong) AnswerLevel.STRONG else AnswerLevel.ORDINARY
+        // Команды проверяются на бесплатных ключах, у них свой счётчик: порция ни при чём.
+        if (money == null || aiBudgetGate == null || (request.source.isService && servedForFree(COMMAND_CHAIN))) {
+            return AnswerPlan(level)
+        }
+
+        val inputTokens = AnswerCostEstimator.inputTokens(request, systemPromptChars)
+        val ordinaryUsd = AnswerCostEstimator.ordinaryUsd(AiPrices.ordinary(inputTokens), inputTokens)
+        val strongUsd = AnswerCostEstimator.strongUsd(aiBudgetGate.prices.strong, inputTokens)
+        money.keep(if (strong) strongUsd else ordinaryUsd)
+        val allowance = money.allowance() ?: return AnswerPlan(level)
+        if (strong && allowance.fitsStrong(strongUsd)) return AnswerPlan(level, allowance)
+        money.keep(ordinaryUsd)
+
+        val verdict = aiBudgetGate.verdict(allowance, client.planId)
+        val exhausted = verdict as? AiBudgetGate.Verdict.Exhausted
+        if ((exhausted != null || ordinaryUsd > allowance.leftUsd) && canAnswerForFree(request) &&
+            planQuotaGate?.acquire(client, PlanFeature.BASIC_AI) == PlanQuotaGate.Verdict.Allowed
+        ) {
+            money.release()
+            return AnswerPlan(AnswerLevel.BASIC, allowance)
+        }
+        if (exhausted == null) return AnswerPlan(AnswerLevel.ORDINARY, allowance)
+        logger.warn(
+            "ai budget exhausted",
+            "requestId" to requestId,
+            "clientId" to client.clientId,
+            "planId" to (client.planId ?: "free"),
+            "window" to exhausted.window.key,
+            "spentUsd" to "%.4f".format(java.util.Locale.US, exhausted.spentUsd),
+            "budgetUsd" to "%.4f".format(java.util.Locale.US, exhausted.budgetUsd),
+            "retryAfter" to exhausted.retryAfterSeconds.toString()
+        )
+        return AnswerPlan(refusal = quotaRefusal(requestId, exhausted.retryAfterSeconds, QUOTA_SCOPE_BUDGET))
+    }
+
+    private fun quotaRefusal(requestId: String, retryAfterSeconds: Long, scope: String) = RouterResult.Failure(
+        ApiErrorCode.QUOTA_EXCEEDED,
+        requestId,
+        retryAfterSeconds = retryAfterSeconds,
+        quotaScope = scope
+    )
+
+    /** Человек сам выбрал сильную модель. Перевод и служебные запросы ею не отвечают. */
+    private fun asksStrong(request: AiExecutionRequest): Boolean =
+        isQuestion(request.source) && request.tier?.trim()?.equals("pro", ignoreCase = true) == true
+
+    /** Модель выбирает сервер (уровень не задан), тариф платный, а вопрос сложный. */
+    private fun seemsHard(request: AiExecutionRequest, client: AuthenticatedClient): Boolean =
+        request.tier.isNullOrBlank() && isPaid(client.planId) && QuestionDifficulty.isHard(request)
+
+    /** Остаток после [answer]; ответ ещё не записан в базу, поэтому его цена добавляется здесь. */
+    private suspend fun leftAfter(before: PersonalAllowance?, client: AuthenticatedClient, answer: TimedTokens): AiLeft? {
+        if (before == null || aiBudgetGate == null) return null
+        return aiBudgetGate.left(
+            before.after(aiBudgetGate.costUsd(answer, client.planId)),
+            client.planId,
+            strongAvailable = claudeAllowance() == ClaudeAllowance.FULL
+        )
+    }
+
+    private fun logQuota(
+        message: String,
+        client: AuthenticatedClient,
+        requestId: String,
+        feature: PlanFeature,
+        verdict: PlanQuotaGate.Verdict.Limited
+    ) = logger.warn(
+        message,
+        "requestId" to requestId,
+        "clientId" to client.clientId,
+        "planId" to (client.planId ?: "free"),
+        "feature" to feature.key,
+        "used" to verdict.used.toString(),
+        "limit" to verdict.limit.toString(),
+        "retryAfter" to verdict.retryAfterSeconds.toString()
+    )
+
+    /** Кого и в каком порядке спрашивать; null — порядок выбирает менеджер провайдеров. */
     private fun providerChain(
         source: ApiRequestSource,
         pinned: ProviderId?,
@@ -588,7 +666,7 @@ class AiRouter(
             else -> null
         }
 
-    /** Корзина дневной квоты: голос, чат и служебные запросы телефона считаются раздельно. */
+    /** Корзина учёта: голос, чат и служебные запросы телефона записываются раздельно. */
     private fun quotaFeature(source: ApiRequestSource): PlanFeature = when (source) {
         ApiRequestSource.VOICE -> PlanFeature.VOICE_AI
         ApiRequestSource.COMMAND, ApiRequestSource.MEMORY -> PlanFeature.COMMAND_AI
@@ -599,7 +677,12 @@ class AiRouter(
         source == ApiRequestSource.TRANSLATE || source.isService || !isPaid(planId)
 
     private fun isPaid(planId: String?): Boolean =
-        PlanCatalog.forPlanId(planId ?: PlanCatalog.FREE).monthlyProAi > 0
+        PlanCatalog.forPlanId(planId ?: PlanCatalog.FREE).strongModel
+
+    private fun isQuestion(source: ApiRequestSource): Boolean =
+        source == ApiRequestSource.VOICE || source == ApiRequestSource.CHAT
+
+    private fun servedForFree(chain: List<ProviderId>): Boolean = freeKeyProviders.containsAll(chain)
 
     /** Без общего предохранителя (тесты) Claude не ограничен. */
     private suspend fun claudeAllowance(): ClaudeAllowance = proBudgetGuard?.allowance() ?: ClaudeAllowance.FULL
@@ -609,9 +692,12 @@ class AiRouter(
      * (он платный и на бесплатном ключе). Команды телефон выполнит сам, перевод умеет без сети.
      */
     private fun canAnswerForFree(request: AiExecutionRequest): Boolean =
-        freeKeyProviders.isNotEmpty() && !request.requiresWeb &&
-            (request.source == ApiRequestSource.VOICE || request.source == ApiRequestSource.CHAT)
+        freeKeyProviders.isNotEmpty() && !request.requiresWeb && isQuestion(request.source)
 
+    /**
+     * Провайдер, закреплённый админом за запросом (тест моделей); null — обычный
+     * выбор сервера. Просьба не-админа логируется и игнорируется.
+     */
     private fun pinnedProvider(
         request: AiExecutionRequest,
         client: AuthenticatedClient,

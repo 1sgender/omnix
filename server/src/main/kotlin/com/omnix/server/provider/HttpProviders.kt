@@ -275,7 +275,7 @@ abstract class BaseHttpProvider(
                 headers = headers(key),
                 body = buildBody(request),
                 connectTimeoutMs = config.connectTimeoutMs,
-                requestTimeoutMs = config.requestTimeoutMs
+                requestTimeoutMs = request.timeoutMs(id, config.requestTimeoutMs)
             )
 
             if (response.status !in 200..299) {

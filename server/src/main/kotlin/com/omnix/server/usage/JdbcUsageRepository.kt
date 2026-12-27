@@ -123,7 +123,7 @@ class JdbcUsageRepository(
             connection.prepareStatement(
                 """
                 SELECT occurred_at, provider, model, COALESCE(input_tokens, 0) AS input_tokens,
-                       COALESCE(output_tokens, 0) AS output_tokens
+                       COALESCE(output_tokens, 0) AS output_tokens, feature
                 FROM ai_usage_records
                 WHERE client_id = ? AND occurred_at >= ? AND success = TRUE AND provider IS NOT NULL
                 ORDER BY occurred_at
@@ -141,7 +141,8 @@ class JdbcUsageRepository(
                                     result.getString("provider"),
                                     result.getString("model"),
                                     result.getLong("input_tokens"),
-                                    result.getLong("output_tokens")
+                                    result.getLong("output_tokens"),
+                                    result.getString("feature")
                                 )
                             )
                         }
