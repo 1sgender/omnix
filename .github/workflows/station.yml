@@ -1,0 +1,67 @@
+name: Station
+
+# Дополнение OMNIX для Яндекс Станции проверяется внутри настоящего YaJarvis (закреплённая версия):
+# ставится ли пакет, что уходит на сервер, что колонка говорит вслух и слышит ли она «Омни».
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    paths:
+      - 'tools/station/**'
+      - '.github/workflows/station.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  station:
+    name: station
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      OMNIX_STATION: ${{ github.workspace }}/tools/station
+      OMNIX_ZIP: ${{ github.workspace }}/out/jarvis-plugin.zip
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: newfpv/YaJarvis
+          ref: 959714b9197883666dda356b9ff87492fabb8e3e # 0.11.7
+          path: yajarvis
+          persist-credentials: false
+
+      - name: Package
+        run: |
+          mkdir out
+          (cd tools/station && zip -X ../../out/jarvis-plugin.zip plugin.json main.lua icon.svg)
+          cp tools/station/omni.bin tools/station/README.md out/
+
+      - name: Put our checks inside YaJarvis
+        run: |
+          cp tools/station/check/plugin.rs yajarvis/jarvis/core/src/omnix_station.rs
+          printf '\n#[cfg(all(test, feature = "lua"))]\n#[path = "omnix_station.rs"]\nmod omnix_station;\n' >> yajarvis/jarvis/core/src/llm.rs
+          mkdir -p yajarvis/jarvis/dsp/tests
+          cp tools/station/check/wake.rs yajarvis/jarvis/dsp/tests/omnix_wake.rs
+          rustup update stable
+
+      - name: Wake word
+        working-directory: yajarvis/jarvis
+        run: cargo test --locked --release -p jarvis-dsp --test omnix_wake
+
+      - name: YaJarvis panel
+        working-directory: yajarvis
+        run: npm ci && npm run build
+
+      - name: Plugin
+        working-directory: yajarvis/jarvis
+        run: cargo test --locked -p jarvis omnix_station
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: omnix-station
+          path: out
