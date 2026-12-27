@@ -587,6 +587,8 @@ object ServerBootstrap {
             healthProvider = healthProvider,
             speechToText = buildSpeechToText(config, transport, logger),
             searchProvider = buildSearchProvider(config, transport, logger),
+            musicCatalog = buildMusicCatalog(config, transport, logger),
+            musicRateLimiter = PostgresRateLimiter(dataSource, "music", config.musicRateLimit),
             aiBudgetGate = aiBudgetGate,
             usageRepository = usageRepository,
             metricsProvider = { renderMetrics(metrics) },
@@ -1030,6 +1032,20 @@ private fun buildSpeechToText(
             }
     }
     return com.omnix.server.stt.ChainedSpeechToText.fromConfig(env("STT_PROVIDERS"), available, logger)
+}
+
+/** Музыка (/v1/music/…): без YANDEX_MUSIC_TOKEN — null, телефон играет второй каталог. */
+private fun buildMusicCatalog(
+    config: ServerConfig,
+    transport: com.omnix.server.provider.HttpTransport,
+    logger: StructuredLogger
+): com.omnix.server.music.MusicCatalog? {
+    val key = config.yandexMusicKey
+    // Иначе опечатка при вставке ключа выглядела бы как «ключа нет». Сам ключ в журнал не идёт.
+    if (key == null && !System.getenv("YANDEX_MUSIC_TOKEN").isNullOrBlank()) {
+        logger.warn("music is off: YANDEX_MUSIC_TOKEN has unexpected characters")
+    }
+    return key?.let { com.omnix.server.music.YandexMusicCatalog(transport, it) }
 }
 
 /**
