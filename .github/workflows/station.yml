@@ -2,6 +2,8 @@ name: Station
 
 # Дополнение OMNIX для Яндекс Станции проверяется внутри настоящего YaJarvis (закреплённая версия):
 # ставится ли пакет, что уходит на сервер, что колонка говорит вслух и слышит ли она «Омни».
+# Отдельно: голос для колонки в тех же рамках, что на сервере, и настройка с телефона против
+# готовой программы колонки.
 
 permissions:
   contents: read
@@ -10,6 +12,10 @@ on:
   pull_request:
     paths:
       - 'tools/station/**'
+      - 'app/src/main/assets/station/**'
+      - 'app/src/main/java/com/omnix/assistant/agent/station/**'
+      - 'app/src/test/java/com/omnix/assistant/agent/station/**'
+      - 'deploy/voice/**'
       - '.github/workflows/station.yml'
   workflow_dispatch:
 
@@ -23,10 +29,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
-      OMNIX_STATION: ${{ github.workspace }}/tools/station
+      OMNIX_STATION: ${{ github.workspace }}
       OMNIX_ZIP: ${{ github.workspace }}/out/jarvis-plugin.zip
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
 
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -38,8 +46,8 @@ jobs:
       - name: Package
         run: |
           mkdir out
-          (cd tools/station && zip -X ../../out/jarvis-plugin.zip plugin.json main.lua icon.svg)
-          cp tools/station/omni.bin tools/station/README.md out/
+          (cd app/src/main/assets/station && zip -X "$OMNIX_ZIP" plugin.json main.lua icon.svg)
+          cp app/src/main/assets/station/omni.bin tools/station/README.md out/
 
       - name: Put our checks inside YaJarvis
         run: |
@@ -65,3 +73,100 @@ jobs:
         with:
           name: omnix-station
           path: out
+
+  voice:
+    name: voice
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Build and unit tests
+        run: |
+          docker build --tag omnix-voice deploy/voice
+          docker run --rm -v "$PWD/deploy/voice:/check:ro" -e PYTHONDONTWRITEBYTECODE=1 omnix-voice python /check/test_voice.py
+
+      # Те же рамки, что в docker-compose.vps-shared.yml, и одно ядро, как на сервере.
+      - name: Speak within the limits of the server
+        run: |
+          mkdir models
+          curl -fsSL --retry 5 -o models/ru-voice.zip https://github.com/1sgender/omnix/releases/download/models/ru-voice.zip
+          docker run -d --name voice --cpus 1 --memory 400m --memory-swap 400m --pids-limit 64 \
+            --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+            -v "$PWD/models:/models:ro" -v voice_data:/voice -p 127.0.0.1:8091:8091 omnix-voice
+          for _ in $(seq 90); do curl -fs http://127.0.0.1:8091/health > /dev/null && break; sleep 1; done
+          python3 tools/station/check/voice.py http://127.0.0.1:8091
+          docker stats --no-stream voice
+
+      - name: Voice log
+        if: ${{ always() }}
+        run: docker logs voice || true
+
+  # Код приложения подключает колонку сам, поэтому ему нужна не подделка, а готовая программа колонки.
+  # Она собрана под ARM и работает здесь через qemu. Сервер OMNIX подменён внутри дополнения.
+  phone:
+    name: phone and speaker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      OMNIX_STATION_PANEL: 127.0.0.1:8080
+      QEMU_LD_PREFIX: /usr/aarch64-linux-gnu
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c # v6.0.0
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+        with:
+          gradle-version: '8.7'
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+
+      # Сборка до запуска колонки: первый пароль она принимает только полчаса после включения.
+      - name: Compile
+        run: |
+          bash scripts/ci-gradle-retry.sh bash ./gradlew :app:compileDevDebugUnitTestKotlin \
+            --stacktrace --no-daemon --no-parallel --max-workers=2
+
+      - name: Start the speaker
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-user-static libc6-arm64-cross
+          mkdir -p "$RUNNER_TEMP/speaker/data"
+          cd "$RUNNER_TEMP/speaker"
+          release=https://github.com/newfpv/YaJarvis/releases/download/v0.11.7
+          curl -fsSL --retry 5 -o jarvisd $release/jarvisd-arm64 -o station.zip $release/station-arm64.zip
+          sha256sum --check <<'SUMS'
+          f0b6845f3acf3732ecce26b295085c9de981471f0d852704e6d5a64cbfdab00e  jarvisd
+          ced44a867ed513cca18a388c2431693741f9c133abbc89616da9214fd90f316f  station.zip
+          SUMS
+          # Эти файлы на колонку кладёт установщик YaJarvis: без них она не принимает новое слово.
+          unzip -j station.zip '*wake.bin' '*oww.bin' -d data
+          test -s data/oww.bin
+          chmod +x jarvisd
+          nohup ./jarvisd -data "$PWD/data" -mic "$PWD/mic.sock" -listen 127.0.0.1:8080 > speaker.log 2>&1 &
+          for _ in $(seq 60); do curl -fs http://127.0.0.1:8080/healthz && exit 0; sleep 1; done
+          cat speaker.log
+          exit 1
+
+      - name: Turn it into OMNIX from the phone
+        run: |
+          bash ./gradlew :app:testDevDebugUnitTest --tests '*StationRealPanelTest' \
+            --stacktrace --no-daemon --no-parallel --max-workers=2
+
+      - name: Speaker log
+        if: ${{ always() }}
+        run: tail -n 200 "$RUNNER_TEMP/speaker/speaker.log"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ failure() }}
+        with:
+          name: phone-and-speaker
+          path: app/build/reports/tests/testDevDebugUnitTest/
+          if-no-files-found: warn

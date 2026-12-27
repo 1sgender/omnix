@@ -61,13 +61,16 @@ class AndroidPcNetwork @Inject constructor(@ApplicationContext private val conte
         }
     }.orEmpty()
 
-    override fun connect(host: String, port: Int): Socket {
+    override fun connect(host: String, port: Int): Socket = connect(host, port, CONNECT_TIMEOUT_MS)
+
+    /** [timeoutMs] — сколько ждать на каждом пути: через Wi-Fi и обычном. */
+    fun connect(host: String, port: Int, timeoutMs: Int): Socket {
         var problem: IOException? = null
         for (network in homeNetworks() + null) {
             val socket = Socket()
             try {
                 network?.bindSocket(socket)
-                socket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
+                socket.connect(InetSocketAddress(host, port), timeoutMs)
                 socket.tcpNoDelay = true
                 return socket
             } catch (e: IOException) {

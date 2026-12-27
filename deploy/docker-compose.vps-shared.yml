@@ -105,6 +105,8 @@ services:
       SEARCH_PROVIDERS: ${SEARCH_PROVIDERS:-brave,gemini}
       SEARCH_GEMINI_MODEL: ${SEARCH_GEMINI_MODEL:-gemini-3.8-flash}
       YANDEX_MUSIC_TOKEN: ${YANDEX_MUSIC_TOKEN:-}
+      # Голос OMNIX для колонки (/v1/station/speak): соседний контейнер, наружу не выставлен.
+      VOICE_URL: ${VOICE_URL-http://omnix-voice:8091}
       OPENROUTER_ENABLED: ${OPENROUTER_ENABLED:-true}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
     ports:
@@ -114,6 +116,7 @@ services:
         ipv4_address: 172.28.0.3
       database:
         ipv4_address: 172.31.0.2
+      voice: {}
     depends_on:
       postgres:
         condition: service_healthy
@@ -144,7 +147,34 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  # Читает ответы вслух для колонки. Без него колонка молчит, всё остальное работает как раньше.
+  omnix-voice:
+    build:
+      context: voice
+    restart: unless-stopped
+    # Меньше, чем у самих ответов: пока голос готовится, вопросы других людей не ждут.
+    cpu_shares: 4096
+    mem_limit: 400m
+    memswap_limit: 400m
+    pids_limit: 64
+    volumes:
+      - /srv/omnix-models:/models:ro
+      - voice_data:/voice
+    networks:
+      voice: {}
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
 networks:
+  # Только сервер и голос, без выхода в интернет.
+  voice:
+    driver: bridge
+    internal: true
   frontend:
     driver: bridge
     ipam:
@@ -158,4 +188,5 @@ networks:
         - subnet: 172.31.0.0/24
 
 volumes:
+  voice_data:
   postgres_data:

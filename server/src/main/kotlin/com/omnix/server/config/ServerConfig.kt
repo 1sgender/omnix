@@ -164,6 +164,8 @@ data class ConcurrencyConfig(
     val maxSearchInFlight: Int = 16,
     /** Одновременные /v1/music/…: зависший каталог песен не должен занять весь сервер. */
     val maxMusicInFlight: Int = 16,
+    /** Одновременные /v1/station/speak: голос читает по одному тексту, ещё четыре ждут. */
+    val maxVoiceInFlight: Int = 5,
     /** Что сказать клиенту в Retry-After при отказе, секунды. */
     val busyRetryAfterSeconds: Int = 3
 ) {
@@ -173,6 +175,7 @@ data class ConcurrencyConfig(
         require(maxSttInFlight in 1..10_000) { "maxSttInFlight must be in 1..10000" }
         require(maxSearchInFlight in 1..10_000) { "maxSearchInFlight must be in 1..10000" }
         require(maxMusicInFlight in 1..10_000) { "maxMusicInFlight must be in 1..10000" }
+        require(maxVoiceInFlight in 1..10_000) { "maxVoiceInFlight must be in 1..10000" }
         require(busyRetryAfterSeconds in 1..120) { "busyRetryAfterSeconds must be in 1..120" }
     }
 }
@@ -444,6 +447,8 @@ data class ServerConfig(
     val yandexMusicKey: com.omnix.server.music.MusicKey? = null,
     /** Песня — это поиск и ссылка, поэтому минуты хватает и на листание очереди. */
     val musicRateLimit: RateLimitConfig = RateLimitConfig(perMinute = 40, perDay = 1_000),
+    /** Голос для колонки: один ответ — один запрос. */
+    val stationVoiceRateLimit: RateLimitConfig = RateLimitConfig(perMinute = 30, perDay = 1_000),
     /**
      * Токены клиентов: token → clientId.
      * В проде заменяется на БД/Secret Manager (см. AuthService).
