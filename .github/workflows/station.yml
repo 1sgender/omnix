@@ -140,8 +140,15 @@ jobs:
           sudo apt-get install -y -qq qemu-user-static libc6-arm64-cross
           mkdir -p "$RUNNER_TEMP/speaker/data"
           cd "$RUNNER_TEMP/speaker"
-          curl -fsSL --retry 5 -o jarvisd https://github.com/newfpv/YaJarvis/releases/download/v0.11.7/jarvisd-arm64
-          echo 'f0b6845f3acf3732ecce26b295085c9de981471f0d852704e6d5a64cbfdab00e  jarvisd' | sha256sum --check
+          release=https://github.com/newfpv/YaJarvis/releases/download/v0.11.7
+          curl -fsSL --retry 5 -o jarvisd $release/jarvisd-arm64 -o station.zip $release/station-arm64.zip
+          sha256sum --check <<'SUMS'
+          f0b6845f3acf3732ecce26b295085c9de981471f0d852704e6d5a64cbfdab00e  jarvisd
+          ced44a867ed513cca18a388c2431693741f9c133abbc89616da9214fd90f316f  station.zip
+          SUMS
+          # Эти файлы на колонку кладёт установщик YaJarvis: без них она не принимает новое слово.
+          unzip -j station.zip '*wake.bin' '*oww.bin' -d data
+          test -s data/oww.bin
           chmod +x jarvisd
           nohup ./jarvisd -data "$PWD/data" -mic "$PWD/mic.sock" -listen 127.0.0.1:8080 > speaker.log 2>&1 &
           for _ in $(seq 60); do curl -fs http://127.0.0.1:8080/healthz && exit 0; sleep 1; done
