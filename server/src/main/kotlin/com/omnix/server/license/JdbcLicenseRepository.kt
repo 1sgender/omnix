@@ -295,7 +295,7 @@ class JdbcLicenseRepository(
             connection.prepareStatement(
                 """
                 SELECT t.id, t.account_id, a.external_ref, t.device_hash,
-                       (t.clip_device_id IS NULL OR EXISTS(
+                       ((t.clip_device_id IS NULL AND NOT t.requires_pair) OR EXISTS(
                            SELECT 1 FROM clip_devices c
                            WHERE c.owner_account_id = t.account_id AND c.status = 'ACTIVE'
                        )) AS clip_pair_ok
@@ -316,9 +316,9 @@ class JdbcLicenseRepository(
                     ) {
                         return@transaction null
                     }
-                    // V012: токен, выданный привязкой пары OMNIX Clip, на
-                    // enforcement-пути (AI) работает, только пока у аккаунта
-                    // есть хотя бы одна ACTIVE-пара. validate (deviceId == null)
+                    // V012: токен, выданный привязкой пары OMNIX Clip (и ключ
+                    // колонки такого аккаунта, V016), на enforcement-пути (AI)
+                    // работает, только пока у аккаунта есть хотя бы одна ACTIVE-пара. validate (deviceId == null)
                     // не режем: клиент должен видеть аккаунт и привязать пару заново.
                     if (expectedDeviceHash != null && !result.getBoolean("clip_pair_ok")) {
                         return@transaction null

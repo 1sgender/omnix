@@ -6,6 +6,7 @@ local CONTEXT_MAX = 8000 -- сервер принимает 9000 символо�
 local HISTORY_MAX = 12
 local MESSAGE_MAX = 1500
 local AUDIO_MAX = 1000 * 1000 -- колонка отправляет не больше 1 МБ за раз
+local SPEECH_MAX = 700 -- вслух: около 45 секунд, дольше слушать никто не станет
 local CALL_RULE = "Чтобы выполнить действие на колонке, ответь ТОЛЬКО одной строкой JSON: "
   .. '{"tool":"имя","arguments":{}}. Имя бери из списка. Если действие не нужно, отвечай обычными словами.'
 
@@ -39,35 +40,39 @@ local function device()
 end
 
 --- Ответ сервера: код и разобранное тело. nil вместо кода — связи нет.
-local function post(path, body, timeout_ms)
+--- sound: ответ — звук, вместо тела возвращается base64.
+local function post(path, body, timeout_ms, sound)
   local headers = { ["Content-Type"] = "application/json", ["X-Omnix-Device"] = device() }
   local token = jarvis.store.get("token")
   if token then headers["Authorization"] = "Bearer " .. token end
   local ok, response = pcall(jarvis.fetch, SERVER .. path, {
     method = "POST", headers = headers, body = jarvis.json.encode(body), timeout_ms = timeout_ms,
+    response_encoding = sound and "base64" or nil,
   })
   if not ok then return nil, {} end
+  if sound then return response.status, { audio = response.body_base64 } end
   local parsed, data = pcall(jarvis.json.decode, response.body or "")
   return response.status, (parsed and type(data) == "table") and data or {}
 end
 
-local REDEEM_ERRORS = {
+local CONNECT_ERRORS = {
   [400] = "Код OMNIX введён с ошибкой",
-  [403] = "Этот код отключён",
-  [404] = "Такого кода нет или он уже занят другим устройством",
-  [409] = "Этот код уже занят другим устройством",
-  [410] = "Срок этого кода закончился",
+  [402] = "Подписка OMNIX закончилась",
+  [403] = "Этот код уже занят другой колонкой",
+  [404] = "Этот код больше не действует. Подключите колонку в приложении OMNIX ещё раз",
+  [409] = "К OMNIX подключено слишком много колонок. Отключите лишнюю в приложении",
+  [410] = "Код устарел. Подключите колонку в приложении OMNIX ещё раз",
   [429] = "Слишком много попыток, подождите минуту",
 }
 
---- Меняет код на ключ колонки. Повторный вызов с тем же кодом безопасен: сервер узнаёт колонку.
+--- Меняет код из приложения на ключ колонки. Повтор с тем же кодом безопасен: сервер узнаёт колонку.
 local function activate()
   local code = trim(jarvis.settings.code)
-  if code == "" then return false, "Введите код OMNIX в настройках" end
-  local status, data = post("/v1/license/redeem", { code = code, device_id = device() }, 5000)
+  if code == "" then return false, "Откройте приложение OMNIX: Я → Колонка" end
+  local status, data = post("/v1/station/connect", { code = code, device_id = device() }, 5000)
   if not status then return false, "Нет связи с сервером OMNIX" end
   if status ~= 200 or type(data.access_token) ~= "string" then
-    return false, REDEEM_ERRORS[status] or "Сервер OMNIX не принял код"
+    return false, CONNECT_ERRORS[status] or "Сервер OMNIX не принял код"
   end
   jarvis.store.set("token", data.access_token)
   jarvis.store.set("code_mark", jarvis.md5(code))
@@ -88,15 +93,15 @@ local function connect()
 end
 
 --- Запрос от имени колонки. Ключ устарел — один раз получаем новый.
-local function ask(path, body, timeout_ms)
+--- Прежний ключ не стираем: доступ могли закрыть на время, тогда он снова заработает.
+local function ask(path, body, timeout_ms, sound)
   local ok, problem = ready()
   if not ok then error(problem) end
-  local status, data = post(path, body, timeout_ms)
+  local status, data = post(path, body, timeout_ms, sound)
   if status == 401 then
-    jarvis.store.set("token", nil)
     ok, problem = activate()
     if not ok then error(problem) end
-    status, data = post(path, body, timeout_ms)
+    status, data = post(path, body, timeout_ms, sound)
   end
   if not status then error("Нет связи с сервером OMNIX") end
   return status, data
@@ -122,7 +127,7 @@ local function refusal(status, data)
     return "Запас ответов кончился. Он пополнится примерно через " .. left .. "."
   end
   if status == 402 then return "Подписка OMNIX закончилась." end
-  if status == 401 or status == 403 then return "Колонка не подключена к OMNIX. Проверьте код в настройках." end
+  if status == 401 or status == 403 then return "Колонка не подключена к OMNIX. Подключите её в приложении." end
   if status == 413 then return "Слишком длинный вопрос. Скажите короче." end
   if status == 429 then return "Слишком много вопросов подряд. Подождите минуту." end
   return "OMNIX сейчас не отвечает. Повторите чуть позже."
@@ -230,6 +235,21 @@ local function transcribe(request)
   return { text = trim(data.text) }
 end
 
+--- Начало длинного ответа: обрываем на конце предложения, а не на полуслове.
+local function aloud(text)
+  text = trim(text)
+  local short = cut(text, SPEECH_MAX)
+  if short == text then return text end
+  local stop = short:match("^.*()[%.!%?]%s")
+  return stop and stop > #short / 3 and short:sub(1, stop) or short
+end
+
+local function speak(request)
+  local status, data = ask("/v1/station/speak", { text = aloud(request.text) }, 23000, true)
+  if status ~= 200 or type(data.audio) ~= "string" then error("Голос OMNIX сейчас не отвечает") end
+  return { audio = data.audio, rate = 16000 }
+end
+
 return {
   init = function()
     if not connect() and trim(jarvis.settings.code) ~= "" then
@@ -244,4 +264,6 @@ return {
   end,
   chat = chat,
   transcribe = transcribe,
+  speak = speak,
+  voices = function() return { { id = "omnix", name = "OMNIX" } } end,
 }

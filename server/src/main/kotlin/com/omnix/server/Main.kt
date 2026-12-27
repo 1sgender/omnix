@@ -543,6 +543,32 @@ object ServerBootstrap {
             logger = logger,
             json = json
         )
+        // Колонка дома: телефон просит для неё код, колонка меняет его на свой ключ.
+        val entitlementChecker = buildEntitlementChecker(
+            config = config,
+            licenseService = licenseService,
+            logger = logger
+        )
+        val stationHandler = com.omnix.server.http.StationHttpHandler(
+            authenticator = authenticator,
+            authorizer = authorizer,
+            stations = com.omnix.server.station.StationRepository(
+                dataSource, licenseCrypto, licenseRepository::hasActiveEntitlement
+            ),
+            crypto = licenseCrypto,
+            entitlementChecker = entitlementChecker::isEntitled,
+            voice = buildStationVoice(logger),
+            connectRateLimiter = PostgresRateLimiter(
+                dataSource, "station_connect", licenseConfig.redeemRateLimit
+            ),
+            accountRateLimiter = PostgresRateLimiter(
+                dataSource, "station_account", licenseConfig.authenticatedRateLimit
+            ),
+            voiceRateLimiter = PostgresRateLimiter(dataSource, "station_voice", config.stationVoiceRateLimit),
+            validation = config.validation,
+            logger = logger,
+            json = json
+        )
         val adminSpaHandler = com.omnix.server.admin.AdminSpaHandler()
         // Публичная политика конфиденциальности (GET /privacy): без авторизации.
         val privacyPageHandler = com.omnix.server.privacy.PrivacyPageHandler(System.getenv("PRIVACY_CONTACT_EMAIL"))
@@ -603,11 +629,7 @@ object ServerBootstrap {
             // AR-06: выбор реализации чекера — production-по-умолчанию через
             // LicenseService, а при dev-режиме — AlwaysGranted (без биллинга).
             // НЕ допускаем AlwaysGranted в production-окружении: fail-closed.
-            entitlementChecker = buildEntitlementChecker(
-                config = config,
-                licenseService = licenseService,
-                logger = logger
-            )::isEntitled,
+            entitlementChecker = entitlementChecker::isEntitled,
             // Control Plane: admin-маршруты /v1/admin/… первым слоем,
             // лицензионные (issue/revoke, redeem, checkout, webhooks) — следом.
             extensionHandler = { request ->
@@ -617,6 +639,7 @@ object ServerBootstrap {
                     adminHttpHandler.handle(request) ?:
                     manualPaymentHandler.handle(request) ?:
                     deletionRequestHandler.handle(request) ?:
+                    stationHandler.handle(request) ?:
                     licenseHttpHandler.handle(request) ?:
                     appUpdateHandler.handle(request) ?:
                     clipHttpHandler.handle(request)
@@ -761,9 +784,9 @@ private suspend fun handleExchange(
     config: ServerConfig,
     logger: StructuredLogger
 ) {
-    fun respond(status: Int, body: String, headers: Map<String, String> = emptyMap()) {
+    fun respond(status: Int, body: String, headers: Map<String, String> = emptyMap(), binary: ByteArray? = null) {
         try {
-            val bytes = body.toByteArray(StandardCharsets.UTF_8)
+            val bytes = binary ?: body.toByteArray(StandardCharsets.UTF_8)
             exchange.responseHeaders.set("Content-Type", "application/json; charset=utf-8")
             headers.forEach { (k, v) -> exchange.responseHeaders.set(k, v) }
             if (exchange.requestMethod == "HEAD") {
@@ -869,7 +892,7 @@ private suspend fun handleExchange(
                         headers = mapOf("Cache-Control" to "no-store")
                     )
                 }
-                respond(response.status, response.body, response.headers)
+                respond(response.status, response.body, response.headers, response.bytes)
             }
         }
     } catch (_: kotlinx.coroutines.CancellationException) {
@@ -1053,6 +1076,15 @@ private fun buildMusicCatalog(
         logger.warn("music is off: YANDEX_MUSIC_TOKEN has unexpected characters")
     }
     return key?.let { com.omnix.server.music.YandexMusicCatalog(transport, it) }
+}
+
+/** Голос для колонки (/v1/station/speak): без VOICE_URL — null, колонка говорит другим голосом. */
+private fun buildStationVoice(logger: StructuredLogger): com.omnix.server.station.StationVoice? {
+    val raw = System.getenv("VOICE_URL")?.trim().orEmpty()
+    if (raw.isEmpty()) return null
+    val url = com.omnix.server.station.SidecarStationVoice.internalUrl(raw)
+    if (url == null) logger.warn("station voice is off: VOICE_URL is not an internal http address")
+    return url?.let { com.omnix.server.station.SidecarStationVoice(it) }
 }
 
 /**

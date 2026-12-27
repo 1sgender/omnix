@@ -77,6 +77,9 @@ class LicenseCrypto(
 
     fun licenseCodeHash(canonicalCode: String): ByteArray = hmac("license:$canonicalCode")
 
+    /** Код колонки — своя область: код лицензии колонку не подключит, и наоборот. */
+    fun stationCodeHash(canonicalCode: String): ByteArray = hmac("station:$canonicalCode")
+
     fun codeHint(canonicalCode: String): String =
         // Для короткого кода хвост в 5 символов раскрывал бы почти весь код;
         // трёх достаточно для опознания в админ-списке.

@@ -124,6 +124,14 @@ val OmnixComputerLineIcon: ImageVector = omnixLineIcon(
     "M2.5 19h19"
 )
 
+/** Колонка: корпус и динамик. */
+val OmnixSpeakerLineIcon: ImageVector = omnixLineIcon(
+    "Speaker",
+    "M8 2.5h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2z",
+    "M12 17.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+    "M12 7h.01"
+)
+
 // ---- Translator ----
 
 val OmnixBackLineIcon: ImageVector = omnixLineIcon("Back", "M15 18l-6-6 6-6")

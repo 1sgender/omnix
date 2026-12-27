@@ -359,6 +359,7 @@ enum class ApiErrorCode(val httpStatus: Int, val safeMessage: String) {
     CLIP_PAIR_LIMIT(409, "Earbud pair limit reached for this account"),
     CLIP_RECOVERY_LIMIT(429, "Earbuds were moved between phones too often today"),
     CLIP_ALREADY_REGISTERED(409, "Earbuds with this serial or address are already registered"),
+    STATION_LIMIT(409, "Too many speakers are connected to this account"),
     INTERNAL_ERROR(500, "Internal server error");
 
     fun toResponse(requestId: String, overrideMessage: String? = null, retryAfterSeconds: Int? = null) = ApiErrorResponse(

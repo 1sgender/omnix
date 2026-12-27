@@ -50,7 +50,9 @@ data class HttpRequestContext(
 data class HttpResponseContext(
     val status: Int,
     val body: String,
-    val headers: Map<String, String> = mapOf("Cache-Control" to "no-store")
+    val headers: Map<String, String> = mapOf("Cache-Control" to "no-store"),
+    /** Двоичный ответ (звук для колонки) вместо [body]. */
+    val bytes: ByteArray? = null
 )
 
 /**

@@ -68,7 +68,8 @@ class DatabaseMigrator(private val dataSource: DataSource) {
         Migration(12, "clip MAC registry and model catalog", "/db/migration/V012__clip_mac_registry.sql"),
         Migration(13, "clip pair recovery and trial phones", "/db/migration/V013__clip_pair_recovery.sql"),
         Migration(14, "manual payments", "/db/migration/V014__manual_payments.sql"),
-        Migration(15, "deletion requests", "/db/migration/V015__deletion_requests.sql")
+        Migration(15, "deletion requests", "/db/migration/V015__deletion_requests.sql"),
+        Migration(16, "stations", "/db/migration/V016__stations.sql")
     )
 
     fun migrate() {

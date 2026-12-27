@@ -115,6 +115,7 @@ import com.omnix.assistant.presentation.settings.SECTION_COMPUTER
 import com.omnix.assistant.presentation.settings.SECTION_DIAGNOSTICS
 import com.omnix.assistant.presentation.settings.SECTION_LANGUAGE
 import com.omnix.assistant.presentation.settings.SECTION_OFFLINE_SPEECH
+import com.omnix.assistant.presentation.settings.SECTION_STATION
 import com.omnix.assistant.presentation.settings.SECTION_VOICE
 import com.omnix.assistant.presentation.settings.SECTION_WAKE_TRAINING
 import com.omnix.assistant.presentation.settings.SettingsSectionRoute
@@ -240,6 +241,8 @@ class ScreenTourTest {
         Shot("07_wake_training", content = section(SECTION_WAKE_TRAINING)),
         Shot("08_accessibility", content = section(SECTION_ACCESSIBILITY_WIZARD)),
         Shot("09_computer", content = section(SECTION_COMPUTER)),
+        Shot("09_station", content = section(SECTION_STATION)),
+        Shot("09_station_light", light = true, content = section(SECTION_STATION)),
         Shot("10_diagnostics", content = section(SECTION_DIAGNOSTICS)),
         Shot("11_advanced", content = section(SECTION_ADVANCED)),
         Shot("12_about", content = section(SECTION_ABOUT)),
