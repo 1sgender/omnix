@@ -15,7 +15,7 @@ THRESHOLD = float(sys.argv[2]) if len(sys.argv) > 2 else 0.35
 PATIENCE = 2
 
 mel = ort.InferenceSession(str(ASSETS / "melspectrogram.onnx"))
-emb = ort.InferenceSession(str(ASSETS / "embedding_model.onnx"))
+emb = ort.InferenceSession(str(ROOT.parent / "wakeword_models" / "embedding_model.onnx"))
 clf = ort.InferenceSession(str(ASSETS / "omni_v0.1.onnx"))
 
 

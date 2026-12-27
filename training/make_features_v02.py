@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase B v0.2: аугментация + фичи (melspectrogram/embedding из APK) для raw_v2.
+"""Phase B v0.2: аугментация + фичи (melspectrogram из APK, embedding из wakeword_models) для raw_v2.
 
 Использует функции make_features.py (v0.1), но с внешними папками и тремя
 отличиями:
@@ -62,7 +62,7 @@ def main():
     backgrounds = sorted(mf.BG.glob("*.wav"))
     apk = Path(args.apk)
     F = AudioFeatures(melspec_model_path=str(apk / "melspectrogram.onnx"),
-                      embedding_model_path=str(apk / "embedding_model.onnx"), ncpu=2)
+                      embedding_model_path=str(mf.EMBEDDING), ncpu=2)
     stats = {}
 
     def run(name, paths, rounds, pos_snr):

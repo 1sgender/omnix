@@ -1,6 +1,7 @@
 package com.omnix.assistant.voice.wakeword.oww
 
 import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OnnxValue
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.res.AssetManager
@@ -8,6 +9,8 @@ import com.omnix.assistant.voice.wakeword.ModelDigests
 import com.omnix.assistant.voice.wakeword.WakeWordConfig
 import java.io.Closeable
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.FloatBuffer
 
 /**
@@ -34,6 +37,9 @@ class ModelDigestMismatch(
  * ядер, и потоки ждут следующий кадр в холостом цикле: на Alcatel 3L «Омни» занимала почти
  * 4 ядра всё время, пока слушала (замер 23.12), а VPN и запросы к серверу не успевали.
  *
+ * Сеть эмбеддингов потоковая (scripts/wake_stream_model.py): отдаёт вместе с эмбеддингом своё
+ * состояние и получает его обратно со следующими строками, поэтому считает только новое.
+ *
  * Не потокобезопасен: вызывается только из однопоточного цикла
  * NeuralWakeWordEngine.
  */
@@ -44,12 +50,46 @@ class OrtOwwSessions(
 
     private companion object {
         const val ALLOW_SPINNING = "session.intra_op.allow_spinning"
+        /** Входы и выходы embedding_stream.onnx. */
+        const val EMB_ROWS = "mel"
+        const val EMB_STATE = "state"
+        const val EMB_NEXT_STATE = "next_state"
+        const val EMB_STATE_SIZE = 9472L
+    }
+
+    /**
+     * Вход сети в прямой памяти: ORT читает её без копии, а тензор и буфер служат, пока та же
+     * форма, — иначе каждые 80 мс это новая память вне кучи.
+     */
+    private class InputTensor(env: OrtEnvironment, vararg shape: Long) : Closeable {
+        private val buffer: FloatBuffer = ByteBuffer
+            .allocateDirect(shape.fold(Float.SIZE_BYTES) { bytes, side -> bytes * side.toInt() })
+            .order(ByteOrder.nativeOrder())
+            .asFloatBuffer()
+        val tensor: OnnxTensor = OnnxTensor.createTensor(env, buffer, shape)
+        val size: Int get() = buffer.capacity()
+
+        fun fill(values: FloatArray): OnnxTensor {
+            require(values.size == size) { "input size ${values.size}, expected $size" }
+            // Пишем через копию указателя: позиция самого буфера остаётся в начале.
+            buffer.duplicate().put(values)
+            return tensor
+        }
+
+        override fun close() = tensor.close()
     }
 
     private val env: OrtEnvironment by lazy { OrtEnvironment.getEnvironment() }
     private var melSession: OrtSession? = null
     private var embSession: OrtSession? = null
     private var clfSession: OrtSession? = null
+    private var melInput: InputTensor? = null
+    private var embInput: InputTensor? = null
+    private var clfInput: InputTensor? = null
+    /** Нулевое состояние: с него поток начинается после сброса. */
+    private var emptyState: InputTensor? = null
+    /** Прошлый ответ сети эмбеддингов: в его памяти лежит состояние для следующего вызова. */
+    private var stream: OrtSession.Result? = null
 
     /**
      * Открыть все три сессии. Fail-fast: при отсутствующем/битом ассете
@@ -93,61 +133,70 @@ class OrtOwwSessions(
         }
     }
 
-    override fun compute(samples: FloatArray): Array<FloatArray> {
+    override fun compute(samples: FloatArray): FloatArray {
         val session = checkNotNull(melSession) { "mel session not open" }
-        val inputName = session.inputNames.first()
-        OnnxTensor.createTensor(env, FloatBuffer.wrap(samples), longArrayOf(1, samples.size.toLong())).use { tensor ->
-            session.run(mapOf(inputName to tensor)).use { result ->
-                // Выход [1, 1, T, 32]; дальше squeeze + x/10+2 как в эталоне.
-                @Suppress("UNCHECKED_CAST")
-                val out = result[0].value as Array<Array<Array<FloatArray>>>
-                val frames = out[0][0]
-                return Array(frames.size) { t ->
-                    FloatArray(OpenWakeWordPipeline.MEL_BINS) { c -> frames[t][c] / 10f + 2f }
-                }
-            }
+        val input = melInput?.takeIf { it.size == samples.size } ?: run {
+            // Длина меняется только на первом чанке после сброса: оверлапа ещё нет.
+            melInput?.close()
+            melInput = null
+            InputTensor(env, 1, samples.size.toLong()).also { melInput = it }
+        }
+        return session.run(mapOf(session.inputNames.first() to input.fill(samples))).use { result ->
+            // Выход [1, 1, T, 32] подряд; дальше x/10+2 как в эталоне.
+            val rows = floats(result[0])
+            for (i in rows.indices) rows[i] = rows[i] / 10f + 2f
+            rows
         }
     }
 
-    override fun embed(window: Array<Array<Array<FloatArray>>>): Array<FloatArray> {
+    override fun push(rows: FloatArray): FloatArray {
         val session = checkNotNull(embSession) { "embedding session not open" }
-        val inputName = session.inputNames.first()
-        OnnxTensor.createTensor(env, window).use { tensor ->
-            session.run(mapOf(inputName to tensor)).use { result ->
-                // Выход [B, 1, 1, 96] -> reshape в [B, 96] как в эталоне.
-                @Suppress("UNCHECKED_CAST")
-                val out = result[0].value as Array<Array<Array<FloatArray>>>
-                return Array(out.size) { b -> out[b][0][0] }
-            }
-        }
+        val input = embInput ?: InputTensor(
+            env, 1, OpenWakeWordPipeline.EMB_STEP.toLong(), OpenWakeWordPipeline.MEL_BINS.toLong(), 1,
+        ).also { embInput = it }
+        val previous = stream
+        val state = previous?.get(EMB_NEXT_STATE)?.get() as OnnxTensor?
+            ?: (emptyState ?: InputTensor(env, 1, EMB_STATE_SIZE).also { emptyState = it }).tensor
+        // Ошибка здесь оставляет прошлый ответ на месте: его закроет reset() или close().
+        val result = session.run(mapOf(EMB_ROWS to input.fill(rows), EMB_STATE to state))
+        stream = result
+        previous?.close()
+        return floats(result[0])
     }
 
-    override fun score(features: Array<Array<FloatArray>>): Float {
+    override fun reset() {
+        stream?.close()
+        stream = null
+    }
+
+    override fun score(features: FloatArray): Float {
         val session = checkNotNull(clfSession) { "classifier session not open" }
-        val inputName = session.inputNames.first()
-        OnnxTensor.createTensor(env, features).use { tensor ->
-            session.run(mapOf(inputName to tensor)).use { result ->
-                // Выход [1, 1].
-                @Suppress("UNCHECKED_CAST")
-                val out = result[0].value as Array<FloatArray>
-                return out[0][0]
-            }
-        }
+        val input = clfInput ?: InputTensor(
+            env, 1, OpenWakeWordPipeline.FEATURE_FRAMES.toLong(), OpenWakeWordPipeline.EMB_DIM.toLong(),
+        ).also { clfInput = it }
+        // Выход [1, 1].
+        return session.run(mapOf(session.inputNames.first() to input.fill(features))).use { floats(it[0])[0] }
+    }
+
+    /** Выход сети плоским массивом, строка за строкой. */
+    private fun floats(value: OnnxValue): FloatArray {
+        val buffer = (value as OnnxTensor).floatBuffer
+        return FloatArray(buffer.remaining()).also { buffer.get(it) }
     }
 
     override fun close() {
-        try {
-            melSession?.close()
-        } catch (_: Exception) {
+        // Память тензоров — раньше сессий: состояние потока выделено сессией эмбеддингов.
+        listOf(stream, melInput, embInput, clfInput, emptyState, melSession, embSession, clfSession).forEach {
+            try {
+                it?.close()
+            } catch (_: Exception) {
+            }
         }
-        try {
-            embSession?.close()
-        } catch (_: Exception) {
-        }
-        try {
-            clfSession?.close()
-        } catch (_: Exception) {
-        }
+        stream = null
+        melInput = null
+        embInput = null
+        clfInput = null
+        emptyState = null
         melSession = null
         embSession = null
         clfSession = null

@@ -20,7 +20,7 @@ data class WakeWordConfig(
     // лицензии их обучающих данных не позволяют коммерческий релиз (см. NOTICE).
     val modelAssetPath: String = "wakeword/omni_v0.2fp.onnx",
     val melAssetPath: String = "wakeword/melspectrogram.onnx",
-    val embeddingAssetPath: String = "wakeword/embedding_model.onnx",
+    val embeddingAssetPath: String = "wakeword/embedding_stream.onnx",
     // 0.8 (2026-11-27): на 269 живых «Омни» владельца (вне обучения) отклик 96%; ложные держит
     // личный фильтр (personal/). Регулируется настройкой WAKEWORD_THRESHOLD.
     val threshold: Float = 0.8f,

@@ -66,4 +66,18 @@ class ModelDigestsTest {
             )
         }
     }
+
+    @Test
+    fun sumsFileMatchesPinnedDigests() {
+        val sums = File("src/main/assets/wakeword/SHA256SUMS").readLines().filter { it.isNotBlank() }
+            .associate { line -> "wakeword/" + line.substringAfter("  ") to line.substringBefore("  ") }
+        assertEquals(ModelDigests.EXPECTED, sums)
+    }
+
+    /** Лишняя модель в assets — лишний мегабайт в APK: полная сеть эмбеддингов лежит в training/. */
+    @Test
+    fun onlyPinnedModelsArePackaged() {
+        val packaged = File("src/main/assets/wakeword").listFiles { f -> f.extension == "onnx" }.orEmpty()
+        assertEquals(ModelDigests.EXPECTED.keys, packaged.map { "wakeword/${it.name}" }.toSet())
+    }
 }

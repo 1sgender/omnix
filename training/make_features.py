@@ -20,6 +20,8 @@ RAW = ROOT / "raw"
 BG = ROOT / "bg"
 FEAT = ROOT / "features"
 APK = ROOT.parent / "app/src/main/assets/wakeword"
+# Полная сеть: openwakeword.utils считает её окнами по 76 кадров. В APK её потоковая версия с теми же весами.
+EMBEDDING = ROOT / "wakeword_models" / "embedding_model.onnx"
 SR = 16000
 TOTAL_LENGTH = 32000  # 2 сек
 FP_MINUTES = 25
@@ -188,7 +190,7 @@ def main():
     backgrounds = sorted(BG.glob("*.wav"))
     F = AudioFeatures(
         melspec_model_path=str(APK / "melspectrogram.onnx"),
-        embedding_model_path=str(APK / "embedding_model.onnx"),
+        embedding_model_path=str(EMBEDDING),
         ncpu=2,
     )
     FEAT.mkdir(parents=True, exist_ok=True)
