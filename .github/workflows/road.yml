@@ -1,0 +1,87 @@
+name: Road
+
+# Свой путь OMNIX к серверу (native/road): модуль VPN из YaJarvis проверяется против настоящего Xray,
+# собирается для телефона, и рядом получается программа для проверки серверов с компьютера.
+
+permissions:
+  contents: read
+
+on:
+  push:
+    paths:
+      - 'native/road/**'
+      - '.github/workflows/road.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: road against Xray
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Xray
+        run: |
+          curl -fsSL --retry 5 -o xray.zip https://github.com/XTLS/Xray-core/releases/download/v26.12.22/Xray-linux-64.zip
+          echo "70d9c5eaee8950b117c1a00ee118ae1e65d3bfd4217c7447a4b37b0cb9d7d34e  xray.zip" | sha256sum --check
+          unzip -q xray.zip xray -d "$RUNNER_TEMP"
+          echo "JARVIS_XRAY=$RUNNER_TEMP/xray" >> "$GITHUB_ENV"
+
+      - name: Test
+        run: rustup update stable && bash native/road/build.sh test
+
+  phone:
+    name: library for the phone
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Build
+        run: rustup update stable && bash native/road/build.sh android "$PWD/out" arm64-v8a armeabi-v7a x86_64
+
+      - name: Entry points
+        run: |
+          for library in out/*/libomnix_road.so; do
+            ls -l "$library"
+            for name in probe open close; do
+              readelf -Ws --dyn-syms "$library" | grep -q "Java_com_omnix_assistant_core_network_road_RoadNative_$name"
+            done
+            readelf -lW "$library" | awk '$1 == "LOAD" && $NF != "0x4000" { bad = 1 } END { exit bad }'
+          done
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: omnix-road-android
+          path: out
+
+  computer:
+    name: check program for Windows
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Build
+        run: rustup update stable && bash native/road/build.sh check out
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: omnix-road-check
+          path: out
