@@ -120,10 +120,10 @@ import com.omnix.assistant.presentation.state.OmnixUiState
 import com.omnix.assistant.presentation.translator.TranslatorScreen
 import com.omnix.assistant.voice.conversation.ConversationLine
 import com.omnix.assistant.voice.conversation.ConversationState
-import com.omnix.assistant.voice.conversation.MicNotice
 import com.omnix.assistant.voice.conversation.OfflineGap
 import com.omnix.assistant.voice.conversation.Speaker
 import com.omnix.assistant.voice.live.LiveMicMode
+import com.omnix.assistant.voice.live.MicNotice
 import java.io.File
 import java.util.concurrent.TimeUnit
 import org.junit.After
@@ -274,7 +274,12 @@ class ScreenTourTest {
             Translator(ConversationState(theirLanguage = "en", offline = true, offlineGap = OfflineGap.DOWNLOAD))
         },
         Shot("25_translator_offline_never") {
-            Translator(ConversationState(theirLanguage = "uz", offline = true, offlineGap = OfflineGap.ONLINE_ONLY))
+            Translator(
+                ConversationState(theirLanguage = "uz", offline = true, offlineGap = OfflineGap.ONLINE_ONLY, onlineOnly = listOf("uz"))
+            )
+        },
+        Shot("25_translator_text_only") {
+            Translator(ConversationState(myLanguage = "en", theirLanguage = "ru", offline = true, textOnly = true))
         },
         Shot("25_translator_no_earbuds") {
             Translator(ConversationState(theirLanguage = "en", mic = LiveMicMode.EARBUD, micNotice = MicNotice.NO_HEADSET))

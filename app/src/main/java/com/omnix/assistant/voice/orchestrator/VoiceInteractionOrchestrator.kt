@@ -30,6 +30,7 @@ import com.omnix.assistant.agent.translator.TranslationLanguages
 import com.omnix.assistant.core.locale.AppLanguage
 import com.omnix.assistant.voice.live.LiveAudioCapture
 import com.omnix.assistant.voice.live.LiveMicMode
+import com.omnix.assistant.voice.live.MicNotice
 import com.omnix.assistant.voice.live.PcmPipeFeeder
 import com.omnix.assistant.voice.conversation.TranslatorScreenRequest
 import com.omnix.assistant.voice.bargein.BargeInListener
@@ -901,11 +902,7 @@ class VoiceInteractionOrchestrator @Inject constructor(
                 return@launch
             }
             liveSpeakViaCall = capture.speaksThroughHeadset
-            if (started.fellBack && requested != LiveMicMode.PHONE && bluetoothAudioRouter.isHeadsetConnected()) {
-                announceLive(
-                    if (requested == LiveMicMode.BOTH) R.string.live_ear_dual_unavailable else R.string.live_ear_earbud_unavailable
-                )
-            }
+            started.notice?.takeIf { it != MicNotice.NO_HEADSET }?.let { announceLive(it.text) }
             speechRecognizerManager.startListening(
                 liveRecognitionTag(),
                 continuous = true,

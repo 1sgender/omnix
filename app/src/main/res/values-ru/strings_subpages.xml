@@ -90,6 +90,8 @@
     <string name="omnix_translator_offline_go_online">Переводить с интернетом</string>
     <string name="omnix_translator_offline_failed">Не получилось перевести без интернета.</string>
     <string name="omnix_translator_pack_once">Один раз, около 80 МБ. Дальше перевод работает без интернета.</string>
+    <string name="omnix_translator_text_only">Перевод будет только текстом</string>
+    <string name="omnix_translator_text_only_why">Без интернета у телефона нет голоса для языка %1$s. Голос можно скачать в настройках.</string>
     <string name="omnix_scenario_say_title">Сказать своими словами</string>
     <string name="omnix_scenario_say_example">«Когда подключу наушники, включи музыку»</string>
     <string name="omnix_automations_action_play">Включить музыку</string>

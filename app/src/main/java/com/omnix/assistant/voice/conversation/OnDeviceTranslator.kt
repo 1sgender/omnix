@@ -28,6 +28,9 @@ class OnDeviceTranslator {
     /** Модели пары уже на телефоне — переводить можно сразу. */
     private val ready = ConcurrentHashMap.newKeySet<String>()
 
+    /** Есть ли язык у ML Kit вообще. */
+    fun knows(language: String): Boolean = mlKit(language) != null
+
     fun supports(source: String?, target: String): Boolean =
         mlKit(source) != null && mlKit(target) != null && mlKit(source) != mlKit(target)
 
