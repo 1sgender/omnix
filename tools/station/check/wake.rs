@@ -26,4 +26,4 @@ fn ordinary_speech_does_not_wake() {
     assert_eq!(wakes("check/speech.wav", 5), 0);
 }
 
-const OMNI: usize = 3;
+const OMNI: usize = 6;
