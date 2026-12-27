@@ -136,8 +136,15 @@ class MusicHttpHandlerTest {
             assertEquals(it, 400, handler(catalog).link(post("""{"trackId":"$it"}""")).status)
         }
         assertEquals(413, handler(catalog).search(post("x".repeat(41 * 1024))).status)
-        assertEquals(403, handler(catalog).search(post("""{"query":"мой пароль: hunter2hunter2"}""")).status)
         assertTrue(catalog.calls.isEmpty())
+    }
+
+    @Test
+    fun `a song about an address or a phone number is still a song`() = runBlocking {
+        val catalog = FakeCatalog()
+        val songs = listOf("Мой адрес Советский Союз", "Мой номер 245")
+        songs.forEach { assertEquals(it, 200, handler(catalog).search(post("""{"query":"$it"}""")).status) }
+        assertEquals(songs, catalog.calls)
     }
 
     @Test

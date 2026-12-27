@@ -54,9 +54,7 @@ internal object YandexMusicProtocol {
      * Отказы про одну песню или одну минуту: следующую просьбу можно снова нести в Яндекс.
      * Все остальные — выключен, закрыт для страны, нет доступа — за минуту не проходят.
      */
-    private val PASSING = setOf(
-        "MUSIC_TRACK_UNAVAILABLE", "PRIVACY_POLICY_VIOLATION", "RATE_LIMITED", "SERVER_BUSY"
-    )
+    private val PASSING = setOf("MUSIC_TRACK_UNAVAILABLE", "RATE_LIMITED", "SERVER_BUSY")
 
     fun searchRequest(query: String): String = json.encodeToString(SearchRequest.serializer(), SearchRequest(query))
 

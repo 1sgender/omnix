@@ -37,7 +37,10 @@ enum class MusicFailure {
     NO_LINK,
 
     /** Ссылка есть, но звук не открылся или это отрывок. */
-    BAD_SOUND
+    BAD_SOUND,
+
+    /** Пока песня готовилась, человек остановил музыку или включил другую. */
+    INTERRUPTED
 }
 
 sealed interface MusicPlayResult {

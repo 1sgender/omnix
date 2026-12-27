@@ -32,7 +32,12 @@ class SongFinder @Inject constructor(
     private val player: MusicPlayer
 ) {
     suspend fun play(query: String): SongResult {
-        playFromYandex(query)?.let { return SongResult.Started(it) }
+        when (val played = playFromYandex(query)) {
+            is MusicPlayResult.Started -> return SongResult.Started(played.track)
+            // Человек передумал: второй каталог включил бы музыку поверх его «стоп».
+            is MusicPlayResult.Failed -> if (played.failure == MusicFailure.INTERRUPTED) return SongResult.Unavailable
+            null -> Unit
+        }
         return when (val found = findInHinlen(query)) {
             is HlResult.Ok -> when (val played = player.play(found.value)) {
                 is MusicPlayResult.Started -> SongResult.Started(played.track)
@@ -43,17 +48,14 @@ class SongFinder @Inject constructor(
         }
     }
 
-    private suspend fun playFromYandex(query: String): MusicTrack? {
+    /** null — подходящей песни там нет. */
+    private suspend fun playFromYandex(query: String): MusicPlayResult? {
         val queue = yandex.search(query).filter { SongMatch.matches(query, it) }
         if (queue.isEmpty()) return null
         // Одна попытка: не заиграла нужная песня — её скорее даст второй каталог, чем следующая в списке.
-        return when (val played = player.play(queue, attempts = 1)) {
-            is MusicPlayResult.Started -> played.track
-            is MusicPlayResult.Failed -> {
-                if (played.failure == MusicFailure.BAD_SOUND) yandex.rest()
-                null
-            }
-        }
+        val played = player.play(queue, attempts = 1)
+        if (played is MusicPlayResult.Failed && played.failure == MusicFailure.BAD_SOUND) yandex.rest()
+        return played
     }
 
     /**

@@ -207,27 +207,23 @@ class MusicPlayer @Inject constructor(
             // Прошлая песня не должна звучать под названием новой, пока та берёт ссылку.
             if (track.streamUrl == null) releasePlayer()
             val url = track.streamUrl ?: links.link(track)
-            if (myGeneration != generation) return MusicPlayResult.Failed(failure)
-            if (url == null) {
-                failure = MusicFailure.NO_LINK
-            } else {
-                failure = MusicFailure.BAD_SOUND
-                if (prepareAndStart(track, url)) {
-                    val duration = runCatching { mp?.duration?.toLong() }.getOrNull()?.takeIf { it > 0 }
-                    if (duration != null) _state.value = _state.value.copy(durationMs = duration)
-                    publishMetadata(track)
-                    publish(playing = true, loading = false)
-                    return MusicPlayResult.Started(track)
-                }
+            if (url != null && myGeneration == generation && prepareAndStart(track, url, myGeneration)) {
+                val duration = runCatching { mp?.duration?.toLong() }.getOrNull()?.takeIf { it > 0 }
+                if (duration != null) _state.value = _state.value.copy(durationMs = duration)
+                publishMetadata(track)
+                publish(playing = true, loading = false)
+                return MusicPlayResult.Started(track)
             }
+            if (myGeneration != generation) return MusicPlayResult.Failed(MusicFailure.INTERRUPTED)
+            failure = if (url == null) MusicFailure.NO_LINK else MusicFailure.BAD_SOUND
             i++
             attempts++
         }
-        if (myGeneration == generation) stop()
+        stop()
         return MusicPlayResult.Failed(failure)
     }
 
-    private suspend fun prepareAndStart(track: MusicTrack, url: String): Boolean {
+    private suspend fun prepareAndStart(track: MusicTrack, url: String, myGeneration: Int): Boolean {
         releasePlayer()
         if (!requestFocus()) return false
         val player = MediaPlayer().apply {
@@ -251,7 +247,8 @@ class MusicPlayer @Inject constructor(
                 cont.invokeOnCancellation { runCatching { player.release() } }
             }
         } ?: false
-        if (!ready || track.isCutShort(runCatching { player.duration.toLong() }.getOrNull())) {
+        val cutShort = ready && track.isCutShort(runCatching { player.duration.toLong() }.getOrNull())
+        if (!ready || cutShort || myGeneration != generation) {
             runCatching { player.release() }
             return false
         }

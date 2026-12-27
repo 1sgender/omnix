@@ -78,6 +78,16 @@ class SongFinderTest {
     }
 
     @Test
+    fun `stop pressed while the song was loading does not start another catalog`() {
+        coEvery { yandex.search(any()) } returns listOf(yandexSong)
+        coEvery { player.play(listOf(yandexSong), 1) } returns MusicPlayResult.Failed(MusicFailure.INTERRUPTED)
+
+        assertEquals(SongResult.Unavailable, play())
+        coVerify(exactly = 0) { hinlen.search(any()) }
+        verify(exactly = 0) { yandex.rest() }
+    }
+
+    @Test
     fun `refusal comes only after both catalogs`() {
         coEvery { yandex.search(any()) } returns emptyList()
         coEvery { hinlen.search(any()) } returns HlResult.NoResults

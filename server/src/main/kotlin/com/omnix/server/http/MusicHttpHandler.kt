@@ -2,7 +2,6 @@ package com.omnix.server.http
 
 import com.omnix.server.api.ApiErrorCode
 import com.omnix.server.api.ApiErrorResponse
-import com.omnix.server.api.ApiPrivacyLevel
 import com.omnix.server.api.MusicLinkRequest
 import com.omnix.server.api.MusicLinkResponse
 import com.omnix.server.api.MusicSearchRequest
@@ -21,8 +20,6 @@ import com.omnix.server.music.MusicOutcome
 import com.omnix.server.music.YandexMusicProtocol
 import com.omnix.server.observability.Metrics
 import com.omnix.server.observability.StructuredLogger
-import com.omnix.server.privacy.PrivacyContent
-import com.omnix.server.privacy.PromptPrivacyClassifier
 import com.omnix.server.ratelimit.RateLimitDecision
 import com.omnix.server.ratelimit.RateLimiter
 import kotlinx.serialization.json.Json
@@ -51,11 +48,6 @@ class MusicHttpHandler(
         return withCatalog(request, requestId) { catalog ->
             val query = parsed?.query?.trim().orEmpty()
             if (query.isEmpty() || query.length > MAX_QUERY_CHARS) return@withCatalog invalid(requestId)
-            val privacy = PromptPrivacyClassifier.classifySafely(PrivacyContent(query), PromptPrivacyClassifier)
-            if (privacy.level != ApiPrivacyLevel.NORMAL) {
-                logger.warn("music search blocked by privacy", "requestId" to requestId, "level" to privacy.level.name)
-                return@withCatalog error(ApiErrorCode.PRIVACY_POLICY_VIOLATION, requestId)
-            }
             when (val outcome = catalog.search(query)) {
                 is MusicOutcome.Failed -> failed(outcome.kind, requestId)
                 is MusicOutcome.Ok -> HttpResponseContext(
