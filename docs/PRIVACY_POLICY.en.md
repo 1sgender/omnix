@@ -1,6 +1,6 @@
 # OMNIX Privacy Policy
 
-Version 1.4. Effective date: 27 December 2026. The Russian text is the primary version; this is a faithful translation.
+Version 1.5. Effective date: 28 December 2026. The Russian text is the primary version; this is a faithful translation.
 
 OMNIX is a voice AI assistant for OMNIX earbuds: an Android app plus our server. This document describes what data is actually processed, why, who receives it and how long it is kept. It is written from the product code; if the code differs from what is said here, that is a defect, and you can report it at {{CONTACT_EMAIL}}.
 
@@ -69,6 +69,10 @@ For every cloud request the server writes a technical record: request identifier
 
 Server logs contain the same technical fields (request identifier, privacy level, block reasons, lengths) without request text; keys and tokens are masked in logs.
 
+### 2.8. Yandex Station
+
+If you have connected a Yandex Station to OMNIX, it recognises the word “Omni” by itself. After it, a short recording of the question goes to our server. The server passes it to Groq, receives the text and does not save the recording. The answer is voiced by our server, and it does not keep that audio either. The database keeps the speaker model, its number as a hash, the connection date and the time of the last question.
+
 ## 3. Who receives data
 
 We use external providers as processors to obtain model answers:
@@ -83,6 +87,8 @@ Which provider answers a particular request is decided by the server based on av
 Web search goes through our server: the search phrase is sent to Brave Search or, if it is unavailable, to another connected search provider (Google Gemini or Serper). The server writes only the length of the phrase to its database, not the text. The phrase and the answer found are kept in the server's memory for up to 12 hours so that the same search is not repeated.
 
 Music ("play the song …") is searched in Yandex Music through our server: the name of the song or artist is sent there, without information about you. The phone downloads the song found directly from Yandex, so Yandex sees the phone's network address. The name is written neither to the server's database nor to its logs; the list found is kept in the server's memory for up to 10 minutes.
+
+If the OMNIX server cannot be reached directly, the app connects to it through an intermediate server.
 
 Sent directly from your phone, bypassing our server:
 
@@ -104,6 +110,8 @@ We do not sell data and do not pass it to advertising networks. The product code
 - Keys and access tokens (in the app's protected storage).
 - The "Local" mode model and offline speech recognition models.
 - Screen content read by the accessibility service and the contacts list you granted access to: they are used on the phone to carry out commands.
+
+OMNIX looks at the call log, contacts, calendar and notifications only when you ask. What it finds stays on the phone.
 
 ### Memory copy
 
