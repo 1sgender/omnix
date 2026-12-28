@@ -63,6 +63,7 @@ jobs:
         with:
           name: omnix-road-android
           path: out
+          if-no-files-found: error
 
   computer:
     name: check program for Windows
@@ -85,3 +86,4 @@ jobs:
         with:
           name: omnix-road-check
           path: out
+          if-no-files-found: error

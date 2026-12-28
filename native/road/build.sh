@@ -10,8 +10,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 work=${OMNIX_ROAD_WORK:-$here/../../build/road}
 revision=959714b9197883666dda356b9ff87492fabb8e3e # 0.11.7
 
-mkdir -p "$work"
-work=$(cd "$work" && pwd)
+absolute() { mkdir -p "$1" && (cd "$1" && pwd); }
+
+work=$(absolute "$work")
 source=$work/yajarvis
 if [ "$(git -C "$source" rev-parse HEAD 2>/dev/null || true)" != "$revision" ]; then
   rm -rf "$source"
@@ -34,12 +35,12 @@ printf '\n#[allow(non_snake_case)]\npub mod road;\n' >> "$module/src/lib.rs"
 export CARGO_TARGET_DIR=$work/target
 # В YaJarvis сбой останавливает программу целиком. Здесь это приложение человека, поэтому сбой остаётся внутри.
 export CARGO_PROFILE_RELEASE_PANIC=unwind
-cd "$source/jarvis"
 
 case ${1:-} in
   android)
-    out=$2
+    out=$(absolute "$2")
     shift 2
+    cd "$source/jarvis"
     ndk=${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-}}
     [ -d "$ndk" ] || ndk=$(ls -d "${ANDROID_HOME:?нужен Android SDK}"/ndk/* | sort -V | tail -1)
     tools=$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin
@@ -62,13 +63,15 @@ case ${1:-} in
     done
     ;;
   check)
-    mkdir -p "$2"
+    out=$(absolute "$2")
+    cd "$source/jarvis"
     cargo build --locked --release -p jarvis-vpn --example check
     program=$CARGO_TARGET_DIR/release/examples/check
     [ -f "$program.exe" ] && program=$program.exe
-    cp "$program" "$2/"
+    cp "$program" "$out/"
     ;;
   test)
+    cd "$source/jarvis"
     cargo test --locked -p jarvis-vpn
     ;;
   *)
