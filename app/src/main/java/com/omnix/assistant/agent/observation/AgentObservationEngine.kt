@@ -4,6 +4,7 @@ import com.omnix.assistant.agent.memory.WorkingMemory
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.planner.PlanCondition
 import com.omnix.assistant.agent.planner.PlanStep
+import com.omnix.assistant.domain.chat.PhoneOnlyText
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import javax.inject.Inject
@@ -90,7 +91,8 @@ class AgentObservationEngine @Inject constructor(
             data["label"]?.jsonPrimitive?.content?.let {
                 workingMemory.setLastApp(it)
             }
-            data["recipient"]?.jsonPrimitive?.content?.let {
+            // Последний контакт виден облаку; номер, найденный в журнале звонков, туда не идёт.
+            data["recipient"]?.takeUnless { PhoneOnlyText.isMarked(result.summary) }?.jsonPrimitive?.content?.let {
                 workingMemory.setLastContact(it)
             }
             data["location"]?.jsonPrimitive?.content?.let {

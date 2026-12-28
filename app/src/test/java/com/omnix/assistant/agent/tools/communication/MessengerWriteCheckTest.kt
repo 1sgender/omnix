@@ -29,13 +29,19 @@ class MessengerWriteCheckTest {
     @Test
     fun `a closed messenger gets an explanation instead of typing into another app`() {
         val answer = refusal("напиши в ватсап Давуту привет", Phone(installed = whatsapp))
-        assertEquals("В WhatsApp я могу только ответить на новое сообщение, написать первым не умею. Могу отправить SMS или написать в Telegram.", answer)
+        assertEquals(MessengerToolText.cannotStart(MessengerApp.WHATSAPP), answer)
+        val viber = refusal("напиши в вайбер Давуту привет", Phone(installed = setOf(MessengerApp.VIBER)))
+        assertEquals(
+            "В Viber я могу только ответить на новое сообщение, написать первым не умею. " +
+                "Могу отправить SMS, написать в Telegram или WhatsApp.",
+            viber
+        )
     }
 
     /** ИИ придумал инструмент по образцу Telegram, человек увидел его служебное имя (Alcatel, 987). */
     @Test
     fun `an invented messenger tool gets the same explanation`() {
-        val invented = listOf("communication.whatsapp")
+        val invented = listOf("communication.whatsapp_send")
         assertEquals("WhatsApp не установлен на этом телефоне.", refusal("напиши в ватсап Давуту привет", tools = invented))
         assertEquals("Viber не установлен на этом телефоне.", refusal("напиши Давуту привет", tools = listOf("communication.viber_send")))
         assertEquals(
@@ -50,6 +56,7 @@ class MessengerWriteCheckTest {
     fun `real communication tools are not taken for invented ones`() {
         val real = listOf(
             "communication.telegram", "communication.sms", "communication.call", "communication.contacts", "communication.share",
+            "communication.calls", "communication.whatsapp",
             "communication.auto_chat", "communication.auto_chat_stop", "communication.messenger_read", "communication.messenger_reply"
         )
         real.forEach { assertNull(it, refusal("напиши в ватсап Давуту привет", tools = listOf(it))) }

@@ -3,6 +3,7 @@ package com.omnix.assistant.agent.memory.v2.store
 import com.omnix.assistant.agent.memory.v2.recall.SaidLog
 import com.omnix.assistant.agent.memory.v2.recall.SaidTurn
 import com.omnix.assistant.agent.tools.accessibility.ScreenContentPrivacy
+import com.omnix.assistant.domain.chat.PhoneOnlyText
 import com.omnix.assistant.data.local.dao.MessageDao
 import com.omnix.assistant.data.local.entity.HistoryMark
 import com.omnix.assistant.data.local.entity.MessageEntity
@@ -55,7 +56,7 @@ class RoomSaidLog @Inject constructor(private val messages: MessageDao) : SaidLo
         fun turnOf(message: MessageEntity): SaidTurn? {
             val byUser = MessageRole.fromString(message.role) == MessageRole.USER
             val text = plain(message.text).let { if (byUser) it else it.take(MAX_ANSWER_CHARS) }
-            if (text.isBlank() || text == ScreenContentPrivacy.PLACEHOLDER) return null
+            if (text.isBlank() || text == ScreenContentPrivacy.PLACEHOLDER || PhoneOnlyText.isMarked(text)) return null
             return SaidTurn(message.id, message.conversationId, message.timestamp, text, byUser)
         }
 

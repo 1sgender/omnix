@@ -114,10 +114,10 @@ class SmsTool @Inject constructor(
 
         // 2. Определение номера.
         val resolution = contactResolver.resolve(recipient)
-        var label = recipient
+        var label = MessageArgs.label(arguments)
         val phoneNumber = when (resolution) {
             is ContactResolution.Resolved -> {
-                label = resolution.displayName?.takeIf { it.isNotBlank() } ?: recipient
+                label = resolution.displayName?.takeIf { it.isNotBlank() } ?: label
                 resolution.phoneNumber
             }
             is ContactResolution.Ambiguous -> return ToolExecutionResult.failure(

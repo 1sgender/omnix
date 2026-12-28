@@ -17,7 +17,10 @@ object ChatHistoryWindow {
     /** Сколько сообщений читать из базы: само окно и только что сохранённый вопрос. */
     const val FETCH = MAX_MESSAGES + 1
 
-    /** [recent] — старые первыми; последняя запись — сам вопрос [prompt], он уходит модели отдельно. */
+    /**
+     * [recent] — старые первыми; последняя запись — сам вопрос [prompt], он уходит модели отдельно.
+     * Ответы со сведениями телефона (кто звонил, что в календаре) заменяются пометкой ([PhoneOnlyText]).
+     */
     fun select(recent: List<Message>, prompt: String): List<Message> {
         val last = recent.lastOrNull()
         val past = if (last != null && last.role == MessageRole.USER && last.text == prompt) recent.dropLast(1) else recent
@@ -28,7 +31,7 @@ object ChatHistoryWindow {
             if (chars > CHAR_BUDGET) break
             count++
         }
-        return past.takeLast(count)
+        return past.takeLast(count).map { if (PhoneOnlyText.isMarked(it.text)) it.copy(text = PhoneOnlyText.FOR_MODEL) else it }
     }
 
     /** Что модель видит на месте красной ошибки. */

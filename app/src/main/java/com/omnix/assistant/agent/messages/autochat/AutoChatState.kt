@@ -34,7 +34,19 @@ data class AutoChatSession(
     fun matches(message: IncomingMessage): Boolean {
         if (message.app != app || message.conversation != null) return false
         if (chatKey != null) return message.notificationKey == chatKey || message.sender == chatName
-        return NameMatch.matchesExactly(contact.removePrefix("@"), message.sender)
+        return NameMatch.matchesExactly(contact.removePrefix("@"), message.sender) || samePhone(contact, message.sender)
+    }
+
+    /** Человека нет в контактах: и просьба, и мессенджер знают его по номеру, «865…» и «+993 65 …» — одно и то же. */
+    private fun samePhone(ours: String, theirs: String): Boolean {
+        if (ours.any { it.isLetter() } || theirs.any { it.isLetter() }) return false
+        val digits = ours.filter { it.isDigit() }.takeLast(PHONE_TAIL)
+        return digits.length == PHONE_TAIL && theirs.filter { it.isDigit() }.endsWith(digits)
+    }
+
+    private companion object {
+        /** Номер без кода страны и местной восьмёрки: 8 цифр. */
+        const val PHONE_TAIL = 8
     }
 }
 

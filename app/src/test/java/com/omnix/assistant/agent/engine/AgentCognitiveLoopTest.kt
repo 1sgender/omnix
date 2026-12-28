@@ -19,10 +19,12 @@ import com.omnix.assistant.agent.planner.PlanStep
 import com.omnix.assistant.agent.planner.StepObservation
 import com.omnix.assistant.agent.registry.ToolRegistry
 import com.omnix.assistant.agent.safety.ToolPermissionManager
+import com.omnix.assistant.domain.chat.PhoneOnlyText
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -379,6 +381,50 @@ class AgentCognitiveLoopTest {
             "summary обязан быть помечен как экральный контент",
             summary.containsScreenContent
         )
+    }
+
+    private class EchoTool(override val toolId: String) : OmniTool {
+        val received = mutableListOf<JsonObject>()
+        override val description = toolId
+        override val category = ToolCategory.DEVICE
+        override val riskLevel = ToolRisk.SAFE
+        override val parametersSchema: JsonObject = buildJsonObject { }
+        override suspend fun execute(arguments: JsonObject): ToolExecutionResult {
+            received += arguments
+            return ToolExecutionResult.success("Готово")
+        }
+    }
+
+    private fun lookThenUse(found: ToolExecutionResult): Pair<EchoTool, com.omnix.assistant.agent.planner.PlanExecutionSummary> {
+        val use = EchoTool("device.use")
+        val planner = object : CognitivePlanner(ToolCallParser(Json { ignoreUnknownKeys = true })) {
+            override fun replan(
+                currentPlan: ExecutionPlan, failedStep: PlanStep, observation: StepObservation.StepFailed, attemptNumber: Int
+            ): ExecutionPlan? = null
+        }
+        val loop = buildLoop(setOf(ScriptedTool("device.look", listOf(found)), use), planner)
+        val steps = listOf(
+            ToolCall("device.look", buildJsonObject { }),
+            ToolCall("device.use", buildJsonObject { put("text", "номер $1.number") })
+        )
+        val plan = ExecutionPlan(goal = "", steps = steps.map { PlanStep(toolCall = it) })
+        return use to runBlocking { loop.runPlan(plan) }
+    }
+
+    @Test
+    fun `the second step gets what the first one found and the answer stays on the phone`() {
+        val (use, summary) = lookThenUse(ToolExecutionResult.success("Нашёл.", data = buildJsonObject { put("number", "+99365111111") }))
+        assertEquals("\"номер +99365111111\"", use.received.single()["text"].toString())
+        assertTrue(summary.isAllSuccessful)
+        assertTrue(PhoneOnlyText.isMarked(summary.finalVoiceSummary))
+    }
+
+    @Test
+    fun `a step that needs what was not found is not run`() {
+        val (use, summary) = lookThenUse(ToolExecutionResult.success("Пусто."))
+        assertTrue(use.received.isEmpty())
+        assertFalse(summary.isAllSuccessful)
+        assertTrue(summary.finalVoiceSummary, summary.finalVoiceSummary.contains(StepResults.NOT_FOUND))
     }
 
     @Test

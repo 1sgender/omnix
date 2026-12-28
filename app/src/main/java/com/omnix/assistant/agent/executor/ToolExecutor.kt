@@ -1,5 +1,8 @@
 package com.omnix.assistant.agent.executor
 
+import com.omnix.assistant.agent.calls.SpokenPeople
+import com.omnix.assistant.agent.tools.communication.MessageArgs
+import com.omnix.assistant.domain.chat.PhoneOnlyText
 import android.util.Log
 import com.omnix.assistant.agent.core.OmniTool
 import com.omnix.assistant.agent.model.ToolCall
@@ -57,7 +60,9 @@ class ToolExecutor @Inject constructor(
      * Гейт тарифа. Hilt в проде инжектит всегда; null = JVM-юнит-тесты
      * (без Context/SharedPreferences) — гейты пропускаются.
      */
-    private val planGate: ClientPlanGate? = null
+    private val planGate: ClientPlanGate? = null,
+    /** «Последнему звонившему» → номер из журнала. null — JVM-тесты без телефона. */
+    private val people: SpokenPeople? = null
 ) {
     companion object {
         private const val TAG = "ToolExecutor"
@@ -283,7 +288,7 @@ class ToolExecutor @Inject constructor(
                 // Гонка check-then-act даёт максимум +1 сверх лимита — допустимо
                 // для клиентских soft-квот (сервер их вообще не считает).
                 if (verified.isSuccess) consumeQuota(tool.toolId)
-                verified.copy(executionTimeMs = System.currentTimeMillis() - startTime)
+                verified.keptOnPhone(call).copy(executionTimeMs = System.currentTimeMillis() - startTime)
             }
         }
     } catch (e: TimeoutCancellationException) {
@@ -350,7 +355,7 @@ class ToolExecutor @Inject constructor(
     internal suspend fun retryAfterGrant(call: ToolCall, origin: ActionOrigin): String? {
         val result = execute(call, origin, promptOnPermission = false)
         if (result.status == ToolExecutionStatus.REQUIRES_USER_CONFIRMATION) {
-            removePendingConfirmation(call)
+            removePendingConfirmation(result.pendingCall ?: call)
             return null
         }
         return result.summary
@@ -383,6 +388,10 @@ class ToolExecutor @Inject constructor(
         return result
     }
 
+    /** Ответ со сведениями телефона или именем, найденным в журнале звонков, в облако с историей не уходит. */
+    private fun ToolExecutionResult.keptOnPhone(call: ToolCall): ToolExecutionResult =
+        if (staysOnPhone || MessageArgs.PHONE_NAME in call.arguments) copy(summary = PhoneOnlyText.mark(summary)) else this
+
     /** ИИ назвал инструмент, которого нет. Имя нужно в журнале, человеку — обычные слова. */
     private fun unknownTool(call: ToolCall): ToolExecutionResult {
         Log.w(TAG, "unknown tool | tool=${call.toolId}")
@@ -390,11 +399,17 @@ class ToolExecutor @Inject constructor(
     }
 
     private suspend fun executeChecked(
-        call: ToolCall,
+        asked: ToolCall,
         origin: ActionOrigin
     ): ToolExecutionResult = withContext(Dispatchers.IO) {
-        val tool = registry.getTool(call.toolId)
-            ?: return@withContext unknownTool(call)
+        val tool = registry.getTool(asked.toolId)
+            ?: return@withContext unknownTool(asked)
+        // Кого имели в виду, выясняем до вопроса «Подтвердить?»: он называет найденного человека.
+        val call = when (val filled = people?.fill(asked)) {
+            null -> asked
+            is SpokenPeople.Filled.Call -> filled.call
+            is SpokenPeople.Filled.Stop -> return@withContext filled.result.keptOnPhone(asked)
+        }
         // Гейт тарифа (часть 2): чтение экрана / управление UI — только на
         // платных тарифах. Fail-fast до permission-префлайта и подтверждений.
         // planGate==null только в JVM-тестах — там гейты пропускаются.
@@ -433,7 +448,7 @@ class ToolExecutor @Inject constructor(
                 return@withContext ToolExecutionResult.requiresConfirmation(
                     message = preflight.prompt,
                     pendingCall = call
-                )
+                ).keptOnPhone(call)
             }
         }
 
