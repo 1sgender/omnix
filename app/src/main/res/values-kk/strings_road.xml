@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="omnix_road_title">Байланыс</string>
+    <string name="omnix_road_checking">Байланысты тексеріп жатырмын</string>
+    <string name="omnix_road_checking_body">Бұл жарты минутқа дейін созылады.</string>
+    <string name="omnix_road_ready">Байланыс бар</string>
+    <string name="omnix_road_direct_body">OMNIX тікелей жауап береді, оған VPN керек емес.</string>
+    <string name="omnix_road_through_body">Тікелей жол жабық, сондықтан сұрақтар VPN арқылы барады. Ол сұрақтарды оқи алмайды: олар шифрланған.</string>
+    <string name="omnix_road_closed">OMNIX жауап бермейді</string>
+    <string name="omnix_road_closed_need_link">Телефонда интернет бар-жоғын тексеріңіз. Бар болса, OMNIX бұл жерде жабық және оған VPN сілтемесі керек.</string>
+    <string name="omnix_road_closed_all">Телефонда интернет бар-жоғын тексеріңіз. Бар болса, VPN сілтемеңіздегі серверлердің бірде-бірі қазір істемейді. Кейінірек көріңіз немесе басқа сілтеме қойыңыз.</string>
+    <string name="omnix_road_closed_body">Телефонда интернет бар-жоғын тексеріңіз немесе VPN қосыңыз.</string>
+    <string name="omnix_road_paste">VPN сілтемесін қою</string>
+    <string name="omnix_road_check_again">Қайта тексеру</string>
+    <string name="omnix_road_if_closed">OMNIX жабық болса</string>
+    <string name="omnix_road_link">Өз VPN сілтемеңіз</string>
+    <string name="omnix_road_link_added">Бар</string>
+    <string name="omnix_road_link_none">Жоқ</string>
+    <string name="omnix_road_only_omnix">VPN арқылы тек OMNIX-ке қойылған сұрақтар барады. Музыка мен телефондағы басқаның бәрі бұрынғыдай істейді.</string>
+    <string name="omnix_road_link_body">Сілтемені VPN қолданбасынан көшіріп, осында қойыңыз. Істейтін серверді OMNIX өзі таңдайды.</string>
+    <string name="omnix_road_link_field">Сілтеме</string>
+    <string name="omnix_road_link_bad">Бұл VPN сілтемесіне ұқсамайды.</string>
+    <string name="omnix_road_link_save">Дайын</string>
+    <string name="omnix_road_link_forget">Сілтемені алып тастау</string>
+</resources>

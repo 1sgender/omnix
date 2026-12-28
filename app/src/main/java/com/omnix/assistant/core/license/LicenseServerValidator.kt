@@ -4,6 +4,7 @@ import androidx.annotation.VisibleForTesting
 import com.omnix.assistant.core.admin.AdminCloudModel
 import com.omnix.assistant.core.constants.AppConstants
 import com.omnix.assistant.core.network.readUtf8Bounded
+import com.omnix.assistant.core.network.road.toOmnixServer
 import com.omnix.assistant.core.security.AccessTokenPolicy
 import com.omnix.assistant.core.security.SecurityManager
 import kotlinx.coroutines.CancellationException
@@ -136,8 +137,7 @@ class HttpLicenseServerValidator @Inject constructor(
     // Активация — редкая операция: таймауты щедрые, чтобы медленные мобильные
     // сети (рукопожатие TLS + DNS) не превращались в ложный «сервер недоступен».
     private val client = OkHttpClient.Builder()
-        // Адрес из имени sslip.io: роутер может подменять DNS (127.0.0.1), VPN его часто не перехватывает.
-        .dns(com.omnix.assistant.core.network.EmbeddedIpDns)
+        .toOmnixServer()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .callTimeout(30, TimeUnit.SECONDS)

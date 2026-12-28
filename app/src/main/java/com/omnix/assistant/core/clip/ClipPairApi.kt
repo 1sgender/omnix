@@ -4,6 +4,7 @@ import androidx.annotation.VisibleForTesting
 import com.omnix.assistant.core.constants.AppConstants
 import com.omnix.assistant.core.license.ClipModelInfo
 import com.omnix.assistant.core.network.readUtf8Bounded
+import com.omnix.assistant.core.network.road.toOmnixServer
 import com.omnix.assistant.core.security.AccessTokenPolicy
 import com.omnix.assistant.core.security.SecurityManager
 import kotlinx.coroutines.CancellationException
@@ -116,8 +117,7 @@ class HttpClipPairApi @Inject constructor(
     private val json = Json { ignoreUnknownKeys = true }
     private val mediaType = "application/json; charset=utf-8".toMediaType()
     private val client = OkHttpClient.Builder()
-        // Адрес из имени sslip.io: роутер может подменять DNS (127.0.0.1), VPN его часто не перехватывает.
-        .dns(com.omnix.assistant.core.network.EmbeddedIpDns)
+        .toOmnixServer()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .callTimeout(30, TimeUnit.SECONDS)

@@ -182,6 +182,8 @@ jobs:
         shell: bash
         env:
           OMNIX_REQUIRE_SIGNED_RELEASE: 'true'
+          # Встроенная ссылка VPN, необязательная. APK открыт всем, и достать её оттуда сможет любой.
+          OMNIX_ROAD_LINK: ${{ secrets.OMNIX_ROAD_LINK }}
         run: |
           if [ "${{ env.RELEASE_ENV }}" = "prod" ]; then
             bash scripts/ci-gradle-retry.sh bash ./gradlew :app:bundleProdRelease :app:assembleProdRelease \

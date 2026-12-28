@@ -105,6 +105,16 @@ Live translation language filter (bundled in the app)
   language; fetched at build time with a pinned SHA-256, not stored in this
   repository.
 
+VPN road to the OMNIX server (compiled into the app)
+----------------------------------------------------
+- jarvis-vpn from YaJarvis 0.11.7, https://github.com/newfpv/YaJarvis — newfpv —
+  MIT License. Changes: XHTTP and gRPC behind REALITY, a small JNI bridge
+  (native/road). Built from source at a pinned commit, not stored here.
+- rustls and its REALITY fork (cfal/rustls) — Apache-2.0 OR ISC OR MIT, used
+  under MIT; browser hello layouts after uTLS — The Go Authors — BSD-3-Clause;
+  parts of REALITY after cfal/shoes — Alex Lau — MIT.
+- Full texts: native/road/LICENSES.txt
+
 Server dependencies
 -------------------
 - PostgreSQL JDBC Driver — PostgreSQL Global Development Group — BSD-2-Clause

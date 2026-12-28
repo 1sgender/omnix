@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="omnix_road_title">Bağlantı</string>
+    <string name="omnix_road_checking">Bağlantıyı kontrol ediyorum</string>
+    <string name="omnix_road_checking_body">Bu en fazla yarım dakika sürer.</string>
+    <string name="omnix_road_ready">Bağlantı var</string>
+    <string name="omnix_road_direct_body">OMNIX doğrudan yanıt veriyor, VPN’e ihtiyacı yok.</string>
+    <string name="omnix_road_through_body">Doğrudan yol kapalı, bu yüzden sorularınız VPN üzerinden gidiyor. VPN onları okuyamaz: şifrelidirler.</string>
+    <string name="omnix_road_closed">OMNIX yanıt vermiyor</string>
+    <string name="omnix_road_closed_need_link">Telefonda internet olup olmadığına bakın. Varsa OMNIX burada kapalıdır ve bir VPN bağlantısı gerekir.</string>
+    <string name="omnix_road_closed_all">Telefonda internet olup olmadığına bakın. Varsa VPN bağlantınızdaki sunucuların hiçbiri şu anda çalışmıyor. Daha sonra deneyin veya başka bir bağlantı yapıştırın.</string>
+    <string name="omnix_road_closed_body">Telefonda internet olup olmadığına bakın veya VPN’i açın.</string>
+    <string name="omnix_road_paste">VPN bağlantısı yapıştır</string>
+    <string name="omnix_road_check_again">Yeniden kontrol et</string>
+    <string name="omnix_road_if_closed">OMNIX kapalıysa</string>
+    <string name="omnix_road_link">Kendi VPN bağlantınız</string>
+    <string name="omnix_road_link_added">Var</string>
+    <string name="omnix_road_link_none">Yok</string>
+    <string name="omnix_road_only_omnix">VPN üzerinden yalnızca OMNIX’e sorduğunuz sorular gider. Müzik ve telefondaki diğer her şey her zamanki gibi çalışır.</string>
+    <string name="omnix_road_link_body">Bağlantıyı VPN uygulamasından kopyalayıp buraya yapıştırın. Çalışan sunucuyu OMNIX kendisi seçer.</string>
+    <string name="omnix_road_link_field">Bağlantı adresi</string>
+    <string name="omnix_road_link_bad">Bu bir VPN bağlantısına benzemiyor.</string>
+    <string name="omnix_road_link_save">Tamam</string>
+    <string name="omnix_road_link_forget">Bağlantıyı kaldır</string>
+</resources>

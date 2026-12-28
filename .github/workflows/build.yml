@@ -151,6 +151,11 @@ jobs:
         run: |
           bash scripts/ci-gradle-retry.sh bash ./gradlew :app:assembleDevDebug :app:assembleDevDebugAndroidTest \
             --stacktrace --no-daemon --no-parallel --max-workers=2
+          # Без этой библиотеки приложение молча осталось бы без пути через VPN.
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            unzip -l app/build/outputs/apk/dev/debug/*.apk | grep -q "lib/$abi/libomnix_road.so" \
+              || { echo "::error::libomnix_road.so ($abi) is missing from the APK"; exit 1; }
+          done
 
       # Room пишет схему БД в app/schemas при компиляции. Новая или изменённая
       # схема обязана лежать в репозитории (OmnixMigrations, MigrationTestHelper

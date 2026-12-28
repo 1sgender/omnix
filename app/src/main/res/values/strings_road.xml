@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="omnix_road_title">Connection</string>
+    <string name="omnix_road_checking">Checking the connection</string>
+    <string name="omnix_road_checking_body">This takes up to half a minute.</string>
+    <string name="omnix_road_ready">Connected</string>
+    <string name="omnix_road_direct_body">OMNIX answers directly. It doesn’t need a VPN.</string>
+    <string name="omnix_road_through_body">The direct way is closed, so your questions go through a VPN. It can’t read them: they are encrypted.</string>
+    <string name="omnix_road_closed">OMNIX isn’t answering</string>
+    <string name="omnix_road_closed_need_link">Check that the phone has internet. If it does, OMNIX is blocked here and needs a VPN link.</string>
+    <string name="omnix_road_closed_all">Check that the phone has internet. If it does, no server in your VPN link works right now. Try again later or paste another link.</string>
+    <string name="omnix_road_closed_body">Check that the phone has internet, or turn on a VPN.</string>
+    <string name="omnix_road_paste">Paste a VPN link</string>
+    <string name="omnix_road_check_again">Check again</string>
+    <string name="omnix_road_if_closed">If OMNIX is blocked</string>
+    <string name="omnix_road_link">Your VPN link</string>
+    <string name="omnix_road_link_added">Added</string>
+    <string name="omnix_road_link_none">None</string>
+    <string name="omnix_road_only_omnix">Only questions to OMNIX go through the VPN. Music and everything else on the phone work as usual.</string>
+    <string name="omnix_road_link_body">Copy the link in your VPN app and paste it here. OMNIX will pick a working server from it by itself.</string>
+    <string name="omnix_road_link_field">Link</string>
+    <string name="omnix_road_link_bad">This doesn’t look like a VPN link.</string>
+    <string name="omnix_road_link_save">Done</string>
+    <string name="omnix_road_link_forget">Remove the link</string>
+</resources>

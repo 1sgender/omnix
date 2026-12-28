@@ -23,6 +23,7 @@ import com.omnix.assistant.presentation.components.OmnixOnDeviceLineIcon
 import com.omnix.assistant.presentation.components.OmnixShieldLineIcon
 import com.omnix.assistant.presentation.components.OmnixSpeakerLineIcon
 import com.omnix.assistant.presentation.components.OmnixVoiceLineIcon
+import com.omnix.assistant.presentation.components.OmnixWifiLineIcon
 import com.omnix.assistant.presentation.design.OmnixAppearance
 import com.omnix.assistant.presentation.navigation.OmnixDestination
 
@@ -80,7 +81,8 @@ fun MeRoute(
                 sectionRow(OmnixVoiceLineIcon, R.string.omnix_voice_title, SECTION_VOICE),
                 sectionRow(OmnixMailLineIcon, R.string.omnix_messages_title, SECTION_MESSAGES),
                 sectionRow(OmnixComputerLineIcon, R.string.omnix_pc_title, SECTION_COMPUTER),
-                sectionRow(OmnixSpeakerLineIcon, R.string.omnix_station_title, SECTION_STATION)
+                sectionRow(OmnixSpeakerLineIcon, R.string.omnix_station_title, SECTION_STATION),
+                sectionRow(OmnixWifiLineIcon, R.string.omnix_road_title, SECTION_ROAD)
             ),
             listOf(
                 sectionRow(OmnixLanguageLineIcon, R.string.omnix_me_row_language, SECTION_LANGUAGE, AppLanguage.current().nativeName),

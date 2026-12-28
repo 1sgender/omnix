@@ -2,8 +2,8 @@ package com.omnix.assistant.core.privacy
 
 import androidx.annotation.VisibleForTesting
 import com.omnix.assistant.core.constants.AppConstants
-import com.omnix.assistant.core.network.EmbeddedIpDns
 import com.omnix.assistant.core.network.readUtf8Bounded
+import com.omnix.assistant.core.network.road.toOmnixServer
 import com.omnix.assistant.core.security.AccessTokenPolicy
 import com.omnix.assistant.core.security.SecurityManager
 import kotlinx.coroutines.CancellationException
@@ -71,7 +71,7 @@ class HttpDeletionApi @Inject constructor(
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val client = OkHttpClient.Builder()
-        .dns(EmbeddedIpDns)
+        .toOmnixServer()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .callTimeout(30, TimeUnit.SECONDS)

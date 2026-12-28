@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="omnix_road_title">Связь</string>
+    <string name="omnix_road_checking">Проверяю связь</string>
+    <string name="omnix_road_checking_body">Это займёт до полминуты.</string>
+    <string name="omnix_road_ready">Связь есть</string>
+    <string name="omnix_road_direct_body">OMNIX отвечает напрямую, VPN ему не нужен.</string>
+    <string name="omnix_road_through_body">Прямая дорога закрыта, поэтому вопросы идут через VPN. Прочитать их он не может: они зашифрованы.</string>
+    <string name="omnix_road_closed">OMNIX не отвечает</string>
+    <string name="omnix_road_closed_need_link">Проверьте, есть ли в телефоне интернет. Если есть, то OMNIX здесь закрыт и ему нужна ссылка VPN.</string>
+    <string name="omnix_road_closed_all">Проверьте, есть ли в телефоне интернет. Если есть, то сейчас не работает ни один сервер из вашей ссылки VPN. Попробуйте позже или вставьте другую.</string>
+    <string name="omnix_road_closed_body">Проверьте, есть ли в телефоне интернет, или включите VPN.</string>
+    <string name="omnix_road_paste">Вставить ссылку VPN</string>
+    <string name="omnix_road_check_again">Проверить ещё раз</string>
+    <string name="omnix_road_if_closed">Если OMNIX закрыт</string>
+    <string name="omnix_road_link">Своя ссылка VPN</string>
+    <string name="omnix_road_link_added">Есть</string>
+    <string name="omnix_road_link_none">Нет</string>
+    <string name="omnix_road_only_omnix">Через VPN идут только вопросы к OMNIX. Музыка и всё остальное в телефоне работают как обычно.</string>
+    <string name="omnix_road_link_body">Скопируйте ссылку в приложении VPN и вставьте сюда. Рабочий сервер OMNIX выберет из неё сам.</string>
+    <string name="omnix_road_link_field">Ссылка</string>
+    <string name="omnix_road_link_bad">Это не похоже на ссылку VPN.</string>
+    <string name="omnix_road_link_save">Готово</string>
+    <string name="omnix_road_link_forget">Убрать ссылку</string>
+</resources>
