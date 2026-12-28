@@ -2,6 +2,7 @@ package com.omnix.assistant.voice.tts
 
 import com.omnix.assistant.core.locale.AppLanguage
 import com.omnix.assistant.core.locale.SpeechLanguage
+import com.omnix.assistant.domain.chat.PhoneOnlyText
 import com.omnix.assistant.voice.offline.OfflineVoice
 import android.content.Context
 import android.media.AudioAttributes
@@ -294,7 +295,7 @@ class TextToSpeechManager @Inject constructor(
                 // Голос — по языку самого текста: ответ бывает не на языке интерфейса, а цитата
                 // («Мама в Telegram: «Nirede sen?»») — не на языке ответа.
                 val continues = queueMode == TextToSpeech.QUEUE_ADD && isBusy()
-                val segments = VoiceSegments.next(text, answerLanguage.takeIf { continues })
+                val segments = VoiceSegments.next(PhoneOnlyText.plain(text), answerLanguage.takeIf { continues })
                 answerLanguage = segments.firstOrNull()?.language
                 val phrases = segments.mapIndexed { i, segment ->
                     PendingUtterance(

@@ -75,23 +75,28 @@ internal object MessengerToolText {
 
     /** Кому ответить, не нашлось; для названного мессенджера — почему нельзя написать первым. */
     fun noTarget(app: MessengerApp?): String =
-        if (app == null || app !in CHATS || app == MessengerApp.TELEGRAM) NO_TARGET
+        if (app == null || app !in CHATS || app in WRITES_FIRST) NO_TARGET
         else "${onlyReplies(app)} Такого сообщения сейчас нет. $OTHER_WAYS"
 
     /** Написать первым просят там, где OMNIX умеет только отвечать. */
-    fun cannotStart(app: MessengerApp): String = "${onlyReplies(app)} $OTHER_WAYS"
+    fun cannotStart(app: MessengerApp): String =
+        if (app in WRITES_FIRST) "Не понял, кому и что написать в ${app.label}. Скажите, например: «напиши Давуту в ${app.label}: скоро буду»."
+        else "${onlyReplies(app)} $OTHER_WAYS"
 
     private fun onlyReplies(app: MessengerApp) = "В ${app.label} я могу только ответить на новое сообщение, написать первым не умею."
-    private const val OTHER_WAYS = "Могу отправить SMS или написать в Telegram."
+    private const val OTHER_WAYS = "Могу отправить SMS, написать в Telegram или WhatsApp."
+
+    /** Где OMNIX открывает чат по номеру и пишет первым. */
+    private val WRITES_FIRST = setOf(MessengerApp.TELEGRAM, MessengerApp.WHATSAPP)
 
     fun isChat(app: MessengerApp): Boolean = app in CHATS
 
     /**
-     * Мессенджер из инструмента, которого нет: `communication.whatsapp`, `communication.viber_send`.
+     * Мессенджер из инструмента, которого нет: `communication.imo`, `communication.viber_send`.
      * ИИ придумывает его по образцу настоящего `communication.telegram`.
      */
     fun inventedTool(toolId: String): MessengerApp? =
-        if (!toolId.startsWith(TOOL_PREFIX)) null
+        if (!toolId.startsWith(TOOL_PREFIX) || toolId == WhatsAppTool.TOOL_ID) null
         else MessengerApp.fromSpoken(toolId.removePrefix(TOOL_PREFIX).replace('_', ' '))
             ?.takeIf { it in CHATS && it != MessengerApp.TELEGRAM }
 
@@ -351,9 +356,11 @@ class MessengerReadTool @Inject constructor(
 @Singleton
 class MessengerReplyTool @Inject constructor(
     private val store: IncomingMessageStore,
-    private val access: NotificationAccess
+    private val access: NotificationAccess,
+    private val whatsApp: WhatsAppTool
 ) : OmniTool {
 
+    override val executionTimeoutMs: Long = whatsApp.executionTimeoutMs
     override val toolId: String = MessengerVoiceCommand.REPLY_TOOL_ID
     override val description: String =
         "Отвечает на сообщение в Telegram, WhatsApp, imo и других мессенджерах через уведомление"
@@ -385,15 +392,20 @@ class MessengerReplyTool @Inject constructor(
     override suspend fun execute(arguments: JsonObject): ToolExecutionResult {
         val app = MessengerToolText.app(arguments)
         MessengerToolText.notInstalled(app, access)?.let { return it }
-        if (!access.isGranted()) return MessengerToolText.accessNeeded(access)
         val message = MessageArgs.message(arguments)
+        val recipient = MessageArgs.recipient(arguments)
+        val target = if (access.isGranted()) resolveTarget(arguments) else null
+        // «Напиши Давуту в ватсап», а он ещё не писал: открываем чат по номеру из контактов.
+        if (target == null && app == MessengerApp.WHATSAPP && recipient.isNotEmpty() && message.isNotEmpty()) {
+            return whatsApp.send(recipient, message)
+        }
+        if (!access.isGranted()) return MessengerToolText.accessNeeded(access)
         if (message.isEmpty()) return ToolExecutionResult.failure("Не понял, что ответить", "MISSING_MESSAGE")
         if (message.length > MAX_CHARS) {
             return ToolExecutionResult.failure("Ответ слишком длинный: максимум $MAX_CHARS символов", "MESSAGE_TOO_LONG")
         }
 
-        val target = resolveTarget(arguments)
-            ?: return ToolExecutionResult.failure(MessengerToolText.noTarget(app), "NO_REPLY_TARGET")
+        target ?: return ToolExecutionResult.failure(MessengerToolText.noTarget(app), "NO_REPLY_TARGET")
         val channel = store.channelFor(target)
             ?: return ToolExecutionResult.failure(MessengerToolText.CHAT_CLOSED, "REPLY_CHANNEL_GONE")
         if (!channel.send(message)) {

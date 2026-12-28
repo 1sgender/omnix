@@ -5,6 +5,7 @@ import com.omnix.assistant.agent.core.ToolCategory
 import com.omnix.assistant.agent.messages.IncomingMessageStore
 import com.omnix.assistant.agent.messages.MessengerApp
 import com.omnix.assistant.agent.messages.MessengerVoiceCommand
+import com.omnix.assistant.agent.messages.ReplyTarget
 import com.omnix.assistant.agent.messages.autochat.AutoChatCommand
 import com.omnix.assistant.agent.messages.autochat.AutoChatRequest
 import com.omnix.assistant.agent.messages.autochat.AutoChatRules
@@ -32,13 +33,14 @@ class AutoChatTool @Inject constructor(
     private val store: IncomingMessageStore,
     private val access: NotificationAccess,
     private val telegram: TelegramTool,
+    private val whatsApp: WhatsAppTool,
     private val conversations: ChatConversationStore
 ) : OmniTool {
 
     override val toolId: String = AutoChatCommand.START_TOOL_ID
     override val description: String =
-        "Переписывается с человеком в мессенджере вместо пользователя, пока тот не скажет «стоп»: " +
-            "«пообщайся с …», «отвечай … за меня». Одно сообщение отправляют другие инструменты"
+        "Ведёт переписку вместо пользователя, пока тот не скажет «стоп»: «пообщайся с …», «напиши … и, если ответит, " +
+            "веди диалог сам» (message — первое сообщение). Просто одно сообщение отправляют другие инструменты"
     override val category: ToolCategory = ToolCategory.COMMUNICATION
     override val riskLevel: ToolRisk = ToolRisk.CONFIRMATION_REQUIRED
     override val isOffline: Boolean = false
@@ -58,6 +60,10 @@ class AutoChatTool @Inject constructor(
                 put("type", "string")
                 put("description", "Мессенджер: telegram, whatsapp, imo, instagram, viber")
             }
+            putJsonObject(MessengerVoiceCommand.ARG_MESSAGE) {
+                put("type", "string")
+                put("description", "Первое сообщение, если пользователь сказал, что написать")
+            }
             putJsonObject(AutoChatCommand.ARG_TOPIC) {
                 put("type", "string")
                 put("description", "Тема разговора, если пользователь её назвал")
@@ -68,38 +74,58 @@ class AutoChatTool @Inject constructor(
 
     override suspend fun execute(arguments: JsonObject): ToolExecutionResult {
         if (!access.isGranted()) return MessengerToolText.accessNeeded(access)
-        val contact = MessageArgs.recipient(arguments)
-        if (contact.isEmpty()) return ToolExecutionResult.failure("Не понял, с кем переписываться", "MISSING_RECIPIENT")
+        val address = MessageArgs.recipient(arguments)
+        if (address.isEmpty()) return ToolExecutionResult.failure("Не понял, с кем переписываться", "MISSING_RECIPIENT")
+        // Номер нашёл телефон — в мессенджере человек подписан именем.
+        val contact = MessengerToolText.string(arguments, MessageArgs.PHONE_NAME) ?: address
         val named = MessengerToolText.app(arguments)?.takeIf { it in AutoChatCommand.APPS }
-        val request = AutoChatRequest(contact, named, MessengerToolText.string(arguments, AutoChatCommand.ARG_TOPIC))
+        val request = AutoChatRequest(
+            contact, named, MessengerToolText.string(arguments, AutoChatCommand.ARG_TOPIC),
+            firstText = MessageArgs.message(arguments).ifEmpty { null }
+        )
 
         val target = store.findTarget(contact.removePrefix("@"), named)?.takeIf { it.app in AutoChatCommand.APPS }
-        if (target != null) {
-            runner.start(request, target, conversations.currentId.value, introduced = false)
-            return started("Переписываюсь с «${target.label}» в ${target.app.label}.")
-        }
+        if (target != null) continueChat(request, target)?.let { return it }
         if (named == null) {
             state.askWhere(request)
             return ToolExecutionResult.failure(whereQuestion(contact), "MISSING_APP")
         }
-        if (named != MessengerApp.TELEGRAM) {
-            runner.start(request, null, conversations.currentId.value, introduced = false)
-            return started("Как только «$contact» напишет в ${named.label}, начну отвечать.")
-        }
-        return greetInTelegram(request)
+        MessengerToolText.notInstalled(named, access)?.let { return it }
+        if (named == MessengerApp.TELEGRAM || named == MessengerApp.WHATSAPP) return writeFirst(request, named, address)
+        if (request.firstText != null) return ToolExecutionResult.failure(MessengerToolText.cannotStart(named), "NO_REPLY_TARGET")
+        runner.start(request, null, conversations.currentId.value, introduced = false)
+        return started("Как только «$contact» напишет в ${named.label}, начну отвечать.")
     }
 
-    /** Чата в уведомлениях нет — открываем его с готовым приветствием, дальше ждём ответа. */
-    private suspend fun greetInTelegram(request: AutoChatRequest): ToolExecutionResult {
-        val opened = telegram.execute(
-            buildJsonObject {
-                put("action", "send")
-                put("recipient", request.contact)
-                put("text", AutoChatRules.opening(AppLanguage.current()))
-            }
-        )
+    /** Человек недавно писал: отвечаем в тот же чат. null — уведомление уже закрыли, нужен другой путь. */
+    private suspend fun continueChat(request: AutoChatRequest, target: ReplyTarget): ToolExecutionResult? {
+        val first = request.firstText
+        if (first != null) {
+            if (store.channelFor(target)?.send(first) != true) return null
+            store.markChatHeard(target.notificationKey)
+        }
+        runner.start(request, target, conversations.currentId.value, introduced = false, said = first)
+        val done = if (first == null) "Переписываюсь с" else "Написал и дальше отвечаю сам:"
+        return started("$done «${target.label}» в ${target.app.label}.")
+    }
+
+    /** Чата в уведомлениях нет — открываем его с готовым текстом, дальше ждём ответа. */
+    private suspend fun writeFirst(request: AutoChatRequest, app: MessengerApp, address: String): ToolExecutionResult {
+        val text = request.firstText ?: AutoChatRules.opening(AppLanguage.current())
+        val opened = if (app == MessengerApp.WHATSAPP) {
+            whatsApp.send(address, text, request.contact)
+        } else {
+            telegram.execute(
+                buildJsonObject {
+                    put("action", "send")
+                    put("recipient", address)
+                    put("text", text)
+                }
+            )
+        }
         if (opened.status != ToolExecutionStatus.SUCCESS && opened.status != ToolExecutionStatus.USER_ACTION_REQUIRED) return opened
-        runner.start(request, null, conversations.currentId.value, introduced = true)
+        // Слова пользователя ушли без «я ИИ-ассистент»: это скажет первый ответ самого OMNIX.
+        runner.start(request, null, conversations.currentId.value, introduced = request.firstText == null, said = request.firstText)
         return opened.copy(summary = "${opened.summary} Когда «${request.contact}» ответит, дальше буду отвечать сам. $HOW_TO_STOP")
     }
 

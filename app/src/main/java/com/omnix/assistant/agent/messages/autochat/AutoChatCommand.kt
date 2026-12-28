@@ -3,8 +3,17 @@ package com.omnix.assistant.agent.messages.autochat
 import com.omnix.assistant.agent.messages.MessengerApp
 import com.omnix.assistant.voice.bargein.BargeInPhrases
 
-/** Просьба переписываться с человеком вместо пользователя. [app] null — мессенджер не назван. */
-data class AutoChatRequest(val contact: String, val app: MessengerApp?, val topic: String?)
+/**
+ * Просьба переписываться с человеком вместо пользователя. [app] null — мессенджер не назван.
+ * [firstText] — что написать первым, словами пользователя; [writesFirst] — просили именно написать, а не ждать.
+ */
+data class AutoChatRequest(
+    val contact: String,
+    val app: MessengerApp?,
+    val topic: String?,
+    val firstText: String? = null,
+    val writesFirst: Boolean = false
+)
 
 /**
  * «Пообщайся с zyrokomek в тг, пока я не скажу стоп, говори о чём угодно» (22.12): раньше такая
@@ -57,6 +66,7 @@ object AutoChatCommand {
         val original = rawText.trim().trimEnd('.', '!', '?').trim()
         val q = original.lowercase().replace('ё', 'е')
         if (q.length != original.length) return null
+        WriteAndChatCommand.parse(original, q)?.let { return it }
         val sure = CHAT_WITH.find(q) ?: ANSWER_FOR_ME.find(q) ?: ANSWER_NAME_FOR_ME.find(q) ?: EN_CHAT.find(q)
         val match = sure ?: TALK_WITH.find(q) ?: TK_CHAT.find(q) ?: return null
         val app = MessengerApp.fromSpoken(q)?.takeIf { it in APPS }

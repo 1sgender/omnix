@@ -36,7 +36,10 @@ object AutoChatRules {
     /** Личные данные владельца сюда не попадают: модели их не дают, а этот текст запрещает выдумывать. */
     fun prompt(session: AutoChatSession): String = buildString {
         append("Ты OMNIX, ИИ-ассистент. Ты переписываешься в ").append(session.app.label)
-        append(" с человеком («").append(session.label).append("») по поручению хозяина телефона. ")
+        append(" с человеком ")
+        // У незнакомца вместо имени номер: он остаётся на телефоне, модели он ни к чему.
+        session.label.takeIf { name -> name.any { it.isLetter() } }?.let { append("(«").append(it).append("») ") }
+        append("по поручению хозяина телефона. ")
         append("Пиши на языке собеседника, живо и по-дружески, одним сообщением в 1–3 предложения, без разметки и списков. ")
         append("Отвечай на вопросы и поддерживай разговор. ")
         session.topic?.let { append("Тема, которую просил хозяин: ").append(it).append(". ") }

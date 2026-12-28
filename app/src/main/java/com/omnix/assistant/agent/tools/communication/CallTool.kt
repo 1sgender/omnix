@@ -43,7 +43,9 @@ class CallTool @Inject constructor(
 ) : CapabilityAwareTool {
 
     override val toolId: String = "communication.call"
-    override val description: String = "Совершает телефонный звонок контакту по имени или номеру телефона"
+    override val description: String =
+        "Звонит человеку: по имени из контактов, по номеру или словами «последний звонивший», «последний пропущенный», " +
+            "«последний набранный» — номер телефон найдёт сам"
     override val category: ToolCategory = ToolCategory.COMMUNICATION
     override val riskLevel: ToolRisk = ToolRisk.CONFIRMATION_REQUIRED
     override val isOffline: Boolean = true
@@ -68,7 +70,7 @@ class CallTool @Inject constructor(
         putJsonObject("properties") {
             putJsonObject("recipient") {
                 put("type", "string")
-                put("description", "Имя контакта из телефонной книги или номер телефона (например: Иван, +79991234567)")
+                put("description", "Имя контакта, номер или «последний звонивший» / «последний пропущенный» / «последний набранный»")
             }
         }
         put("required", buildJsonArray { add("recipient") })
@@ -106,6 +108,7 @@ class CallTool @Inject constructor(
             )
         }
 
+        val who = if (MessageArgs.PHONE_NAME in arguments) MessageArgs.label(arguments) else "$recipient ($phoneNumber)"
         val canCallDirectly = capabilities.statusOf(DeviceCapability.PLACE_CALL_DIRECTLY).isAvailable
 
         // 2. Прямой вызов при наличии разрешения. Через TelecomManager, а не startActivity(ACTION_CALL):
@@ -115,7 +118,7 @@ class CallTool @Inject constructor(
             return try {
                 placeCall(phoneNumber)
                 ToolExecutionResult.success(
-                    summary = "Звоню $recipient ($phoneNumber)",
+                    summary = "Звоню $who",
                     data = buildJsonObject {
                         put("recipient", recipient)
                         put("phone_number", phoneNumber)
@@ -142,7 +145,7 @@ class CallTool @Inject constructor(
         // Номеронабиратель — экран: из фона открываем законным путём или уведомлением.
         return launcher.open(dialIntent, "звонилку") {
             ToolExecutionResult.userActionRequired(
-                summary = "Открыл номеронабиратель с номером $recipient. Нажмите кнопку вызова — " +
+                summary = "Открыл номеронабиратель: $who. Нажмите кнопку вызова — " +
                     "для автоматических звонков нужно разрешение на телефон.",
                 reason = "CALL_PHONE_PERMISSION_REQUIRED",
                 data = buildJsonObject {

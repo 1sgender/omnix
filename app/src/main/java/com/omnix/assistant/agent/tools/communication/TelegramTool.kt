@@ -12,9 +12,6 @@ import com.omnix.assistant.agent.messages.IncomingMessageStore
 import com.omnix.assistant.agent.messages.MessengerApp
 import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.model.ToolRisk
-import com.omnix.assistant.agent.tools.accessibility.AccessibilityActionResult
-import com.omnix.assistant.agent.tools.accessibility.OmnixAccessibilityService
-import com.omnix.assistant.agent.tools.device.BackgroundLaunchExecutor
 import com.omnix.assistant.agent.tools.device.BackgroundLaunchPolicy
 import com.omnix.assistant.agent.tools.device.ScreenLauncher
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -50,6 +47,7 @@ class TelegramTool @Inject constructor(
 ) : CapabilityAwareTool {
 
     private val launcher = ScreenLauncher(context)
+    private val chat = ChatOpener(context, MessengerApp.TELEGRAM)
 
     override val toolId: String = "communication.telegram"
     override val description: String =
@@ -63,7 +61,7 @@ class TelegramTool @Inject constructor(
 
     // Поиск контакта + запуск Telegram + ожидание кнопки «Отправить» (SEND_WAIT_MS) не влезали
     // в общие 4 с: вместо «Открыл чат, нажмите Отправить» звучал технический таймаут (аудит 13.12).
-    override val executionTimeoutMs: Long = BackgroundLaunchPolicy.BUDGET_MS + SEND_WAIT_MS
+    override val executionTimeoutMs: Long = BackgroundLaunchPolicy.BUDGET_MS + ChatOpener.SEND_WAIT_MS
 
     override val capabilityContract = ToolCapabilityContract(
         capabilities = emptySet(),
@@ -143,7 +141,7 @@ class TelegramTool @Inject constructor(
         // 2. Контакт в телефонной книге: чат по номеру.
         return when (val contact = contacts.resolve(recipient)) {
             is ContactResolution.Resolved -> {
-                val digits = contact.phoneNumber.filter { it.isDigit() }
+                val digits = chat.internationalDigits(contact.phoneNumber)
                 openChatAndSend(telegram, "phone=$digits", contact.displayName ?: recipient, text)
             }
             is ContactResolution.Ambiguous -> ToolExecutionResult.failure(
@@ -169,47 +167,8 @@ class TelegramTool @Inject constructor(
         label: String,
         text: String
     ): ToolExecutionResult {
-        val uri = Uri.parse("tg://resolve?$peer&text=${Uri.encode(text.take(MAX_TEXT_CHARS))}")
-        val chat = Intent(Intent.ACTION_VIEW, uri).setPackage(telegram).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        // Из фона (протокол, погашенный экран) прямой запуск Android отбрасывал, а ответ был
-        // «Открыл чат». Теперь законный путь, иначе уведомление: тап откроет чат с готовым текстом.
-        when (launcher.executor.launch(chat, "Telegram")) {
-            BackgroundLaunchExecutor.Result.Started -> Unit
-            BackgroundLaunchExecutor.Result.Blocked -> return launcher.blocked("Telegram", chat)
-            BackgroundLaunchExecutor.Result.NotFound -> return shareText(text, telegram)
-            BackgroundLaunchExecutor.Result.Denied ->
-                return ToolExecutionResult.failure("Система запретила открыть Telegram.", "LAUNCH_DENIED")
-        }
-
-        if (OmnixAccessibilityService.isServiceRunning()) {
-            // Нажимаем, как только чат открылся и наш текст встал в поле: ждать по таймеру незачем.
-            val click = OmnixAccessibilityService.awaitOnScreen(SEND_WAIT_MS) {
-                OmnixAccessibilityService.clickExactDescription(
-                    packages = MessengerApp.TELEGRAM.packages,
-                    descriptions = SEND_BUTTON_LABELS,
-                    typed = text.take(MAX_TEXT_CHARS)
-                ).takeIf { it is AccessibilityActionResult.Performed || it is AccessibilityActionResult.PrivacyBlocked }
-            }
-            if (click is AccessibilityActionResult.Performed) {
-                return ToolExecutionResult.success(
-                    summary = "Отправил в Telegram: $label.",
-                    data = buildJsonObject {
-                        put("action", "send")
-                        put("chat", label)
-                        put("via", "chat")
-                    }
-                )
-            }
-        }
-        return ToolExecutionResult.userActionRequired(
-            summary = "Открыл чат с $label в Telegram, текст уже в поле. Нажмите «Отправить».",
-            reason = "TELEGRAM_SEND_REQUIRES_USER",
-            data = buildJsonObject {
-                put("action", "send")
-                put("chat", label)
-                put("via", "draft")
-            }
-        )
+        val typed = text.take(MAX_TEXT_CHARS)
+        return chat.send(Uri.parse("tg://resolve?$peer&text=${Uri.encode(typed)}"), label, typed) { shareText(text, telegram) }
     }
 
     private suspend fun openTelegram(): ToolExecutionResult {
@@ -248,19 +207,13 @@ class TelegramTool @Inject constructor(
         }
     }
 
-    private fun installedTelegram(): String? = MessengerApp.TELEGRAM.packages.firstOrNull { pkg ->
-        context.packageManager.getLaunchIntentForPackage(pkg) != null
-    }
+    private fun installedTelegram(): String? = chat.installedPackage()
 
     private companion object {
         const val MAX_CANDIDATES = 3
         /** Ники Telegram короче пяти символов бывают только купленными. */
         const val MIN_USERNAME = 5
         const val MAX_TEXT_CHARS = 4_000
-        const val SEND_WAIT_MS = 4_000L
         val USERNAME = Regex("[A-Za-z][A-Za-z0-9_]{3,31}")
-
-        /** Подпись кнопки отправки в Telegram на языках интерфейса владельцев. */
-        val SEND_BUTTON_LABELS = setOf("отправить", "send", "gönder", "yuborish", "жіберу", "ugrat")
     }
 }

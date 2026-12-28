@@ -82,6 +82,9 @@ class FastCommandRouter @Inject constructor() {
             )
         }
 
+        // 0.03 «Кто звонил», «добавь последнего звонившего в контакты», «что у меня завтра»: ответ уже в телефоне.
+        PhoneLookCommand.parse(q)?.let { return FastRouteResult.HandledLocally(toolCall = it, immediateVoiceResponse = "Смотрю.") }
+
         // 0.04 «Найди красивые фото», «открой галерею найди самое красивое фото».
         PhotoRequest.parse(q)?.let { return FastRouteResult.HandledLocally(toolCall = it, immediateVoiceResponse = "Открываю галерею.") }
 

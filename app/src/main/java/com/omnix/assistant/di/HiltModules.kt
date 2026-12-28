@@ -223,6 +223,11 @@ abstract class SecurityAndNetworkBindingModule {
     @Binds @IntoSet abstract fun bindWifiTool(tool: WifiTool): OmniTool
     @Binds @IntoSet abstract fun bindDoNotDisturbTool(tool: DoNotDisturbTool): OmniTool
     @Binds @IntoSet abstract fun bindScreenshotTool(tool: ScreenshotTool): OmniTool
+    @Binds @IntoSet abstract fun bindNotificationsTool(tool: com.omnix.assistant.agent.tools.device.NotificationsTool): OmniTool
+    @Binds @IntoSet abstract fun bindPhoneScreenTool(tool: com.omnix.assistant.agent.tools.device.PhoneScreenTool): OmniTool
+    @Binds abstract fun bindNotificationShade(
+        impl: com.omnix.assistant.agent.messages.AndroidNotificationShade
+    ): com.omnix.assistant.agent.messages.NotificationShade
     @Binds @IntoSet abstract fun bindMediaControlTool(tool: MediaControlTool): OmniTool
     @Binds @IntoSet abstract fun bindMusicSearchTool(tool: MusicSearchTool): OmniTool
     @Binds abstract fun bindTrackLinks(
@@ -238,9 +243,21 @@ abstract class SecurityAndNetworkBindingModule {
     @Binds @IntoSet abstract fun bindSmsTool(tool: SmsTool): OmniTool
     @Binds abstract fun bindSmsTransport(impl: SmsDispatcher): SmsTransport
     @Binds @IntoSet abstract fun bindContactsTool(tool: ContactsTool): OmniTool
+    @Binds @IntoSet abstract fun bindCallsTool(tool: com.omnix.assistant.agent.tools.communication.CallsTool): OmniTool
+    // Журнал звонков, запись контактов и идущий звонок: OMNIX смотрит сам, а не спрашивает номер.
+    @Binds abstract fun bindCallLogSource(
+        impl: com.omnix.assistant.agent.calls.AndroidCallLogSource
+    ): com.omnix.assistant.agent.calls.CallLogSource
+    @Binds abstract fun bindPhoneLine(
+        impl: com.omnix.assistant.agent.calls.AndroidPhoneLine
+    ): com.omnix.assistant.agent.calls.PhoneLine
+    @Binds abstract fun bindContactBook(
+        impl: com.omnix.assistant.agent.contacts.AndroidContactBook
+    ): com.omnix.assistant.agent.contacts.ContactBook
     @Binds @IntoSet abstract fun bindShareTool(tool: ShareTool): OmniTool
     @Binds @IntoSet abstract fun bindCreateFileTool(tool: com.omnix.assistant.agent.tools.files.CreateFileTool): OmniTool
     @Binds @IntoSet abstract fun bindTelegramTool(tool: TelegramTool): OmniTool
+    @Binds @IntoSet abstract fun bindWhatsAppTool(tool: com.omnix.assistant.agent.tools.communication.WhatsAppTool): OmniTool
     // Мессенджеры голосом: чтение уведомлений и ответ через кнопку «Ответить».
     @Binds @IntoSet abstract fun bindMessengerReadTool(tool: MessengerReadTool): OmniTool
     @Binds @IntoSet abstract fun bindMessengerReplyTool(tool: MessengerReplyTool): OmniTool
@@ -265,6 +282,9 @@ abstract class SecurityAndNetworkBindingModule {
     // 4. Продуктивность и задачи (Productivity)
     @Binds @IntoSet abstract fun bindAlarmTimerTool(tool: AlarmTimerTool): OmniTool
     @Binds @IntoSet abstract fun bindCalendarTool(tool: CalendarTool): OmniTool
+    @Binds abstract fun bindCalendarBook(
+        impl: com.omnix.assistant.agent.tools.productivity.AndroidCalendarBook
+    ): com.omnix.assistant.agent.tools.productivity.CalendarBook
     @Binds @IntoSet abstract fun bindClipboardTool(tool: ClipboardTool): OmniTool
     @Binds @IntoSet abstract fun bindCreateAutomationTool(tool: CreateAutomationTool): OmniTool
     @Binds @IntoSet abstract fun bindScenariosTool(tool: com.omnix.assistant.agent.tools.productivity.ScenariosTool): OmniTool

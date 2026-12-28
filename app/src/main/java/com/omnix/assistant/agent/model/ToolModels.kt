@@ -58,7 +58,9 @@ data class ToolExecutionResult(
     val actionRequiresUser: Boolean = false,
     val pendingCall: ToolCall? = null,
     /** Разрешения, которых не хватило для выполнения действия. */
-    val missingPermissions: List<String> = emptyList()
+    val missingPermissions: List<String> = emptyList(),
+    /** В ответе журнал звонков, контакты, календарь или уведомления: человек его видит, облако — нет. */
+    val staysOnPhone: Boolean = false
 ) {
     val isSuccess: Boolean get() = status == ToolExecutionStatus.SUCCESS
 

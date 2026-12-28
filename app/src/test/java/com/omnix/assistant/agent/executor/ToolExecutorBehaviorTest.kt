@@ -1,6 +1,13 @@
 package com.omnix.assistant.agent.executor
 
+import com.omnix.assistant.agent.calls.CallEntry
+import com.omnix.assistant.agent.calls.CallKind
+import com.omnix.assistant.agent.calls.FakeCallLog
+import com.omnix.assistant.agent.calls.FakeContactBook
+import com.omnix.assistant.agent.calls.SpokenPeople
 import com.omnix.assistant.agent.capability.FakeCapabilityRegistry
+import com.omnix.assistant.agent.messages.sms.SmsInboxSource
+import com.omnix.assistant.domain.chat.PhoneOnlyText
 import com.omnix.assistant.agent.core.OmniTool
 import com.omnix.assistant.agent.core.ToolCategory
 import com.omnix.assistant.agent.discovery.ToolDiscoveryEngine
@@ -190,6 +197,30 @@ class ToolExecutorBehaviorTest {
         assertEquals(ToolExecutionStatus.PERMISSION_REQUIRED, result.status)
         assertEquals(listOf("android.permission.SECURE"), result.missingPermissions)
         assertTrue(result.actionRequiresUser)
+    }
+
+    @Test
+    fun `the last caller is found before the question and the question names them`() = runBlocking {
+        val call = ScriptedTool("communication.call", riskLevelForPolicy = ToolRisk.CONFIRMATION_REQUIRED) {
+            ToolExecutionResult.success("звоню")
+        }
+        val log = FakeCallLog(calls = listOf(CallEntry("+99365111111", null, CallKind.MISSED, atMs = 1)))
+        val people = SpokenPeople(log, SmsInboxSource.NONE, FakeContactBook(known = mapOf("+99365111111" to "Давут")))
+        val executor = ToolExecutor(
+            ToolRegistry(setOf(call), ToolDiscoveryEngine(SemanticTextMatcher())),
+            ToolPermissionManager(FakeCapabilityRegistry.create()),
+            people = people
+        )
+
+        val asked = executor.execute(ToolCall("communication.call", buildJsonObject { put("recipient", "последний звонивший") }))
+        assertEquals(ToolExecutionStatus.REQUIRES_USER_CONFIRMATION, asked.status)
+        assertTrue(asked.summary, asked.summary.contains("Давут"))
+        assertTrue("имя из журнала не уходит в облако", PhoneOnlyText.isMarked(asked.summary))
+
+        val pending = asked.pendingCall!!
+        assertEquals("\"+99365111111\"", pending.arguments["recipient"].toString())
+        val done = executor.executeWithBypass(pending, executor.confirmationTokenFor(pending.callId), source = "test")
+        assertTrue(done.summary, done.isSuccess)
     }
 
     /** На Alcatel человек прочитал «Инструмент 'communication.whatsapp' не зарегистрирован в системе». */

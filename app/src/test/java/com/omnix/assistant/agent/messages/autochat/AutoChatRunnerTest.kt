@@ -85,6 +85,24 @@ class AutoChatRunnerTest {
         runner().stop()
     }
 
+    /** «Напиши ему «ты где?», а дальше общайся сам»: здороваться после слов человека незачем. */
+    @Test
+    fun `after the words of the person OMNIX waits and then says who it is`() = runTest {
+        post("Давут", "Салам")
+        store.markHeard(store.unheard().map { it.id })
+        val request = AutoChatRequest("Давут", MessengerApp.TELEGRAM, null, firstText = "Ты где?")
+        runner().start(request, store.findTarget("Давут", null), conversationId = 7, introduced = false, said = "Ты где?")
+        settle()
+        assertTrue("первое сообщение уже ушло, второго быть не должно", sent.isEmpty())
+        assertTrue(view.log.contains(" -> Ты где?"))
+
+        post("Давут", "Еду домой")
+        settle()
+        assertEquals("ИИ видит, что ему написали", listOf(1 to "Еду домой"), asked)
+        assertTrue(sent.single(), sent.single().contains("ИИ-ассистент"))
+        runner().stop()
+    }
+
     @Test
     fun `other people and groups are never answered`() = runTest {
         post("Zyrokomek", "Привет")
@@ -113,6 +131,20 @@ class AutoChatRunnerTest {
         settle()
         assertEquals(listOf("Всё хорошо!"), sent)
         assertEquals("Зыро", state.session.value?.label)
+        runner.stop()
+    }
+
+    @Test
+    fun `a person without a contact is recognised by the phone number`() = runTest {
+        val runner = runner()
+        runner.startWith("865123456", app = MessengerApp.WHATSAPP, introduced = true)
+        runCurrent()
+        post("+993 61 00-00-00", "Привет", app = MessengerApp.WHATSAPP)
+        settle()
+        assertTrue(sent.isEmpty())
+        post("+993 65 12-34-56", "Это я", app = MessengerApp.WHATSAPP)
+        settle()
+        assertEquals(listOf("Всё хорошо!"), sent)
         runner.stop()
     }
 
@@ -157,6 +189,13 @@ class AutoChatRunnerTest {
         settle()
         assertFalse(state.active)
         assertTrue(view.log.contains("end LIMIT"))
+    }
+
+    @Test
+    fun `the model learns the name but never the number`() {
+        val session = AutoChatSession(contact = "+99365123456", app = MessengerApp.WHATSAPP, topic = null, conversationId = 7, startedAt = 0)
+        assertFalse(AutoChatRules.prompt(session).contains("993"))
+        assertTrue(AutoChatRules.prompt(session.copy(contact = "Давут")).contains("с человеком («Давут») по поручению"))
     }
 
     @Test

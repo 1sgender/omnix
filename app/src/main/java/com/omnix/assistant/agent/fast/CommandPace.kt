@@ -3,6 +3,9 @@ package com.omnix.assistant.agent.fast
 import com.omnix.assistant.agent.model.ToolCall
 import com.omnix.assistant.agent.tools.accessibility.screen.ScreenStep
 import com.omnix.assistant.agent.tools.accessibility.screen.ScreenStepsTool
+import com.omnix.assistant.agent.tools.communication.CallsTool
+import com.omnix.assistant.agent.tools.device.NotificationsTool
+import com.omnix.assistant.agent.tools.device.PhoneScreenTool
 import com.omnix.assistant.voice.bargein.BargeInPhrases
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
@@ -64,7 +67,11 @@ class CommandPace @Inject constructor(private val router: FastCommandRouter) {
         fun argument(name: String): String? = call.arguments[name]?.jsonPrimitive?.contentOrNull
         return when (call.toolId) {
             "device.flashlight", "device.dnd", "device.wifi", "device.bluetooth", "device.screenshot",
-            "system.battery", "system.time" -> Readiness.COMPLETE
+            "system.battery", "system.time", NotificationsTool.TOOL_ID, PhoneScreenTool.TOOL_ID -> Readiness.COMPLETE
+            // Звонок ждать не будет. «Кто звонил» … «сегодня» могут договорить.
+            CallsTool.TOOL_ID ->
+                if (argument(CallsTool.ARG_ACTION) in setOf(CallsTool.ANSWER, CallsTool.HANG_UP)) Readiness.COMPLETE
+                else Readiness.LIKELY_COMPLETE
             // «на пять» может оказаться началом «на пятьдесят».
             "device.volume" ->
                 if ((call.arguments["percent"]?.jsonPrimitive?.intOrNull ?: MAX_PERCENT) < TWO_DIGITS) Readiness.LIKELY_COMPLETE

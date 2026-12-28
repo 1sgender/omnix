@@ -33,6 +33,7 @@ class OmnixNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        AndroidNotificationShade.attach(this)
         store.listening = true
         // Уже висящие уведомления: можно спросить «что пишут», но озвучки не будет.
         runCatching { activeNotifications }.getOrNull()?.forEach { handle(it, announce = false) }
@@ -40,6 +41,7 @@ class OmnixNotificationListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         store.listening = false
+        AndroidNotificationShade.attach(null)
         super.onListenerDisconnected()
     }
 

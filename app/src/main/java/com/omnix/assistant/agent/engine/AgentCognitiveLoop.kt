@@ -3,10 +3,12 @@ package com.omnix.assistant.agent.engine
 import android.util.Log
 import com.omnix.assistant.agent.executor.ToolExecutor
 import com.omnix.assistant.agent.model.ToolCall
+import com.omnix.assistant.agent.model.ToolExecutionResult
 import com.omnix.assistant.agent.observation.AgentObservationEngine
 import com.omnix.assistant.agent.observation.NextActionHint
 import com.omnix.assistant.agent.observation.Observation
 import com.omnix.assistant.agent.planner.*
+import com.omnix.assistant.domain.chat.PhoneOnlyText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -69,14 +71,16 @@ class AgentCognitiveLoop @Inject constructor(
      * частичный результат; CancellationException пробрасывается в Structured
      * Concurrency и не маскируется как "успех".
      */
-    suspend fun runPlan(initialPlan: ExecutionPlan): PlanExecutionSummary = withContext(Dispatchers.IO) {
+    suspend fun runPlan(initialPlan: ExecutionPlan): PlanExecutionSummary = runPlan(initialPlan, StepResults(initialPlan))
+
+    private suspend fun runPlan(initialPlan: ExecutionPlan, results: StepResults): PlanExecutionSummary = withContext(Dispatchers.IO) {
         // Наблюдения и итоги снаружи таймаута: при обрыве говорим, что уже сделано,
         // а не «не удалось» поверх выполненных шагов (музыка играет, а ответ — сбой).
         val stepObservations = mutableListOf<StepObservation>()
         val summaries = mutableListOf<String>()
         try {
             withTimeout(LOOP_BUDGET_MS) {
-                runPlanInternal(initialPlan, stepObservations, summaries)
+                runPlanInternal(initialPlan, stepObservations, summaries, results)
             }
         } catch (e: TimeoutCancellationException) {
             Log.w(TAG, "Cognitive loop budget exceeded (${LOOP_BUDGET_MS}ms); returning partial result.")
@@ -99,7 +103,8 @@ class AgentCognitiveLoop @Inject constructor(
     private suspend fun runPlanInternal(
         initialPlan: ExecutionPlan,
         stepObservations: MutableList<StepObservation>,
-        summaries: MutableList<String>
+        summaries: MutableList<String>,
+        results: StepResults
     ): PlanExecutionSummary {
         val blockedNotices = mutableListOf<String>()
 
@@ -133,7 +138,12 @@ class AgentCognitiveLoop @Inject constructor(
             }
 
             // ---------------------------------------------------------- EXECUTE
-            val result = toolExecutor.execute(step.toolCall)
+            // «$1.number» — то, что нашёл первый шаг. Ссылка на ненайденное дословно не выполняется.
+            val call = results.fill(step.toolCall)
+            val outcome = if (call == null) ToolExecutionResult.failure(StepResults.NOT_FOUND, "STEP_RESULT_MISSING") else toolExecutor.execute(call)
+            // Чужой номер в вопросе «Отправить …?» пришёл из телефона, а не от человека.
+            val result = if (call == null || call === step.toolCall) outcome else outcome.copy(summary = PhoneOnlyText.mark(outcome.summary))
+            if (result.isSuccess) results.keep(step.toolCall, result.data)
             executedSteps++
 
             // ---------------------------------------------------------- OBSERVE (post)
@@ -153,7 +163,7 @@ class AgentCognitiveLoop @Inject constructor(
                 if (rest.isNotEmpty()) {
                     val remaining = currentPlan.copy(steps = rest)
                     continuation.put(step.toolCall.callId) {
-                        val next = runPlan(remaining)
+                        val next = runPlan(remaining, results)
                         // Если и в остатке есть шаг с подтверждением, его спросит очередь подтверждений.
                         if (next.pendingConfirmation != null) next.doneSummary else next.finalVoiceSummary
                     }
@@ -163,7 +173,7 @@ class AgentCognitiveLoop @Inject constructor(
                     observations = stepObservations,
                     finalVoiceSummary = observation.summary,
                     isAllSuccessful = false,
-                    pendingConfirmation = step.toolCall to observation.summary,
+                    pendingConfirmation = (result.pendingCall ?: step.toolCall) to observation.summary,
                     doneSummary = sentences(summaries)
                 )
             }

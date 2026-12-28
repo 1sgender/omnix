@@ -550,3 +550,44 @@ accessibility.screen_steps	найди в галерее фото кота
 llm	найди фото Эйфелевой башни
 llm	найди красивые фото природы
 llm	какое фото самое красивое
+# 28.12: ответ уже лежит в телефоне — OMNIX смотрит сам, а не спрашивает и не отсылает к ИИ.
+communication.calls	кто звонил
+communication.calls	Кто мне звонил?
+communication.calls	кто мне звонил последний раз
+communication.calls	кто последний мне звонил
+communication.calls	кто мне только что звонил
+communication.calls	есть пропущенные?
+communication.calls	какие у меня пропущенные звонки
+communication.calls	покажи последние звонки
+communication.calls	возьми трубку
+communication.calls	ответь на звонок
+communication.calls	сбрось звонок
+communication.calls	положи трубку
+communication.call	перезвони ему
+communication.call	перезвони
+communication.call	позвони последнему звонившему
+communication.call	позвони тому, кто мне звонил
+communication.contacts	добавь в контакты последнего позвонившего человека мне
+communication.contacts	Добавь последнего звонившего в контакты как Давут
+communication.contacts	сохрани номер последнего звонившего
+communication.contacts	запиши в контакты Мерет 865123456
+communication.contacts	сохрани номер +99365123456 как Мерет
+productivity.calendar	что у меня в календаре на завтра
+productivity.calendar	что в календаре
+productivity.calendar	что у меня сегодня
+productivity.calendar	какие у меня планы на неделю
+device.notifications	какие уведомления
+device.notifications	прочитай уведомления
+device.notifications	убери все уведомления
+device.screen	включи автоповорот
+device.screen	выключи автоповорот экрана
+device.screen	заблокируй телефон
+llm	кто звонил Пушкину
+llm	запиши номер рейса 12345678
+llm	добавь молоко в список покупок
+llm	ответь на вопрос
+llm	что такое календарь майя
+llm	как отключить уведомления в ютубе
+llm	позвонил последний звонок в школе что подарить
+llm	заблокируй этого человека
+llm	кто звонил в дверь

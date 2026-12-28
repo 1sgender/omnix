@@ -124,7 +124,7 @@ object AutomationDescriptions {
             "productivity.ear_briefing" -> LabeledAction(AutomationActionLabel.BRIEFING)
             "voice.say" -> LabeledAction(AutomationActionLabel.SAY, arg("text"))
             "communication.call" -> LabeledAction(AutomationActionLabel.CALL, arg("recipient"))
-            "communication.sms", "communication.telegram" -> LabeledAction(AutomationActionLabel.MESSAGE, arg("recipient"))
+            "communication.sms", "communication.telegram", "communication.whatsapp" -> LabeledAction(AutomationActionLabel.MESSAGE, arg("recipient"))
             else -> LabeledAction(if (toolId.startsWith("memory.")) AutomationActionLabel.MEMORY else AutomationActionLabel.OTHER)
         }
     }

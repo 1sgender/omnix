@@ -61,8 +61,15 @@ class AutoChatRunner(
      * Начинает переписку.
      * @param target чат, в который уже можно ответить; null — ждём, пока человек напишет.
      * @param introduced приветствие с «я ИИ-ассистент» уже отправлено или лежит в поле ввода.
+     * @param said первое сообщение словами пользователя, которое уже ушло: здороваться сверх него незачем.
      */
-    suspend fun start(request: AutoChatRequest, target: ReplyTarget?, conversationId: Long, introduced: Boolean): AutoChatSession {
+    suspend fun start(
+        request: AutoChatRequest,
+        target: ReplyTarget?,
+        conversationId: Long,
+        introduced: Boolean,
+        said: String? = null
+    ): AutoChatSession {
         reset()
         val app = requireNotNull(target?.app ?: request.app) { "messenger is required" }
         val session = AutoChatSession(
@@ -72,7 +79,12 @@ class AutoChatRunner(
         state.set(session)
         collectJob = scope.launch { store.incoming.collect { onIncoming(it) } }
         view.onStarted(session)
-        if (target != null) open(session, target)
+        if (said != null) {
+            remember(MessageRole.ASSISTANT, said)
+            view.onExchange(session, "", said)
+        } else if (target != null) {
+            open(session, target)
+        }
         return session
     }
 

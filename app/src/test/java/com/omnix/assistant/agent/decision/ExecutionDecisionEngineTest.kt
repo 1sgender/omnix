@@ -23,7 +23,9 @@ import com.omnix.assistant.agent.capability.FakeCapabilityRegistry
 import com.omnix.assistant.agent.core.OmniTool
 import com.omnix.assistant.agent.core.ToolCategory
 import com.omnix.assistant.agent.discovery.ToolDiscoveryEngine
+import com.omnix.assistant.agent.contacts.NewContactDialog
 import com.omnix.assistant.agent.executor.ToolExecutor
+import com.omnix.assistant.agent.tools.communication.ContactsTool
 import com.omnix.assistant.agent.fast.FastCommandRouter
 import com.omnix.assistant.agent.memory.WorkingMemory
 import com.omnix.assistant.agent.memory.context.ReferenceResolver
@@ -179,7 +181,8 @@ class ExecutionDecisionEngineTest {
         autoChat: AutoChatState = AutoChatState(),
         pc: PcCommands = PcCommands.NONE,
         phoneMemory: PhoneMemory = PhoneMemory.NONE,
-        messengerCheck: MessengerWriteCheck = MessengerWriteCheck.NONE
+        messengerCheck: MessengerWriteCheck = MessengerWriteCheck.NONE,
+        newContact: NewContactDialog = NewContactDialog()
     ): ExecutionDecisionEngine {
         val registry = ToolRegistry(tools, ToolDiscoveryEngine(SemanticTextMatcher()))
         val toolExecutor = ToolExecutor(registry, ToolPermissionManager(FakeCapabilityRegistry.create()))
@@ -201,7 +204,8 @@ class ExecutionDecisionEngineTest {
             autoChat = autoChat,
             pc = pc,
             phoneMemory = phoneMemory,
-            messengerCheck = messengerCheck
+            messengerCheck = messengerCheck,
+            newContact = newContact
         )
     }
 
@@ -1428,6 +1432,56 @@ class ExecutionDecisionEngineTest {
         val answered = engine.execute(request("В телеграм"))
         assertEquals(0, cloud.calls)
         assertTrue("result=$answered", start.received.size == 1 || answered is ExecutionResult.ConfirmationRequired)
+    }
+
+    /** 28.12: на «напиши X и если ответит, веди диалог сам» уходило одно сообщение или вопрос «где?». */
+    @Test
+    fun `write and keep talking starts at once with the words of the person`() = runBlocking {
+        val start = RecordingTool(AutoChatCommand.START_TOOL_ID)
+        val cloud = FakeCloudAi()
+        val result = buildEngine(tools = setOf(start), cloudAi = cloud)
+            .execute(request("напиши Давуту привет, ты где и если он ответит самостоятельно веди с ним диалог"))
+
+        assertEquals(0, cloud.calls)
+        val args = start.received.singleOrNull() ?: (result as ExecutionResult.ConfirmationRequired).toolCall.arguments
+        assertEquals("Давуту", args["recipient"]?.jsonPrimitive?.content)
+        assertEquals("TELEGRAM", args["app"]?.jsonPrimitive?.content)
+        assertEquals("привет, ты где", args["message"]?.jsonPrimitive?.content)
+        if (result is ExecutionResult.ConfirmationRequired) assertTrue(result.promptMessage, "привет, ты где" in result.promptMessage)
+    }
+
+    @Test
+    fun `the phrase after the question about a name saves the contact`() = runBlocking {
+        val contacts = RecordingTool(ContactsTool.TOOL_ID)
+        val cloud = FakeCloudAi()
+        val dialog = NewContactDialog()
+        val engine = buildEngine(tools = setOf(contacts), cloudAi = cloud, newContact = dialog)
+
+        dialog.ask("+99365111111")
+        assertTrue(engine.expectsDictation())
+        engine.execute(request("Давут сантехник"))
+        assertEquals(0, cloud.calls)
+        val args = contacts.received.single()
+        assertEquals("add", args["action"]?.jsonPrimitive?.content)
+        assertEquals("+99365111111", args["number"]?.jsonPrimitive?.content)
+        assertEquals("Давут Сантехник", args["name"]?.jsonPrimitive?.content)
+
+        dialog.ask("+99365111111")
+        assertEquals("Хорошо, не записываю.", (engine.execute(request("не надо")) as ExecutionResult.Success).text)
+        dialog.ask("+99365111111")
+        engine.execute(request("включи фонарик"))
+        assertEquals("другая команда не становится именем", 1, contacts.received.size)
+        assertFalse(engine.expectsDictation())
+    }
+
+    @Test
+    fun `a question of the phone about the name is a question and not an error`() = runBlocking {
+        val asks = ScriptedTool(
+            ContactsTool.TOOL_ID, ToolExecutionResult.failure("Как записать этот номер?", ContactsTool.NEED_NAME)
+        )
+        val result = buildEngine(tools = setOf(asks)).execute(request("добавь в контакты последнего позвонившего мне человека"))
+        assertEquals(1, asks.calls)
+        assertEquals(ExecutionResult.ClarificationRequired("Как записать этот номер?"), result)
     }
 
     @Test

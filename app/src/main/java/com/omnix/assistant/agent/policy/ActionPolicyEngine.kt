@@ -111,7 +111,7 @@ class ActionPolicyEngine @Inject constructor(
                 } || origin == ActionOrigin.AUTOMATION
                 return if (mustConfirm) {
                     PolicyDecision.RequireConfirmation(
-                        prompt = callPrompt(recipient, origin),
+                        prompt = callPrompt(MessageArgs.label(call.arguments), origin),
                         forced = origin == ActionOrigin.AUTOMATION,
                         risk = if (origin == ActionOrigin.AUTOMATION) ActionRiskLevel.HIGH else ActionRiskLevel.ELEVATED,
                         rationale = "CALL policy=${settings.callPolicy} trusted=$trusted origin=$origin"
@@ -137,11 +137,11 @@ class ActionPolicyEngine @Inject constructor(
                 return if (mustConfirm) {
                     PolicyDecision.RequireConfirmation(
                         prompt = if (call.toolId == AutoChatCommand.START_TOOL_ID) {
-                            autoChatPrompt(recipient)
+                            autoChatPrompt(MessageArgs.label(call.arguments), message)
                         } else if (call.toolId == MESSENGER_REPLY_TOOL_ID && amount == null && origin != ActionOrigin.AUTOMATION) {
                             messengerReplyPrompt(recipient, message, call)
                         } else {
-                            messagePrompt(recipient, message, amount, origin)
+                            messagePrompt(MessageArgs.label(call.arguments), message, amount, origin)
                         },
                         forced = amount != null || origin == ActionOrigin.AUTOMATION,
                         risk = when {
@@ -256,10 +256,12 @@ class ActionPolicyEngine @Inject constructor(
         }
     }
 
-    /** «Ответить в чат «Мама», Telegram: «Скоро буду»? Подтвердите.» — чат виден до отправки. */
-    private fun autoChatPrompt(recipient: String): String =
-        "Отвечать «$recipient» вместо вас, пока не скажете «стоп»? Подтвердите."
+    /** [message] — первое сообщение словами человека: его тоже подтверждают до отправки. */
+    private fun autoChatPrompt(recipient: String, message: String?): String =
+        if (message == null) "Отвечать «$recipient» вместо вас, пока не скажете «стоп»? Подтвердите."
+        else "Написать «$recipient»: «${message.take(AUTO_CHAT_PREVIEW)}» — и дальше отвечать вместо вас, пока не скажете «стоп»? Подтвердите."
 
+    /** «Ответить в чат «Мама», Telegram: «Скоро буду»? Подтвердите.» — чат виден до отправки. */
     private fun messengerReplyPrompt(recipient: String, message: String?, call: ToolCall): String {
         val app = (call.arguments["app_label"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim().orEmpty()
         val chat = when {
@@ -288,6 +290,8 @@ class ActionPolicyEngine @Inject constructor(
 
         private val SCREEN_TOOLS = setOf(UiClickTool.TOOL_ID, ScreenStepsTool.TOOL_ID)
 
+        private const val AUTO_CHAT_PREVIEW = 120
+
         /** Ответ в мессенджер через уведомление (MessengerReplyTool). */
         const val MESSENGER_REPLY_TOOL_ID = "communication.messenger_reply"
 
@@ -312,7 +316,7 @@ class ActionPolicyEngine @Inject constructor(
 
             toolId == "communication.call" -> ActionCategory.CALL
 
-            toolId == "communication.sms" || toolId == "communication.telegram" ||
+            toolId == "communication.sms" || toolId == "communication.telegram" || toolId == "communication.whatsapp" ||
                 toolId == MESSENGER_REPLY_TOOL_ID || toolId == AutoChatCommand.START_TOOL_ID -> ActionCategory.MESSAGE
 
             toolId.startsWith("communication.") -> ActionCategory.OTHER // contacts, share

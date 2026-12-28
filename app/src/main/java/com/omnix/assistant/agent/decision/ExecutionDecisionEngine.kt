@@ -1,6 +1,8 @@
 package com.omnix.assistant.agent.decision
 
 import android.util.Log
+import com.omnix.assistant.agent.calls.SpokenPeople
+import com.omnix.assistant.agent.contacts.NewContactDialog
 import com.omnix.assistant.agent.executor.ToolExecutor
 import com.omnix.assistant.agent.fast.CommandFuzzy
 import com.omnix.assistant.agent.fast.CommandText
@@ -15,6 +17,7 @@ import com.omnix.assistant.agent.journal.JournalStore
 import com.omnix.assistant.agent.journal.JournalVoiceCommand
 import com.omnix.assistant.agent.memory.WorkingMemory
 import com.omnix.assistant.agent.messages.IncomingMessageStore
+import com.omnix.assistant.agent.messages.MessengerApp
 import com.omnix.assistant.agent.messages.MessengerReplyDialog
 import com.omnix.assistant.agent.messages.MessengerReplyPlanner
 import com.omnix.assistant.agent.messages.MessengerVoiceCommand
@@ -31,6 +34,8 @@ import com.omnix.assistant.agent.pc.PcCommand
 import com.omnix.assistant.agent.pc.PcCommands
 import com.omnix.assistant.agent.pc.PcPowerTool
 import com.omnix.assistant.agent.tools.communication.AutoChatTool
+import com.omnix.assistant.agent.tools.communication.CallsTool
+import com.omnix.assistant.agent.tools.communication.ContactsTool
 import com.omnix.assistant.agent.tools.communication.MessengerWriteCheck
 import com.omnix.assistant.agent.model.ToolExecutionStatus
 import com.omnix.assistant.agent.tools.productivity.ReminderTool
@@ -130,7 +135,9 @@ class ExecutionDecisionEngine @Inject constructor(
     // Память на телефоне: облако молчит, а ответ записан.
     private val phoneMemory: PhoneMemory = PhoneMemory.NONE,
     // «Напиши в ватсап …», а мессенджера нет или он закрыт.
-    private val messengerCheck: MessengerWriteCheck = MessengerWriteCheck.NONE
+    private val messengerCheck: MessengerWriteCheck = MessengerWriteCheck.NONE,
+    // «Как записать этот номер?»: следующая фраза — имя для контакта.
+    private val newContact: NewContactDialog = NewContactDialog()
 ) {
 
     private val commandGate = CommandCheckGate { latency.nowMs() }
@@ -170,7 +177,8 @@ class ExecutionDecisionEngine @Inject constructor(
     }
 
     /** OMNIX спросил, что написать или кому: следующая фраза — текст человека, торопить его нельзя. */
-    fun expectsDictation(): Boolean = messageStore.peekReplyDialog() != null || smsDialog.isWaiting() || autoChat.isAsking()
+    fun expectsDictation(): Boolean =
+        messageStore.peekReplyDialog() != null || smsDialog.isWaiting() || autoChat.isAsking() || newContact.isWaiting()
 
     /**
      * Вопрос похож на законченный, но человек ещё может его продолжить: облако отвечает, пока идёт
@@ -264,7 +272,8 @@ class ExecutionDecisionEngine @Inject constructor(
         /** Исходы инструментов, о которых OMNIX сообщает обычным ответом, а не ошибкой. */
         val CONVERSATIONAL_TOOL_OUTCOMES = setOf(
             "APP_NOT_INSTALLED", "AMBIGUOUS_APP", "APP_UNKNOWN", "MISSING_PARAM",
-            "SYSTEM_SCREEN_UNAVAILABLE", "NO_LAUNCH_INTENT"
+            "SYSTEM_SCREEN_UNAVAILABLE", "NO_LAUNCH_INTENT", SpokenPeople.NOBODY, CallsTool.NO_CALL,
+            "CONTACT_NOT_SAVED", "NOTIFICATIONS_NOT_READY"
         )
 
         private const val TAG = "DecisionEngine"
@@ -516,6 +525,7 @@ class ExecutionDecisionEngine @Inject constructor(
         routing: CommandRoutingResult,
         decidedAt: Long
     ): ExecutionResult? {
+        tryNewContact(command, routing)?.let { return it }
         tryAutoChat(command)?.let { return it }
         tryPc(command)?.let { return it }
         tryFastLane(command, routing, decidedAt)?.let { return it }
@@ -746,11 +756,37 @@ class ExecutionDecisionEngine @Inject constructor(
         val asked = autoChat.takeQuestion()
         val answered = asked?.let { AutoChatCommand.answerWhere(it, request.text) }
         val command = answered ?: AutoChatCommand.parse(request.text) ?: return null
-        if (command.app == null && messageStore.findTarget(command.contact) == null) {
+        val knowsWhere = command.app != null || messageStore.findTarget(command.contact) != null
+        if (!knowsWhere && !command.writesFirst) {
             autoChat.askWhere(command)
             return ExecutionResult.ClarificationRequired(AutoChatTool.whereQuestion(command.contact))
         }
-        return autoChatCall(request.copy(commandCheck = answered == null), AutoChatCommand.START_TOOL_ID, command)
+        // «Напиши Давуту и веди диалог сам» — просьба ясна и без мессенджера: пишем в Telegram, вопрос его назовёт.
+        val chosen = if (knowsWhere) command else command.copy(app = MessengerApp.TELEGRAM)
+        return autoChatCall(request.copy(commandCheck = answered == null), AutoChatCommand.START_TOOL_ID, chosen)
+    }
+
+    /** Ответ на «Как записать этот номер?»: имя, «не надо» или уже другая просьба. */
+    private suspend fun tryNewContact(request: ExecutionRequest, routing: CommandRoutingResult): ExecutionResult? {
+        if (!newContact.isWaiting()) return null
+        val otherCommand = routing is CommandRoutingResult.DeviceCommand || AutoChatCommand.parse(request.text) != null ||
+            MessengerVoiceCommand.parse(request.text) != null || JournalVoiceCommand.parse(request.text) != null
+        return when (val answer = newContact.take(request.text, otherCommand)) {
+            null -> null
+            NewContactDialog.Answer.Cancelled -> messengerText(request, "Хорошо, не записываю.")
+            is NewContactDialog.Answer.Name -> executeSingleToolCall(
+                request,
+                com.omnix.assistant.agent.model.ToolCall(
+                    toolId = ContactsTool.TOOL_ID,
+                    arguments = buildJsonObject {
+                        put(ContactsTool.ARG_ACTION, ContactsTool.ACTION_ADD)
+                        put(ContactsTool.ARG_NUMBER, answer.number)
+                        put(ContactsTool.ARG_NAME, answer.name)
+                    }
+                ),
+                FastRouteConfidence.TOOL_MATCH
+            )
+        }
     }
 
     /** «Открой хром на компьютере», «скажи Клоду, чтобы…»: до быстрых команд, иначе хром откроется на телефоне. */
@@ -779,6 +815,7 @@ class ExecutionDecisionEngine @Inject constructor(
                         put(MessengerVoiceCommand.ARG_RECIPIENT, it.contact)
                         it.app?.let { app -> put(MessengerVoiceCommand.ARG_APP, app.name) }
                         it.topic?.let { topic -> put(AutoChatCommand.ARG_TOPIC, topic) }
+                        it.firstText?.let { text -> put(MessengerVoiceCommand.ARG_MESSAGE, text) }
                     }
                 }
             )
@@ -1037,7 +1074,8 @@ class ExecutionDecisionEngine @Inject constructor(
 
         if (result.status == ToolExecutionStatus.REQUIRES_USER_CONFIRMATION) {
             return ExecutionResult.ConfirmationRequired(
-                toolCall = call,
+                // Телефон мог дополнить вызов найденным номером: подтверждают уже его.
+                toolCall = result.pendingCall ?: call,
                 promptMessage = result.summary
             )
         }
@@ -1071,6 +1109,9 @@ class ExecutionDecisionEngine @Inject constructor(
                     "status" to result.status.name
                 )
             )
+
+            // Номер нашёлся, имени нет: спрашиваем и ждём ответа.
+            result.error == ContactsTool.NEED_NAME -> ExecutionResult.ClarificationRequired(result.summary)
 
             // Ожидаемый исход («такого приложения нет», «уточните какое») —
             // обычная реплика разговора, а не авария: красный пузырь ошибки
