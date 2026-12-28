@@ -27,7 +27,7 @@ class WriteAndChatCommandTest {
             parse("Напиши Давуту в телеграм Привет, ты где? И если ответит, дальше общайся с ним сам")
         )
         assertEquals(
-            request("Мерету", MessengerApp.WHATSAPP, "скоро буду"),
+            request("Мерету", MessengerApp.WHATSAPP, "Скоро буду"),
             parse("напиши Мерету в ватсап что скоро буду, а когда ответит, продолжай переписку сам")
         )
         assertEquals(
@@ -39,7 +39,7 @@ class WriteAndChatCommandTest {
     @Test
     fun `the last caller can be written to as well`() {
         val request = parse("напиши последнему звонившему привет и если ответит веди диалог сам")
-        assertEquals(request("последнему звонившему", text = "привет"), request)
+        assertEquals(request("последнему звонившему", text = "Привет"), request)
     }
 
     @Test

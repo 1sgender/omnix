@@ -1446,8 +1446,8 @@ class ExecutionDecisionEngineTest {
         val args = start.received.singleOrNull() ?: (result as ExecutionResult.ConfirmationRequired).toolCall.arguments
         assertEquals("Давуту", args["recipient"]?.jsonPrimitive?.content)
         assertEquals("TELEGRAM", args["app"]?.jsonPrimitive?.content)
-        assertEquals("привет, ты где", args["message"]?.jsonPrimitive?.content)
-        if (result is ExecutionResult.ConfirmationRequired) assertTrue(result.promptMessage, "привет, ты где" in result.promptMessage)
+        assertEquals("Привет, ты где", args["message"]?.jsonPrimitive?.content)
+        if (result is ExecutionResult.ConfirmationRequired) assertTrue(result.promptMessage, "Привет, ты где" in result.promptMessage)
     }
 
     @Test

@@ -15,7 +15,7 @@ enum class PhoneReference {
         private val SMS = Regex("смс|sms|эсэмэс|сообщени|написа|писал|texted|ýazan|yazan|жазған|yozgan")
         private val MISSED = Regex("пропущенн|missed|cevapsız|jogapsyz")
         private val DIALED = Regex(
-            "(?:кому|которому|которой|кого)\\s+(?:я\\s+)?(?:последн\\p{L}*\\s+)?(?:я\\s+)?(?:зво|позво|наб)|я\\s+(?:последн\\p{L}*\\s+)?(?:зво|позво|набира|набра)|" +
+            "(?:кому|которому|которой|кого)\\s+(?:я\\s+)?(?:последн\\p{L}*\\s+)?(?:раз\\s+)?(?:я\\s+)?(?:зво|позво|наб)|я\\s+(?:последн\\p{L}*\\s+)?(?:раз\\s+)?(?:зво|позво|набира|набра)|" +
                 "набранн|исходящ|dialed|dialled|outgoing|i called|called last by me"
         )
         private val CALLED = Regex(
