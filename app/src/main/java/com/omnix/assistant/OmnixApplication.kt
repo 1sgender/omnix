@@ -5,6 +5,8 @@ import android.content.Context
 import com.omnix.assistant.agent.tools.accessibility.screen.ScreenProgress
 import com.omnix.assistant.core.crash.CrashCapture
 import com.omnix.assistant.core.locale.OwnAppLocale
+import com.omnix.assistant.core.network.road.Road
+import com.omnix.assistant.core.network.road.SharedRoad
 import com.omnix.assistant.core.permission.AppVisibility
 import com.omnix.assistant.presentation.overlay.CapsuleOverlay
 import dagger.Lazy
@@ -24,6 +26,9 @@ class OmnixApplication : Application() {
     @Inject
     lateinit var capsule: Lazy<CapsuleOverlay>
 
+    @Inject
+    lateinit var road: Lazy<Road>
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(OwnAppLocale.wrap(newBase))
     }
@@ -36,6 +41,7 @@ class OmnixApplication : Application() {
         super.onCreate()
         AppVisibility.attach(this)
         showCapsuleForScreenWork()
+        findRoadToServer()
         // H-06: автоматический reconcile на холодный старт убран.
         //
         // Раньше здесь дёргался AutomationScheduleReceiver напрямую — это
@@ -47,6 +53,12 @@ class OmnixApplication : Application() {
         //   2. При MY_PACKAGE_REPLACED / TIME_CHANGED / TIMEZONE_CHANGED напрямую
         //      в AutomationScheduleReceiver;
         //   3. По расписанию (ACTION_TRIGGER от AlarmManager).
+    }
+
+    /** Путь к серверу ищется сразу при запуске, чтобы первый вопрос его не ждал. */
+    private fun findRoadToServer() {
+        SharedRoad.find = road::get
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { road.get().start() }
     }
 
     /** Просьбу из чата OMNIX выполняет и при выключенной службе голоса: капсула с «Стоп» нужна и тогда. */

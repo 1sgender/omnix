@@ -120,6 +120,10 @@ android {
             useSupportLibrary = true
         }
 
+        // Встроенная ссылка VPN (core/network/road). Приходит только из секрета релиза и по умолчанию
+        // пустая: APK лежит в открытом доступе, и ссылку из него сможет достать любой.
+        buildConfigField("String", "OMNIX_ROAD_LINK", quoted(System.getenv("OMNIX_ROAD_LINK").orEmpty().trim()))
+
         // Этап 2: MediaPipe поставляет нативные библиотеки для 4 ABI
         // (arm64-v8a 26 МБ, armeabi-v7a 19 МБ, x86 32 МБ, x86_64 29 МБ).
         // Исключаем x86 — 32-битных x86-устройств и эмуляторов практически
@@ -588,8 +592,77 @@ val downloadLangIdModel = tasks.register<DownloadVerified>("downloadLangIdModel"
     output.set(layout.buildDirectory.file("third-party/sherpa-onnx-whisper-tiny.tar.bz2"))
 }
 
+/**
+ * Путь OMNIX к серверу через VPN (native/road): модуль VPN из YaJarvis (MIT, закреплённая версия),
+ * собранный из исходников. Одна сборка на все варианты, по одной папке на архитектуру.
+ */
+@CacheableTask
+abstract class BuildRoad : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val source: DirectoryProperty
+
+    @get:Input
+    abstract val abis: ListProperty<String>
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @get:Inject
+    abstract val exec: ExecOperations
+
+    @get:Inject
+    abstract val fs: FileSystemOperations
+
+    @TaskAction
+    fun build() {
+        fs.delete { delete(output) }
+        exec.exec {
+            commandLine("bash", source.file("build.sh").get().asFile.path, "android", output.get().asFile.path)
+            args(abis.get())
+        }
+    }
+}
+
+/** Библиотеки пути в папку варианта: одну и ту же папку Android двум вариантам не отдаёт. */
+abstract class CopyRoad : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val libraries: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val fs: FileSystemOperations
+
+    @TaskAction
+    fun copy() {
+        fs.sync {
+            from(libraries)
+            into(outputDir)
+        }
+    }
+}
+
+val buildRoad = tasks.register<BuildRoad>("buildRoad") {
+    source.set(rootProject.layout.projectDirectory.dir("native/road"))
+    abis.set(android.defaultConfig.ndk.abiFilters)
+    output.set(layout.buildDirectory.dir("third-party/road"))
+}
+
+// Нужны Rust и Linux, поэтому библиотека собирается на CI или с -POMNIX_ROAD=true. Без неё приложение
+// работает как прежде: ходит к серверу напрямую и ссылку VPN не предлагает.
+val withRoad = providers.environmentVariable("CI").isPresent || providers.gradleProperty("OMNIX_ROAD").isPresent
+
 androidComponents {
     onVariants { variant ->
+        if (withRoad) {
+            val copyRoad = tasks.register<CopyRoad>("copy${variant.name.replaceFirstChar(Char::uppercase)}Road") {
+                libraries.set(buildRoad.flatMap { it.output })
+            }
+            variant.sources.jniLibs?.addGeneratedSourceDirectory(copyRoad, CopyRoad::outputDir)
+        }
         val extractLangId = tasks.register<ExtractLangIdModel>(
             "extract${variant.name.replaceFirstChar(Char::uppercase)}LangIdModel"
         ) {

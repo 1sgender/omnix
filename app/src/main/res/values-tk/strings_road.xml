@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="omnix_road_title">Aragatnaşyk</string>
+    <string name="omnix_road_checking">Aragatnaşygy barlaýaryn</string>
+    <string name="omnix_road_checking_body">Bu ýarym minuta çenli alar.</string>
+    <string name="omnix_road_ready">Aragatnaşyk bar</string>
+    <string name="omnix_road_direct_body">OMNIX göni jogap berýär, oňa VPN gerek däl.</string>
+    <string name="omnix_road_through_body">Göni ýol ýapyk, şonuň üçin soraglar VPN arkaly gidýär. Ol soraglary okap bilmeýär: olar şifrlenen.</string>
+    <string name="omnix_road_closed">OMNIX jogap bermeýär</string>
+    <string name="omnix_road_closed_need_link">Telefonda internet bardygyny barlaň. Bar bolsa, OMNIX bu ýerde ýapyk we oňa VPN salgylanmasy gerek.</string>
+    <string name="omnix_road_closed_all">Telefonda internet bardygyny barlaň. Bar bolsa, VPN salgylanmaňyzdaky serwerleriň hiç biri häzir işlemeýär. Soňrak synanyşyň ýa-da başga salgylanma goýuň.</string>
+    <string name="omnix_road_closed_body">Telefonda internet bardygyny barlaň ýa-da VPN açyň.</string>
+    <string name="omnix_road_paste">VPN salgylanmasyny goý</string>
+    <string name="omnix_road_check_again">Täzeden barla</string>
+    <string name="omnix_road_if_closed">OMNIX ýapyk bolsa</string>
+    <string name="omnix_road_link">Öz VPN salgylanmaňyz</string>
+    <string name="omnix_road_link_added">Bar</string>
+    <string name="omnix_road_link_none">Ýok</string>
+    <string name="omnix_road_only_omnix">VPN arkaly diňe OMNIX-e berlen soraglar gidýär. Aýdym-saz we telefondaky beýleki zatlar öňküsi ýaly işleýär.</string>
+    <string name="omnix_road_link_body">Salgylanmany VPN programmasyndan göçüriň we şu ýere goýuň. Işleýän serweri OMNIX özi saýlar.</string>
+    <string name="omnix_road_link_field">Salgylanma</string>
+    <string name="omnix_road_link_bad">Bu VPN salgylanmasyna meňzemeýär.</string>
+    <string name="omnix_road_link_save">Taýýar</string>
+    <string name="omnix_road_link_forget">Salgylanmany aýyr</string>
+</resources>

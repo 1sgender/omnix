@@ -140,6 +140,7 @@ fun SettingsSectionRoute(
 
         SECTION_COMPUTER -> ComputerScreen(modifier = modifier, onBack = onBack)
         SECTION_STATION -> StationScreen(modifier = modifier, onBack = onBack)
+        SECTION_ROAD -> RoadScreen(modifier = modifier, onBack = onBack)
         SECTION_OFFLINE_SPEECH -> OfflineSpeechScreen(modifier = modifier, onBack = onBack)
         SECTION_WAKE_TRAINING -> WakeTrainingScreen(modifier = modifier, onBack = onBack)
 

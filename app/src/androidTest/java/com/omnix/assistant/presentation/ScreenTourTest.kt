@@ -106,6 +106,10 @@ import com.omnix.assistant.presentation.settings.PrivacyMemorySection
 import com.omnix.assistant.presentation.settings.PrivacyScreen
 import com.omnix.assistant.presentation.settings.ProfileLicense
 import com.omnix.assistant.presentation.settings.ProfileScreen
+import com.omnix.assistant.presentation.settings.RoadLinkSheet
+import com.omnix.assistant.presentation.settings.RoadScreen
+import com.omnix.assistant.presentation.settings.RoadStatus
+import com.omnix.assistant.presentation.settings.RoadUiState
 import com.omnix.assistant.presentation.settings.SECTION_ABOUT
 import com.omnix.assistant.presentation.settings.SECTION_ACCESSIBILITY_WIZARD
 import com.omnix.assistant.presentation.settings.SECTION_ADVANCED
@@ -115,6 +119,7 @@ import com.omnix.assistant.presentation.settings.SECTION_COMPUTER
 import com.omnix.assistant.presentation.settings.SECTION_DIAGNOSTICS
 import com.omnix.assistant.presentation.settings.SECTION_LANGUAGE
 import com.omnix.assistant.presentation.settings.SECTION_OFFLINE_SPEECH
+import com.omnix.assistant.presentation.settings.SECTION_ROAD
 import com.omnix.assistant.presentation.settings.SECTION_STATION
 import com.omnix.assistant.presentation.settings.SECTION_VOICE
 import com.omnix.assistant.presentation.settings.SECTION_WAKE_TRAINING
@@ -243,6 +248,14 @@ class ScreenTourTest {
         Shot("09_computer", content = section(SECTION_COMPUTER)),
         Shot("09_station", content = section(SECTION_STATION)),
         Shot("09_station_light", light = true, content = section(SECTION_STATION)),
+        Shot("09_road", content = section(SECTION_ROAD)),
+        Shot("09_road_through") { Road(RoadStatus.THROUGH, ownLink = true) },
+        Shot("09_road_closed") { Road(RoadStatus.CLOSED) },
+        Shot("09_road_closed_light", light = true) { Road(RoadStatus.CLOSED) },
+        Shot("09_road_link") {
+            Road(RoadStatus.CLOSED)
+            RoadLinkSheet(RoadUiState(ownLink = true), onSave = {}, onForget = {}, onDismiss = {})
+        },
         Shot("10_diagnostics", content = section(SECTION_DIAGNOSTICS)),
         Shot("11_advanced", content = section(SECTION_ADVANCED)),
         Shot("12_about", content = section(SECTION_ABOUT)),
@@ -387,6 +400,13 @@ class ScreenTourTest {
             onBack = {}
         )
     }
+
+    @Composable
+    private fun Road(status: RoadStatus, ownLink: Boolean = false) = RoadScreen(
+        state = RoadUiState(status = status, hasLink = ownLink, ownLink = ownLink, canUseLinks = true),
+        modifier = Modifier.systemBarsPadding(),
+        onBack = {}
+    )
 
     /** [waiting] — заявка уже ждёт оплаты. */
     @Composable

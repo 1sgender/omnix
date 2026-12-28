@@ -2,6 +2,7 @@ package com.omnix.assistant.update
 
 import com.omnix.assistant.core.constants.AppConstants
 import com.omnix.assistant.core.network.readUtf8Bounded
+import com.omnix.assistant.core.network.road.toOmnixServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -24,8 +25,7 @@ class AppUpdateChecker(
         private val CHANNEL_REGEX = Regex("^[a-z]{1,16}$")
 
         private fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
-            // Адрес из имени sslip.io: роутер может подменять DNS (127.0.0.1), VPN его часто не перехватывает.
-            .dns(com.omnix.assistant.core.network.EmbeddedIpDns)
+            .toOmnixServer()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .callTimeout(20, TimeUnit.SECONDS)

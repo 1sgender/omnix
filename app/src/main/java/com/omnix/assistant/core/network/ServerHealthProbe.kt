@@ -1,6 +1,7 @@
 package com.omnix.assistant.core.network
 
 import com.omnix.assistant.core.constants.AppConstants
+import com.omnix.assistant.core.network.road.toOmnixServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -20,8 +21,7 @@ import javax.inject.Singleton
 class ServerHealthProbe @Inject constructor() {
 
     private val client = OkHttpClient.Builder()
-        // Адрес из имени sslip.io: роутер может подменять DNS (127.0.0.1), VPN его часто не перехватывает.
-        .dns(com.omnix.assistant.core.network.EmbeddedIpDns)
+        .toOmnixServer()
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
         .callTimeout(10, TimeUnit.SECONDS)

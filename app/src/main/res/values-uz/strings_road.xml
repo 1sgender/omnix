@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="omnix_road_title">Aloqa</string>
+    <string name="omnix_road_checking">Aloqani tekshiryapman</string>
+    <string name="omnix_road_checking_body">Bu yarim daqiqagacha vaqt oladi.</string>
+    <string name="omnix_road_ready">Aloqa bor</string>
+    <string name="omnix_road_direct_body">OMNIX to‘g‘ridan-to‘g‘ri javob beryapti, unga VPN kerak emas.</string>
+    <string name="omnix_road_through_body">To‘g‘ridan-to‘g‘ri yo‘l yopiq, shuning uchun savollar VPN orqali ketyapti. U savollarni o‘qiy olmaydi: ular shifrlangan.</string>
+    <string name="omnix_road_closed">OMNIX javob bermayapti</string>
+    <string name="omnix_road_closed_need_link">Telefonda internet borligini tekshiring. Bor bo‘lsa, OMNIX bu yerda yopiq va unga VPN havolasi kerak.</string>
+    <string name="omnix_road_closed_all">Telefonda internet borligini tekshiring. Bor bo‘lsa, VPN havolangizdagi serverlarning hech biri hozir ishlamayapti. Keyinroq urinib ko‘ring yoki boshqa havola qo‘ying.</string>
+    <string name="omnix_road_closed_body">Telefonda internet borligini tekshiring yoki VPN’ni yoqing.</string>
+    <string name="omnix_road_paste">VPN havolasini qo‘yish</string>
+    <string name="omnix_road_check_again">Qayta tekshirish</string>
+    <string name="omnix_road_if_closed">OMNIX yopiq bo‘lsa</string>
+    <string name="omnix_road_link">O‘z VPN havolangiz</string>
+    <string name="omnix_road_link_added">Bor</string>
+    <string name="omnix_road_link_none">Yo‘q</string>
+    <string name="omnix_road_only_omnix">VPN orqali faqat OMNIX’ga berilgan savollar ketadi. Musiqa va telefondagi boshqa hamma narsa odatdagidek ishlaydi.</string>
+    <string name="omnix_road_link_body">Havolani VPN ilovasidan nusxalab, shu yerga qo‘ying. Ishlaydigan serverni OMNIX o‘zi tanlaydi.</string>
+    <string name="omnix_road_link_field">Havola</string>
+    <string name="omnix_road_link_bad">Bu VPN havolasiga o‘xshamaydi.</string>
+    <string name="omnix_road_link_save">Tayyor</string>
+    <string name="omnix_road_link_forget">Havolani olib tashlash</string>
+</resources>

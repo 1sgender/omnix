@@ -78,6 +78,7 @@ import com.omnix.assistant.core.license.LicenseManagerImpl
 import com.omnix.assistant.core.license.LicenseServerValidator
 import com.omnix.assistant.core.network.LiveNetworkMonitor
 import com.omnix.assistant.core.network.NetworkMonitor
+import com.omnix.assistant.core.network.road.toOmnixServer
 import com.omnix.assistant.core.security.SecurityManager
 import com.omnix.assistant.core.security.SecurityManagerImpl
 import com.omnix.assistant.data.local.OmnixDatabase
@@ -375,8 +376,7 @@ object NetworkModule {
         loggingInterceptor: HttpLoggingInterceptor
     ): OkHttpClient {
         return OkHttpClient.Builder()
-            // Адрес из имени sslip.io: роутер может подменять DNS (127.0.0.1), VPN его часто не перехватывает.
-            .dns(com.omnix.assistant.core.network.EmbeddedIpDns)
+            .toOmnixServer()
             .addInterceptor(com.omnix.assistant.core.network.PersonFirst.shared)
             .addInterceptor(authInterceptor)
             .addInterceptor(loggingInterceptor)
