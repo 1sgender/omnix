@@ -1,5 +1,5 @@
 diff --git a/jarvis/modules/vpn/src/config.rs b/jarvis/modules/vpn/src/config.rs
-index 7c3acde..d733e20 100644
+index 7c3acde..0609d2a 100644
 --- a/jarvis/modules/vpn/src/config.rs
 +++ b/jarvis/modules/vpn/src/config.rs
 @@ -25,6 +25,7 @@ pub(crate) struct Config {
@@ -194,6 +194,29 @@ index 7c3acde..d733e20 100644
                      "security": if self.reality.is_some() { "reality" } else if self.tls { "tls" } else { "none" },
                      "flow": self.flow,
                      "fingerprint": if self.tls { self.fingerprint.name() } else { "" },
+@@ -1417,12 +1461,21 @@ mod xhttp_extra_tests {
+     }
+ 
+     #[test]
+-    fn packet_up_rejects_explicit_extras_as_before() {
++    fn packet_up_accepts_only_extras_that_match_its_requests() {
+         for extra in [
+             "null",
+             "{}",
++            r#"{"scMaxEachPostBytes":"32768-65536","scMinPostsIntervalMs":"0-1","uplinkDataPlacement":"body","uplinkHTTPMethod":"POST"}"#,
++        ] {
++            assert!(parse_xhttp_extra(extra, false).is_ok(), "rejected {extra}");
++        }
++        for extra in [
++            "[]",
+             r#"{"headers":{"x-test":"ok"}}"#,
+             r#"{"xPaddingBytes":0}"#,
++            r#"{"scMaxEachPostBytes":1}"#,
++            r#"{"uplinkHTTPMethod":"GET"}"#,
++            r#"{"uplinkDataPlacement":"header"}"#,
+         ] {
+             assert!(parse_xhttp_extra(extra, false).is_err(), "accepted {extra}");
+         }
 diff --git a/jarvis/modules/vpn/src/lib.rs b/jarvis/modules/vpn/src/lib.rs
 index 584bfb3..a425d6b 100644
 --- a/jarvis/modules/vpn/src/lib.rs

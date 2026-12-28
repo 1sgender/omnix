@@ -35,7 +35,7 @@ jobs:
           echo "JARVIS_XRAY=$RUNNER_TEMP/xray" >> "$GITHUB_ENV"
 
       - name: Test
-        run: rustup update stable && bash native/road/build.sh test
+        run: bash native/road/build.sh test
 
   phone:
     name: library for the phone
@@ -47,7 +47,7 @@ jobs:
           persist-credentials: false
 
       - name: Build
-        run: rustup update stable && bash native/road/build.sh android "$PWD/out" arm64-v8a armeabi-v7a x86_64
+        run: bash native/road/build.sh android "$PWD/out" arm64-v8a armeabi-v7a x86_64
 
       - name: Entry points
         run: |
@@ -80,7 +80,7 @@ jobs:
           persist-credentials: false
 
       - name: Build
-        run: rustup update stable && bash native/road/build.sh check out
+        run: bash native/road/build.sh check out
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

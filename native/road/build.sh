@@ -37,6 +37,9 @@ cp "$here/road.rs" "$module/src/road.rs"
 cp "$here/check.rs" "$module/examples/check.rs"
 printf '\n#[allow(non_snake_case)]\npub mod road;\n' >> "$module/src/lib.rs"
 
+# На машинах GitHub Rust бывает старше, чем нужно модулю.
+[ -z "${CI:-}" ] || rustup update stable
+
 export CARGO_TARGET_DIR=$work/target
 # В YaJarvis сбой останавливает программу целиком. Здесь это приложение человека, поэтому сбой остаётся внутри.
 export CARGO_PROFILE_RELEASE_PANIC=unwind
