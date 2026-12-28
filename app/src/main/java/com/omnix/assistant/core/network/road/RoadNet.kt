@@ -130,7 +130,8 @@ class LiveRoadNet @Inject constructor(@ApplicationContext private val context: C
 
     private companion object {
         const val DIRECT_SECONDS = 5L
-        const val THROUGH_SECONDS = 12L
+        /** Медленный сервер лучше никакого: 28.12 ответ через живой шёл до 11 секунд. */
+        const val THROUGH_SECONDS = 15L
         const val LIST_SECONDS = 10L
         const val MAX_LIST_BYTES = 256L * 1024
     }
