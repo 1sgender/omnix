@@ -1,0 +1,288 @@
+diff --git a/jarvis/modules/vpn/src/config.rs b/jarvis/modules/vpn/src/config.rs
+index 7c3acde..d733e20 100644
+--- a/jarvis/modules/vpn/src/config.rs
++++ b/jarvis/modules/vpn/src/config.rs
+@@ -25,6 +25,7 @@ pub(crate) struct Config {
+     pub server_name: String,
+     pub websocket: bool,
+     pub xhttp: Option<XhttpConfig>,
++    pub grpc: Option<crate::grpc::Grpc>,
+     pub ws_host: String,
+     pub ws_path: String,
+     pub name: String,
+@@ -480,12 +481,42 @@ fn parse_xhttp_extra(raw: &str, stream_one: bool) -> Result<XhttpExtra, String>
+         return Ok(extra);
+     }
+     if !stream_one {
+-        return Err("Дополнительные параметры XHTTP не поддерживаются".into());
++        check_xhttp_packet_up_extra(raw).map_err(xhttp_extra_error)?;
++        return Ok(extra);
+     }
+     parse_xhttp_stream_one_extra(raw, &mut extra).map_err(xhttp_extra_error)?;
+     Ok(extra)
+ }
+ 
++// Packet-up sends fixed requests, so accept only settings that match them or concern the server alone.
++fn check_xhttp_packet_up_extra(raw: &str) -> XhttpExtraResult<()> {
++    let value: Value = serde_json::from_str(raw).map_err(|_| XhttpExtraErrorCategory::Shape)?;
++    if value.is_null() {
++        return Ok(());
++    }
++    let object = normalized_extra_object(value.as_object().ok_or(XhttpExtraErrorCategory::Shape)?)?;
++    for (name, value) in object {
++        let text = value.as_str().unwrap_or("?");
++        let fits = match name {
++            _ if value.is_null() => true,
++            "nogrpcheader" | "nosseheader" | "scminpostsintervalms" | "scmaxbufferedposts"
++            | "scstreamupserversecs" | "servermaxheaderbytes" | "uplinkchunksize" | "xmux" => true,
++            "scmaxeachpostbytes" => {
++                let (_, most) = parse_extra_range(value, 0, i32::MAX as i64, XhttpExtraErrorCategory::Shape)?;
++                most == 0 || most >= crate::xhttp::MAX_UPLOAD_PACKET as i64
++            }
++            "uplinkhttpmethod" => text.is_empty() || text.eq_ignore_ascii_case("POST"),
++            "uplinkdataplacement" => matches!(text, "" | "auto" | "body"),
++            "mode" => matches!(text, "" | "auto" | "packet-up"),
++            _ => false,
++        };
++        if !fits {
++            return Err(XhttpExtraErrorCategory::RequestFraming);
++        }
++    }
++    Ok(())
++}
++
+ fn parse_xhttp_stream_one_extra(raw: &str, extra: &mut XhttpExtra) -> XhttpExtraResult<()> {
+     let value: Value = serde_json::from_str(raw).map_err(|_| XhttpExtraErrorCategory::Shape)?;
+     if value.is_null() {
+@@ -740,7 +771,7 @@ fn parse_fragment_name(url: &url::Url) -> String {
+ 
+ impl Config {
+     pub fn supports_udp(&self) -> bool {
+-        matches!(self.upstream, Upstream::Vless) && self.xhttp.is_none()
++        matches!(self.upstream, Upstream::Vless) && self.xhttp.is_none() && self.grpc.is_none()
+     }
+ 
+     pub fn probe_mode(&self) -> &'static str {
+@@ -874,6 +905,7 @@ impl Config {
+             server_name,
+             websocket: false,
+             xhttp: None,
++            grpc: None,
+             ws_host: String::new(),
+             ws_path: String::new(),
+             name,
+@@ -911,15 +943,18 @@ impl Config {
+         if !matches!(get("encryption"), "" | "none") {
+             return Err("Rust VPN пока поддерживает только encryption=none".into());
+         }
+-        let (websocket, xhttp) = match get("type") {
+-            "" | "tcp" | "raw" => (false, false),
+-            "ws" => (true, false),
+-            "xhttp" => (false, true),
+-            _ => return Err("Rust VPN пока поддерживает только TCP, WebSocket и XHTTP".into()),
++        let (websocket, xhttp, grpc) = match get("type") {
++            "" | "tcp" | "raw" => (false, false, false),
++            "ws" => (true, false, false),
++            "xhttp" => (false, true, false),
++            "grpc" => (false, false, true),
++            _ => return Err("Rust VPN пока поддерживает только TCP, WebSocket, XHTTP и gRPC".into()),
+         };
+         let stream_one = if xhttp {
+             match get("mode") {
+-                "" | "auto" | "packet-up" => false,
++                // Xray itself picks stream-one when the server is behind REALITY.
++                "" | "auto" => get("security") == "reality",
++                "packet-up" => false,
+                 "stream-one" => true,
+                 "stream-up" => return Err("Режим XHTTP stream-up не поддерживается".into()),
+                 _ => return Err("Неверный режим XHTTP".into()),
+@@ -938,7 +973,7 @@ impl Config {
+             "xtls-rprx-vision" | "xtls-rprx-vision-udp443" => true,
+             _ => return Err("Неизвестный flow VLESS".into()),
+         };
+-        if vision && (!tls || websocket || xhttp) {
++        if vision && (!tls || websocket || xhttp || grpc) {
+             return Err("Vision требует TCP с TLS или REALITY".into());
+         }
+         let reality = if get("security") == "reality" {
+@@ -949,9 +984,6 @@ impl Config {
+             if websocket {
+                 return Err("REALITY требует TCP".into());
+             }
+-            if xhttp {
+-                return Err("XHTTP требует обычный TLS".into());
+-            }
+             if get("sni").is_empty() && get("peer").is_empty() {
+                 return Err("Для REALITY нужен SNI".into());
+             }
+@@ -982,19 +1014,24 @@ impl Config {
+             None
+         };
+         if xhttp {
+-            if !tls || reality.is_some() {
+-                return Err("XHTTP требует обычный TLS".into());
++            if !tls {
++                return Err("XHTTP требует TLS или REALITY".into());
+             }
+             if !get("serviceName").is_empty() {
+                 return Err("serviceName не используется в XHTTP".into());
+             }
+-            if !get("pbk").is_empty() || !get("sid").is_empty() || !get("pqv").is_empty() {
+-                return Err("Параметры REALITY нельзя использовать с XHTTP".into());
++            if reality.is_none()
++                && (!get("pbk").is_empty() || !get("sid").is_empty() || !get("pqv").is_empty())
++            {
++                return Err("Параметры REALITY нельзя использовать с обычным TLS".into());
+             }
+             if !get("ed").is_empty() {
+                 return Err("Параметр ed не поддерживается в XHTTP".into());
+             }
+         }
++        if grpc && !tls {
++            return Err("gRPC требует TLS или REALITY".into());
++        }
+         let fp_raw = get("fp").trim().to_ascii_lowercase();
+         let fingerprint = match fp_raw.as_str() {
+             // Xray сам подставляет chrome, когда у REALITY не указан fp. Свежий сервер Xray
+@@ -1029,7 +1066,7 @@ impl Config {
+             return Err("Неподдерживаемые параметры защиты или заголовка VLESS".into());
+         }
+         let has_transport_metadata = !get("serviceName").is_empty() || !get("mode").is_empty();
+-        if has_transport_metadata && (websocket || get("security") != "tls") {
++        if has_transport_metadata && !xhttp && !grpc && (websocket || get("security") != "tls") {
+             return Err("Этот транспорт VLESS ещё не перенесён в Rust VPN".into());
+         }
+         // WebSocket needs HTTP/1.1; a raw byte tunnel must not negotiate an outer HTTP/2 session.
+@@ -1046,8 +1083,8 @@ impl Config {
+             if websocket && !tokens.contains(&"http/1.1") {
+                 return Err("WebSocket требует ALPN http/1.1".into());
+             }
+-            if xhttp && !tokens.contains(&"h2") {
+-                return Err("XHTTP требует ALPN h2".into());
++            if (xhttp || grpc) && !tokens.contains(&"h2") {
++                return Err("XHTTP и gRPC требуют ALPN h2".into());
+             }
+         }
+         let server_name = [get("sni"), get("peer"), host.as_str()]
+@@ -1103,6 +1140,12 @@ impl Config {
+         {
+             return Err("WebSocket early data ещё не перенесены в Rust VPN".into());
+         }
++        let grpc = if grpc {
++            let authority = if get("authority").is_empty() { server_name.as_str() } else { get("authority") };
++            Some(crate::grpc::Grpc::new(get("serviceName"), get("mode"), authority)?)
++        } else {
++            None
++        };
+         let xhttp = if xhttp {
+             let authority = if get("host").is_empty() {
+                 if server_name.parse::<IpAddr>().is_ok_and(|ip| ip.is_ipv6()) {
+@@ -1171,6 +1214,7 @@ impl Config {
+             server_name,
+             websocket,
+             xhttp,
++            grpc,
+             ws_host,
+             ws_path,
+             name,
+@@ -1188,7 +1232,7 @@ impl Config {
+                     "host": self.host,
+                     "port": self.port,
+                     "name": self.name,
+-                    "network": if self.xhttp.is_some() { "xhttp" } else if self.websocket { "ws" } else { "tcp" },
++                    "network": if self.xhttp.is_some() { "xhttp" } else if self.grpc.is_some() { "grpc" } else if self.websocket { "ws" } else { "tcp" },
+                     "security": if self.reality.is_some() { "reality" } else if self.tls { "tls" } else { "none" },
+                     "flow": self.flow,
+                     "fingerprint": if self.tls { self.fingerprint.name() } else { "" },
+diff --git a/jarvis/modules/vpn/src/lib.rs b/jarvis/modules/vpn/src/lib.rs
+index 584bfb3..a425d6b 100644
+--- a/jarvis/modules/vpn/src/lib.rs
++++ b/jarvis/modules/vpn/src/lib.rs
+@@ -4,6 +4,7 @@ mod config;
+ mod chrome;
+ mod client_hello;
+ mod firefox;
++mod grpc;
+ mod protocol;
+ mod proxy;
+ mod reality;
+diff --git a/jarvis/modules/vpn/src/tests.rs b/jarvis/modules/vpn/src/tests.rs
+index d936c70..fb809b2 100644
+--- a/jarvis/modules/vpn/src/tests.rs
++++ b/jarvis/modules/vpn/src/tests.rs
+@@ -3,6 +3,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
+ const UUID: &str = "00112233-4455-6677-8899-aabbccddeeff";
+ mod peer;
+ mod proxy;
++mod transports;
+ mod vision;
+ mod udp;
+ mod xhttp;
+@@ -156,7 +157,7 @@ fn xhttp_parses_supported_tls_h2_modes() {
+     let default_xhttp = default.xhttp.as_ref().unwrap();
+     assert_eq!(default_xhttp.path, "/");
+     assert_eq!(default_xhttp.authority, "vpn.example.org");
+-    assert!(Config::parse(&format!("{base}&extra=%7B%7D")).is_err());
++    assert!(Config::parse(&format!("{base}&extra=%7B%7D")).is_ok());
+ 
+     let standard_extra = "%7B%22futureExtraFieldForTest%22%3A%7B%22opaque%22%3Atrue%7D%2C%22NoSSEHeader%22%3Atrue%2C%22Xmux%22%3A%7B%22futureXmuxOptionForTest%22%3A%22opaque%22%2C%22MaxConcurrency%22%3A%7B%22from%22%3A2%2C%22to%22%3A4%7D%7D%2C%22downloadSettings%22%3Anull%7D";
+     let stream_one_with_extra =
+diff --git a/jarvis/modules/vpn/src/transport.rs b/jarvis/modules/vpn/src/transport.rs
+index 15ce47a..13ec084 100644
+--- a/jarvis/modules/vpn/src/transport.rs
++++ b/jarvis/modules/vpn/src/transport.rs
+@@ -55,7 +55,7 @@ fn tls_config_with_roots(config: &Config, roots: Arc<RootCertStore>) -> Result<A
+     };
+     if config.websocket || (matches!(config.upstream, Upstream::Http { .. }) && config.tls) {
+         tls.alpn_protocols = vec![b"http/1.1".to_vec()];
+-    } else if config.xhttp.is_some() {
++    } else if config.xhttp.is_some() || config.grpc.is_some() {
+         tls.alpn_protocols = vec![b"h2".to_vec()];
+     }
+     Ok(Arc::new(tls))
+@@ -154,6 +154,12 @@ pub(crate) async fn dial_command(
+             .handshake()
+             .await
+             .map_err(|e| sanitize_err(stage, &e, &redact))?;
++        if config.xhttp.is_some() {
++            return crate::xhttp::connect(config, target, Box::new(stream)).await;
++        }
++        if config.grpc.is_some() {
++            return crate::grpc::connect(config, target, Box::new(stream)).await;
++        }
+         let mut header = if udp && config.vision {
+             // XUDP uses VLESS command Mux. Its first frame supplies the destination.
+             let mut mux = vec![0];
+@@ -191,6 +197,9 @@ pub(crate) async fn dial_command(
+         if config.xhttp.is_some() && stream.alpn_protocol() != Some(b"h2") {
+             return Err(io::Error::other("[xhttp] server did not negotiate HTTP/2"));
+         }
++        if config.grpc.is_some() && stream.alpn_protocol() != Some(b"h2") {
++            return Err(io::Error::other("[grpc] server did not negotiate HTTP/2"));
++        }
+         Box::new(stream)
+     } else {
+         Box::new(socket)
+@@ -198,6 +207,9 @@ pub(crate) async fn dial_command(
+     if config.xhttp.is_some() {
+         return crate::xhttp::connect(config, target, io).await;
+     }
++    if config.grpc.is_some() {
++        return crate::grpc::connect(config, target, io).await;
++    }
+     if config.websocket {
+         io = Box::new(
+             crate::websocket::connect(io, config)
+diff --git a/jarvis/modules/vpn/src/xhttp.rs b/jarvis/modules/vpn/src/xhttp.rs
+index d244033..49d7008 100644
+--- a/jarvis/modules/vpn/src/xhttp.rs
++++ b/jarvis/modules/vpn/src/xhttp.rs
+@@ -22,7 +22,7 @@ use tokio::{
+     task::JoinHandle,
+ };
+ 
+-const MAX_UPLOAD_PACKET: usize = 32 * 1024;
++pub(crate) const MAX_UPLOAD_PACKET: usize = 32 * 1024;
+ const MAX_WRITE: usize = 16 * 1024;
+ const UPLOAD_QUEUE: usize = 4;
+ const BATCH_DELAY: std::time::Duration = std::time::Duration::from_millis(6);

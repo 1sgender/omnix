@@ -17,6 +17,7 @@ source=$work/yajarvis
 if [ "$(git -C "$source" rev-parse HEAD 2>/dev/null || true)" != "$revision" ]; then
   rm -rf "$source"
   git init -q "$source"
+  git -C "$source" config core.autocrlf false
   git -C "$source" remote add origin https://github.com/newfpv/YaJarvis
   for attempt in 1 2 3 4; do
     git -C "$source" fetch -q --depth 1 origin "$revision" && break
@@ -24,9 +25,13 @@ if [ "$(git -C "$source" rev-parse HEAD 2>/dev/null || true)" != "$revision" ]; 
     sleep $((attempt * 5))
   done
 fi
-# Каждый раз с чистого листа: строка ниже дописывается в конец файла.
+# Каждый раз с чистого листа: правки ниже ложатся на нетронутый модуль.
 git -C "$source" checkout -q --force "$revision"
 module=$source/jarvis/modules/vpn
+# Сам модуль знает TCP, WebSocket и XHTTP поверх TLS. Настоящие серверы чаще держат XHTTP и gRPC за REALITY.
+git -C "$source" apply "$here/transports.patch"
+cp "$here/grpc.rs" "$module/src/grpc.rs"
+cp "$here/transports.rs" "$module/src/tests/transports.rs"
 mkdir -p "$module/examples"
 cp "$here/road.rs" "$module/src/road.rs"
 cp "$here/check.rs" "$module/examples/check.rs"
